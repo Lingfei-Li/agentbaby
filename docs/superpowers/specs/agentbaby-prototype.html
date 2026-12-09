@@ -36,6 +36,8 @@
 .phone .tabs .tab{min-height:48px;border-radius:999px;color:#142e25;background:transparent;font-size:.75rem;line-height:1.12;gap:2px}.phone .tabs .tab[aria-current=page]{background:#426f5d40;color:#0e291f;box-shadow:inset 0 1px 1px #fff6;font-weight:750}.phone .tabs .tab:focus-visible{outline:2px solid #214d3e;outline-offset:-3px}.night .phone .tabs{background:linear-gradient(155deg,#40574eeb,#263b32eb);border-color:#a9c6b887}.night .phone .tabs .tab{color:#f1f8ef}.night .phone .tabs .tab[aria-current=page]{background:#aacbb744;color:#fff}.float-body{min-height:0;scrollbar-width:thin}.float-body:focus-visible{outline-offset:-3px}
 @media(prefers-reduced-transparency:reduce){.phone .tabs{background:#d9e7df;backdrop-filter:none}.night .phone .tabs{background:#31473c}}
 .notification-link{display:flex;align-items:center;min-height:48px;color:inherit;text-underline-offset:4px}.rail .notification-link{color:#e1efd8;padding:0 8px;margin-bottom:14px}
+.dictating>:not(.voice-strip){display:none!important}.voice-strip{display:flex;align-items:center;width:100%;min-width:0;gap:8px;color:white;background:#20392c;border-radius:24px;padding:0 8px}.voice-strip span{font-size:.8rem}.voice-strip canvas{min-width:20px;flex:1;height:32px;width:0}.phone .voice-strip button{background:#d8e9b7;color:#18382c;min-width:48px}.capture-bar textarea{min-width:0;flex:1}.phone .capture-bar input{color:white}
+.capture-bar .send-up{background:#d8e9b7;color:#17382c;font-size:1.6rem;font-weight:600}.detection-message+.detection-message{margin-top:6px}.voice-strip .btn{white-space:nowrap}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -63,8 +65,8 @@ const glyphs = {feed:"water_drop",sleep:"bedtime",diaper:"check",memory:"graphic
 const icon = name => '<span class="icon" aria-hidden="true">'+name+'</span>';
 const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => globalThis.crypto?.randomUUID?.() || String(Date.now())+Math.random().toString(36).slice(2);
-const initial = () => ({started:false, voiceApproved:false, memoryEnabled:true, suggestions:true, alerts:false, quiet:true, timeOffset:0, events:[], memory:[], reminders:[], messages:[], timer:null, ignoredMemory:null});
-let db = load(), view = "today", back = "today", draft = null, editReturn = "history", categoryReturn = "today", filter = "all", afterPermission = null, notice = null, toastTimer, recorder = null, voiceText = "";
+const initial = () => ({started:false, memoryEnabled:true, suggestions:true, alerts:false, quiet:true, timeOffset:0, events:[], memory:[], reminders:[], messages:[], timer:null, ignoredMemory:null});
+let db = load(), view = "today", draft = null, editReturn = "history", categoryReturn = "today", filter = "all", notice = null, toastTimer;
 function load(){try { const data = JSON.parse(localStorage.getItem(storage) ?? localStorage.getItem("littlewise-prototype-v1") ?? localStorage.getItem("little-days-prototype-v1")); return data ? {...initial(),...data} : initial(); } catch { return initial(); }}
 function persist(){try{ localStorage.setItem(storage,JSON.stringify(db)); }catch{} }
 function now(){return Date.now()+db.timeOffset;}
@@ -87,15 +89,15 @@ function title(heading,text=""){return '<h1>'+esc(heading)+'</h1>'+(text?'<p cla
 function submit(text){return '<button class="btn primary full" type="submit">'+esc(text)+'</button>';}
 function form(name,body){return '<form data-form="'+name+'">'+body+'</form>';}
 const bubbleTabs=new Set(["guide","history","memory"]);
-const conversationViews=new Set([...bubbleTabs,"batch","batch-edit","batch-correct","event","event-type","event-details","memory-edit","reminder-edit","reminder-detail","timer-review","sleep-guide","feed-guide","urgent","help","listen","voice-access","handoff"]);
+const conversationViews=new Set([...bubbleTabs,"batch","batch-edit","batch-correct","event","event-type","event-details","memory-edit","reminder-edit","reminder-detail","timer-review","sleep-guide","feed-guide","urgent","help","handoff"]);
 let floatingConversation=false;
 function onCameraHome(){return view==="today" || floatingConversation;}
 function go(next, focus=true){
-  if(view==="today" && next!=="today")itemOffer=null;
+
   const wasHome=onCameraHome();
   floatingConversation=(wasHome || bubbleTabs.has(next)) && conversationViews.has(next);
   if(wasHome && next!=="today" && !floatingConversation)stopPreview();
-  if(view.startsWith("import-")&&!next.startsWith("import-")&&migration)clearMigration(); if((view==="listen"||view==="import-input"||view==="camera-voice")&&next!==view)stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
+  if(view.startsWith("import-")&&!next.startsWith("import-")&&migration)clearMigration(); if(next!==view)stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
 function changed(message,undo=null){persist();notice={message,undo};render(true);clearTimeout(toastTimer);toastTimer=setTimeout(()=>{notice=null;paintToast();},6500);}
 function markStarted(){if(!db.started){db.started=true;persist();}}
 function route(next){if(next!=="welcome")markStarted();go(next);}
@@ -103,20 +105,64 @@ function paintToast(){document.querySelector("#toast").innerHTML=notice?'<span>'
 function eventName(e){return e.category==="feed"?e.kind==="Nursing"?"Nursing":"Bottle":e.category==="sleep"?"Sleep":"Diaper change";}
 function eventNote(e){return e.category==="feed"?[e.amount?e.amount+" "+e.unit:"",e.kind==="Nursing"&&e.detail?e.detail:""].filter(Boolean).join(" · "):e.category==="diaper"?e.kind:e.end?Math.max(0,Math.round((e.end-e.at)/60000))+" min":"";}
 function eventRow(e){return row(eventName(e),[eventNote(e),e.caregiver?timeLabel(e.at):since(e.at),e.caregiver].filter(Boolean).join(" · "),glyphs[e.category],"edit-event",e.id);}
-function openVoice(origin=view){back=origin;voiceText="";if(db.voiceApproved){go("listen");}else{afterPermission="listen";go("voice-access");}}
-function stopSpeech(){if(recorder){try{recorder.abort();}catch{} recorder=null;}}
-function realMic(){
-  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!Recognition||!("processLocally" in Recognition.prototype)){setVoiceStatus("On-device speech is unavailable here. Try a sample or type.");return;}
-  if(recorder)return;
-  let session;
-  try{session=new Recognition();session.processLocally=true;session.lang="en-US";session.interimResults=true;recorder=session;
-    session.onstart=()=>{if(recorder===session){document.querySelector(".capture")?.classList.add("active");setVoiceStatus("Listening. Speak once, then review the transcript.");}};
-    session.onresult=event=>{if(recorder!==session)return;voiceText=Array.from(event.results).map(result=>result[0].transcript).join(" ");const input=document.querySelector("#voice-input, #import-text");if(input)input.value=voiceText;if(view==="camera-voice" && event.results[event.results.length-1].isFinal)saveCameraCommand(voiceText);};
-    session.onerror=()=>{if((view==="listen"||view==="import-input"||view==="camera-voice")&&recorder===session)setVoiceStatus("On-device speech could not continue. Try a sample or type your message.");};
-    session.onend=()=>{if(recorder===session){document.querySelector(".capture")?.classList.remove("active");recorder=null;if((view==="listen"||view==="import-input"||view==="camera-voice")&&voiceText)setVoiceStatus("Transcript ready. Review it before continuing.");}};
-    session.start();
-  }catch{recorder=null;setVoiceStatus("The microphone could not start. Try a sample or type.");}
+let speechTurn=null;
+function stopSpeech(){
+  const turn=speechTurn;
+  if(!turn)return;
+  speechTurn=null;
+  cancelAnimationFrame(turn.frame);
+  turn.media?.getTracks().forEach(track=>track.stop());
+  turn.context?.close().catch(()=>{});
+  try{turn.engine?.abort();}catch{}
+  turn.strip.remove();
+  turn.bar.classList.remove("dictating");
+}
+async function startDictation(bar,target,onFinal){
+  if(!bar)return;
+  stopSpeech();
+  const strip=document.createElement("div");
+  strip.className="voice-strip";
+  strip.innerHTML='<span role="status">Starting mic…</span><canvas width="280" height="36" aria-hidden="true"></canvas>'+button("Stop","inline-stop",{kind:"quiet"});
+  bar.classList.add("dictating");bar.append(strip);
+  const turn={bar,strip,prefix:target?.value||""};speechTurn=turn;
+  const status=strip.querySelector('[role=status]');
+  try{
+    const media=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    if(speechTurn!==turn){media.getTracks().forEach(t=>t.stop());return;}
+    turn.media=media;turn.context=new AudioContext();
+    await turn.context.resume();if(speechTurn!==turn)return;
+    const analyser=turn.context.createAnalyser();analyser.fftSize=512;
+    turn.context.createMediaStreamSource(media).connect(analyser);
+    const samples=new Uint8Array(analyser.fftSize), levels=new Float32Array(54);
+    const ctx=strip.querySelector('canvas').getContext('2d');
+    function paint(){
+      if(speechTurn!==turn)return;
+      analyser.getByteTimeDomainData(samples);
+      const rms=Math.sqrt(samples.reduce((sum,x)=>sum+((x-128)/128)**2,0)/samples.length);
+      levels.copyWithin(0,1);levels[levels.length-1]=Math.min(1,rms*5);
+      ctx.clearRect(0,0,280,36);ctx.fillStyle="#d8e9b7";
+      levels.forEach((level,i)=>{const h=Math.max(2,level*34);ctx.fillRect(i*5,(36-h)/2,3,h);});
+      turn.frame=requestAnimationFrame(paint);
+    }
+    paint();status.textContent="Listening";strip.querySelector("button").focus({preventScroll:true});
+    const Engine=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Engine || !("processLocally" in Engine.prototype)){status.textContent="Mic on · meter only";return;}
+    const engine=new Engine();turn.engine=engine;engine.processLocally=true;engine.lang="en-US";engine.interimResults=true;
+    engine.onresult=e=>{
+      if(speechTurn!==turn)return;
+      const words=Array.from(e.results).map(x=>x[0].transcript).join(" ").trim();
+      if(target){target.value=[turn.prefix,words].filter(Boolean).join(" ").slice(0,target.maxLength>0?target.maxLength:Infinity);target.dispatchEvent(new Event("input",{bubbles:true}));}
+      if(onFinal && e.results[e.results.length-1].isFinal)onFinal(words);
+    };
+    engine.onerror=()=>{if(speechTurn===turn){stopSpeech();changedWithoutRender("On-device dictation unavailable. You can type instead.");}};
+    engine.onend=()=>{if(speechTurn===turn)stopSpeech();};
+    engine.start();
+  }catch{
+    if(speechTurn===turn){stopSpeech();changedWithoutRender("Microphone unavailable. You can type instead.");target?.focus();}
+  }
+}
+function voiceField(action,placeholder){
+  return form(action,'<div class="capture-bar"><input name="text" aria-label="'+esc(placeholder)+'" placeholder="'+esc(placeholder)+'" required maxlength="320">'+ib("Dictate","field-mic","mic")+'<button type="submit" aria-label="Submit">'+icon("arrow_forward")+'</button></div>');
 }
 function setVoiceStatus(text){const status=document.querySelector("#voice-status");if(status)status.textContent=text;}
 function draftEvent(category="feed",overrides={},returnTo="today",choose=false){editReturn=returnTo;categoryReturn=returnTo;draft={type:"event",category,kind:category==="feed"?"Bottle":category==="diaper"?"Wet":"Nap",at:now(),amount:"",unit:"mL",note:"",...overrides};go(choose?"event-type":"event");}
@@ -184,7 +230,7 @@ function batchView() {
   const review = entries.map((e,i) => row(eventName(e), [eventNote(e), e.at ? timeLabel(e.at) : "Choose a time"].filter(Boolean).join(" · "),glyphs[e.category],"batch-edit",i.toString())).join("");
   return title("Review your care log") + '<blockquote class="transcript">'+esc(batch.text)+'</blockquote><p id="batch-status" role="status">'+esc(batch.message || (batch.pending ? "Preparing your review…" : "Review the entries before saving."))+'</p>'+review+
     (ambiguous ? '<div class="card"><h3>Were the times in the morning or evening?</h3><div class="actions">'+button("AM","batch-am")+button("PM","batch-pm")+'</div></div>' : "")+
-    '<div class="actions">'+button("Tap to talk","batch-voice",{glyph:"mic"})+button("Type a correction","batch-correct",{kind:"outline"})+'</div>'+
+    voiceField("batch-correct","Correct an entry…")+
     (entries.every(e => e.at) ? button("Save "+entries.length+" entries","batch-save",{kind:"primary",full:true}) : "");
 }
 function batchEditor() {
@@ -207,8 +253,9 @@ function interpret(input){
   const raw=input.trim();if(!raw)return;
   markStarted();
   const text=raw.toLowerCase();
-  if(view==="today" && itemOffer!==null && /^(yes|yes please|log it|log a feed|log a change|no|no thanks|not now)[.!]?$/i.test(raw)){
-    respondToItem(!/^(no|not now)/i.test(raw));return;
+  if(view==="today" && itemOffers.size && /^(yes|yes please|log it|log a feed|log a change|no|no thanks|not now)[.!]?$/i.test(raw)){
+    const item=/feed/i.test(raw)?"bottle":/change/i.test(raw)?"diaper":Array.from(itemOffers.keys()).at(-1);
+    if(itemOffers.has(item)){respondToItem(item,!/^(no|not now)/i.test(raw));return;}
   }
   db.messages.push({role:"you",text:raw});persist();
   if(/not breathing|turned blue|unresponsive|emergency|cannot breathe|can.t breathe/.test(text)){say("If you think your baby is in immediate danger, contact local emergency services now. This guide cannot assess your baby.","urgent","View urgent help");return;}
@@ -246,15 +293,15 @@ function interpret(input){
     const vague=category==="feed"&&!amount&&text.match(/\b(?:had|drank|bottle(?: of)?)\s+(\d+(?:\.\d+)?)\b(?!\s+min)/);
     const ago=text.match(/(\d+)\s*(?:minutes?|mins?)\s+ago/);
     const kind=category==="feed"?/nurs|breast/.test(text)?"Nursing":"Bottle":category==="diaper"?/both/.test(text)?"Both":/dirty|poop/.test(text)?"Dirty":/wet|pee/.test(text)?"Wet":"Unspecified":"Nap";
-    draftEvent(category,{transcript:raw,kind,at:((view==="camera-text" || (view==="listen" && back==="camera-fallback"))?cameraAt:now())-(ago?Number(ago[1])*60000:0),amount:amount?.[1]||vague?.[1]||"",unit:vague?"":amount&&/oz|ounce/i.test(amount[2])?"oz":"mL",uncertain:!!vague},"guide");return;
+    draftEvent(category,{transcript:raw,kind,at:((view==="camera-text" || view==="camera-fallback")?cameraAt:now())-(ago?Number(ago[1])*60000:0),amount:amount?.[1]||vague?.[1]||"",unit:vague?"":amount&&/oz|ounce/i.test(amount[2])?"oz":"mL",uncertain:!!vague},"guide");return;
   }
   say("I can help with a feed, nap, diaper change, a saved routine, or a check-in. Tell me which one you’d like to handle.","show-help","See common tasks");
 }
 function reminderDetail(id){const r=db.reminders.find(x=>x.id===id);if(!r)return route("reminders");draft={type:"reminder-detail",id};go("reminder-detail");}
-function activeStep(){if(view.startsWith("batch"))return 2;if(view.startsWith("import-"))return 8;return ({welcome:0,"voice-access":1,listen:1,event:2,"event-type":2,"event-details":2,"timer-review":2,today:3,guide:3,help:3,"sleep-guide":3,"feed-guide":3,urgent:3,memory:4,"memory-edit":4,"reminder-edit":5,reminders:5,"reminder-detail":6,history:7,handoff:7,settings:7,"reminder-settings":5})[view]??0;}
+function activeStep(){if(view.startsWith("batch"))return 2;if(view.startsWith("import-"))return 8;return ({welcome:0,event:2,"event-type":2,"event-details":2,"timer-review":2,today:3,guide:3,help:3,"sleep-guide":3,"feed-guide":3,urgent:3,memory:4,"memory-edit":4,"reminder-edit":5,reminders:5,"reminder-detail":6,history:7,handoff:7,settings:7,"reminder-settings":5})[view]??0;}
 const steps=[
  ["First open","A starting point for an overwhelmed parent","Open the camera to prepare a bottle draft. You can also speak, type, or ask for help before your first log.",["Ask for help before logging anything","Find text and manual routes without searching"],"Try first open","jump-welcome"],
- ["Voice capture","Make the microphone state obvious","Tap to start capture. The transcript stays editable. Try a sample if the room is noisy or this browser cannot access a microphone.",["Try a spoken bottle entry","Use the transcript if speech recognition mishears you"],"Try the sample","sample-bottle"],
+ ["Inline dictation","Speak in the input bar","Tap the microphone to see your voice level. Stop to edit the transcript on supported devices.",["Try a spoken bottle entry","Use the transcript if speech recognition mishears you"],"Try the sample","sample-bottle"],
  ["Review an entry","Confirm what the agent heard","Amount, unit, and occurrence time sit together in one draft. A reviewed draft is the bridge from conversation to reliable records.",["Change 70 mL to 80 mL","Save and check the new entry on Today"],"Open a draft","sample-bottle"],
  ["Today & guidance","Use the current situation","One Next up card leads the screen. The guide can answer from actual records and open short, sourced instructions.",["Ask about the last feed","Open the sleep-space guide"],"Ask what to do next","sample-next"],
  ["Agent memory","Carry context into tomorrow","A remembered routine can drive a later suggestion. The parent can see, correct, or forget what the agent keeps.",["Save a handoff routine","Return to Today to see the reason"],"Try remembering a routine","sample-memory"],
@@ -265,7 +312,7 @@ const steps=[
 ];
 function jump(index){
   if(index===0){go("today");return;}
-  if(index===1){openVoice("welcome");return;}
+  if(index===1){route("today");document.querySelector("[data-do=voice]")?.focus();return;}
   if(index===2){interpret(sample.bottle);return;}
   if(index===3){route("today");return;}
   if(index===4){route("memory");return;}
@@ -296,7 +343,7 @@ function paintShell(){
 }
 function paintHeader(){
   const isMain=onCameraHome() || ["welcome","history","memory"].includes(view);
-  document.querySelector("#head").innerHTML=isMain?'<div class="wordmark"><span class="brandmark">'+icon("graphic_eq")+'</span>agentbaby</div>'+ib("Settings","nav-settings","settings"):ib("Back","back","arrow_back")+'<div class="wordmark">'+esc(({listen:"Voice","import-start":"Import history","import-file":"Import history","import-input":"Import history","import-image":"Import history","import-review":"Import history","import-done":"Import history",event:"Log","event-type":"Log","event-details":"Log",help:"Guide",handoff:"Handoff",settings:"Settings","reminder-settings":"Settings",reminders:"Check-ins","reminder-edit":"Check-ins","reminder-detail":"Check-in","memory-edit":"Memory","voice-access":"Voice","sleep-guide":"Guide","feed-guide":"Guide",urgent:"Guide","timer-review":"Log"})[view]||"agentbaby")+'</div><span style="width:48px"></span>';
+  document.querySelector("#head").innerHTML=isMain?'<div class="wordmark"><span class="brandmark">'+icon("graphic_eq")+'</span>agentbaby</div>'+ib("Settings","nav-settings","settings"):ib("Back","back","arrow_back")+'<div class="wordmark">'+esc(({"import-start":"Import history","import-file":"Import history","import-input":"Import history","import-image":"Import history","import-review":"Import history","import-done":"Import history",event:"Log","event-type":"Log","event-details":"Log",help:"Guide",handoff:"Handoff",settings:"Settings","reminder-settings":"Settings",reminders:"Check-ins","reminder-edit":"Check-ins","reminder-detail":"Check-in","memory-edit":"Memory","sleep-guide":"Guide","feed-guide":"Guide",urgent:"Guide","timer-review":"Log"})[view]||"agentbaby")+'</div><span style="width:48px"></span>';
 }
 function paintFooter(){
   const tabs=[["today","Today","calendar_today"],["guide","Guide","graphic_eq"],["history","History","history"],["memory","Memory","settings"]];
@@ -314,10 +361,11 @@ function scheduleCarePrompt(){
   if(next)dueTimeout=setTimeout(()=>{if(view==="today"){refreshPipPrompt();scheduleCarePrompt();}},Math.min(2147483647,Math.max(1,next.at-now())));
 }
 function render(keepScroll=false){
+  stopSpeech();
   scheduleCarePrompt();
   document.documentElement.classList.toggle("night",!!db.night);
   const top=screen.scrollTop;paintHeader();
-  const renderers={"care-previews":carePreviewControls,"home-more":moreActions,"camera-text":()=>title("What happened?")+form("message",'<label class="fields">Care note<input name="text" required maxlength="320"></label>'+submit("Continue")),camera:cameraIntro,"camera-scenes":cameraScenes,"camera-fallback":cameraFallback,"camera-voice":cameraVoice,batch:batchView,"batch-edit":batchEditor,"batch-correct":()=>title("Correct the draft","For example, “Actually, 80 mL.”")+form("batch-correct",'<label class="fields">Correction<input name="text" required autofocus></label>'+submit("Apply correction")),welcome:babyProfile,today,guide,history:historyView,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,listen,event:eventView,"event-type":eventType,"event-details":eventDetails,"voice-access":voiceAccess,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
+  const renderers={"care-previews":carePreviewControls,"home-more":moreActions,"camera-text":()=>title("What happened?")+form("message",'<label class="fields">Care note<input name="text" required maxlength="320"></label>'+submit("Continue")),camera:cameraIntro,"camera-scenes":cameraScenes,batch:batchView,"batch-edit":batchEditor,"batch-correct":()=>title("Correct the draft","For example, “Actually, 80 mL.”")+form("batch-correct",'<label class="fields">Correction<input name="text" required autofocus></label>'+submit("Apply correction")),welcome:babyProfile,today,guide,history:historyView,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,event:eventView,"event-type":eventType,"event-details":eventDetails,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
   const phone=document.querySelector(".phone");
   let video=phone.querySelector("#room");
   if(onCameraHome() && !video){
@@ -347,7 +395,7 @@ function stopPreview(){
   ++cameraSession;
   clearTimeout(scanTimeout);
   if(stream)stream.getTracks().forEach(track=>track.stop());
-  stream=null;cameraWaiting=false;seenItem="";sceneItem="";matchingFrames=0;lastOffered="";
+  stream=null;cameraWaiting=false;seenItem="";detectionFrames.bottle=0;detectionFrames.diaper=0;
 }
 function cameraStatus(message){
   const status=document.querySelector("#scene-status");
@@ -377,12 +425,12 @@ async function scanPreview(model,session){
       if(session!==cameraSession)return;
       const bottle=Math.max(scores[898],scores[737]),diaper=scores[529];
       seenItem=Math.max(bottle,diaper)<0.24 ? "" : diaper>bottle ? "diaper" : "bottle";
-      matchingFrames=seenItem===sceneItem ? matchingFrames+1 : 1;
-      sceneItem=seenItem;
-      if(!seenItem && matchingFrames>=3)lastOffered="";
-      if(seenItem && matchingFrames>=2 && seenItem!==lastOffered && db.suggestions)showItemMessage(seenItem);
+      for(const [item,score] of Object.entries({bottle,diaper})){
+        detectionFrames[item]=score>=0.24 ? detectionFrames[item]+1 : 0;
+        if(detectionFrames[item]>=2 && db.suggestions)showItemMessage(item);
+      }
       cameraStatus(seenItem==="diaper"?"Possible diaper":seenItem==="bottle"?"Possible bottle":"Looking for a bottle or diaper…");
-    }catch{cameraStatus("Live camera · capture to choose an item");return;}finally{result?.dispose();}
+    }catch{cameraStatus("Live camera · type or talk to log");return;}finally{result?.dispose();}
   }
   scanTimeout=setTimeout(()=>scanPreview(model,session),850);
 }
@@ -400,7 +448,7 @@ async function startPreview(){
     stream=media;document.querySelector("#room").srcObject=media;
     cameraStatus("Live camera · starting recognition…");
     try{const model=await loadVision();if(session===cameraSession)scanPreview(model,session);}
-    catch{if(session===cameraSession)cameraStatus("Live camera · capture to choose an item");}
+    catch{if(session===cameraSession)cameraStatus("Live camera · type or talk to log");}
   }catch{if(session===cameraSession)cameraStatus("Camera unavailable · type, talk, or use +");}
   finally{if(session===cameraSession)cameraWaiting=false;}
 }
@@ -410,8 +458,7 @@ function sharedComposer(){
     button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
     '<form class="capture-bar" data-form="home-note"><button type="button" data-do="attachments" aria-label="Add attachment or action" aria-expanded="false" aria-controls="attachment-menu">'+icon("add")+'</button>'+
     '<input name="text" id="home-note" value="'+esc(homeNote)+'" aria-label="Type a care note" placeholder="Ask or log…" maxlength="320">'+
-    ib("Tap to talk","voice","mic")+'<button type="button" data-do="home-capture" class="shutter" aria-label="Capture item"><i aria-hidden="true"></i></button>'+
-    '<button type="submit" class="send-note" aria-label="Send note">'+icon("arrow_forward")+'</button></form></div>';
+    ib("Tap to talk","voice","mic")+'<button type="submit" class="send-up" aria-label="Send note"><span aria-hidden="true">↑</span></button></form></div>';
 }
 function babyProfile(){
   const profile=db.baby||{};
@@ -428,15 +475,16 @@ function moreActions(){
     quiet("Try a sample scene","camera-open","water_drop");
 }
 const itemSuggestions={
-  bottle:{text:"If you’ve just given a bottle, I can help you jot down the feed.",label:"Log a feed"},
-  diaper:{text:"If you’ve just changed a diaper, I can help you keep track.",label:"Log a change"}
+  bottle:{text:"I spotted a bottle. If you’ve just given a feed, I can help you log it.",label:"Log a feed"},
+  diaper:{text:"I spotted a diaper. If you’ve just changed one, I can help you log it.",label:"Log a change"}
 };
-let itemOffer=null, sceneItem="", matchingFrames=0, lastOffered="";
+const itemOffers=new Map(), announcedItems=new Set();
+const detectionFrames={bottle:0,diaper:0};
 function showItemMessage(item){
-  if(view!=="today" || itemOffer?.item===item)return;
+  if(view!=="today" || announcedItems.has(item))return;
   const suggestion=itemSuggestions[item];
-  itemOffer={item,at:now()};
-  lastOffered=item;
+  itemOffers.set(item,now());
+  announcedItems.add(item);
   db.messages.push({role:"guide",text:suggestion.text});
   db.messages=db.messages.slice(-35);
   persist();
@@ -446,10 +494,10 @@ function refreshPipPrompt(){
   const prompt=document.querySelector("#pip-prompt");
   if(prompt)prompt.innerHTML=nextCard();
 }
-function respondToItem(accept){
-  if(itemOffer===null)return;
-  const {item,at}=itemOffer;
-  itemOffer=null;
+function respondToItem(item,accept){
+  if(!itemOffers.has(item))return;
+  const at=itemOffers.get(item);
+  itemOffers.delete(item);
   db.messages.push({role:"you",text:accept?itemSuggestions[item].label:"Not now"});
   persist();
   if(!accept){refreshPipPrompt();return;}
@@ -484,14 +532,14 @@ function previewCare(channel){
   const id="preview-care-"+kind;
   const r={id,title:careTypes[kind].title,at:now(),status:"active",notify:true};
   db.reminders=db.reminders.filter(item=>!item.id.startsWith("preview-care-")).concat(r);
-  persist();itemOffer=null;
+  persist();
   route("today");refreshPipPrompt();
 }
 function nextCard(){
   const due=activeReminders().find(r=>r.at<=now() && careType(r));
   if(due)return carePrompt(due);
-  if(itemOffer!==null)return '<section class="guide-bubble" aria-label="Message from Pip"><p>'+esc(itemSuggestions[itemOffer.item].text)+'</p><div class="bubble-links">'+
-    button(itemSuggestions[itemOffer.item].label,"item-yes",{kind:"quiet"})+button("Not now","item-no",{kind:"quiet"})+'</div></section>';
+  if(itemOffers.size)return Array.from(itemOffers.keys(),item=>'<section class="guide-bubble detection-message" aria-label="Message from Pip"><p>'+esc(itemSuggestions[item].text)+'</p><div class="bubble-links">'+
+    button(itemSuggestions[item].label,"item-yes",{kind:"quiet",id:item})+button("Not now","item-no",{kind:"quiet",id:item})+'</div></section>').join("");
   if(!db.suggestions)return "";
   const reminder=activeReminders()[0];
   const routine=db.memoryEnabled && householdMemory();
@@ -532,38 +580,18 @@ function cameraScenes(){
     row("Unused bottle on a table","Between feeds","water_drop","camera-detect","unused")+
     button("Scene is unclear","camera-skip",{kind:"outline",full:true});
 }
-function cameraFallback(){
-  return title("What would you like to log?","You can use the time you opened this scene or change it during review.")+
-    button("Tap to talk","camera-talk",{kind:"primary",full:true})+button("Type","camera-type",{kind:"quiet",full:true})+button("Log manually","camera-manual",{kind:"outline",full:true});
-}
 function reviewDetection(item){
   cameraAt=now();
   if(itemSuggestions[item])showItemMessage(item);
-  else go("camera-fallback");
+  else {go("today");document.querySelector("#home-note")?.focus();}
 }
 function cameraReview(){
   return title("Log a bottle feed?","Save only if a feed took place. Add the amount if you know it.")+
     form("event",'<div class="fields"><label>Feed time<input type="datetime-local" required name="at" value="'+dateValue(draft.at)+'"></label>'+
       '<label>Amount (optional)<input type="number" name="amount" min="0" step="any" value="'+esc(draft.amount)+'"></label>'+
       '<label>Unit<select name="unit">'+options(["mL","oz"],draft.unit)+'</select></label></div><p id="form-error" role="alert"></p>'+submit("Save feed"))+
-    '<div class="actions">'+button("Confirm by voice","camera-confirm-voice",{kind:"outline"})+button("Discard","camera-discard",{kind:"quiet"})+'</div>';
+    '<div class="actions">'+button("Say Save","camera-confirm-voice",{kind:"outline",glyph:"mic"})+button("Discard","camera-discard",{kind:"quiet"})+'</div>';
 }
-function cameraVoice(){
-  return title("Say “Save” to confirm","Start the microphone or try the sample command.")+
-    '<p id="voice-status" role="status">Microphone off</p><div class="actions">'+button("Use microphone","real-mic")+button("Stop","stop-mic")+'</div>'+
-    form("camera-command",'<label class="fields">Command<input id="voice-input" name="text" required></label>'+submit("Use command"))+
-    button("Try “Save”","camera-sample-save",{kind:"outline",full:true});
-}
-function saveCameraCommand(text){
-  if (!draft?.camera || view!=="camera-voice") return;
-  if (!/^save[.!]?$/i.test(text.trim())) {setVoiceStatus("Say Save to confirm or go back to your draft.");return;}
-  stopSpeech();
-  const data=new FormData();
-  data.set("at",dateValue(draft.at));
-  data.set("kind","Bottle");
-  saveEvent(data);
-}
-
 function pipMark(){return '<span class="pip" role="img" aria-label="Pip, your little guide"><i class="pip-foot"></i><i class="pip-body"><b></b></i><i class="pip-leaf"></i></span>';
 }
 function today(){
@@ -573,8 +601,6 @@ function guide(){
   const messages=db.messages;
   return (messages.length?messages.map(m=>'<div class="message '+(m.role==="you"?"you":"guide")+'">'+(m.role==="guide"?'<span class="msg-label">agentbaby</span>':'')+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>').join(""):'<div class="starter">'+row("What should I do next?","Get one concrete action","graphic_eq","sample-next")+row("Check the sleep space","Open a step-by-step guide","bedtime","sleep-guide")+'</div>');
 }
-function voiceAccess(){return title("Speak when you’re ready","Try the voice flow with a sample, or start the microphone on the next screen.")+'<div class="system"><strong>Microphone control</strong><p class="muted">Choose Use microphone to start capture. The microphone uses on-device speech only. Samples work without microphone access.</p></div>'+button("Continue to voice","allow-voice",{kind:"primary",glyph:"mic",full:true})+'<div class="actions">'+quiet("Type instead","type","keyboard")+quiet("Log manually","manual","add")+'</div>';}
-function listen(){if(back==="batch" && batch)return title("Correct the draft","Speak or type a correction, such as “Actually, 80 mL.”")+'<p id="voice-status" role="status">Ready</p><div class="actions">'+button("Use microphone","real-mic")+button("Stop","stop-mic")+'</div>'+form("voice",'<label class="fields">Correction<input id="voice-input" name="text" required></label>'+submit("Review changes"));return title("Tell me what happened","You can log an event, ask for a next step, or save a routine.")+'<div class="capture"><div class="listening"><span class="dot"></span><span id="voice-status" role="status">Ready for a voice turn</span></div><div class="actions">'+button("Use microphone","real-mic",{kind:"primary",glyph:"mic"})+button("Stop","stop-mic",{kind:"outline",glyph:"stop"})+'</div></div>'+form("voice",'<div class="fields"><label>Transcript<input name="text" id="voice-input" value="'+esc(voiceText)+'" placeholder="What the app heard" maxlength="320" required></label></div>'+submit("Review transcript"))+'<h2>Try an example</h2>'+row("She had 70 mL about 15 minutes ago","Start a bottle draft","water_drop","sample-bottle")+row("What should I do next?","Ask the guide","arrow_forward","sample-next");}
 function eventType(){
   return title("What are you logging?","Choose a category to see only the fields you need.")+'<div class="starter">'+Object.entries(labels).map(([key,label])=>row(label,({feed:"Bottle or nursing",sleep:"Nap, night sleep or timer",diaper:"Wet, dirty, or both"})[key],glyphs[key],"category",key)).join("")+'</div>';
 }
@@ -636,7 +662,7 @@ function reminders(){
   return title("Check-ins","Reminders you set for things you want to revisit.")+'<div class="actions">'+button("New check-in","add-reminder",{kind:"primary",glyph:"add"})+'</div><h2>Upcoming</h2>'+(items.length?items.map(r=>row(r.title,timeLabel(r.at)+" · "+(r.notify?"Notification selected":"In-app check-in"),"notifications","reminder-detail",r.id)).join(""):empty("No check-ins scheduled","Ask “Remind me to review the evening handoff in 30 minutes.”"))+(done.length?'<h2>Completed</h2>'+done.map(r=>'<div class="row"><span class="rowicon">'+icon("check")+'</span><span class="rowcopy"><strong>'+esc(r.title)+'</strong><span>Done</span></span></div>').join(""):'');
 }
 function reminderEdit(){const d=draft;return title(d.id?"Edit check-in":"Set a check-in","Choose what to revisit and when.")+form("reminder",'<div class="fields"><label>What to check in on<input name="title" value="'+esc(d.title)+'" placeholder="Review the evening handoff" maxlength="90" required></label><label>When<input name="at" type="datetime-local" value="'+(d.requiresTime?"":dateValue(d.at))+'" required></label><label>Delivery<select name="delivery"><option value="app">In the app</option><option value="notice"'+(d.notify?' selected':'')+'>In the app and notify me</option></select></label></div><p class="micro" style="margin:0 0 12px">Notifications respect your quiet hours preference. This prototype simulates delivery.</p><p id="form-error" class="micro danger" role="alert"></p>'+submit(d.id?"Save check-in":"Schedule check-in"));}
-function reminderView(){const r=db.reminders.find(x=>x.id===draft?.id);if(!r)return title("Check-in unavailable");if(r.status==="active" && r.at<=now() && careType(r))return pipMark()+carePrompt(r);return '<p class="date">'+esc(r.at<=now()?"Check-in ready":"Upcoming check-in")+'</p>'+title(r.title,timeLabel(r.at)+" · You set this reminder.")+'<div class="card"><h3>Take a look when you’re ready</h3><p>Review the latest entries and any saved handoff routine before you take over.</p></div><div class="actions">'+button("Review handoff","handoff",{kind:"primary",glyph:"arrow_forward"})+'</div><div class="actions">'+button("Snooze 15 min","snooze",{kind:"outline",id:r.id})+button("Mark done","done",{kind:"secondary",glyph:"check",id:r.id})+'</div><div class="actions">'+quiet("Talk it through","talk-reminder","mic")+button("Edit check-in","edit-reminder",{kind:"quiet",glyph:"edit",id:r.id})+'</div><div class="actions">'+button("Cancel check-in","cancel-reminder",{kind:"quiet",id:r.id})+'</div>';}
+function reminderView(){const r=db.reminders.find(x=>x.id===draft?.id);if(!r)return title("Check-in unavailable");if(r.status==="active" && r.at<=now() && careType(r))return pipMark()+carePrompt(r);return '<p class="date">'+esc(r.at<=now()?"Check-in ready":"Upcoming check-in")+'</p>'+title(r.title,timeLabel(r.at)+" · You set this reminder.")+'<div class="card"><h3>Take a look when you’re ready</h3><p>Review the latest entries and any saved handoff routine before you take over.</p></div><div class="actions">'+button("Review handoff","handoff",{kind:"primary",glyph:"arrow_forward"})+'</div><div class="actions">'+button("Snooze 15 min","snooze",{kind:"outline",id:r.id})+button("Mark done","done",{kind:"secondary",glyph:"check",id:r.id})+'</div><div class="actions">'+voiceField("message","Ask about this check-in…")+button("Edit check-in","edit-reminder",{kind:"quiet",glyph:"edit",id:r.id})+'</div><div class="actions">'+button("Cancel check-in","cancel-reminder",{kind:"quiet",id:r.id})+'</div>';}
 function historyView(){
   const entries=ordered(db.events).filter(e=>filter==="all"||e.category===filter);
   return title("History",entries.length?"Here’s what you’ve recorded, most recent first.":"Your saved care entries will appear here.")+(db.timer?row("Finish sleep timer","Started "+timeLabel(db.timer.at),"bedtime","finish-timer"):"")+'<div class="chips" aria-label="History filters">'+Object.entries({all:"All",...labels}).map(([key,label])=>'<button type="button" class="chip" data-do="filter" data-id="'+key+'" aria-pressed="'+(filter===key)+'">'+label+'</button>').join("")+'</div>'+(entries.length?entries.map(eventRow).join(""):empty("No entries here yet","Records appear after you save an event."))+'<div class="actions">'+button("Add a log","manual",{kind:"primary",glyph:"add"})+button("Export CSV","export",{kind:"outline",glyph:"arrow_downward"})+'</div><div class="actions">'+quiet("Review a handoff","handoff","arrow_forward")+quiet("Import history","import-open","history")+'</div>';
@@ -664,13 +690,12 @@ function reminderSettings(){
     ["quiet","Quiet hours","Suppress simulated notifications from 9 pm to 7 am."]
   ]);
 }
-function help(){return title("What would help right now?","Pick one thing to handle. You can also ask in your own words.")+'<div class="starter">'+row("See what happened last","Review the latest recorded activity","history","nav-history")+row("Check the sleep space","Short instructions from pediatric guidance","bedtime","sleep-guide")+row("Notice feeding cues","Recognize hunger cues and consult your care plan","water_drop","feed-guide")+'</div><div class="actions">'+button("Ask by voice","voice",{kind:"primary",glyph:"mic"})+button("Type a question","type",{kind:"outline",glyph:"keyboard"})+'</div>';}
+function help(){return title("What would help right now?","Pick one thing to handle. You can also ask in your own words.")+'<div class="starter">'+row("See what happened last","Review the latest recorded activity","history","nav-history")+row("Check the sleep space","Short instructions from pediatric guidance","bedtime","sleep-guide")+row("Notice feeding cues","Recognize hunger cues and consult your care plan","water_drop","feed-guide")+'</div><div class="actions">'+voiceField("message","Ask a question…")+'</div>';}
 function sleepGuide(){return title("Check the sleep space","General guidance for setting up a safer infant sleep space.")+'<div class="card"><h3>1. Use a firm, flat surface</h3><p>Use a crib, bassinet, or play yard that meets applicable safety standards, with a fitted sheet.</p></div><div class="card"><h3>2. Keep the space clear</h3><p>Remove loose blankets, pillows, bumpers, and soft toys.</p></div><div class="card"><h3>3. Place baby on their back</h3><p>Use the back-sleep position for naps and at night unless your clinician has given an individualized instruction.</p></div><p class="micro"><a target="_blank" rel="noopener noreferrer" href="https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/A-Parents-Guide-to-Safe-Sleep.aspx">Read the American Academy of Pediatrics guide</a></p><div class="actions">'+button("Open sleep log","manual-sleep",{kind:"primary",glyph:"bedtime"})+'</div>';}
 function feedGuide(){return title("Notice feeding cues","General newborn feeding education from the American Academy of Pediatrics.")+'<div class="card"><h3>Look at what baby is doing</h3><p>Early hunger signs can include bringing hands toward the mouth or turning toward a touch near the cheek. Crying can be a later sign.</p></div><div class="card"><h3>Check the plan from your care team</h3><p>If your pediatrician gave you a feeding schedule, follow that individualized plan. A time in the app is the last time you recorded a feed.</p></div><p class="micro"><a target="_blank" rel="noopener noreferrer" href="https://www.healthychildren.org/English/ages-stages/baby/feeding-nutrition/Pages/how-often-and-how-much-should-your-baby-eat.aspx">Read the American Academy of Pediatrics feeding guide</a></p><div class="actions">'+button("Review feeding history","feeding-history",{kind:"primary"})+'</div>';}
 function urgent(){return title("Get immediate help","If you think your baby is in immediate danger, contact local emergency services now.")+'<div class="card alert"><p>The guide cannot assess symptoms or monitor your baby. Follow instructions from emergency personnel or your pediatric care team.</p></div><div class="actions">'+button("Review recorded history","nav-history",{kind:"outline"})+'</div>';}
 function timerReview(){return title("Start a sleep timer?","You can stop it later and review the start and end times before saving.")+'<div class="callout">'+esc(draft.transcript)+'</div><div class="actions">'+button("Start timer","start-timer",{kind:"primary",glyph:"play_arrow"})+'</div>';}
 
-function sayGuideForReminder(){const r=db.reminders.find(x=>x.id===draft?.id);db.messages.push({role:"guide",text:r?"You set “"+r.title+"” for "+timeLabel(r.at)+". I can show the latest recorded events so you can decide what to do.":"I can show the latest recorded events.",action:"handoff",label:"Review handoff"});persist();openVoice("guide");}
 function formError(text){const node=document.querySelector("#form-error");if(node)node.textContent=text;}
 function saveEvent(data){
   const at=Date.parse(data.get("at")), end=draft.end||null, amount=draft.amount||"", unit=draft.unit||"";
@@ -727,10 +752,10 @@ async function copyHandoff(){
 function changedWithoutRender(message){notice={message};paintToast();clearTimeout(toastTimer);toastTimer=setTimeout(()=>{notice=null;paintToast();},6500);}
 function goBack(){
   if(view==="home-more"){go(moreOrigin);return;}
-  if(view==="camera-voice"){go("event");return;}
+
   if(view==="batch-edit"||view==="batch-correct"){go("batch");return;}
   if(view.startsWith("import-")){backFromImport();return;}
-  if(["voice-access","listen"].includes(view)){go(back);return;}
+
   if(view==="event-details"){go("event");return;}
   if(view==="reminder-settings"){go("settings");return;}
   if(view==="event-type"){if(categoryReturn!=="event")draft=null;go(categoryReturn);return;}
@@ -743,8 +768,8 @@ root.addEventListener("submit",event=>{
   const formEl=event.target.closest("[data-form]");if(!formEl)return;event.preventDefault();
   const data=new FormData(formEl);
   const action=formEl.dataset.form;
-  if(action==="batch-correct"){correctBatch(data.get("text"));return;}
-  if(action==="voice" && back==="batch" && batch){stopSpeech();correctBatch(data.get("text"));return;}
+  if(action==="batch-correct"){interruptBatch();correctBatch(data.get("text"));return;}
+
   if(action==="batch-edit"){
     const entry=batch.entries[editingIndex];
     entry.at=Date.parse(data.get("at")); delete entry.clock;
@@ -757,7 +782,7 @@ root.addEventListener("submit",event=>{
     db.profileSeen=true;persist();route("today");return;
   }
   if(action==="home-note"){const note=data.get("text").trim();if(note){homeNote="";interpret(note);}return;}
-  if(action==="camera-command"){saveCameraCommand(data.get("text"));return;}
+
   if(action==="event" && draft){
     if(draft.camera){draft.amount=data.get("amount");draft.unit=data.get("unit");data.set("kind","Bottle");}
     saveEvent(data);
@@ -765,7 +790,7 @@ root.addEventListener("submit",event=>{
   if(action==="event-details")saveEventDetails(data);
   if(action==="memory")saveMemory(data);
   if(action==="reminder")saveReminder(data);
-  if(action==="message"||action==="voice"){stopSpeech();interpret(data.get("text")||"");}
+  if(action==="message"){stopSpeech();interpret(data.get("text")||"");}
 });
 root.addEventListener("click",event=>{
   const el=event.target.closest("button[data-do]");if(!el)return;
@@ -784,8 +809,8 @@ root.addEventListener("click",event=>{
     }
     case "home-more":moreOrigin=view;go("home-more");break;
     case "toggle-preview":db.cameraPaused=!db.cameraPaused;persist();route("today");break;
-    case "item-yes":respondToItem(true);break;
-    case "item-no":respondToItem(false);break;
+    case "item-yes":respondToItem(id,true);break;
+    case "item-no":respondToItem(id,false);break;
     case "care-demo":previewCare(id);break;
 
     case "care-snooze":{
@@ -806,15 +831,14 @@ root.addEventListener("click",event=>{
         reviewDetection(testObject.toLowerCase());
       }
       break;
-    case "home-capture":reviewDetection(seenItem);break;
     case "camera-open":cameraAt=now();go("camera");break;
     case "camera-allow":go("camera-scenes");break;
     case "camera-detect":
       if(view==="camera-scenes"){go("today");showItemMessage("bottle");}
       break;
-    case "camera-skip":if(view==="camera-scenes")cameraAt=now();go("camera-fallback");break;
+    case "camera-skip":if(view==="camera-scenes")cameraAt=now();go("today");document.querySelector("#home-note")?.focus();break;
     case "camera-type":go("camera-text");break;
-    case "camera-talk":openVoice("camera-fallback");break;
+
     case "camera-manual":draftEvent("feed",{at:cameraAt},"today",true);break;
     case "camera-discard":draft=null;route("today");break;
     case "camera-confirm-voice":{
@@ -823,12 +847,15 @@ root.addEventListener("click",event=>{
       const data=new FormData(form);
       if(Date.parse(data.get("at"))>now()+60000){formError("Choose a time that has already happened.");break;}
       draft.at=Date.parse(data.get("at"));draft.amount=data.get("amount");draft.unit=data.get("unit");
-      go("camera-voice");break;
+      startDictation(el.parentElement,null,words=>{
+        if(/^save[.!]?$/i.test(words)){stopSpeech();form.requestSubmit();}
+        else{stopSpeech();formError("Say Save to confirm the feed, or use Save feed.");}
+      });break;
     }
-    case "camera-sample-save":saveCameraCommand("Save");break;
+
     case "batch-edit":interruptBatch();editingIndex=Number(id);go("batch-edit");break;
     case "batch-correct":interruptBatch();go("batch-correct");break;
-    case "batch-voice":interruptBatch();openVoice("batch");break;
+
     case "batch-am":
     case "batch-pm":
       for(const entry of batch.entries.filter(e=>e.clock)){
@@ -870,12 +897,24 @@ root.addEventListener("click",event=>{
     }
     case "jump":jump(Number(id));break;
     case "jump-welcome":go("today");break;
-    case "reset":if(window.confirm("Clear this prototype’s entries, memories and check-ins?")){stopSpeech();clearMigration();db=initial();draft=null;notice=null;filter="all";persist();go("today");}break;
+    case "reset":if(window.confirm("Clear this prototype’s entries, memories and check-ins?")){stopSpeech();clearMigration();itemOffers.clear();announcedItems.clear();db=initial();draft=null;notice=null;filter="all";persist();go("today");}break;
     case "back":goBack();break;
-    case "voice":openVoice();break;
-    case "allow-voice":db.voiceApproved=true;persist();go(afterPermission||"listen");break;
-    case "real-mic":realMic();break;
-    case "stop-mic":if(recorder){try{recorder.stop();}catch{stopSpeech();}}setVoiceStatus("Review the transcript or try an example.");break;
+    case "voice":{
+      if(!document.querySelector("#home-note"))go("guide");
+      startDictation(document.querySelector(".capture-bar"),document.querySelector("#home-note"));break;
+    }
+    case "field-mic":{
+      const bar=el.closest(".capture-bar");
+      if(view==="batch")interruptBatch();
+      startDictation(bar,bar.querySelector("input,textarea"));break;
+    }
+    case "inline-stop":{
+      const turn=speechTurn;
+      if(turn?.engine){try{turn.engine.stop();}catch{}}
+      else stopSpeech();
+      if(turn)setTimeout(()=>{if(speechTurn===turn)stopSpeech();},400);
+      break;
+    }
     case "type":route("guide");document.querySelector("#home-note")?.focus();break;
     case "manual":draftEvent("feed",{},view,true);break;
     case "event-type":captureEventBasics();categoryReturn="event";go("event-type");break;
@@ -905,7 +944,7 @@ root.addEventListener("click",event=>{
     case "edit-reminder":{const r=db.reminders.find(x=>x.id===id);if(r){draftReminder(r.title,r.at,r.id);draft.notify=r.notify;editReturn="reminders";render(true);}break;}
     case "reminder-detail":reminderDetail(id);break;
     case "simulate":simulate();break;
-    case "talk-reminder":sayGuideForReminder();break;
+
     case "snooze":{const r=db.reminders.find(x=>x.id===id);if(!r)break;const old=r.at;r.at=Math.max(now(),r.at)+900000;route("reminders");changed("Snoozed for 15 minutes.",()=>{r.at=old;});break;}
     case "cancel-reminder":{const r=db.reminders.find(x=>x.id===id);if(!r)break;r.status="canceled";route("reminders");changed("Check-in canceled.",()=>{r.status="active";});break;}
     case "done":{const r=db.reminders.find(x=>x.id===id);if(!r)break;r.status="done";route("today");changed("Check-in completed.",()=>{r.status="active";});break;}
@@ -942,9 +981,9 @@ root.addEventListener("change",event=>{
   if(control.id==="import-image")readMigrationImage(control.files[0]);
 });
 root.addEventListener("input",e=>{if(e.target.id==="home-note")homeNote=e.target.value;});
-window.addEventListener("pagehide",stopPreview);
+window.addEventListener("pagehide",()=>{stopPreview();stopSpeech();});
 window.addEventListener("pageshow",()=>{if(onCameraHome())startPreview();});
-document.addEventListener("visibilitychange",()=>{if(onCameraHome()){if(document.hidden)stopPreview();else startPreview();}if(document.hidden && view==="camera-scenes")go("camera");if(document.hidden&&recorder){stopSpeech();setVoiceStatus("Recording paused. Review the text or start again.");}});
+document.addEventListener("visibilitychange",()=>{if(onCameraHome()){if(document.hidden)stopPreview();else startPreview();}if(document.hidden && view==="camera-scenes")go("camera");if(document.hidden)stopSpeech();});
 const importExample = "Yesterday at 7:30 am bottle 75 mL\nYesterday at 9:15 am wet diaper\nYesterday at 1:10 pm nap";
 const exportNotes = {
   "nara": ["Nara Baby", "On Activity, tap the avatar beside the child’s name, then Export Data. Save the CSV to Files.", "https://nara.com/pages/nara-baby-app-faqs"],
@@ -992,10 +1031,10 @@ function migrationInput(){
   const head=imageMode?title("Use a screenshot","Review the text from your image before importing entries."):title(migration.mode==="file"?"Check CSV text":"Paste or speak","Include an event type, date, and time for each entry.");
   const image=imageMode?'<div class="fields"><label>Screenshot<input type="file" id="import-image" accept="image/png,image/jpeg,image/webp"></label></div>'+
     (migration.imageURL?'<img class="import-image-preview" alt="Selected log screenshot" src="'+migration.imageURL+'">':''):'';
-  const voice = migration.mode === "text" ? captureControl() : "";
+  const voice = migration.mode === "text" ? ib("Dictate notes","field-mic","mic") : "";
   const name=imageMode?"Screenshot transcript":migration.mode==="file"?"CSV text":"Log text";
-  return head + image + voice + (voice ? "" : '<p id="voice-status" class="micro" role="status">' + esc(migration.status || "") + '</p>') +
-    form("import",'<div class="fields"><label>'+name+'<textarea id="import-text" name="text" rows="5" placeholder="Yesterday at 7:30 am bottle 75 mL" maxlength="500000" required>'+esc(migration.text)+'</textarea></label></div>'+submit("Preview import"))+
+  return head + image + (voice ? "" : '<p id="voice-status" class="micro" role="status">' + esc(migration.status || "") + '</p>') +
+    form("import",'<div class="fields"><label>'+name+'<div class="capture-bar"><textarea id="import-text" name="text" rows="5" placeholder="Yesterday at 7:30 am bottle 75 mL" maxlength="500000" required>'+esc(migration.text)+'</textarea>'+voice+'</div></label></div>'+submit("Preview import"))+
     '<div class="actions">'+quiet(imageMode?"Try a sample screenshot transcript":"Try sample text","import-example")+'</div>';
 }
 function importCSV(text){
