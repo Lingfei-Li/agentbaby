@@ -31,6 +31,7 @@
 .detection-test{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:18px}.detection-test label{display:grid;gap:4px;margin:10px 0;font-size:.9rem}.detection-test select{font:inherit;min-height:48px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--paper);color:var(--ink)}.detection-test p{margin-top:8px}
 .stage-wrap{width:100%;min-width:0}.stage-head{display:flex;justify-content:center;align-items:center;gap:12px;padding:0 0 10px;color:#314b3b}.stage-head select{min-height:48px;max-width:100%;border:1px solid #87998c;border-radius:10px;padding:0 8px;background:#fbfbf5;color:#17382c;font:inherit;font-size:.9rem}.stage-wrap .phone{box-sizing:content-box;width:var(--device-w);height:var(--device-h);border:none;outline:4px solid #2b3a31;margin:4px auto;zoom:var(--device-zoom,1)}@media(max-width:660px){.stage{padding:0 4px}.stage-head{padding:0 0 4px}.stage-wrap .phone{outline-width:1px}.stage-wrap[data-fit] .phone{outline:0}}
 #pip-prompt{min-width:0;flex:1}
+.bubble-links{flex-wrap:wrap;gap:0 12px}.lock-preview{margin:16px 0;padding:32px 16px 65px;border-radius:26px;background:linear-gradient(150deg,#324e41,#21352f 70%,#435641);color:#f2f6e9;text-align:center}.lock-clock{display:block;font-size:clamp(2rem,6vw,3.7rem);letter-spacing:-.045em;margin:12px 0 30px}.push-banner{display:flex;width:100%;align-items:center;gap:10px;text-align:left;padding:14px;border:0;border-radius:18px;background:#edf1e6;color:#21362a;line-height:1.4}.push-banner small{margin-left:auto;align-self:flex-start}.push-mark{display:grid;place-items:center;background:#d8e9b7;color:#17382c;border-radius:9px;width:34px;height:34px;flex:none}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -277,7 +278,7 @@ function paintShell(){
       '<section class="detection-test"><h2>Test object detection</h2><label>Sample object<select id="test-object">'+
       options(["Bottle","Diaper"],testObject)+'</select></label>'+
       button("Trigger detection","test-detection",{kind:"primary",full:true})+
-      '<p>Pip will ask whether to log the action.</p></section>');
+      '<p>Pip will ask whether to log the action.</p></section>'+carePreviewControls());
   }
   if (item === steps[2]) {
     const checks = document.createElement("p");
@@ -301,10 +302,18 @@ function paintFooter(){
   if(view==="history"||view==="memory")out=tabbar;
   document.querySelector("#foot").innerHTML=out;
 }
+let dueTimeout;
+function scheduleCarePrompt(){
+  clearTimeout(dueTimeout);
+  if(view!=="today")return;
+  const next=activeReminders().find(r=>careType(r) && r.at>now());
+  if(next)dueTimeout=setTimeout(()=>{if(view==="today"){refreshPipPrompt();scheduleCarePrompt();}},Math.min(2147483647,Math.max(1,next.at-now())));
+}
 function render(keepScroll=false){
+  scheduleCarePrompt();
   document.documentElement.classList.toggle("night",!!db.night);
   const top=screen.scrollTop;paintHeader();
-  const renderers={"home-more":moreActions,"camera-text":()=>title("What happened?")+form("message",'<label class="fields">Care note<input name="text" required maxlength="320"></label>'+submit("Continue")),camera:cameraIntro,"camera-scenes":cameraScenes,"camera-fallback":cameraFallback,"camera-voice":cameraVoice,batch:batchView,"batch-edit":batchEditor,"batch-correct":()=>title("Correct the draft","For example, “Actually, 80 mL.”")+form("batch-correct",'<label class="fields">Correction<input name="text" required autofocus></label>'+submit("Apply correction")),welcome:babyProfile,today,guide,history,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,listen,event:eventView,"event-type":eventType,"event-details":eventDetails,"voice-access":voiceAccess,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
+  const renderers={"push-preview":pushPreview,"care-previews":carePreviewControls,"home-more":moreActions,"camera-text":()=>title("What happened?")+form("message",'<label class="fields">Care note<input name="text" required maxlength="320"></label>'+submit("Continue")),camera:cameraIntro,"camera-scenes":cameraScenes,"camera-fallback":cameraFallback,"camera-voice":cameraVoice,batch:batchView,"batch-edit":batchEditor,"batch-correct":()=>title("Correct the draft","For example, “Actually, 80 mL.”")+form("batch-correct",'<label class="fields">Correction<input name="text" required autofocus></label>'+submit("Apply correction")),welcome:babyProfile,today,guide,history,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,listen,event:eventView,"event-type":eventType,"event-details":eventDetails,"voice-access":voiceAccess,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
   const phone=document.querySelector(".phone");
   let video=phone.querySelector("#room");
   if(onCameraHome() && !video){
@@ -408,7 +417,7 @@ function babyProfile(){
     button("Back to capture","profile-skip",{kind:"quiet",full:true})+quiet("Bring your history","import-open","history");
 }
 function moreActions(){
-  return title("More actions")+row("Log manually","Choose a care event","add","manual")+row("Baby details","Birth date and weight","edit","nav-welcome")+
+  return title("More actions")+row("Preview a care check-in","Bottle feed or sleep","notifications","nav-care-previews")+row("Log manually","Choose a care event","add","manual")+row("Baby details","Birth date and weight","edit","nav-welcome")+
     row("Check-ins","Your reminders","notifications","nav-reminders")+row("Caregiver handoff","See the latest care","history","handoff")+
     row("Bring your history","Import previous entries","history","import-open")+button(db.cameraPaused?"Resume camera":"Pause camera","toggle-preview",{kind:"outline",full:true})+
     quiet("Try a sample scene","camera-open","water_drop");
@@ -431,7 +440,45 @@ function respondToBottle(accept){
   if(accept)draftEvent("feed",{camera:true,at},"today");
   else refreshPipPrompt();
 }
+const careTypes={
+  bottle:{title:"Bottle check-in",question:"Ready to log a bottle feed?",action:"Log a feed"},
+  sleep:{title:"Sleep check-in",question:"Is your baby settling for sleep?",action:"Start sleep timer"}
+};
+function careType(r){
+  if(/\bbottle\b/i.test(r.title))return "bottle";
+  if(/\b(?:sleep|nap)\b/i.test(r.title))return "sleep";
+  return "";
+}
+function carePrompt(r){
+  const kind=careType(r), copy=careTypes[kind];
+  const running=kind==="sleep" && db.timer;
+  return '<section class="guide-bubble" aria-label="Care check-in"><p>You planned a '+kind+' check-in for '+esc(clock(r.at))+'. '+(running?'Your sleep timer is already running.':copy.question)+'</p>'+
+    '<div class="bubble-links">'+button(running?"Mark done":copy.action,running?"done":"care-act",{kind:"quiet",id:r.id})+
+    button("Snooze 15 min","care-snooze",{kind:"quiet",id:r.id})+button("Skip","done",{kind:"quiet",id:r.id})+'</div></section>';
+}
+function carePreviewControls(){
+  return '<section class="detection-test"><h2>Preview a care check-in</h2><label>Scheduled routine<select id="care-sample">'+options(["Bottle feed","Sleep"],sampleRoutine)+'</select></label>'+
+    '<div class="actions">'+button("In app","care-demo",{id:"in-app"})+button("Push notification","care-demo",{id:"push",kind:"outline"})+'</div></section>';
+}
+let sampleRoutine="Bottle feed",pushId="";
+function previewCare(channel){
+  sampleRoutine=document.querySelector("#care-sample").value;
+  const kind=sampleRoutine==="Sleep"?"sleep":"bottle";
+  const id="preview-care-"+kind;
+  const r={id,title:careTypes[kind].title,at:now(),status:"active",notify:true};
+  db.reminders=db.reminders.filter(item=>!item.id.startsWith("preview-care-")).concat(r);
+  persist();bottleOfferAt=null;pushId=id;
+  if(channel==="push")go("push-preview");
+  else {route("today");refreshPipPrompt();}
+}
+function pushPreview(){
+  return '<div class="lock-preview"><p>Lock Screen preview</p><strong class="lock-clock">'+esc(clock(now()))+'</strong>'+
+    '<button class="push-banner" data-do="open-care-push"><span class="push-mark">'+icon("graphic_eq")+'</span><span><strong>agentbaby</strong><br>Your scheduled check-in is ready.</span><small>now</small></button></div>';
+}
+
 function nextCard(){
+  const due=activeReminders().find(r=>r.at<=now() && careType(r));
+  if(due)return carePrompt(due);
   if(bottleOfferAt!==null)return '<section class="guide-bubble" aria-label="Pip’s question"><p>I spotted a bottle. Would you like to log a feed?</p><div class="bubble-links">'+
     button("Log a feed","bottle-yes",{kind:"quiet"})+button("Not now","bottle-no",{kind:"quiet"})+'</div></section>';
   if(!db.suggestions)return "";
@@ -579,7 +626,7 @@ function reminders(){
   return title("Check-ins","Reminders you set for things you want to revisit.")+'<div class="actions">'+button("New check-in","add-reminder",{kind:"primary",glyph:"add"})+'</div><h2>Upcoming</h2>'+(items.length?items.map(r=>row(r.title,timeLabel(r.at)+" · "+(r.notify?"Notification selected":"In-app check-in"),"notifications","reminder-detail",r.id)).join(""):empty("No check-ins scheduled","Ask “Remind me to review the evening handoff in 30 minutes.”"))+(done.length?'<h2>Completed</h2>'+done.map(r=>'<div class="row"><span class="rowicon">'+icon("check")+'</span><span class="rowcopy"><strong>'+esc(r.title)+'</strong><span>Done</span></span></div>').join(""):'');
 }
 function reminderEdit(){const d=draft;return title(d.id?"Edit check-in":"Set a check-in","Choose what to revisit and when.")+form("reminder",'<div class="fields"><label>What to check in on<input name="title" value="'+esc(d.title)+'" placeholder="Review the evening handoff" maxlength="90" required></label><label>When<input name="at" type="datetime-local" value="'+(d.requiresTime?"":dateValue(d.at))+'" required></label><label>Delivery<select name="delivery"><option value="app">In the app</option><option value="notice"'+(d.notify?' selected':'')+'>In the app and notify me</option></select></label></div><p class="micro" style="margin:0 0 12px">Notifications respect your quiet hours preference. This prototype simulates delivery.</p><p id="form-error" class="micro danger" role="alert"></p>'+submit(d.id?"Save check-in":"Schedule check-in"));}
-function reminderView(){const r=db.reminders.find(x=>x.id===draft?.id);if(!r)return title("Check-in unavailable");return '<p class="date">'+esc(r.at<=now()?"Check-in ready":"Upcoming check-in")+'</p>'+title(r.title,timeLabel(r.at)+" · You set this reminder.")+'<div class="card"><h3>Take a look when you’re ready</h3><p>Review the latest entries and any saved handoff routine before you take over.</p></div><div class="actions">'+button("Review handoff","handoff",{kind:"primary",glyph:"arrow_forward"})+'</div><div class="actions">'+button("Snooze 15 min","snooze",{kind:"outline",id:r.id})+button("Mark done","done",{kind:"secondary",glyph:"check",id:r.id})+'</div><div class="actions">'+quiet("Talk it through","talk-reminder","mic")+button("Edit check-in","edit-reminder",{kind:"quiet",glyph:"edit",id:r.id})+'</div><div class="actions">'+button("Cancel check-in","cancel-reminder",{kind:"quiet",id:r.id})+'</div>';}
+function reminderView(){const r=db.reminders.find(x=>x.id===draft?.id);if(!r)return title("Check-in unavailable");if(r.status==="active" && r.at<=now() && careType(r))return pipMark()+carePrompt(r);return '<p class="date">'+esc(r.at<=now()?"Check-in ready":"Upcoming check-in")+'</p>'+title(r.title,timeLabel(r.at)+" · You set this reminder.")+'<div class="card"><h3>Take a look when you’re ready</h3><p>Review the latest entries and any saved handoff routine before you take over.</p></div><div class="actions">'+button("Review handoff","handoff",{kind:"primary",glyph:"arrow_forward"})+'</div><div class="actions">'+button("Snooze 15 min","snooze",{kind:"outline",id:r.id})+button("Mark done","done",{kind:"secondary",glyph:"check",id:r.id})+'</div><div class="actions">'+quiet("Talk it through","talk-reminder","mic")+button("Edit check-in","edit-reminder",{kind:"quiet",glyph:"edit",id:r.id})+'</div><div class="actions">'+button("Cancel check-in","cancel-reminder",{kind:"quiet",id:r.id})+'</div>';}
 function history(){
   const entries=ordered(db.events).filter(e=>filter==="all"||e.category===filter);
   return title("History","See when things happened and correct the record anytime.")+(db.timer?row("Finish sleep timer","Started "+timeLabel(db.timer.at),"bedtime","finish-timer"):"")+'<div class="chips" aria-label="History filters">'+Object.entries({all:"All",...labels}).map(([key,label])=>'<button type="button" class="chip" data-do="filter" data-id="'+key+'" aria-pressed="'+(filter===key)+'">'+label+'</button>').join("")+'</div>'+(entries.length?entries.map(eventRow).join(""):empty("No entries here yet","Records appear after you save an event."))+'<div class="actions">'+button("Add a log","manual",{kind:"primary",glyph:"add"})+button("Export CSV","export",{kind:"outline",glyph:"arrow_downward"})+'</div><div class="actions">'+quiet("Review a handoff","handoff","arrow_forward")+quiet("Import history","import-open","history")+'</div>';
@@ -623,10 +670,12 @@ function saveEvent(data){
   const old=draft.id&&db.events.find(e=>e.id===draft.id), oldTimer=db.timer;
   const e={id:draft.id||uid(),category:draft.category,kind:data.get("kind"),at,end,amount,unit,note:draft.note||"",caregiver:old ? old.caregiver : demoCaregiver};
   db.events=db.events.filter(item=>item.id!==e.id).concat(e);
+  const checkIn=db.reminders.find(r=>r.id===draft.checkInId && r.status==="active");
+  if(checkIn)checkIn.status="done";
   if(draft.fromTimer)db.timer=null;
   const dest=old?editReturn:"today";
   draft=null;markStarted();if(floatingConversation && editReturn==="guide")say(eventName(e)+" saved for "+timeLabel(e.at)+".");else go(dest);
-  changed(eventName(e)+" saved.",()=>{db.events=db.events.filter(item=>item.id!==e.id);if(old)db.events.push(old);db.timer=oldTimer;});
+  changed(eventName(e)+" saved.",()=>{db.events=db.events.filter(item=>item.id!==e.id);if(old)db.events.push(old);db.timer=oldTimer;if(checkIn)checkIn.status="active";});
 }
 function saveMemory(data){
   const text=data.get("text").trim();if(!text)return;
@@ -650,6 +699,7 @@ function simulate(){
   db.timeOffset+=Math.max(0,r.at-now()+1000);
   const hour=new Date(now()).getHours();
   const hidden=r.notify&&db.alerts&&db.quiet&&(hour>=21||hour<7);
+  if(!hidden && r.notify && db.alerts && careType(r)){pushId=r.id;persist();go("push-preview");return;}
   reminderDetail(r.id);changed(hidden?"Quiet hours held this notification. The check-in is available in-app.":r.notify&&db.alerts?"Simulated notification opened.":"Opened the in-app check-in at its scheduled time.");
 }
 function exportCSV(){
@@ -726,6 +776,20 @@ root.addEventListener("click",event=>{
     case "toggle-preview":db.cameraPaused=!db.cameraPaused;persist();route("today");break;
     case "bottle-yes":respondToBottle(true);break;
     case "bottle-no":respondToBottle(false);break;
+    case "care-demo":previewCare(id);break;
+    case "open-care-push":route("today");reminderDetail(pushId);break;
+    case "care-snooze":{
+      const r=db.reminders.find(item=>item.id===id && item.status==="active");
+      if(r){r.at=now()+15*60000;route("today");changed("Snoozed for 15 minutes.");}
+      break;
+    }
+    case "care-act":{
+      const r=db.reminders.find(item=>item.id===id && item.status==="active");
+      if(!r)break;
+      if(careType(r)==="bottle")draftEvent("feed",{camera:true,checkInId:id},"today");
+      else if(!db.timer){db.timer={at:now()};r.status="done";route("today");changed("Sleep timer started.");}
+      break;
+    }
     case "test-detection":
       if(view==="today"){
         testObject=document.querySelector("#test-object").value;
