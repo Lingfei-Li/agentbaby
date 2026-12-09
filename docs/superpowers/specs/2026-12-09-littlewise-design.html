@@ -3,7 +3,7 @@
 <title>littlewise product design</title><style>
 :root {
   color-scheme: light;
-  --canvas: #e7ebe2;
+  --canvas: #f4f6ef;
   --paper: #fbfbf5;
   --ink: #202c25;
   --muted: #55635a;
@@ -13,9 +13,9 @@
   --focus: #3f6b4a;
   --line: #dce1d6;
   --soft: #eef0e7;
-  --banner: #17382c;
-  --banner-ink: #f1f5ea;
-  --banner-muted: #dce8d7;
+  --banner: var(--paper);
+  --banner-ink: var(--accent);
+  --banner-muted: var(--muted);
   --action: #17382c;
   --action-ink: #ffffff;
   --overlay: rgb(24 36 30 / 76%);
@@ -29,7 +29,7 @@ a { color: var(--accent); text-underline-offset: 0.16em; }
 .skip { position: absolute; top: 0.75rem; left: 0.75rem; padding: 0.5rem 0.75rem; background: var(--paper); transform: translateY(-180%); }
 .skip:focus { transform: none; }
 .shell { max-width: 78rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3.25rem); }
-.hero { padding: clamp(1.25rem, 4vw, 3.25rem); background: var(--banner); color: var(--banner-ink); border: 1px solid var(--banner); border-top: 5px solid var(--leaf); border-radius: 0.85rem; }
+.hero { padding: clamp(1.25rem, 4vw, 3.25rem); background: var(--banner); color: var(--banner-ink); border: 1px solid var(--line); border-top: 5px solid var(--leaf); border-radius: 0.85rem; }
 .hero h1 { margin: 0; color: var(--banner-ink); font-family: inherit; font-size: clamp(2.2rem, 5vw, 4.25rem); font-weight: 700; line-height: 1.06; letter-spacing: -0.04em; }
 .hero p { margin: 0.8rem 0 0; color: var(--banner-muted); font-weight: 400; }
 .hero strong { font-weight: 500; }
@@ -129,8 +129,8 @@ tbody tr:nth-child(even) { background: var(--soft); }
 .prototype-link { display: inline-flex; min-height: 48px; min-width: 48px; align-items: center; padding: 0.5rem 0.85rem; border: 1px solid transparent; border-radius: 0.6rem; background: var(--action); color: var(--action-ink); font-weight: 700; }
 .prototype-link:hover { text-decoration-thickness: 0.15em; }
 .mock-figure button:hover, .mock-viewer button:hover { background: var(--soft); }
-@media screen and (prefers-color-scheme: dark) {
-  :root {
+@media screen {
+  :root[data-theme="dark"] {
     color-scheme: dark;
     --canvas: #18241e;
     --paper: #202d25;
@@ -147,13 +147,21 @@ tbody tr:nth-child(even) { background: var(--soft); }
     --action: #25362c;
     --action-ink: #d8e9b7;
   }
-  ::selection { background: var(--accent); color: #17382c; }
-  .prototype-link { border-color: var(--accent); }
+  :root[data-theme="dark"] ::selection { background: var(--accent); color: #17382c; }
+  :root[data-theme="dark"] .prototype-link { border-color: var(--accent); }
 }
+
+.hero-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
+.theme-toggle { flex: none; min-height: 48px; min-width: 48px; display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.35rem 0.75rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--paper); color: var(--ink); font: inherit; font-size: 0.9rem; font-weight: 650; cursor: pointer; }
+.theme-toggle[hidden] { display: none; }
+.theme-toggle:hover { background: var(--soft); }
+.theme-toggle[aria-pressed="true"] { border-color: var(--focus); }
+.theme-toggle span:last-child { color: var(--muted); font-size: 0.82rem; }
+@media print { .theme-toggle { display: none; } }
 </style></head>
 <body><a class="skip" href="#design">Skip to design document</a><main class="shell">
-<header class="hero"><h1>littlewise product design</h1>
-<p><strong>Design revision · 9 December 2026 · Native iPhone app in SwiftUI</strong></p>
+<header class="hero"><div class="hero-top"><h1>littlewise product design</h1>
+<button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false" hidden>Dark mode <span aria-hidden="true">Off</span></button></div>
 </header><div class="layout">
 <nav aria-label="Contents"><h2>Contents</h2><ol><li><a href="#product-direction">Product direction</a></li><li><a href="#design-principles">Design principles</a><ul><li><a href="#day-one-i18n">Language and region</a></li></ul></li><li><a href="#competitor-research">Competitor research</a></li><li><a href="#what-to-match-improve-and-explore">What to match, improve, and explore</a></li><li><a href="#first-use-and-repeat-flows">First-use and repeat flows</a></li><li><a href="#high-fidelity-ux-direction">High-fidelity UX direction</a><ul><li><a href="#brand-and-visual-identity">Brand and color</a></li><li><a href="#motion-and-haptics">Motion and haptics</a></li></ul></li><li><a href="#tracking-guide-and-recommendation-behavior">Tracking, Guide, and recommendation behavior</a></li><li><a href="#consent-data-and-safety">Consent, data and safety</a></li><li><a href="#validation-and-launch-criteria">Validation and launch criteria</a></li><li><a href="#delivery-sequence-and-open-decisions">Delivery sequence and open decisions</a></li><li><a href="#design-discussion">Design discussion</a></li></ol></nav>
 <article id="design"><h2 id="product-direction">1. Product direction</h2>
@@ -814,6 +822,29 @@ tbody tr:nth-child(even) { background: var(--soft); }
 <img alt="" width="852" height="1846">
 </dialog>
 <script>
+const themeToggle = document.getElementById("theme-toggle");
+const themeStorageKey = "littlewise.design.appearance";
+function setDesignTheme(theme) {
+  const dark = theme === "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  themeToggle.setAttribute("aria-pressed", String(dark));
+  themeToggle.querySelector("span").textContent = dark ? "On" : "Off";
+}
+
+let savedDesignTheme;
+try {
+  savedDesignTheme = localStorage.getItem(themeStorageKey);
+} catch {}
+setDesignTheme(savedDesignTheme);
+themeToggle.hidden = false;
+themeToggle.addEventListener("click", () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  setDesignTheme(theme);
+  try {
+    localStorage.setItem(themeStorageKey, theme);
+  } catch {}
+});
+
 const mockViewer = document.querySelector("#mock-viewer");
 const viewerImage = mockViewer.querySelector("img");
 const viewerTitle = mockViewer.querySelector("#mock-viewer-title");
