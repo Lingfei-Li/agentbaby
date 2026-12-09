@@ -30,6 +30,7 @@
 .home-live #screen:has(.floating-panel){justify-content:flex-end}.floating-panel{display:flex;flex-direction:column;width:100%;max-height:88%;min-height:0;margin:12px 0 4px;background:var(--paper);color:var(--ink);border-radius:22px;box-shadow:0 8px 36px #10251e55;overflow:hidden}.float-head{flex:none;display:flex;align-items:center;padding:2px 12px;border-bottom:1px solid var(--line);gap:4px}.float-head .pip{transform:scale(.72);margin:-3px -5px}.float-head .btn{margin-left:auto}.float-body{padding:12px 16px 16px;overflow:auto;overscroll-behavior:contain}.float-body h1{font-size:1.38rem}.float-body .message{margin:6px 0}.home-live .float-head .quiet{color:var(--ink)}
 .detection-test{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:18px}.detection-test label{display:grid;gap:4px;margin:10px 0;font-size:.9rem}.detection-test select{font:inherit;min-height:48px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--paper);color:var(--ink)}.detection-test p{margin-top:8px}
 .stage-wrap{width:100%;min-width:0}.stage-head{display:flex;justify-content:center;align-items:center;gap:12px;padding:0 0 10px;color:#314b3b}.stage-head select{min-height:48px;max-width:100%;border:1px solid #87998c;border-radius:10px;padding:0 8px;background:#fbfbf5;color:#17382c;font:inherit;font-size:.9rem}.stage-wrap .phone{box-sizing:content-box;width:var(--device-w);height:var(--device-h);border:none;outline:4px solid #2b3a31;margin:4px auto;zoom:var(--device-zoom,1)}@media(max-width:660px){.stage{padding:0 4px}.stage-head{padding:0 0 4px}.stage-wrap .phone{outline-width:1px}.stage-wrap[data-fit] .phone{outline:0}}
+#pip-prompt{min-width:0;flex:1}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -84,6 +85,7 @@ const conversationViews=new Set(["guide","batch","batch-edit","batch-correct","e
 let floatingConversation=false;
 function onCameraHome(){return view==="today" || floatingConversation;}
 function go(next, focus=true){
+  if(view==="today" && next!=="today")bottleOfferAt=null;
   const wasHome=onCameraHome();
   floatingConversation=(wasHome || next==="guide") && conversationViews.has(next);
   if(wasHome && next!=="today" && !floatingConversation)stopPreview();
@@ -199,6 +201,9 @@ function interpret(input){
   const raw=input.trim();if(!raw)return;
   markStarted();
   const text=raw.toLowerCase();
+  if(view==="today" && bottleOfferAt!==null && /^(yes|yes please|log it|log a feed|no|no thanks|not now)[.!]?$/i.test(raw)){
+    respondToBottle(!/^(no|not now)/i.test(raw));return;
+  }
   db.messages.push({role:"you",text:raw});persist();
   if(/not breathing|turned blue|unresponsive|emergency|cannot breathe|can.t breathe/.test(text)){say("If you think your baby is in immediate danger, contact local emergency services now. This guide cannot assess your baby.","urgent","View urgent help");return;}
   if(/fever|medication|dosage|dose|illness|rash|sick/.test(text)){say("A clinician should guide care for symptoms or medication. I can help you find and review what you recorded before you call.","nav-history","Open history");return;}
@@ -328,7 +333,7 @@ function stopPreview(){
   ++cameraSession;
   clearTimeout(scanTimeout);
   if(stream)stream.getTracks().forEach(track=>track.stop());
-  stream=null;cameraWaiting=false;seenItem="";
+  stream=null;cameraWaiting=false;seenItem="";bottleFrames=0;clearFrames=0;offeredInScene=false;
 }
 function cameraStatus(message){
   const status=document.querySelector("#scene-status");
@@ -358,6 +363,10 @@ async function scanPreview(model,session){
       if(session!==cameraSession)return;
       const bottle=Math.max(scores[898],scores[737]),diaper=scores[529];
       seenItem=Math.max(bottle,diaper)<0.24 ? "" : diaper>bottle ? "diaper" : "bottle";
+      bottleFrames=seenItem==="bottle"?bottleFrames+1:0;
+      clearFrames=seenItem==="bottle"?0:clearFrames+1;
+      if(clearFrames>=3)offeredInScene=false;
+      if(bottleFrames>=2 && !offeredInScene && db.suggestions)showBottleOffer();
       cameraStatus(seenItem==="diaper"?"Possible diaper":seenItem==="bottle"?"Possible bottle":"Looking for a bottle or diaper…");
     }catch{cameraStatus("Live camera · capture to choose an item");return;}finally{result?.dispose();}
   }
@@ -404,7 +413,27 @@ function moreActions(){
     row("Bring your history","Import previous entries","history","import-open")+button(db.cameraPaused?"Resume camera":"Pause camera","toggle-preview",{kind:"outline",full:true})+
     quiet("Try a sample scene","camera-open","water_drop");
 }
+let bottleOfferAt=null, bottleFrames=0, clearFrames=0, offeredInScene=false;
+function showBottleOffer(){
+  if(view!=="today" || bottleOfferAt!==null)return;
+  bottleOfferAt=now();
+  offeredInScene=true;
+  refreshPipPrompt();
+}
+function refreshPipPrompt(){
+  const prompt=document.querySelector("#pip-prompt");
+  if(prompt)prompt.innerHTML=nextCard();
+}
+function respondToBottle(accept){
+  if(bottleOfferAt===null)return;
+  const at=bottleOfferAt;
+  bottleOfferAt=null;
+  if(accept)draftEvent("feed",{camera:true,at},"today");
+  else refreshPipPrompt();
+}
 function nextCard(){
+  if(bottleOfferAt!==null)return '<section class="guide-bubble" aria-label="Pip’s question"><p>I spotted a bottle. Would you like to log a feed?</p><div class="bubble-links">'+
+    button("Log a feed","bottle-yes",{kind:"quiet"})+button("Not now","bottle-no",{kind:"quiet"})+'</div></section>';
   if(!db.suggestions)return "";
   const reminder=activeReminders()[0];
   const routine=db.memoryEnabled && householdMemory();
@@ -451,7 +480,7 @@ function cameraFallback(){
 }
 function reviewDetection(item){
   cameraAt=now();
-  if(item==="bottle")draftEvent("feed",{camera:true,at:cameraAt},"today");
+  if(item==="bottle")showBottleOffer();
   else if(item==="diaper")draftEvent("diaper",{detectedDiaper:true,kind:"Unspecified",at:cameraAt},"today");
   else go("camera-fallback");
 }
@@ -481,7 +510,7 @@ function saveCameraCommand(text){
 function pipMark(){return '<span class="pip" role="img" aria-label="Pip, your little guide"><i class="pip-foot"></i><i class="pip-body"><b></b></i><i class="pip-leaf"></i></span>';
 }
 function today(){
-  return '<div class="pip-row">'+pipMark()+nextCard()+'</div><div class="scene-layer"><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>';
+  return '<div class="pip-row">'+pipMark()+'<div id="pip-prompt" aria-live="polite">'+nextCard()+'</div></div><div class="scene-layer"><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>';
 }
 function guide(){
   const messages=db.messages;
@@ -695,6 +724,8 @@ root.addEventListener("click",event=>{
     }
     case "home-more":moreOrigin=view;go("home-more");break;
     case "toggle-preview":db.cameraPaused=!db.cameraPaused;persist();route("today");break;
+    case "bottle-yes":respondToBottle(true);break;
+    case "bottle-no":respondToBottle(false);break;
     case "test-detection":
       if(view==="today"){
         testObject=document.querySelector("#test-object").value;
@@ -705,7 +736,7 @@ root.addEventListener("click",event=>{
     case "camera-open":cameraAt=now();go("camera");break;
     case "camera-allow":go("camera-scenes");break;
     case "camera-detect":
-      if(view==="camera-scenes"){cameraAt=now();draftEvent("feed",{camera:true,at:cameraAt},"today");}
+      if(view==="camera-scenes"){go("today");showBottleOffer();}
       break;
     case "camera-skip":if(view==="camera-scenes")cameraAt=now();go("camera-fallback");break;
     case "camera-type":go("camera-text");break;
