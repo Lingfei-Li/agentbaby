@@ -26,6 +26,7 @@
 .camera-primary:before{content:"";width:22px;height:16px;border:2px solid currentColor;border-radius:5px;background:radial-gradient(circle,currentColor 0 3px,transparent 3.5px)}.footlinks{display:grid;grid-template-columns:auto auto auto;align-items:stretch}.footlinks button{padding-inline:7px;white-space:normal;line-height:1.2}.footeraction .footlinks{margin-top:5px}
 .home-live{background:#23392f}.home-live #room{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;background:radial-gradient(ellipse at top right,#546657,#21392d 68%)}.home-live:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(#0c1918aa,transparent 40%,#10211dc9)}.home-live #head,.home-live #screen,.home-live #foot{background:transparent;color:#fff;border:none}.home-live #head .iconbtn{color:#fff;background:#23392fab}.home-live #screen{display:flex;flex-direction:column;align-items:flex-start}.scene-layer h1{margin:14px 0 8px;color:white}.scene-layer p{font-size:.9rem;background:#152a21df;color:#fff;border-radius:18px;padding:6px 12px}.home-live .next{align-self:stretch;margin-top:auto;background:#183426ee;color:#fff}.home-live #foot{padding:8px 10px max(6px,env(safe-area-inset-bottom))}.home-live .tabs{background:transparent}.home-live .tab{color:#f1f5ed;background:transparent}.home-live .tab[aria-current=page]{color:var(--mint);background:#1d3329}.capture-bar{display:flex;align-items:center;gap:2px;background:#1e3029;border:1px solid #7b9380;border-radius:30px;padding:4px;color:#fff;box-shadow:0 7px 24px #0003;margin:0 0 5px}.capture-bar input{flex:1;min-width:0;border:0;color:white;background:transparent;padding:0 3px}.capture-bar input::placeholder{color:#d3ddd3}.capture-bar button{background:transparent;color:white;border:0;border-radius:50%;height:48px;width:48px;display:grid;place-items:center}.capture-bar .shutter,.capture-bar .send-note{background:#d8e9b7;color:#17382c}.shutter i{width:23px;height:18px;border:2px solid currentColor;border-radius:5px;background:radial-gradient(circle,currentColor 0 3px,transparent 4px)}.capture-bar .send-note,.capture-bar:has(input:not(:placeholder-shown)) .shutter{display:none}.capture-bar:has(input:not(:placeholder-shown)) .send-note{display:grid}
 .pip-row{display:flex;align-items:flex-start;gap:10px;width:100%;margin:8px 0}.pip{position:relative;display:inline-block;width:52px;height:55px;flex:0 0 52px;filter:drop-shadow(0 3px 3px #10261f60)}.pip-body{position:absolute;left:4px;bottom:4px;width:44px;height:37px;border-radius:49% 53% 40% 44%;background:radial-gradient(ellipse at 18% 68%,#eaae99 0 3px,transparent 4px),radial-gradient(ellipse at 82% 66%,#eaae99 0 3px,transparent 4px),linear-gradient(155deg,#fff2c9,#e9ce89);border:1.5px solid #5d543d;transform:rotate(-5deg)}.pip-body:before,.pip-body:after{content:"";position:absolute;top:13px;left:10px;width:4px;height:6px;border-radius:50%;background:#383e31}.pip-body:after{left:27px}.pip-body b{position:absolute;top:19px;left:17px;width:8px;height:5px;border-radius:0 0 8px 8px;border-bottom:2px solid #383e31}.pip-leaf{position:absolute;top:2px;left:23px;width:17px;height:13px;border:1px solid #476449;background:#a5c78a;border-radius:100% 5% 90% 5%;transform:rotate(-10deg)}.pip-foot{position:absolute;bottom:1px;left:10px;width:11px;height:7px;background:#a5895d;border-radius:50%;box-shadow:22px 0 #a5895d}.guide-bubble{max-width:28rem;background:#fbfbf1;color:#27392d;border-radius:4px 18px 18px 18px;padding:12px 14px 0;font-size:.95rem;line-height:1.45;box-shadow:0 3px 16px #12282025}.bubble-links{display:flex;gap:12px}.phone .bubble-links .btn{color:#284b38;background:transparent;padding:0 3px}.bubble-links .btn:first-child{text-decoration:underline;text-underline-offset:3px}.home-live .pip-row .next{margin:0;flex:1}.home-live .scene-layer{margin-top:auto;margin-bottom:8px}.scene-layer p{width:fit-content}
+.composer-wrap{position:relative}.phone:not(.home-live) .composer-wrap{margin:8px 10px 0}#attachment-menu:not([hidden]){display:grid}#attachment-menu{position:absolute;bottom:calc(100% + 6px);left:0;z-index:4;padding:6px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 18px #14291d30}.attach-choice{position:relative;display:grid;align-items:center;padding:0 14px;min-height:48px;cursor:pointer;font-weight:600}.attach-choice input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.attach-choice:focus-within{outline:2px solid currentColor}.capture-bar input:focus-visible{outline-offset:-2px}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -269,10 +270,8 @@ function paintHeader(){
 function paintFooter(){
   const tabs=[["today","Today","calendar_today"],["guide","Guide","graphic_eq"],["history","History","history"],["memory","Memory","settings"]];
   const tabbar='<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,glyph])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key?' aria-current="page"':'')+'>'+icon(glyph)+esc(label)+'</button>').join("")+'</nav>';
-  const talk='<button type="button" class="btn primary talk full" data-do="voice">'+icon("mic")+'Tap to talk'+icon("graphic_eq")+'</button>';
   let out="";
-  if(view==="today")out=homeComposer()+tabbar;
-  if(view==="guide")out='<div class="footeraction">'+talk+'</div>'+tabbar;
+  if(view==="today" || view==="guide")out=sharedComposer()+tabbar;
   if(view==="history"||view==="memory")out=tabbar;
   document.querySelector("#foot").innerHTML=out;
 }
@@ -287,7 +286,7 @@ function render(keepScroll=false){
   if(view==="today")startPreview();
 }
 let stream=null, cameraSession=0, scanTimeout, visionModel, seenItem="", cameraWaiting=false;
-let homeNote="";
+let homeNote="", moreOrigin="today";
 function stopPreview(){
   ++cameraSession;
   clearTimeout(scanTimeout);
@@ -345,11 +344,14 @@ async function startPreview(){
   }catch{if(session===cameraSession)cameraStatus("Camera unavailable · type, talk, or use +");}
   finally{if(session===cameraSession)cameraWaiting=false;}
 }
-function homeComposer(){
-  return '<form class="capture-bar" data-form="home-note">'+ib("More actions","home-more","add")+
+function sharedComposer(){
+  return '<div class="composer-wrap"><div id="attachment-menu" hidden>'+
+    '<label class="attach-choice">Upload file or image<input type="file" id="composer-file" accept=".csv,text/csv,image/png,image/jpeg,image/webp"></label>'+
+    button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
+    '<form class="capture-bar" data-form="home-note"><button type="button" data-do="attachments" aria-label="Add attachment or action" aria-expanded="false" aria-controls="attachment-menu">'+icon("add")+'</button>'+
     '<input name="text" id="home-note" value="'+esc(homeNote)+'" aria-label="Type a care note" placeholder="Ask or log…" maxlength="320">'+
     ib("Tap to talk","voice","mic")+'<button type="button" data-do="home-capture" class="shutter" aria-label="Capture item"><i aria-hidden="true"></i></button>'+
-    '<button type="submit" class="send-note" aria-label="Send note">'+icon("arrow_forward")+'</button></form>';
+    '<button type="submit" class="send-note" aria-label="Send note">'+icon("arrow_forward")+'</button></form></div>';
 }
 function babyProfile(){
   const profile=db.baby||{};
@@ -440,7 +442,7 @@ function today(){
 }
 function guide(){
   const messages=db.messages.slice(-6);
-  return title("Guide","Ask for help, check your records, or tell me what to remember.")+(messages.length?messages.map(m=>'<div class="message '+(m.role==="you"?"you":"guide")+'">'+(m.role==="guide"?'<span class="msg-label">agentbaby</span>':'')+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>').join(""):'<div class="starter">'+row("What should I do next?","Get one concrete action","graphic_eq","sample-next")+row("Check the sleep space","Open a step-by-step guide","bedtime","sleep-guide")+'</div>')+form("message",'<label class="fieldlabel" for="message">Type a message</label><div class="compose"><input id="message" name="text" placeholder="Ask or describe what happened" required maxlength="320"><button class="btn primary" aria-label="Send message" type="submit">'+icon("arrow_forward")+'</button></div>');
+  return title("Guide","Ask for help, check your records, or tell me what to remember.")+(messages.length?messages.map(m=>'<div class="message '+(m.role==="you"?"you":"guide")+'">'+(m.role==="guide"?'<span class="msg-label">agentbaby</span>':'')+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>').join(""):'<div class="starter">'+row("What should I do next?","Get one concrete action","graphic_eq","sample-next")+row("Check the sleep space","Open a step-by-step guide","bedtime","sleep-guide")+'</div>');
 }
 function voiceAccess(){return title("Speak when you’re ready","Try the voice flow with a sample, or start the microphone on the next screen.")+'<div class="system"><strong>Microphone control</strong><p class="muted">Choose Use microphone to start capture. The microphone uses on-device speech only. Samples work without microphone access.</p></div>'+button("Continue to voice","allow-voice",{kind:"primary",glyph:"mic",full:true})+'<div class="actions">'+quiet("Type instead","type","keyboard")+quiet("Log manually","manual","add")+'</div>';}
 function listen(){if(back==="batch" && batch)return title("Correct the draft","Speak or type a correction, such as “Actually, 80 mL.”")+'<p id="voice-status" role="status">Ready</p><div class="actions">'+button("Use microphone","real-mic")+button("Stop","stop-mic")+'</div>'+form("voice",'<label class="fields">Correction<input id="voice-input" name="text" required></label>'+submit("Review changes"));return title("Tell me what happened","You can log an event, ask for a next step, or save a routine.")+'<div class="capture"><div class="listening"><span class="dot"></span><span id="voice-status" role="status">Ready for a voice turn</span></div><div class="actions">'+button("Use microphone","real-mic",{kind:"primary",glyph:"mic"})+button("Stop","stop-mic",{kind:"outline",glyph:"stop"})+'</div></div>'+form("voice",'<div class="fields"><label>Transcript<input name="text" id="voice-input" value="'+esc(voiceText)+'" placeholder="What the app heard" maxlength="320" required></label></div>'+submit("Review transcript"))+'<h2>Try an example</h2>'+row("She had 70 mL about 15 minutes ago","Start a bottle draft","water_drop","sample-bottle")+row("What should I do next?","Ask the guide","arrow_forward","sample-next");}
@@ -585,6 +587,7 @@ async function copyHandoff(){
 }
 function changedWithoutRender(message){notice={message};paintToast();clearTimeout(toastTimer);toastTimer=setTimeout(()=>{notice=null;paintToast();},6500);}
 function goBack(){
+  if(view==="home-more"){go(moreOrigin);return;}
   if(view==="camera-voice"){go("event");return;}
   if(view==="batch-edit"||view==="batch-correct"){go("batch");return;}
   if(view.startsWith("import-")){backFromImport();return;}
@@ -636,9 +639,14 @@ root.addEventListener("click",event=>{
       changed("Suggestion dismissed.",()=>{db.hiddenSuggestions=db.hiddenSuggestions.filter(key=>key!==id);});break;
     case "profile-later":db.profilePromptDismissed=true;persist();render(true);break;
     case "profile-skip":db.profileSeen=true;persist();route("today");break;
-    case "home-more":go("home-more");break;
+    case "attachments":{
+      const menu=document.querySelector("#attachment-menu");
+      menu.hidden=!menu.hidden;el.setAttribute("aria-expanded",String(!menu.hidden));break;
+    }
+    case "home-more":moreOrigin=view;go("home-more");break;
     case "toggle-preview":db.cameraPaused=!db.cameraPaused;persist();route("today");break;
     case "home-capture":
+      if(view==="guide"){route("today");break;}
       cameraAt=now();
       if(seenItem==="bottle")draftEvent("feed",{camera:true,at:cameraAt},"today");
       else if(seenItem==="diaper")draftEvent("diaper",{kind:"Unspecified",at:cameraAt},"today");
@@ -713,7 +721,7 @@ root.addEventListener("click",event=>{
     case "allow-voice":db.voiceApproved=true;persist();go(afterPermission||"listen");break;
     case "real-mic":realMic();break;
     case "stop-mic":if(recorder){try{recorder.stop();}catch{stopSpeech();}}setVoiceStatus("Review the transcript or try an example.");break;
-    case "type":route("guide");document.querySelector("#message")?.focus();break;
+    case "type":route("guide");document.querySelector("#home-note")?.focus();break;
     case "manual":draftEvent("feed",{},view,true);break;
     case "event-type":captureEventBasics();categoryReturn="event";go("event-type");break;
     case "event-details":captureEventBasics();go("event-details");break;
@@ -763,6 +771,17 @@ root.addEventListener("click",event=>{
 root.addEventListener("change",event=>{
   const control=event.target;
   if(control.id==="import-source"){migration.source=control.value;render(true);}
+  if(control.id==="composer-file" && control.files[0]){
+    const file=control.files[0];
+    const image=["image/png","image/jpeg","image/webp"].includes(file.type);
+    if(!image && !/\.csv$/i.test(file.name) && file.type!=="text/csv"){
+      changedWithoutRender("Choose a CSV, PNG, JPEG, or WebP file.");return;
+    }
+    openMigration();
+    migration.mode=image?"image":"file";
+    go(image?"import-image":"import-file");
+    if(image)readMigrationImage(file);else readMigrationFile(file);
+  }
   if(control.id==="import-file")readMigrationFile(control.files[0]);
   if(control.id==="import-image")readMigrationImage(control.files[0]);
 });
