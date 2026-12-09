@@ -1,7 +1,7 @@
-[Technical design RFC (rendered HTML)](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/littlewise/blob/main/docs/superpowers/specs/2026-12-09-agentbaby-architecture-rfc.html)
+[Technical design RFC (rendered HTML)](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/agentbaby/blob/main/docs/superpowers/specs/2026-12-09-agentbaby-architecture-rfc.html)
 
 The RFC is a draft. The product design’s on-device privacy and encrypted sharing requirements supersede its server-readable care paths.
 
-[Product design HTML](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/littlewise/blob/main/docs/superpowers/specs/2026-12-09-agentbaby-design.html)
+[Product design HTML](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/agentbaby/blob/main/docs/superpowers/specs/2026-12-09-agentbaby-design.html)
 
-[Preview UX design HTML](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/littlewise/blob/main/docs/superpowers/specs/agentbaby-prototype.html)
+[Preview UX design HTML](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/agentbaby/blob/main/docs/superpowers/specs/agentbaby-prototype.html)
