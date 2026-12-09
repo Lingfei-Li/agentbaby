@@ -27,6 +27,7 @@
 .home-live{background:#23392f}.home-live #room{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;background:radial-gradient(ellipse at top right,#546657,#21392d 68%)}.home-live:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(#0c1918aa,transparent 40%,#10211dc9)}.home-live #head,.home-live #screen,.home-live #foot{background:transparent;color:#fff;border:none}.home-live #head .iconbtn{color:#fff;background:#23392fab}.home-live #screen{display:flex;flex-direction:column;align-items:flex-start}.scene-layer h1{margin:14px 0 8px;color:white}.scene-layer p{font-size:.9rem;background:#152a21df;color:#fff;border-radius:18px;padding:6px 12px}.home-live .next{align-self:stretch;margin-top:auto;background:#183426ee;color:#fff}.home-live #foot{padding:8px 10px max(6px,env(safe-area-inset-bottom))}.home-live .tabs{background:transparent}.home-live .tab{color:#f1f5ed;background:transparent}.home-live .tab[aria-current=page]{color:var(--mint);background:#1d3329}.capture-bar{display:flex;align-items:center;gap:2px;background:#1e3029;border:1px solid #7b9380;border-radius:30px;padding:4px;color:#fff;box-shadow:0 7px 24px #0003;margin:0 0 5px}.capture-bar input{flex:1;min-width:0;border:0;color:white;background:transparent;padding:0 3px}.capture-bar input::placeholder{color:#d3ddd3}.capture-bar button{background:transparent;color:white;border:0;border-radius:50%;height:48px;width:48px;display:grid;place-items:center}.capture-bar .shutter,.capture-bar .send-note{background:#d8e9b7;color:#17382c}.shutter i{width:23px;height:18px;border:2px solid currentColor;border-radius:5px;background:radial-gradient(circle,currentColor 0 3px,transparent 4px)}.capture-bar .send-note,.capture-bar:has(input:not(:placeholder-shown)) .shutter{display:none}.capture-bar:has(input:not(:placeholder-shown)) .send-note{display:grid}
 .pip-row{display:flex;align-items:flex-start;gap:10px;width:100%;margin:8px 0}.pip{position:relative;display:inline-block;width:52px;height:55px;flex:0 0 52px;filter:drop-shadow(0 3px 3px #10261f60)}.pip-body{position:absolute;left:4px;bottom:4px;width:44px;height:37px;border-radius:49% 53% 40% 44%;background:radial-gradient(ellipse at 18% 68%,#eaae99 0 3px,transparent 4px),radial-gradient(ellipse at 82% 66%,#eaae99 0 3px,transparent 4px),linear-gradient(155deg,#fff2c9,#e9ce89);border:1.5px solid #5d543d;transform:rotate(-5deg)}.pip-body:before,.pip-body:after{content:"";position:absolute;top:13px;left:10px;width:4px;height:6px;border-radius:50%;background:#383e31}.pip-body:after{left:27px}.pip-body b{position:absolute;top:19px;left:17px;width:8px;height:5px;border-radius:0 0 8px 8px;border-bottom:2px solid #383e31}.pip-leaf{position:absolute;top:2px;left:23px;width:17px;height:13px;border:1px solid #476449;background:#a5c78a;border-radius:100% 5% 90% 5%;transform:rotate(-10deg)}.pip-foot{position:absolute;bottom:1px;left:10px;width:11px;height:7px;background:#a5895d;border-radius:50%;box-shadow:22px 0 #a5895d}.guide-bubble{max-width:28rem;background:#fbfbf1;color:#27392d;border-radius:4px 18px 18px 18px;padding:12px 14px 0;font-size:.95rem;line-height:1.45;box-shadow:0 3px 16px #12282025}.bubble-links{display:flex;gap:12px}.phone .bubble-links .btn{color:#284b38;background:transparent;padding:0 3px}.bubble-links .btn:first-child{text-decoration:underline;text-underline-offset:3px}.home-live .pip-row .next{margin:0;flex:1}.home-live .scene-layer{margin-top:auto;margin-bottom:8px}.scene-layer p{width:fit-content}
 .composer-wrap{position:relative}.phone:not(.home-live) .composer-wrap{margin:8px 10px 0}#attachment-menu:not([hidden]){display:grid}#attachment-menu{position:absolute;bottom:calc(100% + 6px);left:0;z-index:4;padding:6px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 18px #14291d30}.attach-choice{position:relative;display:grid;align-items:center;padding:0 14px;min-height:48px;cursor:pointer;font-weight:600}.attach-choice input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.attach-choice:focus-within{outline:2px solid currentColor}.capture-bar input:focus-visible{outline-offset:-2px}
+.home-live #screen:has(.floating-panel){justify-content:flex-end}.floating-panel{display:flex;flex-direction:column;width:100%;max-height:88%;min-height:0;margin:12px 0 4px;background:var(--paper);color:var(--ink);border-radius:22px;box-shadow:0 8px 36px #10251e55;overflow:hidden}.float-head{flex:none;display:flex;align-items:center;padding:2px 12px;border-bottom:1px solid var(--line);gap:4px}.float-head .pip{transform:scale(.72);margin:-3px -5px}.float-head .btn{margin-left:auto}.float-body{padding:12px 16px 16px;overflow:auto;overscroll-behavior:contain}.float-body h1{font-size:1.38rem}.float-body .message{margin:6px 0}.home-live .float-head .quiet{color:var(--ink)}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -74,7 +75,14 @@ function empty(title,text){return '<div class="empty"><strong>'+esc(title)+'</st
 function title(heading,text=""){return '<h1>'+esc(heading)+'</h1>'+(text?'<p class="lead">'+esc(text)+'</p>':'');}
 function submit(text){return '<button class="btn primary full" type="submit">'+esc(text)+'</button>';}
 function form(name,body){return '<form data-form="'+name+'">'+body+'</form>';}
-function go(next, focus=true){if(view==="today" && next!=="today")stopPreview();if(view.startsWith("import-")&&!next.startsWith("import-")&&migration)clearMigration(); if((view==="listen"||view==="import-input"||view==="camera-voice")&&next!==view)stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
+const conversationViews=new Set(["guide","batch","batch-edit","batch-correct","event","event-type","event-details","memory-edit","reminder-edit","reminder-detail","timer-review","sleep-guide","feed-guide","urgent","help","listen","voice-access","handoff"]);
+let floatingConversation=false;
+function onCameraHome(){return view==="today" || floatingConversation;}
+function go(next, focus=true){
+  const wasHome=onCameraHome();
+  floatingConversation=(wasHome || next==="guide") && conversationViews.has(next);
+  if(wasHome && next!=="today" && !floatingConversation)stopPreview();
+  if(view.startsWith("import-")&&!next.startsWith("import-")&&migration)clearMigration(); if((view==="listen"||view==="import-input"||view==="camera-voice")&&next!==view)stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
 function changed(message,undo=null){persist();notice={message,undo};render(true);clearTimeout(toastTimer);toastTimer=setTimeout(()=>{notice=null;paintToast();},6500);}
 function markStarted(){if(!db.started){db.started=true;persist();}}
 function route(next){if(next!=="welcome")markStarted();go(next);}
@@ -264,7 +272,7 @@ function paintShell(){
 
 }
 function paintHeader(){
-  const isMain=["welcome","today","guide","history","memory"].includes(view);
+  const isMain=onCameraHome() || ["welcome","history","memory"].includes(view);
   document.querySelector("#head").innerHTML=isMain?'<div class="wordmark"><span class="brandmark">'+icon("graphic_eq")+'</span>agentbaby</div>'+ib("Settings","nav-settings","settings"):ib("Back","back","arrow_back")+'<div class="wordmark">'+esc(({listen:"Voice","import-start":"Import history","import-file":"Import history","import-input":"Import history","import-image":"Import history","import-review":"Import history","import-done":"Import history",event:"Log","event-type":"Log","event-details":"Log",help:"Guide",handoff:"Handoff",settings:"Settings","reminder-settings":"Settings",reminders:"Check-ins","reminder-edit":"Check-ins","reminder-detail":"Check-in","memory-edit":"Memory","voice-access":"Voice","sleep-guide":"Guide","feed-guide":"Guide",urgent:"Guide","timer-review":"Log"})[view]||"agentbaby")+'</div><span style="width:48px"></span>';
 }
 function paintFooter(){
@@ -272,6 +280,7 @@ function paintFooter(){
   const tabbar='<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,glyph])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key?' aria-current="page"':'')+'>'+icon(glyph)+esc(label)+'</button>').join("")+'</nav>';
   let out="";
   if(view==="today" || view==="guide")out=sharedComposer()+tabbar;
+  if(floatingConversation && view!=="guide")out=tabbar;
   if(view==="history"||view==="memory")out=tabbar;
   document.querySelector("#foot").innerHTML=out;
 }
@@ -279,11 +288,26 @@ function render(keepScroll=false){
   document.documentElement.classList.toggle("night",!!db.night);
   const top=screen.scrollTop;paintHeader();
   const renderers={"home-more":moreActions,"camera-text":()=>title("What happened?")+form("message",'<label class="fields">Care note<input name="text" required maxlength="320"></label>'+submit("Continue")),camera:cameraIntro,"camera-scenes":cameraScenes,"camera-fallback":cameraFallback,"camera-voice":cameraVoice,batch:batchView,"batch-edit":batchEditor,"batch-correct":()=>title("Correct the draft","For example, “Actually, 80 mL.”")+form("batch-correct",'<label class="fields">Correction<input name="text" required autofocus></label>'+submit("Apply correction")),welcome:babyProfile,today,guide,history,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,listen,event:eventView,"event-type":eventType,"event-details":eventDetails,"voice-access":voiceAccess,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
-  screen.innerHTML=renderers[view]();
+  const phone=document.querySelector(".phone");
+  let video=phone.querySelector("#room");
+  if(onCameraHome() && !video){
+    video=document.createElement("video");
+    video.id="room";video.autoplay=true;video.muted=true;video.playsInline=true;
+    video.setAttribute("aria-label","Camera preview");phone.prepend(video);
+  }else if(!onCameraHome() && video)video.remove();
+  if(floatingConversation){
+    const conversation=view==="guide";
+    const panelAction=conversation?"nav-today":"back";
+    screen.innerHTML='<div class="floating-panel"><div class="float-head">'+pipMark()+
+      '<strong>Pip</strong>'+button(conversation?"Minimize":"Back",panelAction,{kind:"quiet"})+'</div>'+
+      '<section class="float-body" aria-label="Conversation with Pip">'+renderers[view]()+'</section></div>';
+    const body=screen.querySelector(".float-body");
+    if(conversation)body.scrollTop=body.scrollHeight;
+  }else screen.innerHTML=renderers[view]();
   screen.scrollTop=keepScroll?top:view==="guide"?screen.scrollHeight:0;
   paintFooter();paintShell();paintToast();
-  document.querySelector(".phone").classList.toggle("home-live",view==="today");
-  if(view==="today")startPreview();
+  document.querySelector(".phone").classList.toggle("home-live",onCameraHome());
+  if(onCameraHome())startPreview();
 }
 let stream=null, cameraSession=0, scanTimeout, visionModel, seenItem="", cameraWaiting=false;
 let homeNote="", moreOrigin="today";
@@ -330,7 +354,7 @@ async function startPreview(){
   const video=document.querySelector("#room");
   if(!video || document.hidden)return;
   if(db.cameraPaused){cameraStatus("Camera paused");return;}
-  if(stream){video.srcObject=stream;return;}
+  if(stream){if(video.srcObject!==stream)video.srcObject=stream;return;}
   if(cameraWaiting)return;
   const session=++cameraSession;
   cameraWaiting=true;
@@ -435,14 +459,14 @@ function saveCameraCommand(text){
   saveEvent(data);
 }
 
+function pipMark(){return '<span class="pip" role="img" aria-label="Pip, your little guide"><i class="pip-foot"></i><i class="pip-body"><b></b></i><i class="pip-leaf"></i></span>';
+}
 function today(){
-  const pip='<span class="pip" role="img" aria-label="Pip, your little guide"><i class="pip-foot"></i><i class="pip-body"><b></b></i><i class="pip-leaf"></i></span>';
-  return '<video id="room" autoplay muted playsinline aria-label="Camera preview"></video>'+
-    '<div class="pip-row">'+pip+nextCard()+'</div><div class="scene-layer"><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>';
+  return '<div class="pip-row">'+pipMark()+nextCard()+'</div><div class="scene-layer"><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>';
 }
 function guide(){
-  const messages=db.messages.slice(-6);
-  return title("Guide","Ask for help, check your records, or tell me what to remember.")+(messages.length?messages.map(m=>'<div class="message '+(m.role==="you"?"you":"guide")+'">'+(m.role==="guide"?'<span class="msg-label">agentbaby</span>':'')+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>').join(""):'<div class="starter">'+row("What should I do next?","Get one concrete action","graphic_eq","sample-next")+row("Check the sleep space","Open a step-by-step guide","bedtime","sleep-guide")+'</div>');
+  const messages=db.messages;
+  return (messages.length?messages.map(m=>'<div class="message '+(m.role==="you"?"you":"guide")+'">'+(m.role==="guide"?'<span class="msg-label">agentbaby</span>':'')+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>').join(""):'<div class="starter">'+row("What should I do next?","Get one concrete action","graphic_eq","sample-next")+row("Check the sleep space","Open a step-by-step guide","bedtime","sleep-guide")+'</div>');
 }
 function voiceAccess(){return title("Speak when you’re ready","Try the voice flow with a sample, or start the microphone on the next screen.")+'<div class="system"><strong>Microphone control</strong><p class="muted">Choose Use microphone to start capture. The microphone uses on-device speech only. Samples work without microphone access.</p></div>'+button("Continue to voice","allow-voice",{kind:"primary",glyph:"mic",full:true})+'<div class="actions">'+quiet("Type instead","type","keyboard")+quiet("Log manually","manual","add")+'</div>';}
 function listen(){if(back==="batch" && batch)return title("Correct the draft","Speak or type a correction, such as “Actually, 80 mL.”")+'<p id="voice-status" role="status">Ready</p><div class="actions">'+button("Use microphone","real-mic")+button("Stop","stop-mic")+'</div>'+form("voice",'<label class="fields">Correction<input id="voice-input" name="text" required></label>'+submit("Review changes"));return title("Tell me what happened","You can log an event, ask for a next step, or save a routine.")+'<div class="capture"><div class="listening"><span class="dot"></span><span id="voice-status" role="status">Ready for a voice turn</span></div><div class="actions">'+button("Use microphone","real-mic",{kind:"primary",glyph:"mic"})+button("Stop","stop-mic",{kind:"outline",glyph:"stop"})+'</div></div>'+form("voice",'<div class="fields"><label>Transcript<input name="text" id="voice-input" value="'+esc(voiceText)+'" placeholder="What the app heard" maxlength="320" required></label></div>'+submit("Review transcript"))+'<h2>Try an example</h2>'+row("She had 70 mL about 15 minutes ago","Start a bottle draft","water_drop","sample-bottle")+row("What should I do next?","Ask the guide","arrow_forward","sample-next");}
@@ -546,7 +570,7 @@ function saveEvent(data){
   db.events=db.events.filter(item=>item.id!==e.id).concat(e);
   if(draft.fromTimer)db.timer=null;
   const dest=old?editReturn:"today";
-  draft=null;markStarted();go(dest);
+  draft=null;markStarted();if(floatingConversation && editReturn==="guide")say(eventName(e)+" saved for "+timeLabel(e.at)+".");else go(dest);
   changed(eventName(e)+" saved.",()=>{db.events=db.events.filter(item=>item.id!==e.id);if(old)db.events.push(old);db.timer=oldTimer;});
 }
 function saveMemory(data){
@@ -554,7 +578,7 @@ function saveMemory(data){
   const prior=db.memory.find(m=>m.id===draft.id);
   const m={id:draft.id||uid(),at:now(),text};
   db.memory=db.memory.filter(x=>x.id!==m.id).concat(m);
-  db.ignoredMemory=null;markStarted();draft=null;go("memory");
+  db.ignoredMemory=null;markStarted();draft=null;if(floatingConversation)say("I’ll remember: "+text);else go("memory");
   changed(prior?"Memory updated.":"Routine remembered.",()=>{db.memory=db.memory.filter(x=>x.id!==m.id);if(prior)db.memory.push(prior);});
 }
 function saveReminder(data){
@@ -563,7 +587,7 @@ function saveReminder(data){
   if(!Number.isFinite(at)||at<=now()){formError("Choose a future time for this check-in.");return;}
   const prior=db.reminders.find(r=>r.id===draft.id);
   const r={id:draft.id||uid(),title,at,notify,status:"active"};
-  db.reminders=db.reminders.filter(x=>x.id!==r.id).concat(r);markStarted();draft=null;go("reminders");
+  db.reminders=db.reminders.filter(x=>x.id!==r.id).concat(r);markStarted();draft=null;if(floatingConversation)say("Check-in scheduled for "+timeLabel(at)+".");else go("reminders");
   changed(notify&&!db.alerts?"Scheduled in-app. Enable alerts in Settings for simulated delivery.":"Check-in scheduled for "+timeLabel(at)+".",()=>{db.reminders=db.reminders.filter(x=>x.id!==r.id);if(prior)db.reminders.push(prior);});
 }
 function simulate(){
@@ -646,7 +670,7 @@ root.addEventListener("click",event=>{
     case "home-more":moreOrigin=view;go("home-more");break;
     case "toggle-preview":db.cameraPaused=!db.cameraPaused;persist();route("today");break;
     case "home-capture":
-      if(view==="guide"){route("today");break;}
+
       cameraAt=now();
       if(seenItem==="bottle")draftEvent("feed",{camera:true,at:cameraAt},"today");
       else if(seenItem==="diaper")draftEvent("diaper",{kind:"Unspecified",at:cameraAt},"today");
@@ -685,7 +709,7 @@ root.addEventListener("click",event=>{
       if(!batch || batch.entries.some(e=>!e.at))break;
       interruptBatch();
       const saved=batch.entries, ids=new Set(saved.map(e=>e.id));
-      db.events.push(...saved);batch=null;route("today");
+      db.events.push(...saved);batch=null;if(floatingConversation)say(saved.length+" entries saved.");else route("today");
       changed(saved.length+" entries saved.",()=>{db.events=db.events.filter(e=>!ids.has(e.id));});break;
     }
     case "import-open":openMigration();break;
@@ -787,8 +811,8 @@ root.addEventListener("change",event=>{
 });
 root.addEventListener("input",e=>{if(e.target.id==="home-note")homeNote=e.target.value;});
 window.addEventListener("pagehide",stopPreview);
-window.addEventListener("pageshow",()=>{if(view==="today")startPreview();});
-document.addEventListener("visibilitychange",()=>{if(view==="today"){if(document.hidden)stopPreview();else startPreview();}if(document.hidden && view==="camera-scenes")go("camera");if(document.hidden&&recorder){stopSpeech();setVoiceStatus("Recording paused. Review the text or start again.");}});
+window.addEventListener("pageshow",()=>{if(onCameraHome())startPreview();});
+document.addEventListener("visibilitychange",()=>{if(onCameraHome()){if(document.hidden)stopPreview();else startPreview();}if(document.hidden && view==="camera-scenes")go("camera");if(document.hidden&&recorder){stopSpeech();setVoiceStatus("Recording paused. Review the text or start again.");}});
 const importExample = "Yesterday at 7:30 am bottle 75 mL\nYesterday at 9:15 am wet diaper\nYesterday at 1:10 pm nap";
 const exportNotes = {
   "nara": ["Nara Baby", "On Activity, tap the avatar beside the child’s name, then Export Data. Save the CSV to Files.", "https://nara.com/pages/nara-baby-app-faqs"],
