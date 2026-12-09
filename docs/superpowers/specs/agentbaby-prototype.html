@@ -32,6 +32,9 @@
 .stage-wrap{width:100%;min-width:0}.stage-head{display:flex;justify-content:center;align-items:center;gap:12px;padding:0 0 10px;color:#314b3b}.stage-head select{min-height:48px;max-width:100%;border:1px solid #87998c;border-radius:10px;padding:0 8px;background:#fbfbf5;color:#17382c;font:inherit;font-size:.9rem}.stage-wrap .phone{box-sizing:content-box;width:var(--device-w);height:var(--device-h);border:none;outline:4px solid #2b3a31;margin:4px auto;zoom:var(--device-zoom,1)}@media(max-width:660px){.stage{padding:0 4px}.stage-head{padding:0 0 4px}.stage-wrap .phone{outline-width:1px}.stage-wrap[data-fit] .phone{outline:0}}
 #pip-prompt{min-width:0;flex:1}
 .bubble-links{flex-wrap:wrap;gap:0 12px}.lock-preview{margin:16px 0;padding:32px 16px 65px;border-radius:26px;background:linear-gradient(150deg,#324e41,#21352f 70%,#435641);color:#f2f6e9;text-align:center}.lock-clock{display:block;font-size:clamp(2rem,6vw,3.7rem);letter-spacing:-.045em;margin:12px 0 30px}.push-banner{display:flex;width:100%;align-items:center;gap:10px;text-align:left;padding:14px;border:0;border-radius:18px;background:#edf1e6;color:#21362a;line-height:1.4}.push-banner small{margin-left:auto;align-self:flex-start}.push-mark{display:grid;place-items:center;background:#d8e9b7;color:#17382c;border-radius:9px;width:34px;height:34px;flex:none}
+.phone .tabs{box-sizing:border-box;width:fit-content;max-width:100%;margin:6px auto 2px;padding:4px;grid-template-columns:repeat(4,minmax(48px,78px));gap:1px;border:1px solid #ffffff9c;border-radius:999px;background:linear-gradient(155deg,#eaf8efe0,#bed6cad9 65%,#d5e8dddf);box-shadow:inset 0 1px 2px #ffffffd9,inset 0 -1px 2px #324e4a38,0 4px 16px #071c172e;-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+.phone .tabs .tab{min-height:48px;border-radius:999px;color:#142e25;background:transparent;font-size:.75rem;line-height:1.12;gap:2px}.phone .tabs .tab[aria-current=page]{background:#426f5d40;color:#0e291f;box-shadow:inset 0 1px 1px #fff6;font-weight:750}.phone .tabs .tab:focus-visible{outline:2px solid #214d3e;outline-offset:-3px}.night .phone .tabs{background:linear-gradient(155deg,#40574eeb,#263b32eb);border-color:#a9c6b887}.night .phone .tabs .tab{color:#f1f8ef}.night .phone .tabs .tab[aria-current=page]{background:#aacbb744;color:#fff}.float-body{min-height:0;scrollbar-width:thin}.float-body:focus-visible{outline-offset:-3px}
+@media(prefers-reduced-transparency:reduce){.phone .tabs{background:#d9e7df;backdrop-filter:none}.night .phone .tabs{background:#31473c}}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -82,13 +85,14 @@ function empty(title,text){return '<div class="empty"><strong>'+esc(title)+'</st
 function title(heading,text=""){return '<h1>'+esc(heading)+'</h1>'+(text?'<p class="lead">'+esc(text)+'</p>':'');}
 function submit(text){return '<button class="btn primary full" type="submit">'+esc(text)+'</button>';}
 function form(name,body){return '<form data-form="'+name+'">'+body+'</form>';}
-const conversationViews=new Set(["guide","batch","batch-edit","batch-correct","event","event-type","event-details","memory-edit","reminder-edit","reminder-detail","timer-review","sleep-guide","feed-guide","urgent","help","listen","voice-access","handoff"]);
+const bubbleTabs=new Set(["guide","history","memory"]);
+const conversationViews=new Set([...bubbleTabs,"batch","batch-edit","batch-correct","event","event-type","event-details","memory-edit","reminder-edit","reminder-detail","timer-review","sleep-guide","feed-guide","urgent","help","listen","voice-access","handoff"]);
 let floatingConversation=false;
 function onCameraHome(){return view==="today" || floatingConversation;}
 function go(next, focus=true){
   if(view==="today" && next!=="today")bottleOfferAt=null;
   const wasHome=onCameraHome();
-  floatingConversation=(wasHome || next==="guide") && conversationViews.has(next);
+  floatingConversation=(wasHome || bubbleTabs.has(next)) && conversationViews.has(next);
   if(wasHome && next!=="today" && !floatingConversation)stopPreview();
   if(view.startsWith("import-")&&!next.startsWith("import-")&&migration)clearMigration(); if((view==="listen"||view==="import-input"||view==="camera-voice")&&next!==view)stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
 function changed(message,undo=null){persist();notice={message,undo};render(true);clearTimeout(toastTimer);toastTimer=setTimeout(()=>{notice=null;paintToast();},6500);}
@@ -297,9 +301,8 @@ function paintFooter(){
   const tabs=[["today","Today","calendar_today"],["guide","Guide","graphic_eq"],["history","History","history"],["memory","Memory","settings"]];
   const tabbar='<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,glyph])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key?' aria-current="page"':'')+'>'+icon(glyph)+esc(label)+'</button>').join("")+'</nav>';
   let out="";
-  if(view==="today" || view==="guide")out=sharedComposer()+tabbar;
-  if(floatingConversation && view!=="guide")out=tabbar;
-  if(view==="history"||view==="memory")out=tabbar;
+  if(view==="today" || bubbleTabs.has(view))out=sharedComposer()+tabbar;
+  else if(floatingConversation)out=tabbar;
   document.querySelector("#foot").innerHTML=out;
 }
 let dueTimeout;
@@ -323,10 +326,11 @@ function render(keepScroll=false){
   }else if(!onCameraHome() && video)video.remove();
   if(floatingConversation){
     const conversation=view==="guide";
-    const panelAction=conversation?"nav-today":"back";
+    const tabBubble=bubbleTabs.has(view);
+    const panelAction=tabBubble?"nav-today":"back";
     screen.innerHTML='<div class="floating-panel"><div class="float-head">'+pipMark()+
-      '<strong>Pip</strong>'+button(conversation?"Minimize":"Back",panelAction,{kind:"quiet"})+'</div>'+
-      '<section class="float-body" aria-label="Conversation with Pip">'+renderers[view]()+'</section></div>';
+      '<strong>Pip</strong>'+button(tabBubble?"Minimize":"Back",panelAction,{kind:"quiet"})+'</div>'+
+      '<section class="float-body" tabindex="0" aria-label="'+(view==="memory"?"Memories from Pip":view==="history"?"Care history from Pip":"Conversation with Pip")+'">'+renderers[view]()+'</section></div>';
     const body=screen.querySelector(".float-body");
     if(conversation)body.scrollTop=body.scrollHeight;
   }else screen.innerHTML=renderers[view]();
@@ -617,7 +621,7 @@ const memoryStarters=[
 function memory(){
   const examples=memoryStarters.filter(text=>!db.memory.some(m=>m.text===text));
   const starters=examples.length ? '<h2>Try a starter memory</h2><p class="micro">Choose an example to edit and save.</p>'+examples.map(text=>row(text,"","edit","starter-memory",text)).join("") : "";
-  return title("Agent memory","Routines and preferences you’ve chosen to save.")+(!db.memoryEnabled?'<div class="callout">Using saved context is paused. You can still edit or forget saved routines.</div>':'')+(db.memory.length?db.memory.map(m=>row(m.text,"Saved "+timeLabel(m.at),"graphic_eq","edit-memory",m.id)).join(""):"")+'<div class="actions">'+button("Add a memory","add-memory",{kind:"primary",glyph:"add"})+button("Memory settings","nav-settings",{kind:"outline"})+'</div><p class="micro" style="margin-top:12px">Only confirmed memories can inform suggestions. Log entries stay in History.</p>'+starters;
+  return title("Memory",db.memory.length?"Here’s what you’ve asked me to remember.":"You can tell me a routine or try a starter memory.")+(!db.memoryEnabled?'<div class="callout">Using saved context is paused. You can still edit or forget saved routines.</div>':'')+(db.memory.length?db.memory.map(m=>row(m.text,"Saved "+timeLabel(m.at),"graphic_eq","edit-memory",m.id)).join(""):"")+'<div class="actions">'+button("Add a memory","add-memory",{kind:"primary",glyph:"add"})+button("Memory settings","nav-settings",{kind:"outline"})+'</div><p class="micro" style="margin-top:12px">Only confirmed memories can inform suggestions. Log entries stay in History.</p>'+starters;
 }
 function memoryEdit(){return title(draft.id?"Edit memory":"Save this memory?","Keep a routine or preference so the guide can use it on a later visit.")+form("memory",'<div class="fields"><label>Saved context<textarea name="text" rows="3" maxlength="140" placeholder="Sam takes over the evening handoff" required>'+esc(draft.text)+'</textarea></label></div><p class="micro" style="margin:8px 0 13px">You can review or forget it any time.</p>'+submit(draft.id?"Save changes":"Remember this")+(draft.id?'<div class="actions">'+button("Forget memory","forget",{kind:"outline",glyph:"delete",id:draft.id})+'</div>':''));
 }
@@ -629,7 +633,7 @@ function reminderEdit(){const d=draft;return title(d.id?"Edit check-in":"Set a c
 function reminderView(){const r=db.reminders.find(x=>x.id===draft?.id);if(!r)return title("Check-in unavailable");if(r.status==="active" && r.at<=now() && careType(r))return pipMark()+carePrompt(r);return '<p class="date">'+esc(r.at<=now()?"Check-in ready":"Upcoming check-in")+'</p>'+title(r.title,timeLabel(r.at)+" · You set this reminder.")+'<div class="card"><h3>Take a look when you’re ready</h3><p>Review the latest entries and any saved handoff routine before you take over.</p></div><div class="actions">'+button("Review handoff","handoff",{kind:"primary",glyph:"arrow_forward"})+'</div><div class="actions">'+button("Snooze 15 min","snooze",{kind:"outline",id:r.id})+button("Mark done","done",{kind:"secondary",glyph:"check",id:r.id})+'</div><div class="actions">'+quiet("Talk it through","talk-reminder","mic")+button("Edit check-in","edit-reminder",{kind:"quiet",glyph:"edit",id:r.id})+'</div><div class="actions">'+button("Cancel check-in","cancel-reminder",{kind:"quiet",id:r.id})+'</div>';}
 function history(){
   const entries=ordered(db.events).filter(e=>filter==="all"||e.category===filter);
-  return title("History","See when things happened and correct the record anytime.")+(db.timer?row("Finish sleep timer","Started "+timeLabel(db.timer.at),"bedtime","finish-timer"):"")+'<div class="chips" aria-label="History filters">'+Object.entries({all:"All",...labels}).map(([key,label])=>'<button type="button" class="chip" data-do="filter" data-id="'+key+'" aria-pressed="'+(filter===key)+'">'+label+'</button>').join("")+'</div>'+(entries.length?entries.map(eventRow).join(""):empty("No entries here yet","Records appear after you save an event."))+'<div class="actions">'+button("Add a log","manual",{kind:"primary",glyph:"add"})+button("Export CSV","export",{kind:"outline",glyph:"arrow_downward"})+'</div><div class="actions">'+quiet("Review a handoff","handoff","arrow_forward")+quiet("Import history","import-open","history")+'</div>';
+  return title("History",entries.length?"Here’s what you’ve recorded, most recent first.":"Your saved care entries will appear here.")+(db.timer?row("Finish sleep timer","Started "+timeLabel(db.timer.at),"bedtime","finish-timer"):"")+'<div class="chips" aria-label="History filters">'+Object.entries({all:"All",...labels}).map(([key,label])=>'<button type="button" class="chip" data-do="filter" data-id="'+key+'" aria-pressed="'+(filter===key)+'">'+label+'</button>').join("")+'</div>'+(entries.length?entries.map(eventRow).join(""):empty("No entries here yet","Records appear after you save an event."))+'<div class="actions">'+button("Add a log","manual",{kind:"primary",glyph:"add"})+button("Export CSV","export",{kind:"outline",glyph:"arrow_downward"})+'</div><div class="actions">'+quiet("Review a handoff","handoff","arrow_forward")+quiet("Import history","import-open","history")+'</div>';
 }
 let demoCaregiver = "Alex";
 let demoTimer = null;
@@ -682,7 +686,7 @@ function saveMemory(data){
   const prior=db.memory.find(m=>m.id===draft.id);
   const m={id:draft.id||uid(),at:now(),text};
   db.memory=db.memory.filter(x=>x.id!==m.id).concat(m);
-  db.ignoredMemory=null;markStarted();draft=null;if(floatingConversation)say("I’ll remember: "+text);else go("memory");
+  db.ignoredMemory=null;markStarted();draft=null;if(floatingConversation && editReturn!=="memory")say("I’ll remember: "+text);else go("memory");
   changed(prior?"Memory updated.":"Routine remembered.",()=>{db.memory=db.memory.filter(x=>x.id!==m.id);if(prior)db.memory.push(prior);});
 }
 function saveReminder(data){
