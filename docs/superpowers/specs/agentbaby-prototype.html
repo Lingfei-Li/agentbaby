@@ -91,7 +91,7 @@ const conversationViews=new Set([...bubbleTabs,"batch","batch-edit","batch-corre
 let floatingConversation=false;
 function onCameraHome(){return view==="today" || floatingConversation;}
 function go(next, focus=true){
-  if(view==="today" && next!=="today")bottleOfferAt=null;
+  if(view==="today" && next!=="today")itemOffer=null;
   const wasHome=onCameraHome();
   floatingConversation=(wasHome || bubbleTabs.has(next)) && conversationViews.has(next);
   if(wasHome && next!=="today" && !floatingConversation)stopPreview();
@@ -207,8 +207,8 @@ function interpret(input){
   const raw=input.trim();if(!raw)return;
   markStarted();
   const text=raw.toLowerCase();
-  if(view==="today" && bottleOfferAt!==null && /^(yes|yes please|log it|log a feed|no|no thanks|not now)[.!]?$/i.test(raw)){
-    respondToBottle(!/^(no|not now)/i.test(raw));return;
+  if(view==="today" && itemOffer!==null && /^(yes|yes please|log it|log a feed|log a change|no|no thanks|not now)[.!]?$/i.test(raw)){
+    respondToItem(!/^(no|not now)/i.test(raw));return;
   }
   db.messages.push({role:"you",text:raw});persist();
   if(/not breathing|turned blue|unresponsive|emergency|cannot breathe|can.t breathe/.test(text)){say("If you think your baby is in immediate danger, contact local emergency services now. This guide cannot assess your baby.","urgent","View urgent help");return;}
@@ -347,7 +347,7 @@ function stopPreview(){
   ++cameraSession;
   clearTimeout(scanTimeout);
   if(stream)stream.getTracks().forEach(track=>track.stop());
-  stream=null;cameraWaiting=false;seenItem="";bottleFrames=0;clearFrames=0;offeredInScene=false;
+  stream=null;cameraWaiting=false;seenItem="";sceneItem="";matchingFrames=0;lastOffered="";
 }
 function cameraStatus(message){
   const status=document.querySelector("#scene-status");
@@ -377,10 +377,10 @@ async function scanPreview(model,session){
       if(session!==cameraSession)return;
       const bottle=Math.max(scores[898],scores[737]),diaper=scores[529];
       seenItem=Math.max(bottle,diaper)<0.24 ? "" : diaper>bottle ? "diaper" : "bottle";
-      bottleFrames=seenItem==="bottle"?bottleFrames+1:0;
-      clearFrames=seenItem==="bottle"?0:clearFrames+1;
-      if(clearFrames>=3)offeredInScene=false;
-      if(bottleFrames>=2 && !offeredInScene && db.suggestions)showBottleOffer();
+      matchingFrames=seenItem===sceneItem ? matchingFrames+1 : 1;
+      sceneItem=seenItem;
+      if(!seenItem && matchingFrames>=3)lastOffered="";
+      if(seenItem && matchingFrames>=2 && seenItem!==lastOffered && db.suggestions)showItemMessage(seenItem);
       cameraStatus(seenItem==="diaper"?"Possible diaper":seenItem==="bottle"?"Possible bottle":"Looking for a bottle or diaper…");
     }catch{cameraStatus("Live camera · capture to choose an item");return;}finally{result?.dispose();}
   }
@@ -427,23 +427,34 @@ function moreActions(){
     row("Bring your history","Import previous entries","history","import-open")+button(db.cameraPaused?"Resume camera":"Pause camera","toggle-preview",{kind:"outline",full:true})+
     quiet("Try a sample scene","camera-open","water_drop");
 }
-let bottleOfferAt=null, bottleFrames=0, clearFrames=0, offeredInScene=false;
-function showBottleOffer(){
-  if(view!=="today" || bottleOfferAt!==null)return;
-  bottleOfferAt=now();
-  offeredInScene=true;
+const itemSuggestions={
+  bottle:{text:"If you’ve just given a bottle, I can help you jot down the feed.",label:"Log a feed"},
+  diaper:{text:"If you’ve just changed a diaper, I can help you keep track.",label:"Log a change"}
+};
+let itemOffer=null, sceneItem="", matchingFrames=0, lastOffered="";
+function showItemMessage(item){
+  if(view!=="today" || itemOffer?.item===item)return;
+  const suggestion=itemSuggestions[item];
+  itemOffer={item,at:now()};
+  lastOffered=item;
+  db.messages.push({role:"guide",text:suggestion.text});
+  db.messages=db.messages.slice(-35);
+  persist();
   refreshPipPrompt();
 }
 function refreshPipPrompt(){
   const prompt=document.querySelector("#pip-prompt");
   if(prompt)prompt.innerHTML=nextCard();
 }
-function respondToBottle(accept){
-  if(bottleOfferAt===null)return;
-  const at=bottleOfferAt;
-  bottleOfferAt=null;
-  if(accept)draftEvent("feed",{camera:true,at},"today");
-  else refreshPipPrompt();
+function respondToItem(accept){
+  if(itemOffer===null)return;
+  const {item,at}=itemOffer;
+  itemOffer=null;
+  db.messages.push({role:"you",text:accept?itemSuggestions[item].label:"Not now"});
+  persist();
+  if(!accept){refreshPipPrompt();return;}
+  if(item==="bottle")draftEvent("feed",{camera:true,at},"today");
+  else draftEvent("diaper",{detectedDiaper:true,kind:"Unspecified",at},"today");
 }
 const careTypes={
   bottle:{title:"Bottle check-in",question:"Ready to log a bottle feed?",action:"Log a feed"},
@@ -473,14 +484,14 @@ function previewCare(channel){
   const id="preview-care-"+kind;
   const r={id,title:careTypes[kind].title,at:now(),status:"active",notify:true};
   db.reminders=db.reminders.filter(item=>!item.id.startsWith("preview-care-")).concat(r);
-  persist();bottleOfferAt=null;
+  persist();itemOffer=null;
   route("today");refreshPipPrompt();
 }
 function nextCard(){
   const due=activeReminders().find(r=>r.at<=now() && careType(r));
   if(due)return carePrompt(due);
-  if(bottleOfferAt!==null)return '<section class="guide-bubble" aria-label="Pip’s question"><p>I spotted a bottle. Would you like to log a feed?</p><div class="bubble-links">'+
-    button("Log a feed","bottle-yes",{kind:"quiet"})+button("Not now","bottle-no",{kind:"quiet"})+'</div></section>';
+  if(itemOffer!==null)return '<section class="guide-bubble" aria-label="Message from Pip"><p>'+esc(itemSuggestions[itemOffer.item].text)+'</p><div class="bubble-links">'+
+    button(itemSuggestions[itemOffer.item].label,"item-yes",{kind:"quiet"})+button("Not now","item-no",{kind:"quiet"})+'</div></section>';
   if(!db.suggestions)return "";
   const reminder=activeReminders()[0];
   const routine=db.memoryEnabled && householdMemory();
@@ -527,8 +538,7 @@ function cameraFallback(){
 }
 function reviewDetection(item){
   cameraAt=now();
-  if(item==="bottle")showBottleOffer();
-  else if(item==="diaper")draftEvent("diaper",{detectedDiaper:true,kind:"Unspecified",at:cameraAt},"today");
+  if(itemSuggestions[item])showItemMessage(item);
   else go("camera-fallback");
 }
 function cameraReview(){
@@ -774,8 +784,8 @@ root.addEventListener("click",event=>{
     }
     case "home-more":moreOrigin=view;go("home-more");break;
     case "toggle-preview":db.cameraPaused=!db.cameraPaused;persist();route("today");break;
-    case "bottle-yes":respondToBottle(true);break;
-    case "bottle-no":respondToBottle(false);break;
+    case "item-yes":respondToItem(true);break;
+    case "item-no":respondToItem(false);break;
     case "care-demo":previewCare(id);break;
 
     case "care-snooze":{
@@ -800,7 +810,7 @@ root.addEventListener("click",event=>{
     case "camera-open":cameraAt=now();go("camera");break;
     case "camera-allow":go("camera-scenes");break;
     case "camera-detect":
-      if(view==="camera-scenes"){go("today");showBottleOffer();}
+      if(view==="camera-scenes"){go("today");showItemMessage("bottle");}
       break;
     case "camera-skip":if(view==="camera-scenes")cameraAt=now();go("camera-fallback");break;
     case "camera-type":go("camera-text");break;
