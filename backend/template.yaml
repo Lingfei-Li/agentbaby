@@ -1,6 +1,31 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: agentbaby health API
+Description: agentbaby pilot HTTP API
+Parameters:
+  ContentBundleSha256:
+    Type: String
+    Default: ''
+    AllowedPattern: '|[a-f0-9]{64}'
+  ContentBundleVersionId:
+    Type: String
+    Default: ''
+    MaxLength: 1024
+Rules:
+  ContentBundlePointer:
+    Assertions:
+      - Assert:
+          Fn::Or:
+            - Fn::And:
+                - Fn::Equals: [!Ref ContentBundleSha256, '']
+                - Fn::Equals: [!Ref ContentBundleVersionId, '']
+            - Fn::And:
+                - Fn::Not:
+                    - Fn::Equals: [!Ref ContentBundleSha256, '']
+                - Fn::Not:
+                    - Fn::Contains:
+                        - ['', 'null']
+                        - !Ref ContentBundleVersionId
+        AssertDescription: Configure both the digest and the immutable S3 version ID, or leave both empty.
 Resources:
   HealthApi:
     Type: AWS::Serverless::HttpApi
@@ -29,6 +54,83 @@ Resources:
             Method: GET
             Path: /health
             PayloadFormatVersion: '2.0'
+  ContentBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+  ContentBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      Bucket: !Ref ContentBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt ContentBucket.Arn
+              - !Sub '${ContentBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+  ContentManifestLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/content-manifest
+      RetentionInDays: 14
+  ContentManifestFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      CodeUri: content-manifest/
+      MemorySize: 128
+      Timeout: 3
+      LoggingConfig:
+        LogGroup: !Ref ContentManifestLogs
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:GetObjectVersion
+              Resource: !Sub '${ContentBucket.Arn}/bundles/*'
+      Environment:
+        Variables:
+          CONTENT_BUCKET: !Ref ContentBucket
+          CONTENT_BUNDLE_SHA256: !Ref ContentBundleSha256
+          CONTENT_BUNDLE_VERSION_ID: !Ref ContentBundleVersionId
+      Events:
+        GetContentManifest:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /v1/content/manifest
+            PayloadFormatVersion: '2.0'
 Outputs:
   HealthUrl:
     Value: !Sub https://${HealthApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/health
+  ContentBucketName:
+    Value: !Ref ContentBucket
+  ContentManifestUrl:
+    Value: !Sub https://${HealthApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/v1/content/manifest
