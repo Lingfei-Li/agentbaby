@@ -1,4 +1,6 @@
-[Technical design RFC (rendered HTML)](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/littlewise/blob/e98a95a29c004150a2a80e50c12df90e09008e46/docs/superpowers/specs/2026-12-09-littlewise-architecture-rfc.html)
+[Technical design RFC (rendered HTML)](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/littlewise/blob/main/docs/superpowers/specs/2026-12-09-littlewise-architecture-rfc.html)
+
+The RFC is a draft. The product design’s on-device privacy and encrypted sharing requirements supersede its server-readable care paths.
 
 [Product design HTML](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/littlewise/blob/main/docs/superpowers/specs/2026-12-09-littlewise-design.html)
 

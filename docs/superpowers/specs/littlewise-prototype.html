@@ -18,6 +18,9 @@
 .event-summary{margin-top:0}
 .event-summary .row{min-height:58px}
 .screen .section-end{margin-bottom:14px}
+ .import-image-preview{display:block;max-width:100%;max-height:180px;margin:.5rem 0;border-radius:8px;border:1px solid var(--line);object-fit:contain}
+.import-entry{background:var(--wash);border:1px solid var(--line);border-radius:12px;padding:0 10px;margin:0 0 12px}
+.import-entry .row{border-bottom:0}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>littlewise</div><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -64,7 +67,7 @@ function empty(title,text){return '<div class="empty"><strong>'+esc(title)+'</st
 function title(heading,text=""){return '<h1>'+esc(heading)+'</h1>'+(text?'<p class="lead">'+esc(text)+'</p>':'');}
 function submit(text){return '<button class="btn primary full" type="submit">'+esc(text)+'</button>';}
 function form(name,body){return '<form data-form="'+name+'">'+body+'</form>';}
-function go(next, focus=true){if(view==="listen"&&next!=="listen") stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
+function go(next, focus=true){if(view.startsWith("import-")&&!next.startsWith("import-")&&migration)clearMigration(); if((view==="listen"||view==="import-input")&&next!==view)stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
 function changed(message,undo=null){persist();notice={message,undo};render(true);clearTimeout(toastTimer);toastTimer=setTimeout(()=>{notice=null;paintToast();},6500);}
 function markStarted(){if(!db.started){db.started=true;persist();}}
 function route(next){if(next!=="welcome")markStarted();go(next);}
@@ -76,14 +79,14 @@ function openVoice(origin=view){back=origin;voiceText="";if(db.voiceApproved){go
 function stopSpeech(){if(recorder){try{recorder.abort();}catch{} recorder=null;}}
 function realMic(){
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!Recognition){setVoiceStatus("Microphone speech recognition is unavailable here. Try a sample or type.");return;}
+  if(!Recognition||!("processLocally" in Recognition.prototype)){setVoiceStatus("On-device speech is unavailable here. Try a sample or type.");return;}
   if(recorder)return;
   let session;
-  try{session=new Recognition();session.lang="en-US";session.interimResults=true;recorder=session;
+  try{session=new Recognition();session.processLocally=true;session.lang="en-US";session.interimResults=true;recorder=session;
     session.onstart=()=>setVoiceStatus("Listening. Speak once, then review the transcript.");
-    session.onresult=event=>{voiceText=Array.from(event.results).map(result=>result[0].transcript).join(" ");const input=document.querySelector("#voice-input");if(input)input.value=voiceText;};
-    session.onerror=()=>{if(view==="listen"&&recorder===session)setVoiceStatus("Microphone access was interrupted. Try a sample or type your message.");};
-    session.onend=()=>{if(recorder===session){recorder=null;if(view==="listen"&&voiceText)setVoiceStatus("Transcript ready. Review it before continuing.");}};
+    session.onresult=event=>{voiceText=Array.from(event.results).map(result=>result[0].transcript).join(" ");const input=document.querySelector("#voice-input, #import-text");if(input)input.value=voiceText;};
+    session.onerror=()=>{if((view==="listen"||view==="import-input")&&recorder===session)setVoiceStatus("On-device speech could not continue. Try a sample or type your message.");};
+    session.onend=()=>{if(recorder===session){recorder=null;if((view==="listen"||view==="import-input")&&voiceText)setVoiceStatus("Transcript ready. Review it before continuing.");}};
     session.start();
   }catch{recorder=null;setVoiceStatus("The microphone could not start. Try a sample or type.");}
 }
@@ -137,7 +140,7 @@ function interpret(input){
   say("I can help with a feed, nap, diaper change, a saved routine, or a check-in. Tell me which one you’d like to handle.","show-help","See common tasks");
 }
 function reminderDetail(id){const r=db.reminders.find(x=>x.id===id);if(!r)return route("reminders");draft={type:"reminder-detail",id};go("reminder-detail");}
-function activeStep(){return ({welcome:0,"voice-access":1,listen:1,event:2,"event-type":2,"event-details":2,"timer-review":2,today:3,guide:3,help:3,"sleep-guide":3,"feed-guide":3,urgent:3,memory:4,"memory-edit":4,"reminder-edit":5,reminders:5,"reminder-detail":6,history:7,handoff:7,settings:7,"reminder-settings":5})[view]??0;}
+function activeStep(){if(view.startsWith("import-"))return 8;return ({welcome:0,"voice-access":1,listen:1,event:2,"event-type":2,"event-details":2,"timer-review":2,today:3,guide:3,help:3,"sleep-guide":3,"feed-guide":3,urgent:3,memory:4,"memory-edit":4,"reminder-edit":5,reminders:5,"reminder-detail":6,history:7,handoff:7,settings:7,"reminder-settings":5})[view]??0;}
 const steps=[
  ["First open","A starting point for an overwhelmed parent","Voice is in thumb reach, with examples for both logging and getting help. An empty history can still give the parent a next step.",["Ask for help before logging anything","Find text and manual routes without searching"],"Try first open","jump-welcome"],
  ["Voice capture","Make the microphone state obvious","Tap to start capture. The transcript stays editable. Try a sample if the room is noisy or this browser cannot access a microphone.",["Try a spoken bottle entry","Use the transcript if speech recognition mishears you"],"Try the sample","sample-bottle"],
@@ -146,7 +149,8 @@ const steps=[
  ["Agent memory","Carry context into tomorrow","A remembered routine can drive a later suggestion. The parent can see, correct, or forget what the agent keeps.",["Save a handoff routine","Return to Today and open Why this"],"Try remembering a routine","sample-memory"],
  ["Set a check-in","Define what the agent will do","The parent confirms the purpose and time. The preview uses a local reminder queue and a simulated delivery control.",["Schedule an evening handoff","Review or change the reminder time"],"Draft a check-in","sample-reminder"],
  ["Handle a reminder","Return with context intact","A check-in opens its own detail. Snooze, complete, or review the handoff without being forced to log an event.",["Simulate the reminder arriving","Snooze or complete it"],"Simulate arrival","simulate"],
- ["History & handoff","Review the record independently","History, manual corrections, and export remain available alongside the agent.",["Filter the timeline by category","Inspect a dated handoff or export CSV"],"Review handoff","handoff"]
+ ["History & handoff","Review the record independently","History, manual corrections, and export remain available alongside the agent.",["Filter the timeline by category","Inspect a dated handoff or export CSV"],"Review handoff","handoff"],
+ ["Import history","Bring an existing care history","Families can start with a CSV, pasted or spoken notes, or screenshot text. Nothing enters History until they confirm the preview.",["Try a sample CSV or screenshot transcript","Check duplicates, then import or undo"],"Open import","import-open"]
 ];
 function jump(index){
   if(index===0){go("welcome");return;}
@@ -155,17 +159,18 @@ function jump(index){
   if(index===3){route("today");return;}
   if(index===4){route("memory");return;}
   if(index===5){route("reminders");return;}
+  if(index===8){openMigration();return;}
   if(index===6){const next=activeReminders()[0];if(next){reminderDetail(next.id);return;}interpret(sample.reminder);return;}
   route("history");
 }
 function paintShell(){
   const index=activeStep(), item=steps[index];
   document.querySelector("#steps").innerHTML=steps.map((s,i)=>'<button class="step" type="button" data-do="jump" data-id="'+i+'"'+(index===i?' aria-current="step"':'')+'><span class="num">'+String(i+1).padStart(2,"0")+'</span>'+esc(s[0])+'</button>').join("");
-  document.querySelector("#panel").innerHTML='<p class="label">Walkthrough notes</p><h2>'+esc(item[1])+'</h2><p>'+esc(item[2])+'</p><hr><h3>Try it</h3><ul class="checklist">'+item[3].map(s=>'<li>'+icon("check")+'<span>'+esc(s)+'</span></li>').join("")+'</ul>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true})+'<p class="bottomnote">Prototype data stays in this browser. Guide replies and reminder delivery are simulated. Microphone transcription uses browser support when available.</p>';
+  document.querySelector("#panel").innerHTML='<p class="label">Walkthrough notes</p><h2>'+esc(item[1])+'</h2><p>'+esc(item[2])+'</p><hr><h3>Try it</h3><ul class="checklist">'+item[3].map(s=>'<li>'+icon("check")+'<span>'+esc(s)+'</span></li>').join("")+'</ul>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true})+'<p class="bottomnote">Use sample data. This walkthrough stores entries in browser storage and simulates the Guide and reminders. Voice runs on-device when supported.</p>';
 }
 function paintHeader(){
   const isMain=["welcome","today","guide","history","memory"].includes(view);
-  document.querySelector("#head").innerHTML=isMain?'<div class="wordmark"><span class="brandmark">'+icon("graphic_eq")+'</span>littlewise</div>'+ib("Settings","nav-settings","settings"):ib("Back","back","arrow_back")+'<div class="wordmark">'+esc(({listen:"Voice",event:"Log","event-type":"Log","event-details":"Log",help:"Guide",handoff:"Handoff",settings:"Settings","reminder-settings":"Settings",reminders:"Check-ins","reminder-edit":"Check-ins","reminder-detail":"Check-in","memory-edit":"Memory","voice-access":"Voice","sleep-guide":"Guide","feed-guide":"Guide",urgent:"Guide","timer-review":"Log"})[view]||"littlewise")+'</div><span style="width:48px"></span>';
+  document.querySelector("#head").innerHTML=isMain?'<div class="wordmark"><span class="brandmark">'+icon("graphic_eq")+'</span>littlewise</div>'+ib("Settings","nav-settings","settings"):ib("Back","back","arrow_back")+'<div class="wordmark">'+esc(({listen:"Voice","import-start":"Import history","import-file":"Import history","import-input":"Import history","import-image":"Import history","import-review":"Import history","import-done":"Import history",event:"Log","event-type":"Log","event-details":"Log",help:"Guide",handoff:"Handoff",settings:"Settings","reminder-settings":"Settings",reminders:"Check-ins","reminder-edit":"Check-ins","reminder-detail":"Check-in","memory-edit":"Memory","voice-access":"Voice","sleep-guide":"Guide","feed-guide":"Guide",urgent:"Guide","timer-review":"Log"})[view]||"littlewise")+'</div><span style="width:48px"></span>';
 }
 function paintFooter(){
   const tabs=[["today","Today","calendar_today"],["guide","Guide","graphic_eq"],["history","History","history"],["memory","Memory","settings"]];
@@ -180,12 +185,12 @@ function paintFooter(){
 }
 function render(keepScroll=false){
   const top=screen.scrollTop;paintHeader();
-  const renderers={welcome,today,guide,history,memory,settings,"reminder-settings":reminderSettings,help,listen,event:eventView,"event-type":eventType,"event-details":eventDetails,"voice-access":voiceAccess,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
+  const renderers={welcome,today,guide,history,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,listen,event:eventView,"event-type":eventType,"event-details":eventDetails,"voice-access":voiceAccess,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
   screen.innerHTML=renderers[view]();
   screen.scrollTop=keepScroll?top:view==="guide"?screen.scrollHeight:0;
   paintFooter();paintShell();paintToast();
 }
-function welcome(){return '<div class="intro">'+title("What’s happening?","Tell me what just happened, or ask what to do next.")+'</div><div class="starter">'+['next','bottle'].map((key,i)=>'<button type="button" data-do="sample-'+key+'">'+icon(i?"water_drop":"graphic_eq")+'<span class="rowcopy"><strong>'+esc(i?"She just had a bottle":"Help me figure out what to do")+'</strong><span>'+esc(i?"Try a spoken log":"Get one practical next step")+'</span></span>'+icon("chevron_right")+'</button>').join("")+'</div><p class="micro" style="margin-top:13px">Your first log or question is enough to get started.</p>';}
+function welcome(){return '<div class="intro">'+title("What’s happening?","Tell me what just happened, or ask what to do next.")+'</div><div class="import-entry">'+row("Bring your history","Already tracking? Import logs or notes.","history","import-open")+'</div><div class="starter">'+['next','bottle'].map((key,i)=>'<button type="button" data-do="sample-'+key+'">'+icon(i?"water_drop":"graphic_eq")+'<span class="rowcopy"><strong>'+esc(i?"She just had a bottle":"Help me figure out what to do")+'</strong><span>'+esc(i?"Try a spoken log":"Get one practical next step")+'</span></span>'+icon("chevron_right")+'</button>').join("")+'</div><p class="micro" style="margin-top:13px">Your first log or question is enough to get started.</p>';}
 function nextCard(){
   const r=activeReminders()[0];
   const m=db.suggestions&&db.memoryEnabled&&householdMemory();
@@ -202,7 +207,7 @@ function guide(){
   const messages=db.messages.slice(-6);
   return title("Guide","Ask for help, check your records, or tell me what to remember.")+(messages.length?messages.map(m=>'<div class="message '+(m.role==="you"?"you":"guide")+'">'+(m.role==="guide"?'<span class="msg-label">littlewise</span>':'')+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>').join(""):'<div class="starter">'+row("What should I do next?","Get one concrete action","graphic_eq","sample-next")+row("Check the sleep space","Open a step-by-step guide","bedtime","sleep-guide")+'</div>')+form("message",'<label class="fieldlabel" for="message">Type a message</label><div class="compose"><input id="message" name="text" placeholder="Ask or describe what happened" required maxlength="320"><button class="btn primary" aria-label="Send message" type="submit">'+icon("arrow_forward")+'</button></div>');
 }
-function voiceAccess(){return title("Speak when you’re ready","Try the voice flow with a sample, or start the microphone on the next screen.")+'<div class="system"><strong>Microphone control</strong><p class="muted">Choose Use microphone to start capture. Your browser may process audio through its speech service. Samples work without microphone access.</p></div>'+button("Continue to voice","allow-voice",{kind:"primary",glyph:"mic",full:true})+'<div class="actions">'+quiet("Type instead","type","keyboard")+quiet("Log manually","manual","add")+'</div>';}
+function voiceAccess(){return title("Speak when you’re ready","Try the voice flow with a sample, or start the microphone on the next screen.")+'<div class="system"><strong>Microphone control</strong><p class="muted">Choose Use microphone to start capture. The microphone uses on-device speech only. Samples work without microphone access.</p></div>'+button("Continue to voice","allow-voice",{kind:"primary",glyph:"mic",full:true})+'<div class="actions">'+quiet("Type instead","type","keyboard")+quiet("Log manually","manual","add")+'</div>';}
 function listen(){return title("Tell me what happened","You can log an event, ask for a next step, or save a routine.")+'<div class="capture active"><div class="listening"><span class="dot"></span><span id="voice-status" role="status">Ready for a voice turn</span></div><div class="actions">'+button("Use microphone","real-mic",{kind:"primary",glyph:"mic"})+button("Stop","stop-mic",{kind:"outline",glyph:"stop"})+'</div></div>'+form("voice",'<div class="fields"><label>Transcript<input name="text" id="voice-input" value="'+esc(voiceText)+'" placeholder="What the app heard" maxlength="320" required></label></div>'+submit("Review transcript"))+'<h2>Try an example</h2>'+row("She had 70 mL about 15 minutes ago","Start a bottle draft","water_drop","sample-bottle")+row("What should I do next?","Ask the guide","arrow_forward","sample-next");}
 function eventType(){
   return title("What are you logging?","Choose a category to see only the fields you need.")+'<div class="starter">'+Object.entries(labels).map(([key,label])=>row(label,({feed:"Bottle or nursing",sleep:"Nap, night sleep or timer",diaper:"Wet, dirty, or both"})[key],glyphs[key],"category",key)).join("")+'</div>';
@@ -212,7 +217,7 @@ function options(values,selected){
 }
 function eventView(){
   const d=draft;if(!d)return title("Log an event");
-  const kinds=d.category==="feed"?["Bottle","Nursing"]:d.category==="sleep"?["Nap","Night sleep"]:["Wet","Dirty","Both","Unspecified"];
+  const kinds=d.category==="feed"?["Bottle","Nursing"]:d.category==="sleep"?["Nap","Night sleep","Sleep"]:["Wet","Dirty","Both","Unspecified"];
   const detail=d.category==="feed"&&d.amount?d.amount+(d.unit?" "+d.unit:" · choose a unit"):d.category==="sleep"&&d.end?"Ends "+timeLabel(d.end):d.note||"Optional";
   const detailLabel=d.category==="feed"?"Amount and notes":d.category==="sleep"?"End time and notes":"Notes";
   const qualifier=d.transcript?"Check the details before adding this to your timeline.":"Add only the details you know.";
@@ -261,7 +266,7 @@ function reminderEdit(){const d=draft;return title(d.id?"Edit check-in":"Set a c
 function reminderView(){const r=db.reminders.find(x=>x.id===draft?.id);if(!r)return title("Check-in unavailable");return '<p class="date">'+esc(r.at<=now()?"Check-in ready":"Upcoming check-in")+'</p>'+title(r.title,timeLabel(r.at)+" · You set this reminder.")+'<div class="card"><h3>Take a look when you’re ready</h3><p>Review the latest entries and any saved handoff routine before you take over.</p></div><div class="actions">'+button("Review handoff","handoff",{kind:"primary",glyph:"arrow_forward"})+'</div><div class="actions">'+button("Snooze 15 min","snooze",{kind:"outline",id:r.id})+button("Mark done","done",{kind:"secondary",glyph:"check",id:r.id})+'</div><div class="actions">'+quiet("Talk it through","talk-reminder","mic")+button("Edit check-in","edit-reminder",{kind:"quiet",glyph:"edit",id:r.id})+'</div><div class="actions">'+button("Cancel check-in","cancel-reminder",{kind:"quiet",id:r.id})+'</div>';}
 function history(){
   const entries=ordered(db.events).filter(e=>filter==="all"||e.category===filter);
-  return title("History","See when things happened and correct the record anytime.")+'<div class="chips" aria-label="History filters">'+Object.entries({all:"All",...labels}).map(([key,label])=>'<button type="button" class="chip" data-do="filter" data-id="'+key+'" aria-pressed="'+(filter===key)+'">'+label+'</button>').join("")+'</div>'+(entries.length?entries.map(eventRow).join(""):empty("No entries here yet","Records appear after you save an event."))+'<div class="actions">'+button("Add a log","manual",{kind:"primary",glyph:"add"})+button("Export CSV","export",{kind:"outline",glyph:"arrow_downward"})+'</div><div class="actions">'+quiet("Review a handoff","handoff","arrow_forward")+'</div>';
+  return title("History","See when things happened and correct the record anytime.")+'<div class="chips" aria-label="History filters">'+Object.entries({all:"All",...labels}).map(([key,label])=>'<button type="button" class="chip" data-do="filter" data-id="'+key+'" aria-pressed="'+(filter===key)+'">'+label+'</button>').join("")+'</div>'+(entries.length?entries.map(eventRow).join(""):empty("No entries here yet","Records appear after you save an event."))+'<div class="actions">'+button("Add a log","manual",{kind:"primary",glyph:"add"})+button("Export CSV","export",{kind:"outline",glyph:"arrow_downward"})+'</div><div class="actions">'+quiet("Review a handoff","handoff","arrow_forward")+quiet("Import history","import-open","history")+'</div>';
 }
 function handoff(){const m=db.memoryEnabled&&householdMemory();return title("Caregiver handoff","Snapshot taken "+timeLabel(now())+". It reflects what was recorded here.")+(m?'<div class="card"><h3>Saved routine</h3><p>'+esc(m.text)+'</p>'+quiet("Review memory","nav-memory")+'</div>':'')+'<h2>Latest entries</h2>'+Object.keys(labels).map(k=>{const e=ordered(db.events).find(x=>x.category===k);return e?eventRow(e):'<div class="row"><span class="rowicon">'+icon(glyphs[k])+'</span><span class="rowcopy"><strong>'+labels[k]+'</strong><span>Nothing recorded</span></span></div>';}).join("")+'<div class="actions">'+button("Copy handoff","copy",{kind:"primary"})+button("Create check-in","add-reminder",{kind:"outline",glyph:"notifications"})+'</div>';}
 function settingsRows(entries){
@@ -338,6 +343,7 @@ async function copyHandoff(){
 }
 function changedWithoutRender(message){notice={message};paintToast();clearTimeout(toastTimer);toastTimer=setTimeout(()=>{notice=null;paintToast();},6500);}
 function goBack(){
+  if(view.startsWith("import-")){backFromImport();return;}
   if(["voice-access","listen"].includes(view)){go(back);return;}
   if(view==="event-details"){go("event");return;}
   if(view==="reminder-settings"){go("settings");return;}
@@ -351,6 +357,7 @@ root.addEventListener("submit",event=>{
   const formEl=event.target.closest("[data-form]");if(!formEl)return;event.preventDefault();
   const data=new FormData(formEl);
   const action=formEl.dataset.form;
+  if(action==="import"){stopSpeech();prepareMigration(data.get("text")||"");}
   if(action==="event")saveEvent(data);
   if(action==="event-details")saveEventDetails(data);
   if(action==="memory")saveMemory(data);
@@ -363,9 +370,34 @@ root.addEventListener("click",event=>{
   if(action.startsWith("nav-")){route(action.slice(4));return;}
   if(action.startsWith("sample-")){stopSpeech();interpret(sample[action.slice(7)]||sample.next);return;}
   switch(action){
+    case "import-open":openMigration();break;
+    case "import-exit":backFromImport();break;
+    case "import-file":migration.mode="file";migration.text="";go("import-file");break;
+    case "import-text":migration.mode="text";migration.text="";migration.status="";go("import-input");break;
+    case "import-image":migration.mode="image";migration.text="";migration.status="";go("import-image");break;
+    case "import-example":{
+      if(migration.mode==="file"){
+        const d=dateValue(now()-24*3600000).slice(0,10);
+        prepareMigration("Category,Type,Occurs at,Amount,Unit,Note\nfeed,Bottle,"+d+"T07:30,75,mL,Example export\ndiaper,Wet,"+d+"T09:15,,,Example export");
+      }else{
+        screen.querySelector("#import-text").value=importExample;
+        setVoiceStatus(migration.mode==="image"?"Sample transcript loaded. Review it before continuing.":"Sample notes loaded.");
+      }
+      break;
+    }
+    case "import-edit":go(migration.mode==="image"?"import-image":"import-input");break;
+    case "import-more":migration.visible+=8;render(true);break;
+    case "import-confirm":finishMigration();break;
+    case "import-history":clearMigration();filter="all";route("history");break;
+    case "import-undo":{
+      const ids=new Set(migration.added);
+      db.events=db.events.filter(e=>!ids.has(e.id));
+      clearMigration();filter="all";route("history");changed("Import undone.");
+      break;
+    }
     case "jump":jump(Number(id));break;
     case "jump-welcome":go("welcome");break;
-    case "reset":if(window.confirm("Clear this prototype’s entries, memories and check-ins?")){stopSpeech();db=initial();draft=null;notice=null;filter="all";persist();go("welcome");}break;
+    case "reset":if(window.confirm("Clear this prototype’s entries, memories and check-ins?")){stopSpeech();clearMigration();db=initial();draft=null;notice=null;filter="all";persist();go("welcome");}break;
     case "back":goBack();break;
     case "voice":openVoice();break;
     case "allow-voice":db.voiceApproved=true;persist();go(afterPermission||"listen");break;
@@ -411,6 +443,248 @@ root.addEventListener("click",event=>{
     case "export":exportCSV();break;
   }
 });
+root.addEventListener("change",event=>{
+  const control=event.target;
+  if(control.id==="import-source"){migration.source=control.value;render(true);}
+  if(control.id==="import-file")readMigrationFile(control.files[0]);
+  if(control.id==="import-image")readMigrationImage(control.files[0]);
+});
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&recorder){stopSpeech();setVoiceStatus("Recording paused. Review the text or start again.");}});
+const importExample = "Yesterday at 7:30 am bottle 75 mL\nYesterday at 9:15 am wet diaper\nYesterday at 1:10 pm nap";
+const exportNotes = {
+  "nara": ["Nara Baby", "On Activity, tap the avatar beside the child’s name, then Export Data. Save the CSV to Files.", "https://nara.com/pages/nara-baby-app-faqs"],
+  "huckleberry": ["Huckleberry", "Open the child profile and choose Export tracking data as CSV. Download the CSV from the email link.", "https://huckleberry.zendesk.com/hc/en-us/articles/4409286804627-Can-I-export-my-data-from-the-app"],
+  "baby-tracker": ["Baby Tracker by Nighp", "Use CSV export when it’s available in your app version. You can also bring text or screenshots.", "https://nighp.com/babytracker/FAQ.html"]
+};
+let migration = null;
+function clearMigration(){
+  if(migration?.imageURL) URL.revokeObjectURL(migration.imageURL);
+  migration=null;
+}
+function openMigration(){
+  const origin=view;
+  clearMigration();
+  migration={origin,source:"",mode:"text",text:"",imageURL:"",visible:8};
+  stopSpeech();
+  go("import-start");
+}
+function backFromImport(){
+  stopSpeech();
+  if(view==="import-review"){go(migration.mode==="image"?"import-image":"import-input");return;}
+  if(view!=="import-start"&&view!=="import-done"){go("import-start");return;}
+  const destination=view==="import-done"?"history":migration.origin;
+  clearMigration();
+  go(destination);
+}
+function migrationStart(){
+  return title("Bring your history","Start with records you already have. Use sample data in this walkthrough. Review everything before it’s added.")+
+    '<div class="starter">'+row("Import an export file","Choose a CSV from another tracker","arrow_downward","import-file")+
+    row("Paste or speak","Bring a note, list, or a few remembered events","mic","import-text")+
+    row("Use a screenshot","Choose an image of your old log","history","import-image")+
+    '</div><div class="actions">'+quiet("Continue without importing","import-exit")+'</div>';
+}
+function migrationFile(){
+  const info=exportNotes[migration.source];
+  return title("Import an export file","Choose the app for export instructions, then select a CSV.")+
+    '<div class="fields"><label>Previous tracker<select id="import-source"><option value="">Choose a tracker or use any CSV</option>'+
+    Object.entries(exportNotes).map(([key,[name]])=>'<option value="'+key+'"'+(migration.source===key?' selected':'')+'>'+esc(name)+'</option>').join("")+
+    '</select></label><label>CSV file<input id="import-file" type="file" accept=".csv,text/csv"></label></div>'+
+    (info?'<p class="callout">'+esc(info[1])+' <a href="'+info[2]+'" target="_blank" rel="noopener noreferrer">Export guide</a></p>':'')+
+    '<p id="import-status" class="micro" role="status"></p><div class="actions">'+button("Try a sample CSV","import-example",{kind:"outline"})+'</div>';
+}
+function migrationInput(){
+  const imageMode=migration.mode==="image";
+  const head=imageMode?title("Use a screenshot","Review the text from your image before importing entries."):title(migration.mode==="file"?"Check CSV text":"Paste or speak","Include an event type, date, and time for each entry.");
+  const image=imageMode?'<div class="fields"><label>Screenshot<input type="file" id="import-image" accept="image/png,image/jpeg,image/webp"></label></div>'+
+    (migration.imageURL?'<img class="import-image-preview" alt="Selected log screenshot" src="'+migration.imageURL+'">':''):'';
+  const voice = migration.mode === "text" ? captureControl() : "";
+  const name=imageMode?"Screenshot transcript":migration.mode==="file"?"CSV text":"Log text";
+  return head + image + voice + (voice ? "" : '<p id="voice-status" class="micro" role="status">' + esc(migration.status || "") + '</p>') +
+    form("import",'<div class="fields"><label>'+name+'<textarea id="import-text" name="text" rows="5" placeholder="Yesterday at 7:30 am bottle 75 mL" maxlength="500000" required>'+esc(migration.text)+'</textarea></label></div>'+submit("Preview import"))+
+    '<div class="actions">'+quiet(imageMode?"Try a sample screenshot transcript":"Try sample text","import-example")+'</div>';
+}
+function importCSV(text){
+  const rows=[];
+  const separator=text.split(/\r?\n/,1)[0].includes("\t")?"\t":",";
+  let row=[],value="",quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(c==='"'){
+      if(quoted&&text[i+1]==='"'){value+='"';i++;}
+      else if(quoted||!value.trim()){quoted=!quoted;}
+      else value+=c;
+    }else if(!quoted&&(c===separator||c==="\n"||c==="\r")){
+      row.push(value.trim());value="";
+      if(c!==separator){if(row.some(Boolean))rows.push(row);row=[];if(c==="\r"&&text[i+1]==="\n")i++;}
+    }else value+=c;
+  }
+  if(quoted)return {problem:"A CSV field has an unfinished quote."};
+  row.push(value.trim());if(row.some(Boolean))rows.push(row);
+  const fields=(rows.shift()||[]).map(s=>s.toLowerCase().replace(/[^a-z0-9]/g,""));
+  const column=(names)=>fields.findIndex(s=>names.includes(s));
+  const at=column(["start","starttime","startdate","startdatetime","occursat","timestamp","datetime","date"]);
+  const type=column(["category","event","eventtype","type","activity","activitytype"]);
+  if(at<0||type<0)return {problem:"The CSV needs an event type and a date/time column."};
+  const detail=column(["subtype","detail","details","method","startcondition","type"]);
+  const end=column(["end","endtime","enddate","enddatetime","endedat"]);
+  const amount=column(["amount","volume","quantity"]);
+  const units=column(["unit","units"]);
+  const note=column(["note","notes","comment","comments"]);
+  const child=column(["child","childname","baby","babyname","profile","profileid"]);
+  if(child>=0&&new Set(rows.map(r=>r[child]?.trim()).filter(Boolean)).size>1){
+    return {problem:"This file contains multiple child profiles. Export one child at a time."};
+  }
+  return {rows:rows.map((r,i)=>({
+    text:[r[type],detail!==type?r[detail]:"",r[note]].filter(Boolean).join(" "),
+    kindText:[r[type],detail!==type?r[detail]:""].filter(Boolean).join(" "),
+    when:r[at],end:r[end],amount:r[amount],unit:r[units],note:r[note],
+    label:"Row "+(i+2)+": "+(r[type]||"Unknown event")+" · "+(r[at]||"No time")
+  }))};
+}
+function importTimestamp(value){
+  const lex=String(value||"").trim();
+  const iso=lex.match(/\b(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:?\d{2})?(?:\s*([ap]\.?m\.?)(?!\w))?(?!\d)/i);
+  if(iso){
+    const [,y,m,d,h,min,sec,ms,offset,period]=iso;
+    const validDay=new Date(Date.UTC(+y,+m-1,+d));
+    if(validDay.getUTCMonth()!==+m-1||validDay.getUTCDate()!==+d||+min>59||(sec&&+sec>59))return null;
+    if(period&&(offset||+h<1||+h>12))return null;
+    const hour=period?+h%12+(period.toLowerCase().startsWith("p")?12:0):+h;
+    if(hour>23)return null;
+    const stamp=offset?Date.parse(y+"-"+m+"-"+d+"T"+String(hour).padStart(2,"0")+":"+min+":"+(sec||"00")+(ms?"."+ms:"")+offset):
+      new Date(+y,+m-1,+d,hour,+min,+(sec||0),Number((ms||"").padEnd(3,"0"))).getTime();
+    if(!offset){
+      const parsed=new Date(stamp);
+      if(parsed.getHours()!==hour||parsed.getMinutes()!==+min)return null;
+    }
+    return Number.isFinite(stamp)?stamp:null;
+  }
+  const relative=lex.match(/\b(today|yesterday)\b.*?\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)(?!\w)/i);
+  if(relative){
+    const [,word,h,min,period]=relative;
+    if(+h<1||+h>12||+(min||0)>59)return null;
+    const date=new Date(now());
+    if(word.toLowerCase()==="yesterday")date.setDate(date.getDate()-1);
+    date.setHours(+h%12+(period.toLowerCase().startsWith("p")?12:0),+(min||0),0,0);
+    return date.getTime();
+  }
+  return null;
+}
+function importEvent(row){
+  const source=(row.kindText||row.text).toLowerCase();
+  const detected=[/\b(?:feed(?:ing)?|bottle|breast(?:feeding| milk)?|nurs(?:e|ing))\b/.test(source),/\b(?:sleep|nap)\b/.test(source),/\b(?:diaper|nappy)\b/.test(source)];
+  if(detected.filter(Boolean).length!==1)return {problem:"Use one supported event type per line."};
+  const category=detected[0]?"feed":detected[1]?"sleep":"diaper";
+  const kind=category==="feed"?( /nurs|breastfeed/.test(source)?"Nursing":"Bottle"):
+    category==="sleep"?(/night/.test(source)?"Night sleep":/nap/.test(source)?"Nap":"Sleep"):
+    /both|mixed/.test(source)?"Both":/dirty|poop|stool/.test(source)?"Dirty":/wet|pee/.test(source)?"Wet":"Unspecified";
+  const at=importTimestamp(row.when??row.text);
+  if(at===null)return {problem:"Add an unambiguous date and time."};
+  if(at>now())return {problem:"The event time is in the future."};
+  const end=row.end?importTimestamp(row.end):null;
+  if(row.end&&(end===null||end<at||end>now()))return {problem:"Check the end time."};
+  const volume=category==="feed"?row.text.match(/\b(\d+(?:[.,]\d+)?)\s*(mL|millilit(?:er|re)s?|(?:fl\s*)?oz|ounces?)\b/i):null;
+  const amount=row.amount||volume?.[1]||"";
+  const rawUnit=row.unit||volume?.[2]||"";
+  const unit=/^(ml|millilit(?:er|re)s?)$/i.test(rawUnit)?"mL":/^(?:fl\s*oz|oz|ounces?)$/i.test(rawUnit)?"oz":"";
+  if(category==="feed"&&kind==="Bottle"&&!amount&&!/bottle/.test(source))return {problem:"Specify bottle or nursing."};
+  if(category==="feed"&&amount&&(!unit||!/^(?:\d+(?:[.,]\d+)?)$/.test(amount)))return {problem:"Check the amount and unit."};
+  return {event:{category,kind,at,end,amount:category==="feed"?String(amount).replace(",","."):"",unit:category==="feed"?unit:"",note:row.note||"",source:"import"}};
+}
+function importKey(e){
+  const ml=e.amount?Math.round(Number(e.amount)*(e.unit==="oz"?29.5735295625:1)*100)/100:"";
+  return [e.category,e.kind,e.at,e.end||"",ml].join("|");
+}
+function prepareMigration(text){
+  const input=text.trim().replace(/^\uFEFF/,"");
+  migration.text=input;
+  migration.visible=8;
+  const csv=migration.mode==="file"||/^(?:category|type|event|activity)[,\t]/i.test(input);
+  const decoded=csv?importCSV(input):{rows:input.split(/[\n;]+|[,.]\s+(?=(?:today|yesterday|\d{4}-\d{2}-\d{2})\b)/i)
+    .map(t=>t.trim()).filter(Boolean).map(t=>({text:t,label:t}))};
+  const ready=[],issues=[],seen=new Set(db.events.map(importKey));
+  let duplicates=0;
+  if(decoded.problem)issues.push({label:"Import file",problem:decoded.problem});
+  else for(const row of decoded.rows){
+    const parsed=importEvent(row);
+    if(parsed.problem){issues.push({label:row.label,problem:parsed.problem});continue;}
+    const key=importKey(parsed.event);
+    if(seen.has(key)){duplicates++;continue;}
+    seen.add(key);ready.push(parsed.event);
+  }
+  migration.review={ready,issues,duplicates};
+  go("import-review");
+}
+function migrationReview(){
+  const {ready,issues,duplicates}=migration.review;
+  const events=ready.slice(0,migration.visible).map(e=>'<div class="row"><span class="rowicon">'+icon(glyphs[e.category])+'</span><span class="rowcopy"><strong>'+esc(eventName(e))+'</strong><span>'+esc([timeLabel(e.at),eventNote(e)].filter(Boolean).join(" · "))+'</span></span></div>').join("");
+  return title("Review your import","Choose Import to add the ready entries. Your other records stay intact.")+
+    '<div class="card"><strong>'+ready.length+' ready to import</strong><p>'+duplicates+' duplicate'+(duplicates===1?"":"s")+' skipped · '+issues.length+' need review</p></div>'+
+    (issues.length?'<h2>Check these entries</h2>'+issues.slice(0,migration.visible).map(i=>'<div class="callout"><strong>'+esc(i.problem)+'</strong><br>'+esc(i.label.slice(0,200))+'</div>').join(""):'')+
+    (events?'<h2>Entries to add</h2>'+events:'')+
+    (Math.max(ready.length,issues.length)>migration.visible?'<div class="actions">'+quiet("Show more entries","import-more")+'</div>':'')+
+    '<div class="actions">'+(ready.length?button("Import "+ready.length+" "+(ready.length===1?"entry":"entries"),"import-confirm",{kind:"primary"}):'')+
+    button("Edit source text","import-edit",{kind:"outline",glyph:"edit"})+'</div>';
+}
+function finishMigration(){
+  const review=migration.review;
+  const existing=new Set(db.events.map(importKey));
+  const added=review.ready.filter(e=>!existing.has(importKey(e))).map(e=>({...e,id:uid()}));
+  if(!added.length){prepareMigration(migration.text);return;}
+  db.events.push(...added);
+  db.started=true;
+  persist();
+  migration.added=added.map(e=>e.id);
+  if(migration.imageURL)URL.revokeObjectURL(migration.imageURL);
+  migration.imageURL="";
+  migration.text="";
+  migration.review=null;
+  go("import-done");
+}
+function migrationDone(){
+  const n=migration.added.length;
+  return title(n===1?"1 entry imported":n+" entries imported","Your original dates are in History. Importing does not create reminders.")+
+    '<div class="actions">'+button("View history","import-history",{kind:"primary",glyph:"history"})+
+    button("Undo this import","import-undo",{kind:"outline"})+'</div>';
+}
+async function readMigrationFile(file){
+  if(!file||!migration)return;
+  const session=migration;
+  if(file.size>500000){document.querySelector("#import-status").textContent="Use a CSV up to 500 KB in this prototype.";return;}
+  try{
+    document.querySelector("#import-status").textContent="Reading export…";
+    const raw=await file.text();
+    if(migration===session&&view==="import-file")prepareMigration(raw);
+  }catch{
+    if(migration===session&&view==="import-file")document.querySelector("#import-status").textContent="The file could not be read. Try another export.";
+  }
+}
+async function readMigrationImage(file){
+  if(!file||!migration)return;
+  if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>8000000){
+    setVoiceStatus("Choose a PNG, JPEG, or WebP under 8 MB.");return;
+  }
+  const session=migration;
+  if(session.imageURL)URL.revokeObjectURL(session.imageURL);
+  const url=URL.createObjectURL(file);
+  session.imageURL=url;
+  session.text="";
+  session.status=typeof window.TextDetector==="function"?"Reading image text…":"Image selected. Paste the text from it, or try the sample transcript.";
+  render(true);
+  if(typeof window.TextDetector!=="function")return;
+  let image;
+  try{
+    image=await createImageBitmap(file);
+    const result=await new window.TextDetector().detect(image);
+    if(migration===session&&view==="import-image"&&session.imageURL===url){
+      const textInput=screen.querySelector("#import-text");
+      if(!textInput.value)textInput.value=result.map(x=>x.rawValue).join("\n").slice(0,500000);
+      setVoiceStatus(textInput.value?"Review and correct the transcript before importing.":"No text found. Paste it or try another screenshot.");
+    }
+  }catch{
+    if(migration===session&&view==="import-image"&&session.imageURL===url)setVoiceStatus("This browser could not read the image. Paste its text or try another screenshot.");
+  }finally{image?.close();}
+}
+
 render();
 </script></body></html>
