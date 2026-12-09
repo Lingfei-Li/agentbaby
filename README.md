@@ -1,6 +1,6 @@
 [Open the interactive agentbaby prototype](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/agentbaby/blob/main/docs/superpowers/specs/agentbaby-prototype.html)
 
-Enter or skip baby details, then use the floating bar on Today. Camera frames are classified locally. The + menu includes manual logging, handoff, and sample scenes. Use synthetic examples. Demo records stay in browser storage.
+Open directly into capture. Pip can prompt for missing baby details while the floating bar stays available. Camera frames are classified locally. The + menu includes manual logging, handoff, and sample scenes. Use synthetic examples. Demo records stay in browser storage.
 
 # agentbaby
 
