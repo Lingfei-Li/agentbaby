@@ -81,7 +81,6 @@ let floatingConversation=false;
 function onCameraHome(){return view==="today" || floatingConversation;}
 function go(next, focus=true){
   const wasHome=onCameraHome();
-  if(view==="today" && next!=="today")simulatedItem="";
   floatingConversation=(wasHome || next==="guide") && conversationViews.has(next);
   if(wasHome && next!=="today" && !floatingConversation)stopPreview();
   if(view.startsWith("import-")&&!next.startsWith("import-")&&migration)clearMigration(); if((view==="listen"||view==="import-input"||view==="camera-voice")&&next!==view)stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
@@ -269,7 +268,7 @@ function paintShell(){
       '<section class="detection-test"><h2>Test object detection</h2><label>Sample object<select id="test-object">'+
       options(["Bottle","Diaper"],testObject)+'</select></label>'+
       button("Trigger detection","test-detection",{kind:"primary",full:true})+
-      '<p>Then tap the camera shutter to review the entry.</p></section>');
+      '<p>Pip will ask whether to log the action.</p></section>');
   }
   if (item === steps[2]) {
     const checks = document.createElement("p");
@@ -317,10 +316,9 @@ function render(keepScroll=false){
   paintFooter();paintShell();paintToast();
   document.querySelector(".phone").classList.toggle("home-live",onCameraHome());
   if(onCameraHome())startPreview();
-  if(simulatedItem)cameraStatus("");
 }
 let stream=null, cameraSession=0, scanTimeout, visionModel, seenItem="", cameraWaiting=false;
-let testObject="Bottle", simulatedItem="";
+let testObject="Bottle";
 let homeNote="", moreOrigin="today";
 function stopPreview(){
   ++cameraSession;
@@ -329,7 +327,6 @@ function stopPreview(){
   stream=null;cameraWaiting=false;seenItem="";
 }
 function cameraStatus(message){
-  if(simulatedItem)message="Simulated detection · "+simulatedItem;
   const status=document.querySelector("#scene-status");
   if(status && status.textContent!==message)status.textContent=message;
 }
@@ -448,6 +445,12 @@ function cameraFallback(){
   return title("What would you like to log?","You can use the time you opened this scene or change it during review.")+
     button("Tap to talk","camera-talk",{kind:"primary",full:true})+button("Type","camera-type",{kind:"quiet",full:true})+button("Log manually","camera-manual",{kind:"outline",full:true});
 }
+function reviewDetection(item){
+  cameraAt=now();
+  if(item==="bottle")draftEvent("feed",{camera:true,at:cameraAt},"today");
+  else if(item==="diaper")draftEvent("diaper",{detectedDiaper:true,kind:"Unspecified",at:cameraAt},"today");
+  else go("camera-fallback");
+}
 function cameraReview(){
   return title("Log a bottle feed?","Save only if a feed took place. Add the amount if you know it.")+
     form("event",'<div class="fields"><label>Feed time<input type="datetime-local" required name="at" value="'+dateValue(draft.at)+'"></label>'+
@@ -494,7 +497,7 @@ function eventView(){
   const detail=d.category==="feed"&&d.amount?d.amount+(d.unit?" "+d.unit:" · choose a unit"):d.category==="sleep"&&d.end?"Ends "+timeLabel(d.end):d.note||"Optional";
   const detailLabel=d.category==="feed"?"Amount and notes":d.category==="sleep"?"End time and notes":"Notes";
   const qualifier=d.transcript?"Check the details before adding this to your timeline.":"Add only the details you know.";
-  return title(d.transcript?"Review what I heard":d.id?"Edit entry":"Log "+labels[d.category].toLowerCase(),qualifier)+
+  return title(d.detectedDiaper?"Log a diaper change?":d.transcript?"Review what I heard":d.id?"Edit entry":"Log "+labels[d.category].toLowerCase(),qualifier)+
     (d.transcript?'<div class="callout"><strong>Transcript</strong><br>'+esc(d.transcript)+'</div>':"")+
     form("event",'<div class="fields"><label>'+esc(labels[d.category])+' type<select name="kind">'+options(kinds,d.kind)+'</select></label><label>'+
     (d.category==="sleep"?"Started at":"Time")+'<input name="at" type="datetime-local" value="'+dateValue(d.at)+'" required></label></div><div class="event-summary section-end">'+
@@ -502,7 +505,7 @@ function eventView(){
     submit(d.id?"Save changes":"Save "+(d.category==="feed"?"feed":d.category)))+
     (d.category==="sleep"&&!d.id&&!db.timer?'<div class="actions">'+button("Start sleep timer","start-timer",{kind:"outline",glyph:"play_arrow"})+'</div>':'')+
     (d.id?'<div class="actions">'+button("Delete entry","delete-event",{kind:"quiet",glyph:"delete",id:d.id})+'</div>':
-    !d.fromTimer?'<div class="actions">'+quiet("Change category","event-type","refresh")+'</div>':'');
+    d.detectedDiaper?button("Discard","camera-discard",{kind:"quiet",full:true}):!d.fromTimer?'<div class="actions">'+quiet("Change category","event-type","refresh")+'</div>':'');
 }
 function eventDetails(){
   const d=draft;if(!d)return title("Entry details");
@@ -691,19 +694,10 @@ root.addEventListener("click",event=>{
     case "test-detection":
       if(view==="today"){
         testObject=document.querySelector("#test-object").value;
-        simulatedItem=testObject.toLowerCase();
-        cameraStatus("");
+        reviewDetection(testObject.toLowerCase());
       }
       break;
-    case "home-capture":{
-
-      const detected=simulatedItem || seenItem;
-      cameraAt=now();
-      if(detected==="bottle")draftEvent("feed",{camera:true,at:cameraAt},"today");
-      else if(detected==="diaper")draftEvent("diaper",{kind:"Unspecified",at:cameraAt},"today");
-      else go("camera-fallback");
-      break;
-    }
+    case "home-capture":reviewDetection(seenItem);break;
     case "camera-open":cameraAt=now();go("camera");break;
     case "camera-allow":go("camera-scenes");break;
     case "camera-detect":
