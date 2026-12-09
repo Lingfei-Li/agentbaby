@@ -4,6 +4,11 @@ Description: agentbaby health API
 Resources:
   HealthApi:
     Type: AWS::Serverless::HttpApi
+  HealthLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/health
+      RetentionInDays: 14
   HealthFunction:
     Type: AWS::Serverless::Function
     Metadata:
@@ -14,6 +19,8 @@ Resources:
       Handler: bootstrap
       CodeUri: health/
       Timeout: 3
+      LoggingConfig:
+        LogGroup: !Ref HealthLogs
       Events:
         GetHealth:
           Type: HttpApi
