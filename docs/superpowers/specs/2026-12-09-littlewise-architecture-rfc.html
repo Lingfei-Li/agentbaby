@@ -211,7 +211,7 @@
 <div class="table-wrap" role="region" aria-label="Service inventory" tabindex="0"><table>
 <thead><tr><th scope="col">Component</th><th scope="col">Ownership</th><th scope="col">Responsibilities</th></tr></thead><tbody>
 <tr><th scope="row">Mobile app</th><td>Build · iOS and Android</td><td>Native device permissions, guest logging, timers, bundled urgent copy, session handling, and compatible SDUI rendering. Use the OS secure store for tokens and device keys.</td></tr>
-<tr><th scope="row">Application API</th><td>Build · public entry via edge</td><td>FastAPI modules for identity and membership, care ledger and queries, memory and agent runtime, SDUI presentation, and task and inbox endpoints. Model adapter and safety policy are modules. Database remains private.</td></tr>
+<tr><th scope="row">Application API</th><td>Build · public entry via edge</td><td>FastAPI modules for identity and household access, care ledger and queries, memory and agent runtime, SDUI presentation, and task and inbox endpoints. Model adapter and safety policy are modules. Database remains private.</td></tr>
 <tr><th scope="row">Background worker</th><td>Build · private process</td><td>Poll and lease due work. Execute deterministic handoffs, exports, erasure, and expiry cleanup. Use handler-specific authorization and bounded concurrency. No public listener.</td></tr>
 <tr><th scope="row">Release migration job</th><td>Build · run per deployment</td><td>Apply forward-compatible schema changes with separate migration credentials. API and worker roles have application privileges only.</td></tr>
 <tr><th scope="row">HTTPS edge and identity</th><td>Managed · load balancer and OIDC provider</td><td>Terminate TLS, cap requests, and route healthy API instances. Identity provider handles sign-in and token issuance. API verifies tokens with provider keys and resolves current access in PostgreSQL.</td></tr>
@@ -221,10 +221,10 @@
 <h3>Databases and durable storage</h3>
 <div class="table-wrap" role="region" aria-label="Storage inventory" tabindex="0"><table>
 <thead><tr><th scope="col">Store</th><th scope="col">Contents</th><th scope="col">Consistency and lifecycle</th></tr></thead><tbody>
-<tr><th scope="row">PostgreSQL · one logical database</th><td>Membership and children, ledger and revisions, preferences, agent runs and checkpoints, receipts, tasks and inbox, export metadata and consent.</td><td>Primary handles authorization, shared reads and writes. Multi-zone standby and managed backups provide recovery. Tables share transactions and tenant-scoped constraints.</td></tr>
+<tr><th scope="row">PostgreSQL · one logical database</th><td>Households, caregivers, and children, ledger and revisions, preferences, agent runs and checkpoints, receipts, tasks and inbox, export metadata and consent.</td><td>Primary handles authorization, shared reads and writes. Multi-zone standby and managed backups provide recovery. Tables share transactions and tenant-scoped constraints.</td></tr>
 <tr><th scope="row">Encrypted SQLite · per device</th><td>Guest ledger, local timer state, guest preferences, and stable event IDs. Tokens and database key live in the OS secure store.</td><td>Authority for guest mode. Explicit opt-in import after sign-in with deduplication by stable event ID. Guest data stays local until import. Shared household data has no persistent client cache in this pilot.</td></tr>
 <tr><th scope="row">Private object storage</th><td>Short-lived export objects and a restricted, separately permissioned erasure manifest.</td><td>Encrypt artifacts, authorize every download, and expire exports automatically. Keep only opaque resource identifiers and timestamps in erasure tombstones. Use them to reapply deletions after restore.</td></tr>
-<tr><th scope="row">Managed provider stores</th><td>Identity account records and operational telemetry.</td><td>OIDC subject maps to app membership. Keep telemetry off the care data path and enforce independent retention. No separate vector database or search cluster is required for the pilot.</td></tr>
+<tr><th scope="row">Managed provider stores</th><td>Identity account records and operational telemetry.</td><td>The OIDC issuer and subject identify a caregiver within the selected household. Keep telemetry off the care data path and enforce independent retention. No separate vector database or search cluster is required for the pilot.</td></tr>
 </tbody></table></div>
 <h3>Queues, streams, and caches</h3>
 <div class="table-wrap" role="region" aria-label="Queue, stream, and cache inventory" tabindex="0"><table>
@@ -235,9 +235,9 @@
 </tbody></table></div>
 <h3>Critical request paths</h3>
 <ol>
-  <li><strong>Care write.</strong> The client sends an idempotency key and documented version precondition. The edge enforces limits. The API verifies identity and membership and writes the event, revision, ledger version, and receipt in one PostgreSQL transaction. The client shows success only after commit. After an ambiguous network failure, retry the same key.</li>
+  <li><strong>Care write.</strong> The client sends an idempotency key and documented version precondition. The edge enforces limits. The API verifies identity and household access and writes the event, revision, ledger version, and receipt in one PostgreSQL transaction. The client shows success only after commit. After an ambiguous network failure, retry the same key.</li>
   <li><strong>Agent turn.</strong> Apply the safety gate first. For an eligible turn, check consent, persist a short-lived run lease, and load scoped context. Release the database connection before requesting one typed proposal from the model provider. Recheck access and the lease before executing a command. Store a receipt or clarification checkpoint. A provider timeout leaves manual care endpoints and bundled urgent responses available.</li>
-  <li><strong>Scheduled handoff.</strong> The API commits a due task. The worker claims it, evaluates the saved recipe against a consistent ledger snapshot, and finalizes the inbox item and task together after checking membership, lease, and ledger version. The next authorized client read discovers the delivery. Corrections invalidate stale snapshots through the ledger version.</li>
+  <li><strong>Scheduled handoff.</strong> The API commits a due task. The worker claims it, evaluates the saved recipe against a consistent ledger snapshot, and finalizes the inbox item and task together after checking roster access and grant version, lease, and ledger version. The next authorized client read discovers the delivery. Corrections invalidate stale snapshots through the ledger version.</li>
   <li><strong>Export and erasure.</strong> The API authorizes the owner and queues work. The worker writes exports under a private task-scoped object key and records metadata in PostgreSQL on authorized finalization. Downloads go through the API with an access check. Use a 24-hour export expiry and sweep orphan objects after failed or revoked runs. On confirmed erasure, make records and artifacts inaccessible, then purge active data and objects. Keep protected deletion tombstones outside the database restore boundary until all recoverable backups have expired.</li>
 </ol>
 <h3>Capacity assumptions and failure budgets</h3>
@@ -246,7 +246,7 @@
   <li><strong>Targets.</strong> Use the existing 400 ms p95 manual-write and 4 s p95 text-turn targets. Target scheduled handoff commit within 60 seconds of its due time at p95 under the tested burst. Track due-task age, lease expirations, retry rate, model timeouts, connection pool wait, and export failures.</li>
   <li><strong>Backpressure.</strong> Apply finite edge and per-actor limits and a separate concurrency budget for model calls. Return <code>429</code> with <code>Retry-After</code> on throttling. Give interactive reads and writes their own connection budget so exports or queue drains cannot consume it. Reclaim expired leases and retry transient failures with jittered backoff.</li>
   <li><strong>Database outage and recovery.</strong> Shared operations return a retriable unavailable result. The client preserves the pending action in memory and keeps guest-local operation available. Use point-in-time recovery with a proposed 30-day window. Exercise a restore with a provisional 15-minute recovery point and 4-hour recovery time. Apply outstanding deletions before reopening traffic.</li>
-  <li><strong>When to split components.</strong> Add worker capacity first if queue age misses its target. Revisit a dedicated broker if measured queue load competes with ledger transactions after index, pool, and worker tuning. If that happens, relay from a transactional outbox and retain idempotent consumers. Consider a read replica only for proven read contention and route membership and read-after-write checks to the primary.</li>
+  <li><strong>When to split components.</strong> Add worker capacity first if queue age misses its target. Revisit a dedicated broker if measured queue load competes with ledger transactions after index, pool, and worker tuning. If that happens, relay from a transactional outbox and retain idempotent consumers. Consider a read replica only for proven read contention and route household access and read-after-write checks to the primary.</li>
 </ul>
 <figure class="diagram"><figcaption>Run lifecycle and safe restart points</figcaption>
 <h4>Caregiver turn</h4>
@@ -316,7 +316,7 @@
       <details><summary>Tool contracts and context limits</summary>
         <p>The server binds actor, agent, child, reference instant, and grants to an execution context. The model can propose a side, amount, time phrase, or task window. It cannot supply the execution identity or choose a recipient. A versioned registry maps a validated command to its required capability, missing-field rules, handler, and result schema.</p>
         <pre><code>finish_session(event_id, expected_version, observed_end)
-  requires: active membership + shared-timer capability
+  requires: active household roster entry + shared-timer capability
   validates: same child, open episode, end ≥ start, version match
   commits: new event revision + child ledger revision + receipt
   returns: event_id, version, duration_seconds, recorded_side
@@ -334,7 +334,7 @@ schedule_handoff(local_due, timezone, window_start, window_end)
           <li>Resolve the authenticated account, child scope, locale, and caregiver timezone. Apply the safety gate before invoking extraction. Persist the reference time and timezone with the turn so a retry across midnight resolves consistently.</li>
           <li>Parse the message into one of <code>propose_event</code>, <code>query_timeline</code>, <code>propose_preference</code>, <code>clarify</code>, <code>start_session</code>, <code>finish_session</code>, <code>schedule_handoff</code>, <code>cancel_task</code>, or <code>unsupported</code>. Give the adapter only fields it needs for this turn. Validate its response against the schema.</li>
           <li>Resolve relative times from the server receipt timestamp and timezone. Ask on ambiguity, including ambiguous daylight-saving transitions. Only commit a clear log request with a supported event type.</li>
-          <li>Run the authorized command and format results from persisted state. On a write, lock and validate the membership row in the same transaction that commits the record and receipt. Use the same lock for revocation to define which operation takes effect first.</li>
+          <li>Run the authorized command and format results from persisted state. On a write, take a shared row lock on the household and validate the caregiver roster entry before committing the record and receipt. A roster edit takes an exclusive row lock on the same household.</li>
         </ol>
       </details>
 
@@ -395,15 +395,15 @@ schedule_handoff(local_due, timezone, window_start, window_end)
 <p>For a request such as “what usually happens during my shift?”, compute descriptive statistics on demand over an explicit date range and eligible entries. Return count, time window, missing observations, and revision references. An observed routine never schedules care by itself. A caregiver can expressly delegate a particular handoff time. This transition from observation to authorized task is the only way this pilot starts background work.</p></details>
 <h3>How “which side last?” assembles context</h3>
 <p>Authenticate actor and child, load the actor’s reply language, check for an open nursing interval, then read the latest non-void nursing entry ordered by start instant and event ID. If a session is open, show it separately. If the latest completed feed lacks a side, say so and label any earlier known side with its timestamp. Return side, source revision, and time to a localized renderer. This lookup takes indexed reads and zero model calls when invoked by shortcut.</p>
-<p>For text turns, send the current utterance, relevant typed slots, and only facts allowlisted for that intent. Resolve conflicting display settings by explicit turn override, then caregiver preference, then locale default. Retrieve history on demand with bounded SQL queries. Avoid copying whole family conversations into prompts. A vector index would add deletion and provenance work without improving these exact time, unit, and membership queries.</p>
+<p>For text turns, send the current utterance, relevant typed slots, and only facts allowlisted for that intent. Resolve conflicting display settings by explicit turn override, then caregiver preference, then locale default. Retrieve history on demand with bounded SQL queries. Avoid copying whole family conversations into prompts. A vector index would add deletion and provenance work without improving these exact time, unit, and household access queries.</p>
       <div class="table-wrap" role="region" aria-label="Storage model" tabindex="0">
         <table>
           <thead>
 <tr><th scope="col">Record</th><th scope="col">Fields and ownership</th><th scope="col">Read and write rules</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Household &amp; membership</th>
-<td>Household ID, user ID, role, invitation state, and revocation time.</td>
-<td>Owner manages access. Active membership is required for each read or write.</td></tr>
+            <tr><th scope="row">Household &amp; caregiver</th>
+<td>The household stores the access roster. The caregiver owns private preferences, runs, tasks, and inbox items.</td>
+<td>Verify the caregiver’s active roster entry and required role before accessing household data.</td></tr>
             <tr><th scope="row">Child profile</th>
 <td>Household ID, child ID, display name, locale, timezone, and optional birth date.</td>
 <td>Only authorized caregivers see the profile. A birth date is collected only if a feature needs it.</td></tr>
@@ -434,20 +434,23 @@ schedule_handoff(local_due, timezone, window_start, window_end)
 
 <section class="doc-section" id="schema" aria-labelledby="schema-title">
 <h2 id="schema-title">Database design</h2>
+<p>A <code>caregiver</code> represents one signed-in person in one household and owns that person’s private assistant state. The roster in <code>household.caregiver_access</code> holds permissions. Creating a caregiver record alone grants no access.</p>
+<details><summary>Roster updates and revocation</summary>
+<p>Accept an invitation in one transaction. Consume the single-use invitation, create or reuse the caregiver, and add or activate the roster entry. Restrict roster mutation to validated database functions. Use the household row as the access lock for the pilot’s small rosters.</p>
+<p>Advance the grant version when revoking or restoring access. Pending runs and tasks must match the version captured when they were authorized, so work from an earlier grant cannot resume after a re-invite. Preserve the caregiver ID for historical attribution.</p>
+</details>
 <figure class="diagram"><figcaption>Logical relations · one to many unless marked otherwise</figcaption>
 <div class="diagram-scroll" role="region" aria-label="Logical database relationships" tabindex="0">
 <svg viewBox="0 0 700 460" role="img" aria-labelledby="relations-title relations-desc" xmlns="http://www.w3.org/2000/svg">
 <title id="relations-title">Logical database relationships</title>
-<desc id="relations-desc">A household has memberships and children. A membership can have one caregiver agent, which owns runs, facts and tasks. Runs have checkpoints. Tasks can have one inbox item. Children have care events and one ledger version. Care events have revisions. Inbox items and event revisions connect through handoff sources.</desc>
+<desc id="relations-desc">A household stores its access roster and has caregivers and children. Each caregiver owns runs, facts and tasks. Runs have checkpoints. Tasks can have one inbox item. Children have care events and one ledger version. Care events have revisions. Inbox items and event revisions connect through handoff sources.</desc>
 <defs><marker id="relations-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#526e60"/></marker></defs>
-<rect class="node " x="264" y="16" width="172" height="42" rx="8"/>
-<text class="node-text" x="350" y="37" text-anchor="middle" dominant-baseline="central">household</text>
-<rect class="node " x="43" y="88" width="172" height="42" rx="8"/>
-<text class="node-text" x="129" y="109" text-anchor="middle" dominant-baseline="central">membership</text>
+<rect class="node " x="248" y="16" width="204" height="42" rx="8"/>
+<text class="node-text" x="350" y="37" text-anchor="middle" dominant-baseline="central">household + access roster</text>
 <rect class="node " x="484" y="88" width="172" height="42" rx="8"/>
 <text class="node-text" x="570" y="109" text-anchor="middle" dominant-baseline="central">child</text>
 <rect class="node " x="43" y="160" width="172" height="42" rx="8"/>
-<text class="node-text" x="129" y="181" text-anchor="middle" dominant-baseline="central">caregiver_agent</text>
+<text class="node-text" x="129" y="181" text-anchor="middle" dominant-baseline="central">caregiver</text>
 <rect class="node " x="484" y="160" width="172" height="42" rx="8"/>
 <text class="node-text" x="570" y="181" text-anchor="middle" dominant-baseline="central">care_event</text>
 <rect class="node " x="484" y="235" width="172" height="42" rx="8"/>
@@ -466,12 +469,10 @@ schedule_handoff(local_due, timezone, window_start, window_end)
 <text class="node-text" x="487" y="418" text-anchor="middle" dominant-baseline="central">handoff_source</text>
 <rect class="node " x="288" y="160" width="174" height="42" rx="8"/>
 <text class="node-text" x="375" y="181" text-anchor="middle" dominant-baseline="central">child_ledger_version</text>
-<path class="edge" d="M310 58 V73 H129 V88" marker-end="url(#relations-arrow)"/>
+<path class="edge" d="M310 58 V73 H129 V160" marker-end="url(#relations-arrow)"/>
 <text class="edge-text" x="205" y="68" text-anchor="middle">1 : many</text>
 <path class="edge" d="M390 58 V73 H570 V88" marker-end="url(#relations-arrow)"/>
 <text class="edge-text" x="507" y="68" text-anchor="middle">1 : many</text>
-<path class="edge" d="M129 130 V160" marker-end="url(#relations-arrow)"/>
-<text class="edge-text" x="163" y="148" text-anchor="middle">1 : 0–1</text>
 <path class="edge" d="M570 130 V160" marker-end="url(#relations-arrow)"/>
 <text class="edge-text" x="609" y="148" text-anchor="middle">1 : many</text>
 <path class="edge" d="M490 130 V142 H375 V160" marker-end="url(#relations-arrow)"/>
@@ -493,21 +494,24 @@ schedule_handoff(local_due, timezone, window_start, window_end)
 <thead>
 <tr><th scope="col">Relation</th><th scope="col">Key and payload</th><th scope="col">Invariant or access path</th></tr></thead>
 <tbody>
-<tr><th scope="row">caregiver_agent</th>
-<td>PK agent_id. UNIQUE(household_id, user_id). Locale, zone and membership FK.</td>
-<td>Resolve from authenticated subject inside household. Each run, fact and task is bound to its owner.</td></tr>
+<tr><th scope="row">household</th>
+<td>PK <code>household_id</code>. <code>caregiver_access</code> JSONB keyed by caregiver ID. Each entry stores role, status, grant version, granted time, and optional revoked time.</td>
+<td>The active roster entry is the source of access. Owner changes validate that the caregiver belongs to the same household and preserve at least one active owner.</td></tr>
+<tr><th scope="row">caregiver</th>
+<td>PK <code>(household_id, caregiver_id)</code>. UNIQUE <code>(household_id, issuer, subject)</code>. Locale and timezone defaults.</td>
+<td>Resolve from the signed-in identity within the household. Private facts, runs, tasks, and inbox items use household-scoped caregiver foreign keys.</td></tr>
 <tr><th scope="row">care_event / event_revision</th>
 <td>PK (household_id, child_id, event_id). Kind, start_at, end_at, lifecycle, current_version. Revisions add version to the PK and store a typed snapshot and editor.</td>
 <td>Composite foreign keys enforce child scope. Use a partial unique index for open nursing and sleep sessions. Lock current event on finish. Check end ≥ start. Increment child ledger version on every mutation.</td></tr>
 <tr><th scope="row">personal_fact</th>
-<td>PK (agent_id, key, version). Value JSONB validated per key, valid_from, expires_at, superseded_at, confirmed_by.</td>
-<td>Partial unique index on (agent_id, key) where superseded_at IS NULL. A replacement closes the previous version in the same transaction. Filter expired facts on read.</td></tr>
+<td>PK (household_id, caregiver_id, key, version). Value JSONB validated per key, valid_from, expires_at, superseded_at, confirmed_by.</td>
+<td>Partial unique index on (household_id, caregiver_id, key) where superseded_at IS NULL. A replacement closes the previous version in the same transaction. Filter expired facts on read.</td></tr>
 <tr><th scope="row">run / checkpoint</th>
-<td>PK run_id with agent_id, child_id, recipe_version. PK (run_id, step_no) for next_state, slots, expected_version, reference_time.</td>
+<td>PK run_id with household ID, caregiver ID, child ID, grant version, and recipe version. PK (run_id, step_no) for next_state, slots, expected_version, reference_time.</td>
 <td>Compare-and-swap step_no before advancing. A unique (run_id, step_no, action) command receipt fences replays. Clean up slots after completion or expiry.</td></tr>
 <tr><th scope="row">task / inbox_item</th>
-<td>Task PK task_id, owner, child, due_at, timezone, window bounds, state, lease_token, lease_until, attempts. Inbox UNIQUE(task_id) with source_ledger_version and owner.</td>
-<td>Index pending tasks by due_at and leased tasks by lease_until. On finalization recheck lease, membership, cancellation, and ledger version. Deliver once to the private inbox.</td></tr>
+<td>Task PK task_id, household ID, caregiver ID, grant version, child, due_at, timezone, window bounds, state, lease_token, lease_until, attempts. Inbox UNIQUE(task_id) with source_ledger_version and owner.</td>
+<td>Index pending tasks by due_at and leased tasks by lease_until. On finalization recheck lease, roster entry and grant version, cancellation, and ledger version. Deliver once to the private inbox.</td></tr>
 <tr><th scope="row">handoff_source</th>
 <td>FK inbox_item; composite FK to event_revision; source role and ordering.</td>
 <td>Store exact revision references for the handoff. On stale read rebuild against one snapshot. Erasure removes projections, sources and their referenced sensitive data according to deletion scope.</td></tr></tbody></table></div>
@@ -523,11 +527,11 @@ WHERE kind = &#x27;nursing&#x27; AND lifecycle = &#x27;completed&#x27;;
 CREATE UNIQUE INDEX one_delivery ON inbox_item (task_id);
 CREATE INDEX pending_by_time ON task (due_at) WHERE state = &#x27;pending&#x27;;
 CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x27;;</code></pre>
-<p>Claim due or expired-lease tasks in a short transaction using FOR UPDATE SKIP LOCKED, increment attempts, and assign a fresh token. Commit before building a summary. In a second transaction lock membership, task, and child ledger version in that order. Persist the inbox item and cited revisions only if authorization, token, and version still match. A version mismatch queues a rebuild. A cancellation locks the same task row and wins if committed before finalization. On transient failure retry with capped backoff. After five attempts show a failed task to its owner with a manual retry using the same task ID.</p></details>
+<p>Claim due or expired-lease tasks in a short transaction using FOR UPDATE SKIP LOCKED, increment attempts, and assign a fresh token. Commit before building a summary. In a second transaction take a shared row lock on the household, then lock the task and child ledger version in that order. Verify the current roster entry and the task’s original grant version. Persist the inbox item and cited revisions only if authorization, token, and version still match. A version mismatch queues a rebuild. A cancellation locks the same task row and wins if committed before finalization. On transient failure retry with capped backoff. After five attempts show a failed task to its owner with a manual retry using the same task ID.</p></details>
 </section>
     <section class="doc-section" id="contract" aria-labelledby="contract-title">
       <h2 id="contract-title">API contract</h2>
-      <p class="section-intro">Manual UI and assistant actions share the same command handlers. The server derives actor and household from authenticated membership. A client-provided child ID selects the target and is always checked against that membership.</p>
+      <p class="section-intro">Manual UI and assistant actions share the same command handlers. The server resolves the caregiver from verified sign-in identity in the target household. It checks the household roster and verifies that the requested child belongs to that household.</p>
 
       <div class="table-wrap" role="region" aria-label="Version one endpoints" tabindex="0">
         <table>
@@ -587,7 +591,7 @@ CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x
         <article class="card">
           <h3>Child and household privacy</h3>
           <ul>
-            <li>Use short-lived tokens and check membership in the API and with database row-level controls. Invite with time-limited, single-use links.</li>
+            <li>Use short-lived tokens and check the household roster in the API and enforce household and caregiver scope with database row-level controls. Invite with time-limited, single-use links.</li>
             <li>Encrypt transit, storage, and backups. Keep health text, credentials, and identifiers out of analytics and traces.</li>
             <li>Send only necessary fields to a provider with acceptable data handling. Gate real-data use on a retention and deletion review.</li>
           </ul>
@@ -619,7 +623,7 @@ CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x
 <td>Expose native one-tap start, finish, last side, and handoff. Closed and open sessions have distinct affordances. Timers repaint from stored instants. Read shortcuts run without inference.</td>
 <td>With one hand, start a left-side session in one tap from the active child screen. Lock the phone, resume on another authorized device, and finish in one tap. Verify a single event.</td></tr>
 <tr><th scope="row">Personal continuity and shared care</th>
-<td>Scope private drafts, preferences, tasks and inbox by caregiver agent. Resolve care events by child after authorization. Attach source revisions to answers.</td>
+<td>Scope private drafts, preferences, tasks and inbox by household and caregiver ID. Resolve care events by child after authorization. Attach source revisions to answers.</td>
 <td>Jo can finish Lin’s shared timer. Guessing Lin’s private run or task ID yields no record. Correct E42 and verify the revised duration on the next handoff read.</td></tr>
 <tr><th scope="row">Agency and safety</th>
 <td>Schedule only an explicit caregiver request with a visible time, recipient, and cancellation control. Keep policy-reviewed emergency copy bundled for enabled languages. Validate locale coverage before enabling health-intent text entry.</td>
@@ -640,7 +644,7 @@ CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x
         <li><h3>Assistant turns</h3>
 <p>Add bounded extraction, clarification, turn receipts, and escalation. Compare fixture inputs with expected actions, persisted results, and source links. Keep manual workflows available during provider outages.</p></li>
         <li><h3>Persistent shift</h3>
-<p>Implement shared nursing intervals, source-linked handoffs, a due-task worker, and the in-app inbox. Test worker crash recovery, simultaneous timer stops, historical corrections, and membership revocation. Run the same fixtures in two display languages.</p></li>
+<p>Implement shared nursing intervals, source-linked handoffs, a due-task worker, and the in-app inbox. Test worker crash recovery, simultaneous timer stops, historical corrections, and household access revocation. Run the same fixtures in two display languages.</p></li>
         <li><h3>Personal pilot</h3>
 <p>Run a backup restore and deletion drill. Review urgent templates and input cases for the pilot locale. Track manual write latency, turn latency, clarification rate, correction rate, and policy routing without recording care text.</p></li>
       </ol>
@@ -667,7 +671,7 @@ CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x
     </section>
 <section class="doc-section" id="references">
 <h2>Technical references</h2>
-<p>LangGraph documents thread-scoped checkpoints, pending writes, and recovery. littlewise applies those ideas to private runs and gives domain writes their own transaction receipts. The caregiver-agent identity persists across multiple runs. <a href="https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint">LangGraph Checkpoint</a></p>
+<p>LangGraph documents thread-scoped checkpoints, pending writes, and recovery. littlewise applies those ideas to private runs and gives domain writes their own transaction receipts. The caregiver identity persists across multiple runs. <a href="https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint">LangGraph Checkpoint</a></p>
 <p>MedAgentBench evaluates agents against tasks in a virtual health-record environment. For littlewise, use a synthetic household and grade the final database state, authorized reads, and delivery count after each scenario. <a href="https://github.com/stanfordmlgroup/MedAgentBench">MedAgentBench</a></p>
 <p>FHIR Observation distinguishes observation time, performer, value, and status. Those distinctions inform the care-event model. FHIR exchange is outside the pilot scope. <a href="https://github.com/HL7/fhir/blob/master/source/observation/structuredefinition-Observation.xml">HL7 Observation definition</a></p>
 <p>Use released locale data for formatting and keep reviewed product strings in versioned catalogs. <a href="https://github.com/unicode-org/cldr">Unicode CLDR</a></p>
