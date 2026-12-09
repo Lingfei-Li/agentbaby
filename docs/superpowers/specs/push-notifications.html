@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Push notifications · agentbaby</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#193329;background:#ebeee6;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,select,a{font:inherit}button,select{cursor:pointer}button,a,select{min-height:48px}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #709b59;outline-offset:2px}.page{max-width:1400px;margin:auto;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 310px}.stage{padding:14px 24px 22px;min-width:0}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;max-width:890px;margin:0 auto 12px}.toolbar a{display:inline-flex;align-items:center;color:#284b3a;font-weight:600;text-decoration:none}.toolbar select{background:#fbfbf5;border:1px solid #94a493;border-radius:12px;padding:0 10px}.device{margin:auto;position:relative;isolation:isolate;overflow:hidden;border-radius:40px;outline:5px solid #27382f;color:#fff;background:radial-gradient(ellipse at 72% 15%,#cfddd1 0,transparent 42%),linear-gradient(165deg,#7b9e94,#4d8178 53%,#173c3b 90%);display:flex;flex-direction:column;align-items:center;text-shadow:0 1px 8px #14312d55}.ridge{position:absolute;z-index:-1;left:-22%;width:145%;height:72%;bottom:-23%;border-radius:58% 42% 0 0 / 44% 30% 0 0;transform:rotate(-22deg);background:linear-gradient(155deg,#507f6b,#264e47 57%,#153c36);box-shadow:inset 0 3px 22px #c6e4c233}.ridge.front{left:-35%;bottom:-45%;transform:rotate(22deg);background:linear-gradient(155deg,#325e50,#173e38 55%,#092a24)}.island{width:86px;height:23px;border-radius:20px;background:#12221c;margin:13px 0 0}.lock-date{margin:7% 0 0;font-weight:600}.clock{font-size:clamp(64px,10vw,100px);letter-spacing:-.065em;font-weight:650;line-height:1.05;color:#f2f7ef}.tray{margin-top:auto;padding:0 14px 34px;width:100%;max-height:58%;display:flex;flex-direction:column;min-height:0}.stack{overflow-y:auto;min-height:0;padding:3px 2px 10px;scrollbar-width:thin}.group{display:flex;align-items:center;justify-content:space-between;font-weight:650;padding:0 5px}.group button{border:0;background:none;color:white;text-decoration:underline}.card{position:relative;width:100%;display:flex;align-items:center;gap:12px;min-height:78px;text-align:left;padding:12px 15px;border-radius:22px;border:1px solid #fff9;background:linear-gradient(130deg,#f4faf1eb,#dfebe0da);backdrop-filter:blur(15px);color:#193329;box-shadow:0 2px 8px #12372830}.card+.card{margin-top:7px}.mark{width:36px;height:36px;flex:none;background:#d8e9b7;color:#24503a;border-radius:11px;display:grid;place-items:center;font-size:21px}.copy{flex:1}.copy strong,.copy span{display:block}.copy span{font-size:.91rem;margin-top:2px}.age{align-self:flex-start;color:#4e6859;font-size:.78rem}.layers{height:14px;position:relative}.layers:before,.layers:after{content:"";position:absolute;left:4%;right:4%;height:6px;top:0;background:#d7e5d3be;border-radius:0 0 14px 14px}.layers:after{left:7%;right:7%;top:7px;opacity:.6}.home-line{position:absolute;bottom:9px;width:96px;height:4px;border-radius:9px;background:#f1f7ed}.panel{padding:32px 22px;border-left:1px solid #cbd4c9;background:#fafbf5}.panel h1{font:500 2rem/1.08 Georgia,serif;letter-spacing:-.035em;margin:0}.panel p{color:#526256;line-height:1.45}.triggers{display:grid;gap:8px}.triggers button,.clear{border:1px solid #c3cec0;border-radius:12px;background:#eff3e8;padding:10px 14px;text-align:left;color:#193329;font-weight:600}.triggers button:hover{background:#dce9d3}.clear{margin-top:20px;background:transparent}.clear:disabled{opacity:.45}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}[hidden]{display:none!important}@media(max-width:700px){.page{display:block}.stage{padding:10px 12px 16px}.panel{border-left:0;border-top:1px solid #cbd4c9;padding:20px}.triggers{grid-template-columns:1fr 1fr}.panel h1{font-size:1.6rem}.toolbar select{max-width:55vw}}
+</style></head><body><main class="page"><section class="stage" aria-label="Lock screen simulator"><div class="toolbar"><a id="backlink" href="./">← Capture prototype</a><select id="device" aria-label="Preview device"><option value="max">iPhone 18 Pro Max</option><option value="pro">iPhone 18 Pro</option><option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option></select></div>
+<div class="device"><i class="ridge"></i><i class="ridge front"></i><i class="island"></i><div class="lock-date"></div><div class="clock"></div><section class="tray" aria-label="Notifications"><div class="group" hidden><span id="count"></span><button id="toggle"></button></div><div class="stack"></div></section><i class="home-line"></i></div></section>
+<aside class="panel"><h1>Push notifications</h1><p>Choose a sample to deliver it to the lock screen. Tap a stack to expand it, then open a notification.</p><div class="triggers"></div><button class="clear" disabled>Clear notifications</button><div class="sr" role="status" id="status"></div></aside></main>
+<script>
+"use strict";
+const samples={bottle:["Bottle feed","Your scheduled check-in is ready."],sleep:["Sleep check-in","Your scheduled check-in is ready."],handoff:["Caregiver handoff","Your handoff is ready to review."],timer:["Timer check-in","Your timer check-in is ready."],reminder:["Routine reminder","You have a reminder to review."]};
+const sizes={max:[440,956],pro:[402,874],cover:[466,678],inner:[890,626]};
+const $=selector=>document.querySelector(selector);
+const app=new URL(location.pathname.includes("/superpowers/specs/")?"agentbaby-prototype.html":"./",location.href);
+$("#backlink").href=app;
+const key="agentbaby-lock-preview-v1";let notes=[],expanded=false;
+try{notes=JSON.parse(sessionStorage.getItem(key)||"[]").filter(n=>Object.hasOwn(samples,n.kind)&&typeof n.id==="string"&&Number.isFinite(n.time));const device=localStorage.getItem("agentbaby-preview-device");if(sizes[device])$("#device").value=device;}catch{}
+function save(){try{sessionStorage.setItem(key,JSON.stringify(notes));}catch{}}
+function size(){const [w,h]=sizes[$("#device").value];const scale=Math.min(1,($('.toolbar').clientWidth-10)/w,Math.max(240,innerHeight-104)/h);Object.assign($('.device').style,{width:w+"px",height:h+"px",zoom:scale});}
+function clock(){const d=new Date();$('.clock').textContent=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}).replace(/\s*[ap]m/i,"");$('.lock-date').textContent=d.toLocaleDateString([],{weekday:"long",month:"long",day:"numeric"});}
+function age(n){const minutes=Math.max(0,Math.floor((Date.now()-n.time)/60000));return minutes?minutes+"m":"now";}
+function draw(){
+ const stack=$('.stack');stack.replaceChildren();$('.group').hidden=notes.length<2;
+ $('#count').textContent=notes.length+" notifications";$('#toggle').textContent=expanded?"Collapse":"Expand";
+ $('.clear').disabled=!notes.length;
+ for(const n of expanded?notes:notes.slice(0,1)){
+  const button=document.createElement("button");button.className="card";button.innerHTML='<span class="mark" aria-hidden="true">❧</span><span class="copy"><strong>agentbaby</strong><span></span></span><small class="age"></small>';
+  button.querySelector('.copy span').textContent=samples[n.kind][1];button.querySelector('.age').textContent=age(n);
+  button.onclick=()=>{
+   if(!expanded && notes.length>1){expanded=true;draw();$('.card').focus();return;}
+   notes=notes.filter(note=>note.id!==n.id);save();
+   const dest=new URL(app);dest.searchParams.set("push",n.kind);dest.searchParams.set("notice",n.id);if(n.reminder)dest.searchParams.set("reminder",n.reminder);
+   location.href=dest.href;
+  };stack.append(button);
+ }
+ if(!expanded && notes.length>1){const layers=document.createElement("div");layers.className="layers";stack.append(layers);}
+}
+function deliver(kind,reminder=""){notes.unshift({kind,reminder,id:crypto.randomUUID(),time:Date.now()});save();draw();$('.stack').scrollTop=0;$('#status').textContent=samples[kind][0]+" delivered. "+notes.length+" notifications.";}
+for(const [kind,[label]] of Object.entries(samples)){const b=document.createElement("button");b.textContent=label;b.onclick=()=>deliver(kind);$('.triggers').append(b);}
+$('#toggle').onclick=()=>{expanded=!expanded;draw();};$('.clear').onclick=()=>{notes=[];expanded=false;save();draw();$('#status').textContent="Notifications cleared.";};
+$('#device').onchange=()=>{size();try{localStorage.setItem("agentbaby-preview-device",$('#device').value);}catch{}};
+const query=new URLSearchParams(location.search);
+if(Object.hasOwn(samples,query.get("sample"))){deliver(query.get("sample"),query.get("reminder")||"");history.replaceState(null,"",location.pathname);}
+window.addEventListener("pageshow",()=>{try{notes=JSON.parse(sessionStorage.getItem(key)||"[]");}catch{}draw();});window.addEventListener("resize",size);
+clock();size();draw();setInterval(()=>{clock();document.querySelectorAll('.age').forEach((el,i)=>{if(notes[i])el.textContent=age(notes[i]);});},15000);
+</script></body></html>
