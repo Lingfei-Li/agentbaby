@@ -29,10 +29,14 @@
 .composer-wrap{position:relative}.phone:not(.home-live) .composer-wrap{margin:8px 10px 0}#attachment-menu:not([hidden]){display:grid}#attachment-menu{position:absolute;bottom:calc(100% + 6px);left:0;z-index:4;padding:6px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 18px #14291d30}.attach-choice{position:relative;display:grid;align-items:center;padding:0 14px;min-height:48px;cursor:pointer;font-weight:600}.attach-choice input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.attach-choice:focus-within{outline:2px solid currentColor}.capture-bar input:focus-visible{outline-offset:-2px}
 .home-live #screen:has(.floating-panel){justify-content:flex-end}.floating-panel{display:flex;flex-direction:column;width:100%;max-height:88%;min-height:0;margin:12px 0 4px;background:var(--paper);color:var(--ink);border-radius:22px;box-shadow:0 8px 36px #10251e55;overflow:hidden}.float-head{flex:none;display:flex;align-items:center;padding:2px 12px;border-bottom:1px solid var(--line);gap:4px}.float-head .pip{transform:scale(.72);margin:-3px -5px}.float-head .btn{margin-left:auto}.float-body{padding:12px 16px 16px;overflow:auto;overscroll-behavior:contain}.float-body h1{font-size:1.38rem}.float-body .message{margin:6px 0}.home-live .float-head .quiet{color:var(--ink)}
 .detection-test{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:18px}.detection-test label{display:grid;gap:4px;margin:10px 0;font-size:.9rem}.detection-test select{font:inherit;min-height:48px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--paper);color:var(--ink)}.detection-test p{margin-top:8px}
+.stage-wrap{width:100%;min-width:0}.stage-head{display:flex;justify-content:center;align-items:center;gap:12px;padding:0 0 10px;color:#314b3b}.stage-head select{min-height:48px;max-width:100%;border:1px solid #87998c;border-radius:10px;padding:0 8px;background:#fbfbf5;color:#17382c;font:inherit;font-size:.9rem}.stage-wrap .phone{box-sizing:content-box;width:var(--device-w);height:var(--device-h);border:none;outline:4px solid #2b3a31;margin:4px auto;zoom:var(--device-zoom,1)}@media(max-width:660px){.stage{padding:0 4px}.stage-head{padding:0 0 4px}.stage-wrap .phone{outline-width:1px}.stage-wrap[data-fit] .phone{outline:0}}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
-<section class="stage" aria-label="Interactive app"><div class="stage-wrap"><div class="stage-head"><span>Interactive preview</span><span>iPhone · 390 pt</span></div><div class="phone"><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
+<section class="stage" aria-label="Interactive app"><div class="stage-wrap"><label class="stage-head" for="device-preset"><span>Preview device</span><select id="device-preset">
+<option value="max">iPhone 18 Pro Max</option><option value="pro">iPhone 18 Pro</option>
+<option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option>
+<option value="fit">Fit available space</option></select></label><div class="phone"><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
 <aside id="panel" class="panel" aria-label="Walkthrough notes"></aside>
 </main>
 <script>
@@ -1072,5 +1076,32 @@ async function readMigrationImage(file){
   }finally{image?.close();}
 }
 
+// Logical preview dimensions use one unit per three display pixels.
+const deviceSizes={max:[440,956],pro:[402,874],cover:[466,678],inner:[890,626]};
+const stageWrap=document.querySelector(".stage-wrap");
+const deviceSelect=document.querySelector("#device-preset");
+try{
+  const saved=localStorage.getItem("agentbaby-preview-device");
+  if(Object.hasOwn(deviceSizes,saved)||saved==="fit")deviceSelect.value=saved;
+}catch{}
+function sizeDevice(){
+  const stageStyle=getComputedStyle(stageWrap.parentElement);
+  const availableWidth=Math.max(1,stageWrap.clientWidth-8);
+  const availableHeight=Math.max(1,window.innerHeight-document.querySelector(".stage-head").offsetHeight-
+    parseFloat(stageStyle.paddingTop)-parseFloat(stageStyle.paddingBottom)-8);
+  const fit=deviceSelect.value==="fit";
+  const [width,height]=fit?[availableWidth,availableHeight]:deviceSizes[deviceSelect.value];
+  stageWrap.toggleAttribute("data-fit",fit);
+  stageWrap.style.setProperty("--device-w",width+"px");
+  stageWrap.style.setProperty("--device-h",height+"px");
+  stageWrap.style.setProperty("--device-zoom",String(Math.min(1,availableWidth/width,availableHeight/height)));
+}
+deviceSelect.addEventListener("change",()=>{
+  try{localStorage.setItem("agentbaby-preview-device",deviceSelect.value);}catch{}
+  sizeDevice();
+});
+window.addEventListener("resize",sizeDevice);
+new ResizeObserver(sizeDevice).observe(stageWrap.parentElement);
+sizeDevice();
 render();
 </script></body></html>
