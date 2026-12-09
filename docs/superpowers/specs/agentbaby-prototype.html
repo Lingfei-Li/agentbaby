@@ -38,6 +38,7 @@
 .notification-link{display:flex;align-items:center;min-height:48px;color:inherit;text-underline-offset:4px}.rail .notification-link{color:#e1efd8;padding:0 8px;margin-bottom:14px}
 .dictating>:not(.voice-strip){display:none!important}.voice-strip{display:flex;align-items:center;width:100%;min-width:0;gap:8px;color:white;background:#20392c;border-radius:24px;padding:0 8px}.voice-strip span{font-size:.8rem}.voice-strip canvas{min-width:20px;flex:1;height:32px;width:0}.phone .voice-strip button{background:#d8e9b7;color:#18382c;min-width:48px}.capture-bar textarea{min-width:0;flex:1}.phone .capture-bar input{color:white}
 .capture-bar .send-up{background:#d8e9b7;color:#17382c;font-size:1.6rem;font-weight:600}.detection-message+.detection-message{margin-top:6px}.voice-strip .btn{white-space:nowrap}
+.pip-messages{min-width:0;flex:1}.profile-prompt{margin-bottom:6px}.floating-panel>.profile-prompt{flex:none;align-self:stretch;max-width:none;margin:0;border-radius:0;box-shadow:none;border-bottom:1px solid var(--line);padding:8px 14px 0}.profile-prompt p{margin:0}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -397,6 +398,7 @@ function render(keepScroll=false){
     const panelAction=tabBubble?"nav-today":"back";
     screen.innerHTML='<div class="floating-panel"><div class="float-head">'+pipMark()+
       '<strong>'+(view==='timeline'?'Timeline':'Pip')+'</strong>'+button(tabBubble?"Minimize":"Back",panelAction,{kind:"quiet"})+'</div>'+
+      (conversation?profilePrompt():"")+
       '<section class="float-body" tabindex="0" aria-label="'+(view==="timeline"?"Care timeline":view==="memory"?"Memories from Pip":view==="history"?"Care history from Pip":"Conversation with Pip")+'">'+renderers[view]()+'</section></div>';
     const body=screen.querySelector(".float-body");
     if(conversation)body.scrollTop=body.scrollHeight;
@@ -531,11 +533,15 @@ function careType(r){
   if(/\b(?:sleep|nap)\b/i.test(r.title))return "sleep";
   return "";
 }
-function carePrompt(r){
+function recordCareMessage(r){
   const kind=careType(r), copy=careTypes[kind];
   const running=kind==="sleep" && db.timer;
   const text='You planned a '+kind+' check-in for '+clock(r.at)+'. '+(running?'Your sleep timer is already running.':copy.question);
-  timeline.append({role:"guide",text}, "care/"+r.id+"/"+r.at);
+  timeline.append({role:"guide",text,action:"reminder-detail",label:"Open check-in",id:r.id}, "care/"+r.id+"/"+r.at);
+  return {running,copy,text};
+}
+function carePrompt(r){
+  const {running,copy,text}=recordCareMessage(r);
   return '<section class="guide-bubble" aria-label="Care check-in"><p>'+esc(text)+'</p>'+
     '<div class="bubble-links">'+button(running?"Mark done":copy.action,running?"done":"care-act",{kind:"quiet",id:r.id})+
     button("Snooze 15 min","care-snooze",{kind:"quiet",id:r.id})+button("Skip","done",{kind:"quiet",id:r.id})+'</div></section>';
@@ -549,17 +555,18 @@ function previewCare(channel){
   sampleRoutine=document.querySelector("#care-sample").value;
   const kind=sampleRoutine==="Sleep"?"sleep":"bottle";
   if(channel==="push"){location.href="push-notifications.html?sample="+kind;return;}
-  const id="preview-care-"+kind;
+  const id="preview-care-"+uid();
   const r={id,title:careTypes[kind].title,at:now(),status:"active",notify:true};
-  db.reminders=db.reminders.filter(item=>!item.id.startsWith("preview-care-")).concat(r);
+  db.reminders.push(r);
+  recordCareMessage(r);
   persist();
-  route("today");refreshPipPrompt();
+  route("guide");
 }
 function nextCard(){
   const due=activeReminders().find(r=>r.at<=now() && careType(r));
-  if(itemOffers.size)return Array.from(itemOffers.keys(),item=>'<section class="guide-bubble detection-message" aria-label="Message from Pip"><p>'+esc(itemSuggestions[item].text)+'</p><div class="bubble-links">'+
+  const detections=Array.from(itemOffers.keys(),item=>'<section class="guide-bubble detection-message" aria-label="Message from Pip"><p>'+esc(itemSuggestions[item].text)+'</p><div class="bubble-links">'+
     button(itemSuggestions[item].label,"item-yes",{kind:"quiet",id:item})+button("Not now","item-no",{kind:"quiet",id:item})+'</div></section>').join("");
-  if(due)return carePrompt(due);
+  if(detections || due)return detections+(due?carePrompt(due):"");
   if(!db.suggestions)return "";
   const reminder=activeReminders()[0];
   const routine=db.memoryEnabled && householdMemory();
@@ -578,10 +585,6 @@ function nextCard(){
     key="entry/"+latest.id+"/"+latest.at;heading="Catch up on care";
     reason=eventName(latest)+" was recorded for "+timeLabel(latest.at)+". Your handoff includes the latest entries.";
     label="View handoff";action="handoff";
-  }else if(!db.profilePromptDismissed && (!db.baby?.birth || !db.baby?.weight)){
-    const missing=[!db.baby?.birth && "birth date",!db.baby?.weight && "current weight"].filter(Boolean).join(" and ");
-    return '<section class="guide-bubble" aria-label="Pip’s suggestion"><p>When you have a moment, add your baby’s '+missing+'.</p><div class="bubble-links">'+
-      button("Add details","nav-welcome",{kind:"quiet"})+button("Later","profile-later",{kind:"quiet"})+'</div></section>';
   }else return "";
   if((db.hiddenSuggestions||[]).includes(key))return "";
   return '<section class="card next"><div class="tag">Next up</div><h3>'+esc(heading)+'</h3><p>'+esc(reason)+'</p><div class="actions">'+
@@ -619,8 +622,15 @@ function cameraReview(){
 }
 function pipMark(){return '<span class="pip" role="img" aria-label="Pip, your little guide"><i class="pip-foot"></i><i class="pip-body"><b></b></i><i class="pip-leaf"></i></span>';
 }
+let profileDeferred=false;
+function profilePrompt(){
+  const missing=[!db.baby?.birth && "birth date",!db.baby?.weight && "current weight"].filter(Boolean);
+  if(profileDeferred || !missing.length)return "";
+  return '<section class="guide-bubble profile-prompt" aria-label="Baby details reminder from Pip"><p>When you have a moment, add your baby’s '+missing.join(" and ")+'.</p><div class="bubble-links">'+
+    button("Add details","nav-welcome",{kind:"quiet"})+button("Later","profile-later",{kind:"quiet"})+'</div></section>';
+}
 function today(){
-  return '<div class="pip-row">'+pipMark()+'<div id="pip-prompt" aria-live="polite">'+nextCard()+'</div></div><div class="scene-layer"><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>';
+  return '<div class="pip-row">'+pipMark()+'<div class="pip-messages">'+profilePrompt()+'<div id="pip-prompt" aria-live="polite">'+nextCard()+'</div></div></div><div class="scene-layer"><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>';
 }
 function countdown(at){
   const minutes=Math.ceil((at-now())/60000);
@@ -844,7 +854,7 @@ root.addEventListener("click",event=>{
     case "hide-next":
       db.hiddenSuggestions=[...(db.hiddenSuggestions||[]),id].slice(-50);
       changed("Suggestion dismissed.",()=>{db.hiddenSuggestions=db.hiddenSuggestions.filter(key=>key!==id);});break;
-    case "profile-later":db.profilePromptDismissed=true;persist();render(true);break;
+    case "profile-later":profileDeferred=true;render(true);break;
     case "profile-skip":db.profileSeen=true;persist();route("today");break;
     case "open-notice":{
       const entry=timeline.entries().find(m=>m.role==="notification" && m.id===id);
@@ -945,7 +955,7 @@ root.addEventListener("click",event=>{
     }
     case "jump":jump(Number(id));break;
     case "jump-welcome":go("today");break;
-    case "reset":if(window.confirm("Clear this prototype’s entries, memories and check-ins?")){stopSpeech();clearMigration();itemOffers.clear();announcedItems.clear();db=initial();draft=null;notice=null;filter="all";persist();go("today");}break;
+    case "reset":if(window.confirm("Clear this prototype’s entries, memories and check-ins?")){stopSpeech();clearMigration();profileDeferred=false;itemOffers.clear();announcedItems.clear();db=initial();draft=null;notice=null;filter="all";persist();go("today");}break;
     case "back":goBack();break;
     case "voice":{
       if(!document.querySelector("#home-note"))go("guide");
