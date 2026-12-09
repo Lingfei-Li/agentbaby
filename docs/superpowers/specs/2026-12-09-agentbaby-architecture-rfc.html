@@ -122,6 +122,7 @@
     <div>
       <p class="eyebrow">In this document</p>
       <nav aria-label="Document sections">
+        <a href="#personal-agent">Persistent personal agent</a>
         <a href="#architecture">Architecture</a>
         <a href="#sdui">Cross-platform UI</a>
         <a href="#memory">Data &amp; memory</a>
@@ -144,6 +145,30 @@
       <p class="section-intro">This RFC proposes the runtime, memory model, data boundaries, and cross-platform delivery plan for the persistent baby-care agent. Review the caregiver and household ownership model, the guarantees for scheduled work, and the mobile client proposal.</p>
       <p class="section-intro">The React Native and SDUI proposal requires a decision alongside the current SwiftUI direction. For product scope, caregiver flows, and interaction requirements, see the <a href="./2026-12-09-agentbaby-design.html">product requirements document</a>.</p>
     </header>
+
+    <section class="doc-section" id="personal-agent" aria-labelledby="personal-agent-title">
+      <h2 id="personal-agent-title">Persistent personal agent</h2>
+      <p class="section-intro">A caregiver can close agentbaby during a shift and return to the same timer, pending check-in, or unfinished draft. The device reconstructs that context from encrypted local storage. It runs the agent when an input arrives, a relevant shared change is applied, or the app resumes. The design requires no continuously running model.</p>
+
+      <h3>What the agent remembers</h3>
+      <p>The ledger holds confirmed care events and their revisions, including child, effective time, units, and author. Caregiver-approved goals and preferences have their own scope. A private draft checkpoint holds the selected child, typed proposals, unresolved fields, source revisions, turn version, and operation ID. Keep only the fields needed to resume and expire abandoned clarifications after 15 minutes. Build answers and handoffs from current authorized revisions. A correction, deletion, or scope change invalidates any dependent suggestion.</p>
+
+      <h3>From a request to a durable result</h3>
+      <ol>
+        <li>On explicit voice capture or typed input, check for urgent language locally and route it to reviewed regional guidance. For routine requests, retrieve just the relevant child records and preferences. On-device inference proposes typed actions. Typed and manual entry remain available when speech or inference is unavailable.</li>
+        <li>Present all proposed events in one editable draft. Ask one clarification at a time. If the caregiver interrupts, stop superseded output, advance the turn version, discard late results, and checkpoint the corrected draft. On resume, recheck its scope, expiry, and source revisions before offering confirmation.</li>
+        <li>On explicit confirmation, validate the expected revisions and commit the group, its receipt, and any pending shared changes in one local transaction. Show success after commit. If the app exits before displaying success, retry with the same operation ID and recover the receipt. Group Undo records reversals for every event in the group so History and shared devices can apply them consistently.</li>
+      </ol>
+
+      <h3>Between visits</h3>
+      <p>Persist a timer’s start instant and any stop revision. Recompute elapsed time when the screen opens. On-device reviewed rules may offer one dismissible Next up action and explain the confirmed goal, routine, or timer behind it. A tracking gap alone cannot trigger a health alert. For an accepted check-in, persist the schedule and register a local OS notification with a stable identifier. Reconcile registrations after interruption, cancellation, or a schedule change. While the app is suspended, delivery follows OS permissions and quiet hours. On open, resolve the notification against current state before offering an action.</p>
+
+      <h3>Across caregiver devices</h3>
+      <p>Share only authorized entries, timers, and check-ins. Keep private drafts and personalized inference on the caregiver’s device. The relay authenticates grants and exchanges ciphertext. Approved devices automatically fetch changes while active and catch up from their last applied cursor on resume or reconnect. A wake signal can prompt a fetch when the OS permits it. Commit decrypted changes and the cursor together, then refresh History, handoff, and Next up from the same ledger. Display author, pending changes, and last sync. A relay receipt establishes upload, while receipt by another device requires separate evidence.</p>
+      <p>For example, one caregiver starts a nursing timer and another stops it. Both devices address the same timer ID. If both stop it while offline, reconciliation must yield one completed timer, preserve attribution, and expose conflicting end times for correction. Recheck the device grant and key epoch before exchanging new data. The proposed API Gateway and Lambda endpoints can serve this relay. Personal memory, care queries, and reminder decisions stay on approved devices.</p>
+
+      <p class="note"><strong>Acceptance scenarios.</strong> Interrupt a bottle-and-diaper draft to correct the amount. Verify zero events before confirmation, exactly two after a lost acknowledgement and retry, and neither visible after group Undo. Repeat the shared timer example across two devices with a disconnect. Dismiss a suggested check-in and verify it schedules nothing. Then confirm one, close the app, and verify delivery and stale-notification handling on hardware. These are proposed release checks.</p>
+    </section>
 
     <section class="doc-section" id="architecture" aria-labelledby="architecture-title">
       <h2 id="architecture-title">Architecture</h2>
