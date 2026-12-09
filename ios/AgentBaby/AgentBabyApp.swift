@@ -185,7 +185,7 @@ struct CareHome: View {
         if let start = store.napStart {
             let key = "nap-\(start.timeIntervalSinceReferenceDate)"
             if store.hiddenSuggestion != key {
-                card {
+                card(onPreview: true) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Next up").font(.caption.weight(.semibold))
                         Text("Nap timer running").font(.headline)
@@ -200,7 +200,7 @@ struct CareHome: View {
                   Date.now.timeIntervalSince(latest.date) < 86_400 {
             let key = latest.id.uuidString
             if store.hiddenSuggestion != key {
-                card {
+                card(onPreview: true) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Next up").font(.caption.weight(.semibold))
                         Text("Catch up on care").font(.headline)
@@ -211,7 +211,7 @@ struct CareHome: View {
                 }
             }
         } else if store.showProfilePrompt && !store.unavailable {
-            card {
+            card(onPreview: true) {
                 VStack(alignment: .leading, spacing: 8) {
                     if store.profile.birthDate == nil && store.profile.weight == nil {
                         Text("When you have a moment, add your baby’s birth date and current weight.")
@@ -284,7 +284,8 @@ struct CareHome: View {
     }
 
     private var composerField: some View {
-        TextField("Ask or log…", text: $text)
+        TextField("Ask or log…", text: $text, prompt: Text("Ask or log…")
+            .foregroundStyle(appearance == .dark ? Color(red: 0.66, green: 0.72, blue: 0.67) : Color(red: 0.31, green: 0.38, blue: 0.34)))
             .accessibilityLabel("Type a care note")
             .accessibilityIdentifier("homeNote")
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 48)
@@ -749,11 +750,13 @@ struct CareHome: View {
         }
     }
 
-    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        content()
+    private func card<Content: View>(onPreview: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
+        let surface = onPreview ? Color(red: 0.15, green: 0.23, blue: 0.20)
+            : (appearance == .dark ? Color.white.opacity(0.07) : .white)
+        return content()
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(appearance == .dark ? Color.white.opacity(0.07) : .white, in: .rect(cornerRadius: 20))
+            .background(surface, in: .rect(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.primary.opacity(0.12)))
     }
 
