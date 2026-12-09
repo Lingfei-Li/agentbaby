@@ -10,6 +10,18 @@ Apply both principles to product decisions, design, implementation, and review a
 - **Act as a virtual postpartum doula.** Surface one practical next step with its reason, based on a stated goal, confirmed routine, or active timer. Offer a relevant timer or check-in that the caregiver can accept, manage, or dismiss. Require confirmation before scheduling a notification. Use reviewed, region-appropriate education and human-help routes. A gap in tracking alone must never trigger a health judgment or care alert.
 - **Verify changes to either flow.** Exercise a shared timer from start on one caregiver’s device to stop on another, including offline recovery and duplicate actions. For guidance, verify why the suggestion appeared, that dismissal works, and that only a confirmed check-in can notify. Report simulations separately from native release checks.
 
+## Required interaction rules
+
+Every design, implementation, and review affecting a core flow must satisfy the [seven interaction rules](docs/superpowers/specs/2026-12-09-agentbaby-design.html#core-interaction-rules). Treat a violation as a defect. Check the applicable rules before handoff and report any unverified behavior.
+
+- Limit each screen to three editable inputs or questions total. Preserve the draft across optional steps. Every control needs a minimum hit area of 48 × 48 pt on iOS or 48 × 48 CSS px in the mock.
+- Measure feedback from the interaction (100 ms at p95). Measure from end of speech or text submission to an actionable local result (500 ms target at p95) or first useful assisted response (two-second target at p95 on the reference connection).
+- Show at most one proactive Next up action with a reason and dismissal. Obtain permission for notifications in context.
+- Present spoken care events in an editable draft. Require tap or spoken confirmation before writing and offer Undo after success.
+- Accept voice or typed interruption while the Guide is generating or speaking. Stop superseded output, discard late results, preserve the current draft, and apply only the requested correction. Interrupting must never commit a care event.
+- Parse all care events in one spoken or typed turn. Ask at most one clarification at a time and resolve shared ambiguity once. Allow individual edits, one confirmation for the group, retry without duplicates, and group Undo.
+- For conversation changes, exercise a bottle and diaper in one turn, interrupt with an amount correction, and check both drafts before confirmation. Verify zero care writes before confirmation, exactly two after a retry, and neither entry remaining after Undo.
+
 ## Brand and interaction
 
 - Use lowercase **agentbaby**. The brand accent is leaf green `#D8E9B7`, the primary action is deep pine `#17382C`, and the light surface is warm paper `#FBFBF5`. Use deep green-black `#18241E` for night surfaces. Reuse semantic color tokens and verify contrast in both appearances. Leaf green against warm paper needs a contrasting label and, where needed, a visible control boundary. The design document has the full palette.

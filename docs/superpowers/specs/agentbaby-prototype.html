@@ -167,6 +167,13 @@ function paintShell(){
   const index=activeStep(), item=steps[index];
   document.querySelector("#steps").innerHTML=steps.map((s,i)=>'<button class="step" type="button" data-do="jump" data-id="'+i+'"'+(index===i?' aria-current="step"':'')+'><span class="num">'+String(i+1).padStart(2,"0")+'</span>'+esc(s[0])+'</button>').join("");
   document.querySelector("#panel").innerHTML='<p class="label">Walkthrough notes</p><h2>'+esc(item[1])+'</h2><p>'+esc(item[2])+'</p><hr><h3>Try it</h3><ul class="checklist">'+item[3].map(s=>'<li>'+icon("check")+'<span>'+esc(s)+'</span></li>').join("")+'</ul>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true})+'<p class="bottomnote">Use sample data. This walkthrough stores entries in browser storage and simulates the Guide and reminders. Voice runs on-device when supported.</p>';
+  if (item === steps[2]) {
+    const checks = document.createElement("p");
+    checks.className = "bottomnote";
+    checks.textContent = "Design acceptance scenario for the native app: speak a bottle and diaper together, interrupt the reply to correct the amount, then review both entries before one confirmation. This walkthrough demonstrates single-entry review.";
+    document.querySelector("#panel").append(checks);
+  }
+
 }
 function paintHeader(){
   const isMain=["welcome","today","guide","history","memory"].includes(view);
