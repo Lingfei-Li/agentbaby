@@ -5,15 +5,17 @@
 </style></head><body><main class="page"><section class="stage" aria-label="Lock screen simulator"><div class="toolbar"><a id="backlink" href="./">← Capture prototype</a><select id="device" aria-label="Preview device"><option value="max">iPhone 18 Pro Max</option><option value="pro">iPhone 18 Pro</option><option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option></select></div>
 <div class="device"><i class="ridge"></i><i class="ridge front"></i><i class="island"></i><div class="lock-date"></div><div class="clock"></div><section class="tray" aria-label="Notifications"><div class="group" hidden><span id="count"></span><button id="toggle"></button></div><div class="stack"></div></section><i class="home-line"></i></div></section>
 <aside class="panel"><h1>Push notifications</h1><p>Choose a sample to deliver it to the lock screen. Tap a stack to expand it, then open a notification.</p><div class="triggers"></div><button class="clear" disabled>Clear notifications</button><div class="sr" role="status" id="status"></div></aside></main>
+<script src="timeline.js"></script>
 <script>
 "use strict";
-const samples={bottle:["Bottle feed","Your scheduled check-in is ready."],sleep:["Sleep check-in","Your scheduled check-in is ready."],handoff:["Caregiver handoff","Your handoff is ready to review."],timer:["Timer check-in","Your timer check-in is ready."],reminder:["Routine reminder","You have a reminder to review."]};
+const samples=timeline.samples;
 const sizes={max:[440,956],pro:[402,874],cover:[466,678],inner:[890,626]};
 const $=selector=>document.querySelector(selector);
 const app=new URL(location.pathname.includes("/superpowers/specs/")?"agentbaby-prototype.html":"./",location.href);
 $("#backlink").href=app;
 const key="agentbaby-lock-preview-v1";let notes=[],expanded=false;
 try{notes=JSON.parse(sessionStorage.getItem(key)||"[]").filter(n=>Object.hasOwn(samples,n.kind)&&typeof n.id==="string"&&Number.isFinite(n.time));const device=localStorage.getItem("agentbaby-preview-device");if(sizes[device])$("#device").value=device;}catch{}
+notes.slice().reverse().forEach(timeline.delivery);
 function save(){try{sessionStorage.setItem(key,JSON.stringify(notes));}catch{}}
 function size(){const [w,h]=sizes[$("#device").value];const scale=Math.min(1,($('.toolbar').clientWidth-10)/w,Math.max(240,innerHeight-104)/h);Object.assign($('.device').style,{width:w+"px",height:h+"px",zoom:scale});}
 function clock(){const d=new Date();$('.clock').textContent=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}).replace(/\s*[ap]m/i,"");$('.lock-date').textContent=d.toLocaleDateString([],{weekday:"long",month:"long",day:"numeric"});}
@@ -27,14 +29,14 @@ function draw(){
   button.querySelector('.copy span').textContent=samples[n.kind][1];button.querySelector('.age').textContent=age(n);
   button.onclick=()=>{
    if(!expanded && notes.length>1){expanded=true;draw();$('.card').focus();return;}
-   notes=notes.filter(note=>note.id!==n.id);save();
+   timeline.delivery(n);
    const dest=new URL(app);dest.searchParams.set("push",n.kind);dest.searchParams.set("notice",n.id);if(n.reminder)dest.searchParams.set("reminder",n.reminder);
    location.href=dest.href;
   };stack.append(button);
  }
  if(!expanded && notes.length>1){const layers=document.createElement("div");layers.className="layers";stack.append(layers);}
 }
-function deliver(kind,reminder=""){notes.unshift({kind,reminder,id:crypto.randomUUID(),time:Date.now()});save();draw();$('.stack').scrollTop=0;$('#status').textContent=samples[kind][0]+" delivered. "+notes.length+" notifications.";}
+function deliver(kind,reminder=""){notes.unshift({kind,reminder,id:crypto.randomUUID(),time:Date.now()});timeline.delivery(notes[0]);save();draw();$('.stack').scrollTop=0;$('#status').textContent=samples[kind][0]+" delivered. "+notes.length+" notifications.";}
 for(const [kind,[label]] of Object.entries(samples)){const b=document.createElement("button");b.textContent=label;b.onclick=()=>deliver(kind);$('.triggers').append(b);}
 $('#toggle').onclick=()=>{expanded=!expanded;draw();};$('.clear').onclick=()=>{notes=[];expanded=false;save();draw();$('#status').textContent="Notifications cleared.";};
 $('#device').onchange=()=>{size();try{localStorage.setItem("agentbaby-preview-device",$('#device').value);}catch{}};

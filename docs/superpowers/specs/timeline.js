@@ -1,0 +1,39 @@
+// Store each new message independently so an older app tab cannot overwrite it.
+const timeline = (() => {
+  const prefix = "agentbaby-timeline-v1/";
+  const memory = new Map();
+  let lastTime = 0;
+  const samples = {
+    bottle: ["Bottle feed", "Your scheduled check-in is ready."],
+    sleep: ["Sleep check-in", "Your scheduled check-in is ready."],
+    handoff: ["Caregiver handoff", "Your handoff is ready to review."],
+    timer: ["Timer check-in", "Your timer check-in is ready."],
+    reminder: ["Routine reminder", "You have a reminder to review."]
+  };
+  function append(message, key = crypto.randomUUID()) {
+    const storageKey = prefix + key;
+    if (memory.has(storageKey)) return;
+    lastTime = Math.max(lastTime + 0.001, performance.timeOrigin + performance.now());
+    const entry = {time: lastTime, ...message};
+    try {
+      if (localStorage.getItem(storageKey)) return;
+      localStorage.setItem(storageKey, JSON.stringify(entry));
+    } catch {}
+    memory.set(storageKey, entry);
+  }
+  function entries() {
+    const rows = new Map(memory);
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(prefix)) rows.set(key, JSON.parse(localStorage.getItem(key)));
+      }
+    } catch {}
+    return [...rows.values()].sort((a, b) => a.time - b.time);
+  }
+  function delivery({kind, id, reminder, time}) {
+    if (!Object.hasOwn(samples, kind)) return;
+    append({role: "notification", text: samples[kind][1], label: "Open " + samples[kind][0].toLowerCase(),
+      action: "open-notice", kind, id, reminder, time}, "notice/" + id);
+  }
+  return {append, entries, delivery, samples};
+})();

@@ -52,3 +52,5 @@ Every design, implementation, and review affecting a core flow must satisfy the 
 - Before handing off, report the checks actually run and any limitations that affect the result. When asked to publish changes, verify the intended repository, branch, and resulting commit before reporting success.
 
 Use inline microphone capture throughout. Show real input volume, a listening label and Stop in the current input bar. The homepage composer ends with an upward Send arrow. Keep detection messages in arrival order and offer each item type once per capture session.
+
+The Timeline tab shows caregiver messages, Pip replies, and delivered notifications in arrival order. Append each message once and retain earlier entries. Opening or dismissing a notification must preserve the conversation. Keep confirmed care records in History.

@@ -47,6 +47,7 @@
 <option value="fit">Fit available space</option></select></label><div class="phone"><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
 <aside id="panel" class="panel" aria-label="Walkthrough notes"></aside>
 </main>
+<script src="timeline.js"></script>
 <script>
 "use strict";
 const root = document.querySelector(".workspace");
@@ -168,7 +169,7 @@ function setVoiceStatus(text){const status=document.querySelector("#voice-status
 function draftEvent(category="feed",overrides={},returnTo="today",choose=false){editReturn=returnTo;categoryReturn=returnTo;draft={type:"event",category,kind:category==="feed"?"Bottle":category==="diaper"?"Wet":"Nap",at:now(),amount:"",unit:"mL",note:"",...overrides};go(choose?"event-type":"event");}
 function draftMemory(text="",id=""){editReturn=view;draft={type:"memory",text,id};go("memory-edit");}
 function draftReminder(title="",at=now()+1800000,id="",related=""){editReturn=view;draft={type:"reminder",title,at,id,related};go("reminder-edit");}
-function say(text,action="",label="",id=""){db.messages.push({role:"guide",text,action,label,id});db.messages=db.messages.slice(-35);persist();go("guide");}
+function say(text,action="",label="",id=""){timeline.append({role:"guide",text,action,label,id});persist();go("guide");}
 function expectTime(text){let m=text.match(/\bin\s+(\d+)\s*(min(?:utes?)?|hours?|hrs?)\b/i);if(m)return now()+Number(m[1])*(/^m/i.test(m[2])?60000:3600000);m=text.match(/\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);if(!m)return null;const d=new Date(now());d.setHours(Number(m[1])%12+(m[3].toLowerCase()==="pm"?12:0),Number(m[2]||0),0,0);if(d.getTime()<=now())d.setDate(d.getDate()+1);return d.getTime();}
 let batch = null;
 let reviewTimer;
@@ -255,9 +256,9 @@ function interpret(input){
   const text=raw.toLowerCase();
   if(view==="today" && itemOffers.size && /^(yes|yes please|log it|log a feed|log a change|no|no thanks|not now)[.!]?$/i.test(raw)){
     const item=/feed/i.test(raw)?"bottle":/change/i.test(raw)?"diaper":Array.from(itemOffers.keys()).at(-1);
-    if(itemOffers.has(item)){respondToItem(item,!/^(no|not now)/i.test(raw));return;}
+    if(itemOffers.has(item)){respondToItem(item,!/^(no|not now)/i.test(raw),raw);return;}
   }
-  db.messages.push({role:"you",text:raw});persist();
+  timeline.append({role:"you",text:raw});persist();
   if(/not breathing|turned blue|unresponsive|emergency|cannot breathe|can.t breathe/.test(text)){say("If you think your baby is in immediate danger, contact local emergency services now. This guide cannot assess your baby.","urgent","View urgent help");return;}
   if(/fever|medication|dosage|dose|illness|rash|sick/.test(text)){say("A clinician should guide care for symptoms or medication. I can help you find and review what you recorded before you call.","nav-history","Open history");return;}
   if (beginBatch(raw)) return;
@@ -346,7 +347,7 @@ function paintHeader(){
   document.querySelector("#head").innerHTML=isMain?'<div class="wordmark"><span class="brandmark">'+icon("graphic_eq")+'</span>agentbaby</div>'+ib("Settings","nav-settings","settings"):ib("Back","back","arrow_back")+'<div class="wordmark">'+esc(({"import-start":"Import history","import-file":"Import history","import-input":"Import history","import-image":"Import history","import-review":"Import history","import-done":"Import history",event:"Log","event-type":"Log","event-details":"Log",help:"Guide",handoff:"Handoff",settings:"Settings","reminder-settings":"Settings",reminders:"Check-ins","reminder-edit":"Check-ins","reminder-detail":"Check-in","memory-edit":"Memory","sleep-guide":"Guide","feed-guide":"Guide",urgent:"Guide","timer-review":"Log"})[view]||"agentbaby")+'</div><span style="width:48px"></span>';
 }
 function paintFooter(){
-  const tabs=[["today","Today","calendar_today"],["guide","Guide","graphic_eq"],["history","History","history"],["memory","Memory","settings"]];
+  const tabs=[["today","Today","calendar_today"],["guide","Timeline","schedule"],["history","History","history"],["memory","Memory","settings"]];
   const tabbar='<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,glyph])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key?' aria-current="page"':'')+'>'+icon(glyph)+esc(label)+'</button>').join("")+'</nav>';
   let out="";
   if(view==="today" || bubbleTabs.has(view))out=sharedComposer()+tabbar;
@@ -378,7 +379,7 @@ function render(keepScroll=false){
     const tabBubble=bubbleTabs.has(view);
     const panelAction=tabBubble?"nav-today":"back";
     screen.innerHTML='<div class="floating-panel"><div class="float-head">'+pipMark()+
-      '<strong>Pip</strong>'+button(tabBubble?"Minimize":"Back",panelAction,{kind:"quiet"})+'</div>'+
+      '<strong>'+(conversation?'Timeline':'Pip')+'</strong>'+button(tabBubble?"Minimize":"Back",panelAction,{kind:"quiet"})+'</div>'+
       '<section class="float-body" tabindex="0" aria-label="'+(view==="memory"?"Memories from Pip":view==="history"?"Care history from Pip":"Conversation with Pip")+'">'+renderers[view]()+'</section></div>';
     const body=screen.querySelector(".float-body");
     if(conversation)body.scrollTop=body.scrollHeight;
@@ -485,8 +486,8 @@ function showItemMessage(item){
   const suggestion=itemSuggestions[item];
   itemOffers.set(item,now());
   announcedItems.add(item);
-  db.messages.push({role:"guide",text:suggestion.text});
-  db.messages=db.messages.slice(-35);
+  timeline.append({role:"guide",text:suggestion.text});
+
   persist();
   refreshPipPrompt();
 }
@@ -494,11 +495,11 @@ function refreshPipPrompt(){
   const prompt=document.querySelector("#pip-prompt");
   if(prompt)prompt.innerHTML=nextCard();
 }
-function respondToItem(item,accept){
+function respondToItem(item,accept,reply){
   if(!itemOffers.has(item))return;
   const at=itemOffers.get(item);
   itemOffers.delete(item);
-  db.messages.push({role:"you",text:accept?itemSuggestions[item].label:"Not now"});
+  timeline.append({role:"you",text:reply || (accept?itemSuggestions[item].label:"Not now")});
   persist();
   if(!accept){refreshPipPrompt();return;}
   if(item==="bottle")draftEvent("feed",{camera:true,at},"today");
@@ -516,7 +517,9 @@ function careType(r){
 function carePrompt(r){
   const kind=careType(r), copy=careTypes[kind];
   const running=kind==="sleep" && db.timer;
-  return '<section class="guide-bubble" aria-label="Care check-in"><p>You planned a '+kind+' check-in for '+esc(clock(r.at))+'. '+(running?'Your sleep timer is already running.':copy.question)+'</p>'+
+  const text='You planned a '+kind+' check-in for '+clock(r.at)+'. '+(running?'Your sleep timer is already running.':copy.question);
+  timeline.append({role:"guide",text}, "care/"+r.id+"/"+r.at);
+  return '<section class="guide-bubble" aria-label="Care check-in"><p>'+esc(text)+'</p>'+
     '<div class="bubble-links">'+button(running?"Mark done":copy.action,running?"done":"care-act",{kind:"quiet",id:r.id})+
     button("Snooze 15 min","care-snooze",{kind:"quiet",id:r.id})+button("Skip","done",{kind:"quiet",id:r.id})+'</div></section>';
 }
@@ -598,8 +601,13 @@ function today(){
   return '<div class="pip-row">'+pipMark()+'<div id="pip-prompt" aria-live="polite">'+nextCard()+'</div></div><div class="scene-layer"><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>';
 }
 function guide(){
-  const messages=db.messages;
-  return (messages.length?messages.map(m=>'<div class="message '+(m.role==="you"?"you":"guide")+'">'+(m.role==="guide"?'<span class="msg-label">agentbaby</span>':'')+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>').join(""):'<div class="starter">'+row("What should I do next?","Get one concrete action","graphic_eq","sample-next")+row("Check the sleep space","Open a step-by-step guide","bedtime","sleep-guide")+'</div>');
+  const messages=[...db.messages,...timeline.entries()];
+  if(!messages.length)return empty("Your timeline starts here","Messages with Pip and delivered notifications will appear here.");
+  return messages.map(m=>{
+    const sender=m.role==="you"?"You":m.role==="notification"?"Notification":"Pip";
+    const stamp=m.time?new Date(m.time).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
+    return '<div class="message '+(m.role==="you"?"you":"guide")+'"><span class="msg-label">'+sender+(stamp?" · "+esc(stamp):"")+'</span>'+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>';
+  }).join("");
 }
 function eventType(){
   return title("What are you logging?","Choose a category to see only the fields you need.")+'<div class="starter">'+Object.entries(labels).map(([key,label])=>row(label,({feed:"Bottle or nursing",sleep:"Nap, night sleep or timer",diaper:"Wet, dirty, or both"})[key],glyphs[key],"category",key)).join("")+'</div>';
@@ -803,6 +811,10 @@ root.addEventListener("click",event=>{
       changed("Suggestion dismissed.",()=>{db.hiddenSuggestions=db.hiddenSuggestions.filter(key=>key!==id);});break;
     case "profile-later":db.profilePromptDismissed=true;persist();render(true);break;
     case "profile-skip":db.profileSeen=true;persist();route("today");break;
+    case "open-notice":{
+      const entry=timeline.entries().find(m=>m.role==="notification" && m.id===id);
+      if(entry)openNoticeDetail(entry);break;
+    }
     case "attachments":{
       const menu=document.querySelector("#attachment-menu");
       menu.hidden=!menu.hidden;el.setAttribute("aria-expanded",String(!menu.hidden));break;
@@ -1247,12 +1259,11 @@ deviceSelect.addEventListener("change",()=>{
 window.addEventListener("resize",sizeDevice);
 new ResizeObserver(sizeDevice).observe(stageWrap.parentElement);
 sizeDevice();
-const incoming=new URLSearchParams(location.search);
-const pushKind=incoming.get("push");
+function openNoticeDetail({kind:pushKind,reminder,id:noticeId}){
 if(Object.hasOwn(careTypes,pushKind)){
-  let r=db.reminders.find(item=>item.id===incoming.get("reminder"));
-  if(!r && !incoming.has("reminder")){
-    const id="push-preview-"+incoming.get("notice");
+  let r=db.reminders.find(item=>item.id===reminder);
+  if(!r && !reminder){
+    const id="push-preview-"+noticeId;
     r=db.reminders.find(item=>item.id===id);
     if(!r){r={id,title:careTypes[pushKind].title,at:now(),status:"active",notify:true};db.reminders.push(r);persist();}
   }
@@ -1260,6 +1271,14 @@ if(Object.hasOwn(careTypes,pushKind)){
 }else if(pushKind==="handoff")go("handoff");
 else if(pushKind==="timer")go("history");
 else if(pushKind==="reminder")go("reminders");
-else render();
-if(pushKind)window.history.replaceState(null,"",location.pathname);
+}
+const incoming=new URLSearchParams(location.search);
+const pushKind=incoming.get("push");
+if(Object.hasOwn(timeline.samples,pushKind)){
+  const id=incoming.get("notice") || uid();
+  timeline.delivery({kind:pushKind,id,reminder:incoming.get("reminder"),time:Date.now()});
+  go("guide");
+  document.querySelector('[data-do="open-notice"][data-id="'+CSS.escape(id)+'"]')?.scrollIntoView({block:"nearest"});
+  window.history.replaceState(null,"",location.pathname);
+}else render();
 </script></body></html>
