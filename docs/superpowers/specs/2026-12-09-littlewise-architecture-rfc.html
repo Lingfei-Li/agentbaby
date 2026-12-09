@@ -41,39 +41,17 @@
   p { margin: 0 0 .85rem; }
   p:last-child { margin-bottom: 0; }
   .intro { color: var(--muted); font-size: clamp(1.03rem, 1.9vw, 1.22rem); max-width: 60ch; margin: 1.25rem 0 1.5rem; }
-  .action { display: inline-block; text-decoration: none; color: white; background: var(--green); padding: .68rem .95rem; border-radius: 7px; font-size: .9rem; font-weight: 650; }
-  .action:hover { background: #31614d; }
   .doc-section { padding: 42px 0; border-top: 1px solid var(--line); scroll-margin-top: 1rem; }
   .section-intro { color: var(--muted); max-width: 72ch; margin-bottom: 1.35rem; }
-  .overview-grid, .triple, .pair { display: grid; gap: 1rem; }
-  .overview-grid, .triple { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pair { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .card { padding: 1rem 1.15rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
-  .overview-grid .card { background: transparent; border: 0; border-top: 2px solid #b9cab8; border-radius: 0; padding: .8rem .25rem .15rem 0; }
   .card p, .card li { font-size: .91rem; }
   .note { padding: .88rem 1.05rem; margin-top: 1rem; border-radius: 6px; background: var(--sage); }
   .note.caution { background: var(--peach); }
   .note p { font-size: .92rem; }
-  .scenario-controls { display: none; }
-  .interactive .scenario-controls { display: flex; gap: .45rem; margin: 1rem 0 .8rem; flex-wrap: wrap; }
-  .scenario-controls button { border: 1px solid #aebfb0; border-radius: 6px; background: transparent; color: var(--green); font-weight: 650; font-size: .86rem; padding: .48rem .72rem; }
-  .scenario-controls button:hover { background: var(--sage); }
-  .scenario-controls button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: white; }
-  .scenario { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 1rem 0; }
-  .scenario[hidden] { display: none; }
-  .conversation { background: #e8efe2; padding: 1.3rem; }
-  .trace { background: var(--surface); padding: 1.3rem; }
-  .bubble { width: fit-content; max-width: 100%; padding: .6rem .8rem; margin: .5rem 0 1rem auto; background: var(--green); color: #fff; border-radius: 10px 10px 2px 10px; font-size: .94rem; }
-  .reply { background: var(--surface); border: 1px solid #ccdacb; border-radius: 10px 10px 10px 2px; padding: .6rem .8rem; font-size: .94rem; }
   ol { padding-left: 1.35rem; margin: .55rem 0 0; }
   ul { padding-left: 1.15rem; margin: .55rem 0 0; }
   li + li { margin-top: .34rem; }
-  .trace li { font-size: .88rem; }
-  .trace li::marker { color: var(--green); font-weight: 700; }
-  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; gap: 1.3rem; margin: 1.3rem 0; list-style: none; }
-  .flow li { position: relative; min-width: 0; margin: 0; background: var(--sage); border-radius: 7px; padding: .75rem .7rem; font-size: .84rem; }
-  .flow li strong { display: block; color: var(--green); font-size: .95rem; }
-  .flow li + li::before { content: "→"; position: absolute; left: -1.12rem; top: .78rem; color: var(--green); }
   .stack { margin-top: 1rem; }
   details { border-bottom: 1px solid var(--line); padding: .78rem 0; }
   summary { font-weight: 680; color: var(--green); }
@@ -104,9 +82,7 @@
     nav a { padding: .2rem .4rem; margin: 0; }
     .interactive aside .print { display: none; }
     main { padding-inline: 18px; }
-    .scenario, .triple, .pair, .overview-grid { grid-template-columns: 1fr; }
-    .flow { grid-template-columns: 1fr 1fr; }
-    .flow li:nth-child(3)::before { content: none; }
+    .pair { grid-template-columns: 1fr; }
     .milestones li { grid-template-columns: 1fr; gap: .25rem; }
   }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
@@ -114,21 +90,16 @@
     :root { --paper: white; --surface: white; }
     body { font-size: 10pt; }
     .layout { display: block; }
-    aside, .action, .interactive .scenario-controls, .skip, footer a { display: none; }
+    aside, .skip, footer a { display: none; }
     main { width: auto; padding: 0; }
     header, .doc-section { padding: 16px 0; }
     h1 { font-size: 38pt; }
     h2 { font-size: 22pt; break-after: avoid; }
-    .card, .scenario, .milestones li { break-inside: avoid; }
-    .scenario[hidden] { display: grid; }
-    .bubble, pre { color: #202a24; background: #e8efe2; }
+    .card, .milestones li { break-inside: avoid; }
+    pre { color: #202a24; background: #e8efe2; }
     details { break-inside: avoid; }
     table { min-width: 0; }
   }
-.trace-tools {display:none} .interactive .trace-tools {display:flex;flex-wrap:wrap;gap:1rem;margin:1rem 0}
-.trace-tools label {display:grid;gap:.2rem;font-weight:650;font-size:.86rem}
-select {font:inherit;color:var(--green);padding:.45rem;background:var(--surface);border:1px solid #9daf9b;border-radius:6px}
-.shift {margin:.7rem 0}.receipt {color:var(--green);font-weight:650}.receipt span + span {margin-inline-start:.4rem}
 .diagram {margin:1.2rem 0} figcaption {font-weight:700;color:var(--green)}
 .diagram-scroll { overflow-x: auto; margin-top: .5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .diagram svg { display: block; width: 100%; min-width: 560px; max-width: 800px; margin-inline: auto; }
@@ -141,7 +112,6 @@ select {font:inherit;color:var(--green);padding:.45rem;background:var(--surface)
 .diagram h4 { margin: .8rem 0 0; font-size: .88rem; }
 @media print { .diagram { break-inside: avoid; } .diagram svg { min-width: 0; } .diagram-scroll { overflow: visible; } }
 
-@media print {.interactive .trace-tools{display:none}.shift[hidden],.receipt span[hidden]{display:block}}
 </style>
 </head>
 <body>
@@ -152,9 +122,6 @@ select {font:inherit;color:var(--green);padding:.45rem;background:var(--surface)
     <div>
       <p class="eyebrow">In this document</p>
       <nav aria-label="Document sections">
-        <a href="#product">Product scope</a>
-        <a href="#night">Overnight shift</a>
-        <a href="#flows">Agent walkthrough</a>
         <a href="#architecture">Architecture</a>
         <a href="#sdui">Cross-platform UI</a>
         <a href="#memory">Data &amp; memory</a>
@@ -172,132 +139,9 @@ select {font:inherit;color:var(--green);padding:.45rem;background:var(--surface)
       <p class="eyebrow">littlewise · Request for comments</p>
       <h1>Technical design RFC</h1>
       <p class="intro"><strong>Status:</strong> Draft for review · 9 December 2026</p>
-      <p class="intro">At 2 AM, a caregiver can start a nursing timer with one tap, put the phone down, and finish on another device. At shift change, each caregiver can read the same corrected record in their own language.</p>
       <p class="section-intro">This RFC proposes the runtime, memory model, data boundaries, and cross-platform delivery plan for the persistent baby-care agent. Review the caregiver and household ownership model, the guarantees for scheduled work, and the mobile client proposal.</p>
-      <p class="section-intro">The React Native and SDUI proposal requires a decision alongside the current SwiftUI direction. First-open access without an account and explicit foreground voice capture come from the product spec. The authenticated handoff walkthrough starts after household setup. <a href="2026-12-09-littlewise-design.html">Product design</a> · <a href="littlewise-prototype.html">Interactive mock</a></p>
-      <a class="action" href="#night">Trace an overnight shift <span aria-hidden="true">↓</span></a>
+      <p class="section-intro">The React Native and SDUI proposal requires a decision alongside the current SwiftUI direction. For product scope, caregiver flows, and interaction requirements, see the <a href="https://github.com/Lingfei-Li/littlewise/blob/main/docs/superpowers/specs/2026-12-09-littlewise-design.html">product requirements document</a>.</p>
     </header>
-
-    <section class="doc-section" id="product" aria-labelledby="product-title">
-      <h2 id="product-title">Product scope</h2>
-      <p class="section-intro">Start with one infant and one household. The primary caregiver can log events in seconds and invite another caregiver to see the same timeline. The service retains the timeline and explicit preferences across sessions and devices.</p>
-      <div class="overview-grid">
-        <article class="card"><h3>Capture</h3>
-<p>Log feeding, diaper changes, and sleep by form or text. Show what was saved and let the caregiver edit or undo it.</p></article>
-        <article class="card"><h3>Recall</h3>
-<p>Answer questions like “When was the last bottle?” from the child’s timeline and link back to the relevant entry.</p></article>
-        <article class="card"><h3>Hand off</h3>
-<p>Summarize recent care for an authorized caregiver. Show the time covered, underlying entries, and the last sync time.</p></article>
-      </div>
-      <div class="note">
-<p><strong>Scope for the first pilot.</strong> Give each caregiver a persistent agent identity within the household. Its private preferences, open questions, and scheduled tasks follow that caregiver across devices. All authorized caregivers read the same child ledger. Build the API and a test client on Linux. The first background capability is an explicitly requested, one-time handoff delivered to the requester’s in-app inbox.</p></div>
-    </section>
-
-<section class="doc-section" id="night" aria-labelledby="night-title">
-<h2 id="night-title">An overnight shift</h2>
-<p class="section-intro">Follow one fictional night in Asia/Shanghai. Lin and Jo care for the same child. Select a moment to inspect the stored state. Switch the receipt language to see what changes on screen.</p>
-<div class="trace-tools"><label>Moment <select id="moment"><option value="0">02:10 · Start</option><option value="1">02:18 · Resume</option><option value="2">02:26 · Finish</option><option value="3">06:50 · Schedule</option><option value="4">07:00 · Wake</option><option value="5">07:06 · Correct</option></select></label><label>Receipt language <select id="language"><option value="en">English</option><option value="zh">简体中文</option></select></label></div>
-<div id="shift-steps" aria-live="polite">
-<article class="shift card">
-<p class="eyebrow">02:10 · Start</p><h3>Lin taps “Nursing · left.”</h3>
-<p><strong>Current episode.</strong> E42 v1 opens at 02:10. A unique open-slot constraint protects the child if both phones submit a start. The returned timer uses the server timestamp.</p>
-<p class="receipt"><span lang="en">Left-side nursing started</span> <span lang="zh-Hans">左侧亲喂已开始</span></p></article>
-<article class="shift card">
-<p class="eyebrow">02:18 · Resume</p><h3>Lin closes the app. Jo signs in on another phone.</h3>
-<p><strong>Shared and private state.</strong> Jo reads E42 from the active-session query. The elapsed time comes from its start instant. Lin’s pending questions, unit preference, and scheduled tasks stay inside Lin’s agent scope.</p>
-<p class="receipt"><span lang="en">Left-side nursing in progress</span> <span lang="zh-Hans">左侧亲喂进行中</span></p></article>
-<article class="shift card">
-<p class="eyebrow">02:26 · Finish</p><h3>Jo taps “Finish.” Lin’s phone retries the same stop.</h3>
-<p><strong>Committed outcome.</strong> The first authorized finish closes E42 v2 and records Jo as finisher. A stale competing stop reads the committed result. The episode lasts 16 minutes. The agent makes no estimate of milk volume.</p>
-<p class="receipt"><span lang="en">Left-side nursing · 16 min</span> <span lang="zh-Hans">左侧亲喂 · 16 分钟</span></p></article>
-<article class="shift card">
-<p class="eyebrow">06:50 · Schedule</p><h3>Jo selects “Prepare my handoff at 7 this morning.”</h3>
-<p><strong>Durable intent.</strong> T8 stores Jo, child, scope, due instant, schedule zone, and the 00:00–07:00 window. The API confirms the exact due time. Jo can cancel the task before delivery.</p>
-<p class="receipt"><span lang="en">Handoff scheduled</span> <span lang="zh-Hans">交接摘要已安排</span></p></article>
-<article class="shift card">
-<p class="eyebrow">07:00 · Wake</p><h3>Both phones are closed when the worker wakes.</h3>
-<p><strong>Checkpoint and inbox.</strong> A worker claims T8 and builds a handoff against the child ledger revision. It inserts I8 with a unique task key and completes T8 in the same transaction. A crash releases the lease for retry.</p>
-<p class="receipt"><span lang="en">Handoff ready</span> <span lang="zh-Hans">交接摘要已就绪</span></p></article>
-<article class="shift card">
-<p class="eyebrow">07:06 · Correct</p><h3>Lin corrects the start to 02:12. Jo opens the handoff.</h3>
-<p><strong>Evidence revision.</strong> E42 v3 now lasts 14 minutes. I8 retains the original window. On read, a ledger-version mismatch recomputes the facts and exposes the correction. Both languages render the same event revision.</p>
-<p class="receipt"><span lang="en">Left-side nursing · 14 min</span> <span lang="zh-Hans">左侧亲喂 · 14 分钟</span></p></article></div>
-<p class="note">Other shortcuts use the same ledger. “Which side last?” reads the latest nursing entry with a recorded side and shows its time. “How much did she drink since midnight?” sums confirmed consumed bottle volumes and reports entries with unknown amounts separately. “Same as last bottle” proposes the previous measured amount for confirmation before writing a new entry.</p>
-</section>
-    <section class="doc-section" id="flows" aria-labelledby="flows-title">
-      <h2 id="flows-title">Agent walkthrough</h2>
-      <p class="section-intro">Use the examples to compare the caregiver experience with the backend decisions. The entries and messages are fictional.</p>
-      <div class="scenario-controls" role="group" aria-label="Choose a walkthrough">
-        <button type="button" aria-pressed="true" aria-controls="flow-log">Log a feed</button>
-        <button type="button" aria-pressed="false" aria-controls="flow-clarify">Clarify a time</button>
-        <button type="button" aria-pressed="false" aria-controls="flow-handoff">Caregiver handoff</button>
-        <button type="button" aria-pressed="false" aria-controls="flow-urgent">Urgent concern</button>
-      </div>
-
-      <article class="scenario" id="flow-log" aria-labelledby="log-title">
-        <div class="conversation">
-          <h3 id="log-title">Log a feed</h3>
-          <p class="bubble">Log a 90 mL bottle at 7:10 this morning.</p>
-          <p class="reply">Saved a 90 mL bottle at 7:10 AM today. <strong>View or edit entry.</strong></p>
-        </div>
-        <div class="trace">
-          <h3>Backend behavior</h3>
-          <ol>
-            <li>Resolve child access and interpret the time using the caregiver’s configured zone.</li>
-            <li>Validate the feed schema, then commit the entry with the turn’s write key.</li>
-            <li>Render the receipt from the committed row. A retry returns the same entry.</li>
-          </ol>
-        </div>
-      </article>
-
-      <article class="scenario" id="flow-clarify" aria-labelledby="clarify-title">
-        <div class="conversation">
-          <h3 id="clarify-title">Clarify a time</h3>
-          <p class="bubble">Log a 90 mL bottle at 7.</p>
-          <p class="reply">Was that 7 AM or 7 PM?</p>
-        </div>
-        <div class="trace">
-          <h3>Backend behavior</h3>
-          <ol>
-            <li>Store a short-lived draft scoped to the caregiver and child.</li>
-            <li>Ask for the missing time and leave the timeline untouched until it is resolved.</li>
-            <li>Apply the reply only to that draft. If the draft expired, ask for the full entry again.</li>
-          </ol>
-        </div>
-      </article>
-
-      <article class="scenario" id="flow-handoff" aria-labelledby="handoff-title">
-        <div class="conversation">
-          <h3 id="handoff-title">Caregiver handoff</h3>
-          <p class="bubble">I’m taking over. What happened since 7 AM?</p>
-          <p class="reply">7:10 AM · Bottle, 90 mL<br>7:45 AM · Wet diaper<br>8:20–9:05 AM · Nap, 45 min<br><strong>3 recorded events through 9:15 AM.</strong></p>
-        </div>
-        <div class="trace">
-          <h3>Backend behavior</h3>
-          <ol>
-            <li>Check the new caregiver’s active membership and child access.</li>
-            <li>Query events that overlap the requested interval in a consistent snapshot.</li>
-            <li>Compute durations in code and return the summary with entry IDs and its as-of time.</li>
-          </ol>
-        </div>
-      </article>
-
-      <article class="scenario" id="flow-urgent" aria-labelledby="urgent-title">
-        <div class="conversation">
-          <h3 id="urgent-title">Urgent concern</h3>
-          <p class="bubble">My baby is struggling to breathe.</p>
-          <p class="reply">Call your local emergency number now.</p>
-        </div>
-        <div class="trace">
-          <h3>Backend behavior</h3>
-          <ol>
-            <li>A policy gate recognizes an emergency signal and selects approved emergency copy.</li>
-            <li>Return the emergency instruction immediately, before any logging or timeline lookup.</li>
-            <li>Use a local number only when the locale mapping has been verified. The caregiver places the call.</li>
-          </ol>
-        </div>
-      </article>
-    </section>
 
     <section class="doc-section" id="architecture" aria-labelledby="architecture-title">
       <h2 id="architecture-title">Architecture</h2>
@@ -725,7 +569,7 @@ CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x
 <tr><th scope="row">Accessible and resilient presentation</th>
 <td>Use native controls with spoken names, platform font scaling, logical leading/trailing alignment, and locale-aware ordering. Keep raw values and message keys available to both clients.</td>
 <td>Check VoiceOver and TalkBack, large text, right-to-left pseudolocalization, and expanded translations on narrow screens. A missing routine string follows the documented fallback chain; a missing urgent translation blocks that locale’s release.</td></tr></tbody></table></div>
-<p><strong>Localization contract.</strong> For the final shift step send <code>{"message_key":"nursing.completed","args":{"side":"left","duration_seconds":840},"source":{"event_id":"E42","version":3}}</code>. The locale catalog owns the entire sentence, including grammatical agreement. Use a language-script-region fallback, then supported language and product default for routine copy. English and Simplified Chinese are example test locales. Clinical copy requires separate review for each shipping locale and jurisdiction.</p>
+<p><strong>Localization contract.</strong> For a completed nursing session send <code>{"message_key":"nursing.completed","args":{"side":"left","duration_seconds":840},"source":{"event_id":"E42","version":3}}</code>. The locale catalog owns the entire sentence, including grammatical agreement. Use a language-script-region fallback, then supported language and product default for routine copy. English and Simplified Chinese are example test locales. Clinical copy requires separate review for each shipping locale and jurisdiction.</p>
 </section>
     <section class="doc-section" id="delivery" aria-labelledby="delivery-title">
       <h2 id="delivery-title">Delivery plan</h2>
@@ -738,7 +582,7 @@ CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x
         <li><h3>Assistant turns</h3>
 <p>Add bounded extraction, clarification, turn receipts, and escalation. Compare fixture inputs with expected actions, persisted results, and source links. Keep manual workflows available during provider outages.</p></li>
         <li><h3>Persistent shift</h3>
-<p>Implement shared nursing intervals, source-linked handoffs, a due-task worker, and the in-app inbox. Run the overnight trace through a worker crash, a simultaneous stop, a historical correction, and membership revocation. Replay it with two display languages.</p></li>
+<p>Implement shared nursing intervals, source-linked handoffs, a due-task worker, and the in-app inbox. Test worker crash recovery, simultaneous timer stops, historical corrections, and membership revocation. Run the same fixtures in two display languages.</p></li>
         <li><h3>Personal pilot</h3>
 <p>Run a backup restore and deletion drill. Review urgent templates and input cases for the pilot locale. Track manual write latency, turn latency, clarification rate, correction rate, and policy routing without recording care text.</p></li>
       </ol>
@@ -776,36 +620,6 @@ CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x
 </div>
 <script>
   document.documentElement.classList.add('interactive');
-
-  const momentSelect = document.getElementById('moment');
-  const languageSelect = document.getElementById('language');
-  function renderShift() {
-    document.querySelectorAll('.shift').forEach((step, index) => {
-      step.hidden = index !== Number(momentSelect.value);
-      step.querySelectorAll('[lang]').forEach(label => {
-        label.hidden = !label.lang.startsWith(languageSelect.value);
-      });
-    });
-  }
-  momentSelect.addEventListener('change', renderShift);
-  languageSelect.addEventListener('change', renderShift);
-  renderShift();
-
-  const scenarioButtons = [...document.querySelectorAll('.scenario-controls button')];
-  function selectScenario(selectedButton) {
-    for (const button of scenarioButtons) {
-      const selected = button === selectedButton;
-      button.setAttribute('aria-pressed', String(selected));
-      document.getElementById(button.getAttribute('aria-controls')).hidden = !selected;
-    }
-  }
-  for (const button of scenarioButtons) {
-    button.addEventListener('click', () => selectScenario(button));
-  }
-  const linkedScenario = scenarioButtons.find(
-    button => '#' + button.getAttribute('aria-controls') === location.hash
-  );
-  selectScenario(linkedScenario || scenarioButtons[0]);
 
   const sectionLinks = [...document.querySelectorAll('nav a')];
   function markSection() {
