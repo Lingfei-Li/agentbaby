@@ -4,7 +4,7 @@ Use **Explore care situations** to try a two-event care log, switch caregivers, 
 
 # agentbaby
 
-agentbaby is a voice-first baby tracker and virtual postpartum doula. The beta has two core product requirements.
+agentbaby is a persistent personal agent for first-time parents. It makes baby-duty tracking as easy as possible with computer vision first, voice second, and text last. Across visits, it uses confirmed care records, caregiver-approved routines, and active timers to offer one timely, explainable next step. The beta also supports live shared care and virtual postpartum doula guidance.
 
 - **Live shared care.** Invited caregivers see the latest shared records, running timers, and check-ins. A partner taking over can see who started a timer and finish it from their own device.
 - **Proactive guidance and timers.** The Guide offers one practical next step and explains why it appeared. Caregivers choose when to start a timer or receive a check-in. Educational guidance uses reviewed sources.

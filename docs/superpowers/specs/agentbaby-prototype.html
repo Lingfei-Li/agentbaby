@@ -268,8 +268,11 @@ function paintFooter(){
   const tabbar='<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,glyph])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key?' aria-current="page"':'')+'>'+icon(glyph)+esc(label)+'</button>').join("")+'</nav>';
   const talk='<button type="button" class="btn primary talk full" data-do="voice">'+icon("mic")+'Tap to talk'+icon("graphic_eq")+'</button>';
   let out="";
-  if(view==="welcome")out='<div class="footeraction">'+talk+'<div class="footlinks">'+quiet("Type instead","type","keyboard")+quiet("Log manually","manual","add")+'</div></div>';
-  if(view==="today")out='<div class="footeraction">'+talk+'</div>'+tabbar;
+  if(view==="welcome" || view==="today"){
+    out='<div class="footeraction">'+button("Open camera","camera-open",{kind:"primary",full:true,glyph:"photo_camera"})+
+      '<div class="footlinks">'+quiet("Tap to talk","voice","mic")+quiet("Type","type","keyboard")+quiet("Log manually","manual","add")+'</div></div>';
+    if(view==="today")out+=tabbar;
+  }
   if(view==="guide")out='<div class="footeraction">'+talk+'</div>'+tabbar;
   if(view==="history"||view==="memory")out=tabbar;
   document.querySelector("#foot").innerHTML=out;
@@ -283,7 +286,7 @@ function render(keepScroll=false){
   paintFooter();paintShell();paintToast();
 }
 function situationMenu(){return '<details class="situations"><summary>Explore care situations</summary>'+row("Camera-assisted bottle log","Try a sample scene","water_drop","camera-open")+row("Bottle and diaper","Review two events together","water_drop","sample-batch")+row("Caregiver handoff","Take over a shared timer","bedtime","handoff")+row("Evening check-in","Choose a reminder time","notifications","sample-reminder")+'</details>';}
-function welcome(){return '<div class="intro">'+title("What’s happening?","Tell me what just happened, or ask what to do next.")+'</div><div class="import-entry">'+row("Bring your history","Already tracking? Import logs or notes.","history","import-open")+'</div><div class="starter">'+['next','bottle'].map((key,i)=>'<button type="button" data-do="sample-'+key+'">'+icon(i?"water_drop":"graphic_eq")+'<span class="rowcopy"><strong>'+esc(i?"She just had a bottle":"Help me figure out what to do")+'</strong><span>'+esc(i?"Try a spoken log":"Get one practical next step")+'</span></span>'+icon("chevron_right")+'</button>').join("")+'</div>'+situationMenu();}
+function welcome(){return '<div class="intro">'+title("What’s happening?","Show a bottle to draft a feed, or ask what to do next.")+'</div><div class="import-entry">'+row("Bring your history","Already tracking? Import logs or notes.","history","import-open")+'</div><div class="starter">'+['next','bottle'].map((key,i)=>'<button type="button" data-do="sample-'+key+'">'+icon(i?"water_drop":"graphic_eq")+'<span class="rowcopy"><strong>'+esc(i?"She just had a bottle":"Help me figure out what to do")+'</strong><span>'+esc(i?"Try a spoken log":"Get one practical next step")+'</span></span>'+icon("chevron_right")+'</button>').join("")+'</div>'+situationMenu();}
 function nextCard(){
   const r=activeReminders()[0];
   const m=db.suggestions&&db.memoryEnabled&&householdMemory();
@@ -335,7 +338,7 @@ function saveCameraCommand(text){
 
 function today(){
   const entries=ordered(db.events).slice(0,3);
-  return '<p class="date">'+esc(day(now()))+'</p>'+title("Today","Your care log and the next thing to handle.")+nextCard()+situationMenu()+'<div class="actions">'+button("Add a log","manual",{kind:"secondary",glyph:"add"})+button("Camera","camera-open",{kind:"outline"})+button("Check-ins","nav-reminders",{kind:"outline",glyph:"notifications"})+button("Caregiver handoff","handoff",{kind:"outline"})+'</div><h2>Last recorded</h2>'+(entries.length?entries.map(eventRow).join(""):empty("Nothing recorded yet","Save a feed, sleep or diaper change to start your timeline."));}
+  return '<p class="date">'+esc(day(now()))+'</p>'+title("Today","Your care log and the next thing to handle.")+nextCard()+situationMenu()+'<div class="actions">'+button("Add a log","manual",{kind:"secondary",glyph:"add"})+button("Check-ins","nav-reminders",{kind:"outline",glyph:"notifications"})+button("Caregiver handoff","handoff",{kind:"outline"})+'</div><h2>Last recorded</h2>'+(entries.length?entries.map(eventRow).join(""):empty("Nothing recorded yet","Save a feed, sleep or diaper change to start your timeline."));}
 function guide(){
   const messages=db.messages.slice(-6);
   return title("Guide","Ask for help, check your records, or tell me what to remember.")+(messages.length?messages.map(m=>'<div class="message '+(m.role==="you"?"you":"guide")+'">'+(m.role==="guide"?'<span class="msg-label">agentbaby</span>':'')+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>').join(""):'<div class="starter">'+row("What should I do next?","Get one concrete action","graphic_eq","sample-next")+row("Check the sleep space","Open a step-by-step guide","bedtime","sleep-guide")+'</div>')+form("message",'<label class="fieldlabel" for="message">Type a message</label><div class="compose"><input id="message" name="text" placeholder="Ask or describe what happened" required maxlength="320"><button class="btn primary" aria-label="Send message" type="submit">'+icon("arrow_forward")+'</button></div>');
