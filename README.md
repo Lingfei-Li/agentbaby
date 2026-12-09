@@ -1,3 +1,7 @@
+[Open the interactive agentbaby prototype](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/agentbaby/blob/main/docs/superpowers/specs/agentbaby-prototype.html)
+
+Use **Explore care situations** to try a two-event care log, switch caregivers, or schedule an evening check-in. Use synthetic examples. Demo records stay in browser storage.
+
 # agentbaby
 
 agentbaby is a voice-first baby tracker and virtual postpartum doula. The beta has two core product requirements.

@@ -21,6 +21,7 @@
  .import-image-preview{display:block;max-width:100%;max-height:180px;margin:.5rem 0;border-radius:8px;border:1px solid var(--line);object-fit:contain}
 .import-entry{background:var(--wash);border:1px solid var(--line);border-radius:12px;padding:0 10px;margin:0 0 12px}
 .import-entry .row{border-bottom:0}
+.situations{margin:16px 0;border-block:1px solid var(--line)}.situations summary{min-height:48px;padding:14px 2px;cursor:pointer;font-weight:650}.situations summary:focus-visible{outline:2px solid var(--pine)}.transcript{margin:16px 0;padding:16px 18px;background:var(--wash);border-inline-start:3px solid #769658;border-radius:0 14px 14px 0;font-size:1.1em}.intro{border-radius:20px;padding:22px 18px;background:radial-gradient(ellipse at 102% 0%,#cbdcb1,transparent 62%),#f0f2e7;margin-bottom:16px}.intro h1{font-family:Georgia,serif;font-weight:500;letter-spacing:-.04em}.stage{background:radial-gradient(ellipse at 50% 38%,#f6f7ed,transparent 70%),#e3e9dd}.phone{box-shadow:0 22px 65px #223e2929}.step .num{display:none}.step[aria-current=step]{box-shadow:inset 3px 0 var(--mint)}.night{--paper:#18241e;--white:#223029;--wash:#293930;--ink:#f3f5ec;--muted:#c3cfc3;--line:#526357;--pine:#17382c}.night .phone,.night .apphead,.night .appfoot,.night .screen,.night .tabs{background:var(--paper);color:var(--ink)}.night .intro,.night .card,.night .starter,.night .row,.night input,.night select,.night textarea,.night .outline,.night .system{background:var(--wash);color:var(--ink)}.night .phone a,.night .quiet,.night .tab,.night .micro{color:var(--muted)}.night .next{background:#284332}.night .panel{background:var(--paper)}.phone button:focus-visible,summary:focus-visible{outline-offset:-3px}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -33,6 +34,7 @@ const root = document.querySelector(".workspace");
 const screen = document.querySelector("#screen");
 const storage = "agentbaby-prototype-v1";
 const sample = {
+  batch:"She had 70 mL at eight and a wet diaper at eight fifteen",
   bottle:"She had 70 mL about 15 minutes ago",
   remember:"Remember that Sam takes over the evening handoff",
   next:"What should I do next?",
@@ -83,10 +85,10 @@ function realMic(){
   if(recorder)return;
   let session;
   try{session=new Recognition();session.processLocally=true;session.lang="en-US";session.interimResults=true;recorder=session;
-    session.onstart=()=>setVoiceStatus("Listening. Speak once, then review the transcript.");
+    session.onstart=()=>{if(recorder===session){document.querySelector(".capture")?.classList.add("active");setVoiceStatus("Listening. Speak once, then review the transcript.");}};
     session.onresult=event=>{voiceText=Array.from(event.results).map(result=>result[0].transcript).join(" ");const input=document.querySelector("#voice-input, #import-text");if(input)input.value=voiceText;};
     session.onerror=()=>{if((view==="listen"||view==="import-input")&&recorder===session)setVoiceStatus("On-device speech could not continue. Try a sample or type your message.");};
-    session.onend=()=>{if(recorder===session){recorder=null;if((view==="listen"||view==="import-input")&&voiceText)setVoiceStatus("Transcript ready. Review it before continuing.");}};
+    session.onend=()=>{if(recorder===session){document.querySelector(".capture")?.classList.remove("active");recorder=null;if((view==="listen"||view==="import-input")&&voiceText)setVoiceStatus("Transcript ready. Review it before continuing.");}};
     session.start();
   }catch{recorder=null;setVoiceStatus("The microphone could not start. Try a sample or type.");}
 }
@@ -96,6 +98,85 @@ function draftMemory(text="",id=""){editReturn=view;draft={type:"memory",text,id
 function draftReminder(title="",at=now()+1800000,id="",related=""){editReturn=view;draft={type:"reminder",title,at,id,related};go("reminder-edit");}
 function say(text,action="",label="",id=""){db.messages.push({role:"guide",text,action,label,id});db.messages=db.messages.slice(-35);persist();go("guide");}
 function expectTime(text){let m=text.match(/\bin\s+(\d+)\s*(min(?:utes?)?|hours?|hrs?)\b/i);if(m)return now()+Number(m[1])*(/^m/i.test(m[2])?60000:3600000);m=text.match(/\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);if(!m)return null;const d=new Date(now());d.setHours(Number(m[1])%12+(m[3].toLowerCase()==="pm"?12:0),Number(m[2]||0),0,0);if(d.getTime()<=now())d.setDate(d.getDate()+1);return d.getTime();}
+let batch = null;
+let reviewTimer;
+let editingIndex = 0;
+
+function careTime(clause) {
+  const ago = clause.match(/(\d+)\s*(?:min(?:ute)?s?|hours?)\s+ago/i);
+  if (ago) return { at: now() - Number(ago[1]) * (/hour/i.test(ago[0]) ? 3600000 : 60000) };
+  const normalized = clause.toLowerCase().replace(/\beight fifteen\b/g,"8:15").replace(/\beight\b/g,"8");
+  const time = normalized.match(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/);
+  if (!time) return { at: /\bat\s|yesterday|last night/i.test(clause) ? null : now() };
+  const hours = Number(time[1]), minutes = Number(time[2] || 0);
+  if (minutes > 59 || hours > 23 || (time[3] && (hours < 1 || hours > 12))) return { at:null };
+  if (!time[3] && hours >= 1 && hours <= 12) return { at:null, clock:[hours, minutes] };
+  return { at: pastClock(time[3] ? hours % 12 + (time[3] === "pm" ? 12 : 0) : hours, minutes) };
+}
+function pastClock(hours, minutes) {
+  const date = new Date(now());
+  date.setHours(hours, minutes, 0, 0);
+  if (date.getTime() > now()) date.setDate(date.getDate() - 1);
+  return date.getTime();
+}
+function readCareEvent(clause) {
+  const amount = clause.match(/(\d+(?:\.\d+)?)\s*(ml|oz)\b/i);
+  let category, kind;
+  if (/diaper|nappy/i.test(clause)) {
+    category = "diaper";
+    kind = /wet/i.test(clause) && /dirty/i.test(clause) ? "Both" : /wet/i.test(clause) ? "Wet" : /dirty/i.test(clause) ? "Dirty" : "Unspecified";
+  } else if (amount || /bottle/i.test(clause)) {
+    category = "feed"; kind = "Bottle";
+  } else if (/nap|sleep/i.test(clause)) {
+    category = "sleep"; kind = "Nap";
+  } else return null;
+  return { id:uid(), category, kind, amount:amount?.[1] || "", unit:amount ? (/oz/i.test(amount[2]) ? "oz" : "mL") : "", ...careTime(clause) };
+}
+function beginBatch(text) {
+  const clauses = text.split(/\s+(?:and then|and|then)\s+(?=[^,;]*?(?:diaper|nappy|bottle|\d\s*(?:ml|oz)|nap|sleep))|[;\n]+/i);
+  if (clauses.length < 2) return false;
+  const entries = clauses.map(readCareEvent);
+  if (entries.some(entry => !entry)) return false;
+  batch = { entries, text, pending:true, message:"" };
+  go("batch");
+  reviewTimer = setTimeout(() => {
+    if (view === "batch" && batch) {
+      batch.pending = false;
+      const status = document.querySelector("#batch-status");
+      if (status) status.textContent = "Review the entries before saving.";
+    }
+  }, 1200);
+  return true;
+}
+function interruptBatch() {
+  clearTimeout(reviewTimer);
+  batch.pending = false;
+}
+function batchView() {
+  const entries = batch.entries;
+  const ambiguous = entries.some(entry => entry.clock);
+  const review = entries.map((e,i) => row(eventName(e), [eventNote(e), e.at ? timeLabel(e.at) : "Choose a time"].filter(Boolean).join(" · "),glyphs[e.category],"batch-edit",i.toString())).join("");
+  return title("Review your care log") + '<blockquote class="transcript">'+esc(batch.text)+'</blockquote><p id="batch-status" role="status">'+esc(batch.message || (batch.pending ? "Preparing your review…" : "Review the entries before saving."))+'</p>'+review+
+    (ambiguous ? '<div class="card"><h3>Were the times in the morning or evening?</h3><div class="actions">'+button("AM","batch-am")+button("PM","batch-pm")+'</div></div>' : "")+
+    '<div class="actions">'+button("Tap to talk","batch-voice",{glyph:"mic"})+button("Type a correction","batch-correct",{kind:"outline"})+'</div>'+
+    (entries.every(e => e.at) ? button("Save "+entries.length+" entries","batch-save",{kind:"primary",full:true}) : "");
+}
+function batchEditor() {
+  const e = batch.entries[editingIndex];
+  let fields = e.category === "feed" ? '<label>Amount<input type="number" min="0.1" step="any" name="amount" value="'+esc(e.amount)+'"></label><label>Unit<select name="unit"><option>mL</option><option'+(e.unit==="oz"?" selected":"")+'>oz</option></select></label>' : "";
+  if (e.category === "diaper") fields = '<label>Diaper type<select name="kind">'+["Wet","Dirty","Both","Unspecified"].map(k=>'<option'+(k===e.kind?' selected':'')+'>'+k+'</option>').join("")+'</select></label>';
+  return title("Edit "+eventName(e).toLowerCase()) + form("batch-edit",'<div class="fields">'+fields+'<label>When<input type="datetime-local" required max="'+dateValue(now())+'" name="at" value="'+(e.at ? dateValue(e.at) : "")+'"></label></div>'+submit("Apply changes"));
+}
+function correctBatch(text) {
+  const amount = text.match(/(\d+(?:\.\d+)?)\s*(ml|oz)\b/i);
+  const feeds = batch.entries.filter(e=>e.category==="feed");
+  if (amount && feeds.length===1) {
+    feeds[0].amount = amount[1]; feeds[0].unit = /oz/i.test(amount[2]) ? "oz" : "mL";
+    batch.message = "Bottle amount updated. Review before saving.";
+  } else batch.message = "Choose an entry below to edit its details.";
+  go("batch");
+}
+
 function interpret(input){
   const raw=input.trim();if(!raw)return;
   markStarted();
@@ -103,6 +184,7 @@ function interpret(input){
   db.messages.push({role:"you",text:raw});persist();
   if(/not breathing|turned blue|unresponsive|emergency|cannot breathe|can.t breathe/.test(text)){say("If you think your baby is in immediate danger, contact local emergency services now. This guide cannot assess your baby.","urgent","View urgent help");return;}
   if(/fever|medication|dosage|dose|illness|rash|sick/.test(text)){say("A clinician should guide care for symptoms or medication. I can help you find and review what you recorded before you call.","nav-history","Open history");return;}
+  if (beginBatch(raw)) return;
   if(/^remember\b|^save (?:this|a note)\b/.test(text)){draftMemory(raw.replace(/^(?:remember(?: that)?|save (?:this|a note))[: ,]*/i,""));editReturn="guide";return;}
   if(/remind|schedule a check.in/.test(text)){const at=expectTime(raw);const label=raw.replace(/^.*?remind me(?: to)?\s*/i,"").replace(/\s+(in\s+\d+\s+\w+|at\s+\d{1,2}(?::\d{2})?\s*(am|pm))\b.*$/i,"").trim();draftReminder(label||"Evening handoff",at||now()+1800000);if(!at)draft.requiresTime=true;editReturn="guide";render(true);return;}
   if(/what.*remember|saved (?:routine|context)|my memory/.test(text)){
@@ -140,7 +222,7 @@ function interpret(input){
   say("I can help with a feed, nap, diaper change, a saved routine, or a check-in. Tell me which one you’d like to handle.","show-help","See common tasks");
 }
 function reminderDetail(id){const r=db.reminders.find(x=>x.id===id);if(!r)return route("reminders");draft={type:"reminder-detail",id};go("reminder-detail");}
-function activeStep(){if(view.startsWith("import-"))return 8;return ({welcome:0,"voice-access":1,listen:1,event:2,"event-type":2,"event-details":2,"timer-review":2,today:3,guide:3,help:3,"sleep-guide":3,"feed-guide":3,urgent:3,memory:4,"memory-edit":4,"reminder-edit":5,reminders:5,"reminder-detail":6,history:7,handoff:7,settings:7,"reminder-settings":5})[view]??0;}
+function activeStep(){if(view.startsWith("batch"))return 2;if(view.startsWith("import-"))return 8;return ({welcome:0,"voice-access":1,listen:1,event:2,"event-type":2,"event-details":2,"timer-review":2,today:3,guide:3,help:3,"sleep-guide":3,"feed-guide":3,urgent:3,memory:4,"memory-edit":4,"reminder-edit":5,reminders:5,"reminder-detail":6,history:7,handoff:7,settings:7,"reminder-settings":5})[view]??0;}
 const steps=[
  ["First open","A starting point for an overwhelmed parent","Voice is in thumb reach, with examples for both logging and getting help. An empty history can still give the parent a next step.",["Ask for help before logging anything","Find text and manual routes without searching"],"Try first open","jump-welcome"],
  ["Voice capture","Make the microphone state obvious","Tap to start capture. The transcript stays editable. Try a sample if the room is noisy or this browser cannot access a microphone.",["Try a spoken bottle entry","Use the transcript if speech recognition mishears you"],"Try the sample","sample-bottle"],
@@ -170,8 +252,9 @@ function paintShell(){
   if (item === steps[2]) {
     const checks = document.createElement("p");
     checks.className = "bottomnote";
-    checks.textContent = "Design acceptance scenario for the native app: speak a bottle and diaper together, interrupt the reply to correct the amount, then review both entries before one confirmation. This walkthrough demonstrates single-entry review.";
+    checks.textContent = "Try two entries together. Correct the bottle amount, confirm both, then use Undo to reverse the group.";
     document.querySelector("#panel").append(checks);
+    checks.insertAdjacentHTML("afterend",button("Try bottle and diaper","sample-batch",{kind:"outline",full:true}));
   }
 
 }
@@ -191,13 +274,15 @@ function paintFooter(){
   document.querySelector("#foot").innerHTML=out;
 }
 function render(keepScroll=false){
+  document.documentElement.classList.toggle("night",!!db.night);
   const top=screen.scrollTop;paintHeader();
-  const renderers={welcome,today,guide,history,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,listen,event:eventView,"event-type":eventType,"event-details":eventDetails,"voice-access":voiceAccess,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
+  const renderers={batch:batchView,"batch-edit":batchEditor,"batch-correct":()=>title("Correct the draft","For example, “Actually, 80 mL.”")+form("batch-correct",'<label class="fields">Correction<input name="text" required autofocus></label>'+submit("Apply correction")),welcome,today,guide,history,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,listen,event:eventView,"event-type":eventType,"event-details":eventDetails,"voice-access":voiceAccess,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
   screen.innerHTML=renderers[view]();
   screen.scrollTop=keepScroll?top:view==="guide"?screen.scrollHeight:0;
   paintFooter();paintShell();paintToast();
 }
-function welcome(){return '<div class="intro">'+title("What’s happening?","Tell me what just happened, or ask what to do next.")+'</div><div class="import-entry">'+row("Bring your history","Already tracking? Import logs or notes.","history","import-open")+'</div><div class="starter">'+['next','bottle'].map((key,i)=>'<button type="button" data-do="sample-'+key+'">'+icon(i?"water_drop":"graphic_eq")+'<span class="rowcopy"><strong>'+esc(i?"She just had a bottle":"Help me figure out what to do")+'</strong><span>'+esc(i?"Try a spoken log":"Get one practical next step")+'</span></span>'+icon("chevron_right")+'</button>').join("")+'</div><p class="micro" style="margin-top:13px">Your first log or question is enough to get started.</p>';}
+function situationMenu(){return '<details class="situations"><summary>Explore care situations</summary>'+row("Bottle and diaper","Review two events together","water_drop","sample-batch")+row("Caregiver handoff","Take over a shared timer","bedtime","handoff")+row("Evening check-in","Choose a reminder time","notifications","sample-reminder")+'</details>';}
+function welcome(){return '<div class="intro">'+title("What’s happening?","Tell me what just happened, or ask what to do next.")+'</div><div class="import-entry">'+row("Bring your history","Already tracking? Import logs or notes.","history","import-open")+'</div><div class="starter">'+['next','bottle'].map((key,i)=>'<button type="button" data-do="sample-'+key+'">'+icon(i?"water_drop":"graphic_eq")+'<span class="rowcopy"><strong>'+esc(i?"She just had a bottle":"Help me figure out what to do")+'</strong><span>'+esc(i?"Try a spoken log":"Get one practical next step")+'</span></span>'+icon("chevron_right")+'</button>').join("")+'</div>'+situationMenu();}
 function nextCard(){
   const r=activeReminders()[0];
   const m=db.suggestions&&db.memoryEnabled&&householdMemory();
@@ -209,13 +294,13 @@ function nextCard(){
 }
 function today(){
   const entries=ordered(db.events).slice(0,3);
-  return '<p class="date">'+esc(day(now()))+'</p>'+title("Today","Your care log and the next thing to handle.")+nextCard()+'<div class="actions">'+button("Add a log","manual",{kind:"secondary",glyph:"add"})+button("Check-ins","nav-reminders",{kind:"outline",glyph:"notifications"})+button("Caregiver handoff","handoff",{kind:"outline"})+'</div><h2>Last recorded</h2>'+(entries.length?entries.map(eventRow).join(""):empty("Nothing recorded yet","Save a feed, sleep or diaper change to start your timeline."));}
+  return '<p class="date">'+esc(day(now()))+'</p>'+title("Today","Your care log and the next thing to handle.")+nextCard()+situationMenu()+'<div class="actions">'+button("Add a log","manual",{kind:"secondary",glyph:"add"})+button("Check-ins","nav-reminders",{kind:"outline",glyph:"notifications"})+button("Caregiver handoff","handoff",{kind:"outline"})+'</div><h2>Last recorded</h2>'+(entries.length?entries.map(eventRow).join(""):empty("Nothing recorded yet","Save a feed, sleep or diaper change to start your timeline."));}
 function guide(){
   const messages=db.messages.slice(-6);
   return title("Guide","Ask for help, check your records, or tell me what to remember.")+(messages.length?messages.map(m=>'<div class="message '+(m.role==="you"?"you":"guide")+'">'+(m.role==="guide"?'<span class="msg-label">agentbaby</span>':'')+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>').join(""):'<div class="starter">'+row("What should I do next?","Get one concrete action","graphic_eq","sample-next")+row("Check the sleep space","Open a step-by-step guide","bedtime","sleep-guide")+'</div>')+form("message",'<label class="fieldlabel" for="message">Type a message</label><div class="compose"><input id="message" name="text" placeholder="Ask or describe what happened" required maxlength="320"><button class="btn primary" aria-label="Send message" type="submit">'+icon("arrow_forward")+'</button></div>');
 }
 function voiceAccess(){return title("Speak when you’re ready","Try the voice flow with a sample, or start the microphone on the next screen.")+'<div class="system"><strong>Microphone control</strong><p class="muted">Choose Use microphone to start capture. The microphone uses on-device speech only. Samples work without microphone access.</p></div>'+button("Continue to voice","allow-voice",{kind:"primary",glyph:"mic",full:true})+'<div class="actions">'+quiet("Type instead","type","keyboard")+quiet("Log manually","manual","add")+'</div>';}
-function listen(){return title("Tell me what happened","You can log an event, ask for a next step, or save a routine.")+'<div class="capture active"><div class="listening"><span class="dot"></span><span id="voice-status" role="status">Ready for a voice turn</span></div><div class="actions">'+button("Use microphone","real-mic",{kind:"primary",glyph:"mic"})+button("Stop","stop-mic",{kind:"outline",glyph:"stop"})+'</div></div>'+form("voice",'<div class="fields"><label>Transcript<input name="text" id="voice-input" value="'+esc(voiceText)+'" placeholder="What the app heard" maxlength="320" required></label></div>'+submit("Review transcript"))+'<h2>Try an example</h2>'+row("She had 70 mL about 15 minutes ago","Start a bottle draft","water_drop","sample-bottle")+row("What should I do next?","Ask the guide","arrow_forward","sample-next");}
+function listen(){if(back==="batch" && batch)return title("Correct the draft","Speak or type a correction, such as “Actually, 80 mL.”")+'<p id="voice-status" role="status">Ready</p><div class="actions">'+button("Use microphone","real-mic")+button("Stop","stop-mic")+'</div>'+form("voice",'<label class="fields">Correction<input id="voice-input" name="text" required></label>'+submit("Review changes"));return title("Tell me what happened","You can log an event, ask for a next step, or save a routine.")+'<div class="capture"><div class="listening"><span class="dot"></span><span id="voice-status" role="status">Ready for a voice turn</span></div><div class="actions">'+button("Use microphone","real-mic",{kind:"primary",glyph:"mic"})+button("Stop","stop-mic",{kind:"outline",glyph:"stop"})+'</div></div>'+form("voice",'<div class="fields"><label>Transcript<input name="text" id="voice-input" value="'+esc(voiceText)+'" placeholder="What the app heard" maxlength="320" required></label></div>'+submit("Review transcript"))+'<h2>Try an example</h2>'+row("She had 70 mL about 15 minutes ago","Start a bottle draft","water_drop","sample-bottle")+row("What should I do next?","Ask the guide","arrow_forward","sample-next");}
 function eventType(){
   return title("What are you logging?","Choose a category to see only the fields you need.")+'<div class="starter">'+Object.entries(labels).map(([key,label])=>row(label,({feed:"Bottle or nursing",sleep:"Nap, night sleep or timer",diaper:"Wet, dirty, or both"})[key],glyphs[key],"category",key)).join("")+'</div>';
 }
@@ -287,7 +372,7 @@ function settingsRows(entries){
   return entries.map(([key,label,desc])=>'<button type="button" class="row" role="switch" aria-checked="'+db[key]+'" data-do="setting" data-id="'+key+'"><span class="rowcopy"><strong>'+label+'</strong><span>'+desc+'</span></span><span class="trail">'+(db[key]?"On":"Off")+'</span></button>').join("");
 }
 function settings(){
-  return title("Settings","Control what the agent remembers and suggests.")+settingsRows([
+  return title("Settings","Control what the agent remembers and suggests.")+settingsRows([["night","Night appearance","Use a dim palette for overnight care."]])+settingsRows([
     ["memoryEnabled","Use saved context","Your routines can inform guide replies and Today."],
     ["suggestions","Proactive suggestions","Show one relevant Next up action on Today."]
   ])+row("Reminder settings","Delivery and quiet hours","notifications","nav-reminder-settings")+'<div class="actions">'+button("Restart walkthrough","reset",{kind:"outline",glyph:"refresh"})+'</div>';
@@ -357,6 +442,7 @@ async function copyHandoff(){
 }
 function changedWithoutRender(message){notice={message};paintToast();clearTimeout(toastTimer);toastTimer=setTimeout(()=>{notice=null;paintToast();},6500);}
 function goBack(){
+  if(view==="batch-edit"||view==="batch-correct"){go("batch");return;}
   if(view.startsWith("import-")){backFromImport();return;}
   if(["voice-access","listen"].includes(view)){go(back);return;}
   if(view==="event-details"){go("event");return;}
@@ -371,6 +457,14 @@ root.addEventListener("submit",event=>{
   const formEl=event.target.closest("[data-form]");if(!formEl)return;event.preventDefault();
   const data=new FormData(formEl);
   const action=formEl.dataset.form;
+  if(action==="batch-correct"){correctBatch(data.get("text"));return;}
+  if(action==="voice" && back==="batch" && batch){stopSpeech();correctBatch(data.get("text"));return;}
+  if(action==="batch-edit"){
+    const entry=batch.entries[editingIndex];
+    entry.at=Date.parse(data.get("at")); delete entry.clock;
+    for(const key of ["kind","amount","unit"]) if(data.has(key))entry[key]=data.get(key);
+    go("batch");return;
+  }
   if(action==="import"){stopSpeech();prepareMigration(data.get("text")||"");}
   if(action==="event")saveEvent(data);
   if(action==="event-details")saveEventDetails(data);
@@ -384,6 +478,23 @@ root.addEventListener("click",event=>{
   if(action.startsWith("nav-")){route(action.slice(4));return;}
   if(action.startsWith("sample-")){stopSpeech();interpret(sample[action.slice(7)]||sample.next);return;}
   switch(action){
+    case "batch-edit":interruptBatch();editingIndex=Number(id);go("batch-edit");break;
+    case "batch-correct":interruptBatch();go("batch-correct");break;
+    case "batch-voice":interruptBatch();openVoice("batch");break;
+    case "batch-am":
+    case "batch-pm":
+      for(const entry of batch.entries.filter(e=>e.clock)){
+        entry.at=pastClock(entry.clock[0]%12+(action==="batch-pm"?12:0),entry.clock[1]);
+        delete entry.clock;
+      }
+      render(true);break;
+    case "batch-save":{
+      if(!batch || batch.entries.some(e=>!e.at))break;
+      interruptBatch();
+      const saved=batch.entries, ids=new Set(saved.map(e=>e.id));
+      db.events.push(...saved);batch=null;route("today");
+      changed(saved.length+" entries saved.",()=>{db.events=db.events.filter(e=>!ids.has(e.id));});break;
+    }
     case "import-open":openMigration();break;
     case "import-exit":backFromImport();break;
     case "import-file":migration.mode="file";migration.text="";go("import-file");break;
@@ -459,7 +570,7 @@ root.addEventListener("click",event=>{
     case "handoff":route("handoff");break;
     case "copy":copyHandoff();break;
     case "filter":filter=id;render(true);screen.querySelector('[data-do="filter"][data-id="'+id+'"]').focus();break;
-    case "setting":if(["memoryEnabled","suggestions","alerts","quiet"].includes(id)){db[id]=!db[id];persist();render(true);screen.querySelector('[data-do="setting"][data-id="'+id+'"]').focus();}break;
+    case "setting":if(["night","memoryEnabled","suggestions","alerts","quiet"].includes(id)){db[id]=!db[id];persist();render(true);screen.querySelector('[data-do="setting"][data-id="'+id+'"]').focus();}break;
     case "undo":if(notice?.undo){notice.undo();changed("Change undone.");}break;
     case "export":exportCSV();break;
   }
