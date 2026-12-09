@@ -145,51 +145,108 @@
 
     <section class="doc-section" id="architecture" aria-labelledby="architecture-title">
       <h2 id="architecture-title">Architecture</h2>
-      <p class="section-intro">Use a modular monolith with PostgreSQL. One service owns authorization, care records, memory, and assistant policy. A bounded state machine handles interactive turns and scheduled work. The language model proposes typed commands from text when needed. The backend validates commands and supplies versioned domain outcomes. A presentation layer maps eligible outcomes to reviewed screen definitions. The mobile client owns timer behavior, localization, and the bundled urgent-response view.</p>
+      <p class="section-intro">Deploy a stateless API and a background worker from one modular Python application in one region across two availability zones. A managed PostgreSQL primary owns shared application state. The API and worker scale independently. A bounded state machine handles interactive turns and scheduled work. The language model proposes typed commands from text when needed. The backend validates commands and supplies versioned domain outcomes. A presentation layer maps eligible outcomes to reviewed screen definitions. The mobile client owns timer behavior, localization, and the bundled urgent-response view.</p>
 <figure class="diagram"><figcaption>Component boundaries and data paths</figcaption>
 <div class="diagram-scroll" role="region" aria-label="Component boundaries and data paths" tabindex="0">
-<svg viewBox="0 0 700 340" role="img" aria-labelledby="components-title components-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="components-title">Component boundaries and data paths</title>
-<desc id="components-desc">The client calls the membership-gated API. Manual requests go directly to care commands. Text requests go to the agent, which consults the model adapter and uses care commands. The worker claims due tasks and runs the stored handoff recipe. PostgreSQL stores care and agent state.</desc>
+<svg viewBox="0 0 700 420" role="img" aria-labelledby="components-title components-desc" xmlns="http://www.w3.org/2000/svg">
+<title id="components-title">Component boundaries and data paths</title><desc id="components-desc">The mobile app stores guest data locally and uses a managed identity provider for sign-in. The public edge routes calls to the application API. The API calls a model provider for bounded extraction. The API and private worker use managed PostgreSQL, private object storage, and telemetry. The database delivers scheduled work by lease.</desc>
 <defs><marker id="components-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#526e60"/></marker></defs>
-<rect class="node " x="265" y="18" width="170" height="42" rx="8"/>
-<text class="node-text" x="350" y="39" text-anchor="middle" dominant-baseline="central">Mobile or test client</text>
-<rect class="node " x="250" y="88" width="200" height="42" rx="8"/>
-<text class="node-text" x="350" y="109" text-anchor="middle" dominant-baseline="central">API and membership gate</text>
-<rect class="node " x="25" y="167" width="155" height="42" rx="8"/>
-<text class="node-text" x="102.5" y="188" text-anchor="middle" dominant-baseline="central">Care commands</text>
-<rect class="node " x="270" y="167" width="160" height="42" rx="8"/>
-<text class="node-text" x="350" y="188" text-anchor="middle" dominant-baseline="central">Agent runtime</text>
-<rect class="node " x="520" y="167" width="155" height="42" rx="8"/>
-<text class="node-text" x="597.5" y="188" text-anchor="middle" dominant-baseline="central">Due-task worker</text>
-<rect class="node " x="270" y="236" width="160" height="42" rx="8"/>
-<text class="node-text" x="350" y="257" text-anchor="middle" dominant-baseline="central">Model adapter</text>
-<rect class="node storage" x="75" y="291" width="550" height="42" rx="8"/>
-<text class="node-text" x="350" y="312" text-anchor="middle" dominant-baseline="central">PostgreSQL · ledger, facts, checkpoints, tasks, inbox</text>
-<path class="edge" d="M350 60 V88" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="436" y="78" text-anchor="middle">Authenticated request</text>
-<path class="edge" d="M250 109 H102 V167" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="170" y="103" text-anchor="middle">Manual request</text>
-<path class="edge" d="M350 130 V167" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="397" y="152" text-anchor="middle">Text request</text>
-<path class="edge" d="M270 188 H180" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="225" y="182" text-anchor="middle">Typed action</text>
-<path class="edge" d="M335 209 V236" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="299" y="226" text-anchor="middle">Extract</text>
-<path class="edge" d="M364 236 V209" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="402" y="226" text-anchor="middle">Proposal</text>
-<path class="edge" d="M520 188 H430" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="475" y="182" text-anchor="middle">Run handoff</text>
-<path class="edge" d="M102 209 V291" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="148" y="257" text-anchor="middle">Read / write</text>
-<path class="edge" d="M430 200 H473 V291" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="473" y="266" text-anchor="middle">Context / checkpoints</text>
-<path class="edge" d="M597 291 V209" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="592" y="251" text-anchor="middle">Claim due task</text>
+<rect class="node " x="265" y="16" width="170" height="48" rx="8"/>
+<text class="node-text" x="350" y="40" text-anchor="middle" dominant-baseline="central">iOS / Android app</text>
+<rect class="node storage" x="20" y="16" width="164" height="48" rx="8"/>
+<text class="node-text" x="102" y="31" text-anchor="middle" dominant-baseline="central">Local SQLite</text>
+<text class="node-text" x="102" y="49" text-anchor="middle" dominant-baseline="central">Guest data only</text>
+<rect class="node branch" x="515" y="16" width="165" height="48" rx="8"/>
+<text class="node-text" x="597.5" y="31" text-anchor="middle" dominant-baseline="central">Identity provider</text>
+<text class="node-text" x="597.5" y="49" text-anchor="middle" dominant-baseline="central">OIDC</text>
+<rect class="node " x="265" y="101" width="170" height="48" rx="8"/>
+<text class="node-text" x="350" y="125" text-anchor="middle" dominant-baseline="central">Public HTTPS edge</text>
+<rect class="node " x="230" y="191" width="240" height="48" rx="8"/>
+<text class="node-text" x="350" y="206" text-anchor="middle" dominant-baseline="central">Application API</text>
+<text class="node-text" x="350" y="224" text-anchor="middle" dominant-baseline="central">Auth, ledger, agent, SDUI</text>
+<rect class="node branch" x="20" y="191" width="145" height="48" rx="8"/>
+<text class="node-text" x="92.5" y="206" text-anchor="middle" dominant-baseline="central">Model provider</text>
+<text class="node-text" x="92.5" y="224" text-anchor="middle" dominant-baseline="central">Typed extraction</text>
+<rect class="node " x="525" y="191" width="155" height="48" rx="8"/>
+<text class="node-text" x="602.5" y="206" text-anchor="middle" dominant-baseline="central">Background worker</text>
+<text class="node-text" x="602.5" y="224" text-anchor="middle" dominant-baseline="central">Private</text>
+<rect class="node storage" x="22" y="346" width="169" height="48" rx="8"/>
+<text class="node-text" x="106.5" y="361" text-anchor="middle" dominant-baseline="central">Private object store</text>
+<text class="node-text" x="106.5" y="379" text-anchor="middle" dominant-baseline="central">Export artifacts</text>
+<rect class="node storage" x="235" y="346" width="230" height="48" rx="8"/>
+<text class="node-text" x="350" y="361" text-anchor="middle" dominant-baseline="central">Managed PostgreSQL</text>
+<text class="node-text" x="350" y="379" text-anchor="middle" dominant-baseline="central">Domain tables and task queue</text>
+<rect class="node branch" x="525" y="346" width="155" height="48" rx="8"/>
+<text class="node-text" x="602.5" y="361" text-anchor="middle" dominant-baseline="central">Telemetry backend</text>
+<text class="node-text" x="602.5" y="379" text-anchor="middle" dominant-baseline="central">Metrics, logs, traces</text>
+<path class="edge" d="M265 40 H184" marker-end="url(#components-arrow)"/>
+<text class="edge-text" x="224" y="32" text-anchor="middle">Guest mode</text>
+<path class="edge" d="M435 40 H515" marker-end="url(#components-arrow)"/>
+<text class="edge-text" x="476" y="32" text-anchor="middle">Sign-in</text>
+<path class="edge" d="M350 64 V101" marker-end="url(#components-arrow)"/>
+<text class="edge-text" x="373" y="86" text-anchor="middle">HTTPS</text>
+<path class="edge" d="M350 149 V191" marker-end="url(#components-arrow)"/>
+<text class="edge-text" x="401" y="173" text-anchor="middle">Route and limit</text>
+<path class="edge" d="M230 214 H165" marker-end="url(#components-arrow)"/>
+<text class="edge-text" x="198" y="205" text-anchor="middle">Extract</text>
+<path class="edge" d="M350 239 V346" marker-end="url(#components-arrow)"/>
+<text class="edge-text" x="399" y="293" text-anchor="middle">Read / commit</text>
+<path class="edge" d="M593 239 V286 H455 V346" marker-end="url(#components-arrow)"/>
+<text class="edge-text" x="520" y="279" text-anchor="middle">Lease / finalize</text>
+<path class="edge" d="M255 239 V257 H144 V346" marker-end="url(#components-arrow)"/>
+<text class="edge-text" x="149" y="251" text-anchor="middle">Authorized download</text>
+<path class="edge" d="M525 229 H497 V316 H182 V346" marker-end="url(#components-arrow)"/>
+<text class="edge-text" x="258" y="309" text-anchor="middle">Write export</text>
+<path class="edge" d="M620 239 V346" marker-end="url(#components-arrow)"/>
+<text class="edge-text" x="620" y="297" text-anchor="middle">Worker signals</text>
+<path class="edge" d="M470 203 H483 V262 H662 V346" marker-end="url(#components-arrow)"/>
+<text class="edge-text" x="533" y="255" text-anchor="middle">API signals</text>
 </svg>
 </div>
 </figure>
-<p>The API and worker deploy as two processes from one Python package. Both invoke the same commands with an actor and child scope. The context builder projects approved fields through SQL. The model adapter receives a minimized view, holds no database credentials, and returns one schema-validated candidate. A due-task worker runs the stored handoff recipe directly.</p>
+
+<h3>Services and deployment</h3>
+<p>Run two API replicas behind a managed HTTPS load balancer and one private worker replica at pilot launch. Deploy the same release artifact to both. Run schema migrations as a one-off release job before compatible code rolls out. Use a managed multi-zone PostgreSQL deployment with failover. Keep the application and stores on private networking behind the edge. The API and worker have separate service identities and bounded connection pools.</p>
+<div class="table-wrap" role="region" aria-label="Service inventory" tabindex="0"><table>
+<thead><tr><th scope="col">Component</th><th scope="col">Ownership</th><th scope="col">Responsibilities</th></tr></thead><tbody>
+<tr><th scope="row">Mobile app</th><td>Build · iOS and Android</td><td>Native device permissions, guest logging, timers, bundled urgent copy, session handling, and compatible SDUI rendering. Use the OS secure store for tokens and device keys.</td></tr>
+<tr><th scope="row">Application API</th><td>Build · public entry via edge</td><td>FastAPI modules for identity and membership, care ledger and queries, memory and agent runtime, SDUI presentation, and task and inbox endpoints. Model adapter and safety policy are modules. Database remains private.</td></tr>
+<tr><th scope="row">Background worker</th><td>Build · private process</td><td>Poll and lease due work. Execute deterministic handoffs, exports, erasure, and expiry cleanup. Use handler-specific authorization and bounded concurrency. No public listener.</td></tr>
+<tr><th scope="row">Release migration job</th><td>Build · run per deployment</td><td>Apply forward-compatible schema changes with separate migration credentials. API and worker roles have application privileges only.</td></tr>
+<tr><th scope="row">HTTPS edge and identity</th><td>Managed · load balancer and OIDC provider</td><td>Terminate TLS, cap requests, and route healthy API instances. Identity provider handles sign-in and token issuance. API verifies tokens with provider keys and resolves current access in PostgreSQL.</td></tr>
+<tr><th scope="row">Model inference</th><td>Managed · called by API</td><td>Return schema-constrained extraction with an explicit deadline. Receive the minimum consented inputs. Store model routing and policy versions in run metadata.</td></tr>
+<tr><th scope="row">Secrets and operations</th><td>Managed · secret store, key management, telemetry</td><td>Inject scoped credentials and keys. Collect redacted structured logs, metrics, and traces from edge, API, worker, and database. Never attach utterances or care payloads to telemetry.</td></tr>
+</tbody></table></div>
+<h3>Databases and durable storage</h3>
+<div class="table-wrap" role="region" aria-label="Storage inventory" tabindex="0"><table>
+<thead><tr><th scope="col">Store</th><th scope="col">Contents</th><th scope="col">Consistency and lifecycle</th></tr></thead><tbody>
+<tr><th scope="row">PostgreSQL · one logical database</th><td>Membership and children, ledger and revisions, preferences, agent runs and checkpoints, receipts, tasks and inbox, export metadata and consent.</td><td>Primary handles authorization, shared reads and writes. Multi-zone standby and managed backups provide recovery. Tables share transactions and tenant-scoped constraints.</td></tr>
+<tr><th scope="row">Encrypted SQLite · per device</th><td>Guest ledger, local timer state, guest preferences, and stable event IDs. Tokens and database key live in the OS secure store.</td><td>Authority for guest mode. Explicit opt-in import after sign-in with deduplication by stable event ID. Guest data stays local until import. Shared household data has no persistent client cache in this pilot.</td></tr>
+<tr><th scope="row">Private object storage</th><td>Short-lived export objects and a restricted, separately permissioned erasure manifest.</td><td>Encrypt artifacts, authorize every download, and expire exports automatically. Keep only opaque resource identifiers and timestamps in erasure tombstones. Use them to reapply deletions after restore.</td></tr>
+<tr><th scope="row">Managed provider stores</th><td>Identity account records and operational telemetry.</td><td>OIDC subject maps to app membership. Keep telemetry off the care data path and enforce independent retention. No separate vector database or search cluster is required for the pilot.</td></tr>
+</tbody></table></div>
+<h3>Queues, streams, and caches</h3>
+<div class="table-wrap" role="region" aria-label="Queue, stream, and cache inventory" tabindex="0"><table>
+<thead><tr><th scope="col">Mechanism</th><th scope="col">Pilot design</th><th scope="col">Guarantee or evolution</th></tr></thead><tbody>
+<tr><th scope="row">Durable queue and scheduler</th><td>Use PostgreSQL <code>task</code> rows with type, due time, state, owner, lease token and attempts. Index runnable rows by due time. Workers poll at a short interval with jitter and claim using <code>SKIP LOCKED</code>.</td><td>At-least-once execution. Use fenced finalization and a unique task key per inbox result. Failed jobs become terminal after retry exhaustion and remain visible for diagnosis. No separate broker or cron service.</td></tr>
+<tr><th scope="row">Realtime streams and delivery</th><td>Use HTTPS request/response. Refresh active sessions and inbox on foreground, manual refresh, and short foreground polling on the relevant screen. Return a durable receipt for accepted work.</td><td>Authorize every refresh. No WebSockets, SSE, push provider, or event-stream service in the pilot. If near-real-time delivery becomes necessary, emit authorized revision hints. Clients refetch committed state and reauthorize on reconnect.</td></tr>
+<tr><th scope="row">Cache</th><td>Keep reviewed templates and policy in the deployed bundle. Cache OIDC signing keys in API process memory with expiry and refresh on unknown key ID. Keep screen data in app memory for the active session.</td><td>No Redis or shared payload cache. Mark household API responses private and no-store. Always read authorization and current care state from the primary. Evict client state on logout or an access denial.</td></tr>
+</tbody></table></div>
+<h3>Critical request paths</h3>
+<ol>
+  <li><strong>Care write.</strong> The client sends an idempotency key and documented version precondition. The edge enforces limits. The API verifies identity and membership and writes the event, revision, ledger version, and receipt in one PostgreSQL transaction. The client shows success only after commit. After an ambiguous network failure, retry the same key.</li>
+  <li><strong>Agent turn.</strong> Apply the safety gate first. For an eligible turn, check consent, persist a short-lived run lease, and load scoped context. Release the database connection before requesting one typed proposal from the model provider. Recheck access and the lease before executing a command. Store a receipt or clarification checkpoint. A provider timeout leaves manual care endpoints and bundled urgent responses available.</li>
+  <li><strong>Scheduled handoff.</strong> The API commits a due task. The worker claims it, evaluates the saved recipe against a consistent ledger snapshot, and finalizes the inbox item and task together after checking membership, lease, and ledger version. The next authorized client read discovers the delivery. Corrections invalidate stale snapshots through the ledger version.</li>
+  <li><strong>Export and erasure.</strong> The API authorizes the owner and queues work. The worker writes exports under a private task-scoped object key and records metadata in PostgreSQL on authorized finalization. Downloads go through the API with an access check. Use a 24-hour export expiry and sweep orphan objects after failed or revoked runs. On confirmed erasure, make records and artifacts inaccessible, then purge active data and objects. Keep protected deletion tombstones outside the database restore boundary until all recoverable backups have expired.</li>
+</ol>
+<h3>Capacity assumptions and failure budgets</h3>
+<p>Size the pilot for 1,000 active households, 200 API requests and 20 ledger writes per household per day, and up to two scheduled jobs per household per day. That is roughly 2.3 requests per second on average, 46 at a 20× traffic peak, and 20,000 ledger writes per day. Separately test 500 jobs due in one minute because morning schedules can cluster. These are planning assumptions. Validate them with synthetic load before increasing limits.</p>
+<ul>
+  <li><strong>Targets.</strong> Use the existing 400 ms p95 manual-write and 4 s p95 text-turn targets. Target scheduled handoff commit within 60 seconds of its due time at p95 under the tested burst. Track due-task age, lease expirations, retry rate, model timeouts, connection pool wait, and export failures.</li>
+  <li><strong>Backpressure.</strong> Apply finite edge and per-actor limits and a separate concurrency budget for model calls. Return <code>429</code> with <code>Retry-After</code> on throttling. Give interactive reads and writes their own connection budget so exports or queue drains cannot consume it. Reclaim expired leases and retry transient failures with jittered backoff.</li>
+  <li><strong>Database outage and recovery.</strong> Shared operations return a retriable unavailable result. The client preserves the pending action in memory and keeps guest-local operation available. Use point-in-time recovery with a proposed 30-day window. Exercise a restore with a provisional 15-minute recovery point and 4-hour recovery time. Apply outstanding deletions before reopening traffic.</li>
+  <li><strong>When to split components.</strong> Add worker capacity first if queue age misses its target. Revisit a dedicated broker if measured queue load competes with ledger transactions after index, pool, and worker tuning. If that happens, relay from a transactional outbox and retain idempotent consumers. Consider a read replica only for proven read contention and route membership and read-after-write checks to the primary.</li>
+</ul>
 <figure class="diagram"><figcaption>Run lifecycle and safe restart points</figcaption>
 <h4>Caregiver turn</h4>
 <div class="diagram-scroll" role="region" aria-label="Caregiver turn" tabindex="0">
