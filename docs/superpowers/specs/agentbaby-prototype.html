@@ -526,8 +526,15 @@ function saveEventDetails(data){
   draft={...draft,amount,unit,end,note:(data.get("note")||"").trim(),uncertain:false};
   go("event");
 }
+const memoryStarters=[
+  "Sam takes over the evening handoff.",
+  "We keep spare diapers in the hallway basket.",
+  "We sing the same lullaby before naps."
+];
 function memory(){
-  return title("Agent memory","Routines and preferences you’ve chosen to save.")+(!db.memoryEnabled?'<div class="callout">Using saved context is paused. You can still edit or forget saved routines.</div>':'')+(db.memory.length?db.memory.map(m=>row(m.text,"Saved "+timeLabel(m.at),"graphic_eq","edit-memory",m.id)).join(""):empty("No saved routines","Try “Remember that Sam takes over the evening handoff.”"))+'<div class="actions">'+button("Add a memory","add-memory",{kind:"primary",glyph:"add"})+button("Memory settings","nav-settings",{kind:"outline"})+'</div><p class="micro" style="margin-top:12px">Only confirmed memories can inform suggestions. Log entries stay in History.</p>';
+  const examples=memoryStarters.filter(text=>!db.memory.some(m=>m.text===text));
+  const starters=examples.length ? '<h2>Try a starter memory</h2><p class="micro">Choose an example to edit and save.</p>'+examples.map(text=>row(text,"","edit","starter-memory",text)).join("") : "";
+  return title("Agent memory","Routines and preferences you’ve chosen to save.")+(!db.memoryEnabled?'<div class="callout">Using saved context is paused. You can still edit or forget saved routines.</div>':'')+(db.memory.length?db.memory.map(m=>row(m.text,"Saved "+timeLabel(m.at),"graphic_eq","edit-memory",m.id)).join(""):"")+'<div class="actions">'+button("Add a memory","add-memory",{kind:"primary",glyph:"add"})+button("Memory settings","nav-settings",{kind:"outline"})+'</div><p class="micro" style="margin-top:12px">Only confirmed memories can inform suggestions. Log entries stay in History.</p>'+starters;
 }
 function memoryEdit(){return title(draft.id?"Edit memory":"Save this memory?","Keep a routine or preference so the guide can use it on a later visit.")+form("memory",'<div class="fields"><label>Saved context<textarea name="text" rows="3" maxlength="140" placeholder="Sam takes over the evening handoff" required>'+esc(draft.text)+'</textarea></label></div><p class="micro" style="margin:8px 0 13px">You can review or forget it any time.</p>'+submit(draft.id?"Save changes":"Remember this")+(draft.id?'<div class="actions">'+button("Forget memory","forget",{kind:"outline",glyph:"delete",id:draft.id})+'</div>':''));
 }
@@ -785,6 +792,7 @@ root.addEventListener("click",event=>{
     case "feed-guide":route("feed-guide");break;
     case "feeding-history":filter="feed";route("history");break;
     case "urgent":route("urgent");break;
+    case "starter-memory":if(memoryStarters.includes(id))draftMemory(id);break;
     case "add-memory":draftMemory();break;
     case "edit-memory":{const m=db.memory.find(x=>x.id===id);if(m)draftMemory(m.text,id);break;}
     case "why-memory":{const m=db.memory.find(x=>x.id===id);if(m)say("Today suggested a handoff because of this saved routine: "+m.text+". You can edit it, forget it, or hide today's suggestion.","dismiss-suggestion","Hide this suggestion",m.id);break;}
