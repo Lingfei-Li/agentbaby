@@ -20,3 +20,13 @@ The RFC is a draft. The product design’s on-device privacy and encrypted shari
 [Product design HTML](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/agentbaby/blob/main/docs/superpowers/specs/2026-12-09-agentbaby-design.html)
 
 [Preview UX design HTML](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/agentbaby/blob/main/docs/superpowers/specs/agentbaby-prototype.html)
+
+## Native iOS development
+
+Open [AgentBaby.xcodeproj](ios/AgentBaby.xcodeproj) in Xcode, select the **AgentBaby** scheme and an iPhone simulator, and run. The target requires iOS 17 or later and has no external dependencies. Use **Product → Test** to run the care logging and timer UI tests.
+
+The first build includes Today, History, editable bottle and diaper batches, manual bottle, diaper, and nap entries, group Undo, and a nap timer that survives relaunch. Try **Type** with “70 mL bottle and a wet diaper”, review both entries, and confirm them together. Typed drafts support simple relative times such as “15 minutes ago” and let you edit each timestamp.
+
+Camera capture reads text on-device using Vision. Speech uses on-device recognition where available. When camera capture is unavailable, the app opens typed or manual entry. Real camera capture and speech require a separate iPhone check. For a personal-device build, choose your Apple development team in Signing & Capabilities and set a signing-compatible bundle identifier if Xcode requires one.
+
+This milestone stores care records locally. Encrypted shared care, history import, regional guidance, and notifications remain beta work.
