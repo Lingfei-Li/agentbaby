@@ -24,6 +24,7 @@
 .situations{margin:16px 0;border-block:1px solid var(--line)}.situations summary{min-height:48px;padding:14px 2px;cursor:pointer;font-weight:650}.situations summary:focus-visible{outline:2px solid var(--pine)}.transcript{margin:16px 0;padding:16px 18px;background:var(--wash);border-inline-start:3px solid #769658;border-radius:0 14px 14px 0;font-size:1.1em}.intro{border-radius:20px;padding:22px 18px;background:radial-gradient(ellipse at 102% 0%,#cbdcb1,transparent 62%),#f0f2e7;margin-bottom:16px}.intro h1{font-family:Georgia,serif;font-weight:500;letter-spacing:-.04em}.stage{background:radial-gradient(ellipse at 50% 38%,#f6f7ed,transparent 70%),#e3e9dd}.phone{box-shadow:0 22px 65px #223e2929}.step .num{display:none}.step[aria-current=step]{box-shadow:inset 3px 0 var(--mint)}.night{--paper:#18241e;--white:#223029;--wash:#293930;--ink:#f3f5ec;--muted:#c3cfc3;--line:#526357;--pine:#17382c}.night .phone,.night .apphead,.night .appfoot,.night .screen,.night .tabs{background:var(--paper);color:var(--ink)}.night .intro,.night .card,.night .starter,.night .row,.night input,.night select,.night textarea,.night .outline,.night .system{background:var(--wash);color:var(--ink)}.night .phone a,.night .quiet,.night .tab,.night .micro{color:var(--muted)}.night .next{background:#284332}.night .panel{background:var(--paper)}.phone button:focus-visible,summary:focus-visible{outline-offset:-3px}
 .bottle-scene{margin:16px 0;height:110px;border-radius:18px;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 85%,#b9cba7,transparent 45%),var(--wash)}.bottle-scene i{position:relative;width:33px;height:55px;border:2px solid #496b55;border-radius:8px 8px 11px 11px;background:linear-gradient(0deg,#f5e4be 62%,#fdfff7 62%);transform:rotate(-12deg)}.bottle-scene i:before{content:"";position:absolute;inset:-11px 2px auto;height:10px;background:#95b89b;border-radius:4px}.bottle-scene i:after{content:"";position:absolute;width:10px;height:9px;top:-19px;left:9px;background:#efd8b4;border-radius:8px 8px 0 0}
 .camera-primary:before{content:"";width:22px;height:16px;border:2px solid currentColor;border-radius:5px;background:radial-gradient(circle,currentColor 0 3px,transparent 3.5px)}.footlinks{display:grid;grid-template-columns:auto auto auto;align-items:stretch}.footlinks button{padding-inline:7px;white-space:normal;line-height:1.2}.footeraction .footlinks{margin-top:5px}
+.home-live{background:#23392f}.home-live #room{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;background:radial-gradient(ellipse at top right,#546657,#21392d 68%)}.home-live:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(#0c1918aa,transparent 40%,#10211dc9)}.home-live #head,.home-live #screen,.home-live #foot{background:transparent;color:#fff;border:none}.home-live #head .iconbtn{color:#fff;background:#23392fab}.home-live #screen{display:flex;flex-direction:column;align-items:flex-start}.scene-layer h1{margin:14px 0 8px;color:white}.scene-layer p{font-size:.9rem;background:#152a21df;color:#fff;border-radius:18px;padding:6px 12px}.home-live .next{align-self:stretch;margin-top:auto;background:#183426ee;color:#fff}.home-live #foot{padding:8px 10px max(6px,env(safe-area-inset-bottom))}.home-live .tabs{background:transparent}.home-live .tab{color:#f1f5ed;background:transparent}.home-live .tab[aria-current=page]{color:var(--mint);background:#1d3329}.capture-bar{display:flex;align-items:center;gap:2px;background:#1e3029;border:1px solid #7b9380;border-radius:30px;padding:4px;color:#fff;box-shadow:0 7px 24px #0003;margin:0 0 5px}.capture-bar input{flex:1;min-width:0;border:0;color:white;background:transparent;padding:0 3px}.capture-bar input::placeholder{color:#d3ddd3}.capture-bar button{background:transparent;color:white;border:0;border-radius:50%;height:48px;width:48px;display:grid;place-items:center}.capture-bar .shutter,.capture-bar .send-note{background:#d8e9b7;color:#17382c}.shutter i{width:23px;height:18px;border:2px solid currentColor;border-radius:5px;background:radial-gradient(circle,currentColor 0 3px,transparent 4px)}.capture-bar .send-note,.capture-bar:has(input:not(:placeholder-shown)) .shutter{display:none}.capture-bar:has(input:not(:placeholder-shown)) .send-note{display:grid}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -49,7 +50,7 @@ const icon = name => '<span class="icon" aria-hidden="true">'+name+'</span>';
 const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => globalThis.crypto?.randomUUID?.() || String(Date.now())+Math.random().toString(36).slice(2);
 const initial = () => ({started:false, voiceApproved:false, memoryEnabled:true, suggestions:true, alerts:false, quiet:true, timeOffset:0, events:[], memory:[], reminders:[], messages:[], timer:null, ignoredMemory:null});
-let db = load(), view = db.started ? "today" : "welcome", back = "today", draft = null, editReturn = "history", categoryReturn = "today", filter = "all", afterPermission = null, notice = null, toastTimer, recorder = null, voiceText = "";
+let db = load(), view = db.profileSeen ? "today" : "welcome", back = "today", draft = null, editReturn = "history", categoryReturn = "today", filter = "all", afterPermission = null, notice = null, toastTimer, recorder = null, voiceText = "";
 function load(){try { const data = JSON.parse(localStorage.getItem(storage) ?? localStorage.getItem("littlewise-prototype-v1") ?? localStorage.getItem("little-days-prototype-v1")); return data ? {...initial(),...data} : initial(); } catch { return initial(); }}
 function persist(){try{ localStorage.setItem(storage,JSON.stringify(db)); }catch{} }
 function now(){return Date.now()+db.timeOffset;}
@@ -71,7 +72,7 @@ function empty(title,text){return '<div class="empty"><strong>'+esc(title)+'</st
 function title(heading,text=""){return '<h1>'+esc(heading)+'</h1>'+(text?'<p class="lead">'+esc(text)+'</p>':'');}
 function submit(text){return '<button class="btn primary full" type="submit">'+esc(text)+'</button>';}
 function form(name,body){return '<form data-form="'+name+'">'+body+'</form>';}
-function go(next, focus=true){if(view.startsWith("import-")&&!next.startsWith("import-")&&migration)clearMigration(); if((view==="listen"||view==="import-input"||view==="camera-voice")&&next!==view)stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
+function go(next, focus=true){if(view==="today" && next!=="today")stopPreview();if(view.startsWith("import-")&&!next.startsWith("import-")&&migration)clearMigration(); if((view==="listen"||view==="import-input"||view==="camera-voice")&&next!==view)stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
 function changed(message,undo=null){persist();notice={message,undo};render(true);clearTimeout(toastTimer);toastTimer=setTimeout(()=>{notice=null;paintToast();},6500);}
 function markStarted(){if(!db.started){db.started=true;persist();}}
 function route(next){if(next!=="welcome")markStarted();go(next);}
@@ -269,11 +270,7 @@ function paintFooter(){
   const tabbar='<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,glyph])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key?' aria-current="page"':'')+'>'+icon(glyph)+esc(label)+'</button>').join("")+'</nav>';
   const talk='<button type="button" class="btn primary talk full" data-do="voice">'+icon("mic")+'Tap to talk'+icon("graphic_eq")+'</button>';
   let out="";
-  if(view==="welcome" || view==="today"){
-    out='<div class="footeraction">'+button("Open camera","camera-open",{kind:"primary camera-primary",full:true})+
-      '<div class="footlinks">'+button("Tap to talk","voice",{kind:"secondary",glyph:"mic"})+button("Type","type",{kind:"quiet"})+button("Log manually","manual",{kind:"quiet"})+'</div></div>';
-    if(view==="today")out+=tabbar;
-  }
+  if(view==="today")out=homeComposer()+tabbar;
   if(view==="guide")out='<div class="footeraction">'+talk+'</div>'+tabbar;
   if(view==="history"||view==="memory")out=tabbar;
   document.querySelector("#foot").innerHTML=out;
@@ -281,16 +278,91 @@ function paintFooter(){
 function render(keepScroll=false){
   document.documentElement.classList.toggle("night",!!db.night);
   const top=screen.scrollTop;paintHeader();
-  const renderers={"camera-text":()=>title("What happened?")+form("message",'<label class="fields">Care note<input name="text" required maxlength="320"></label>'+submit("Continue")),camera:cameraIntro,"camera-scenes":cameraScenes,"camera-fallback":cameraFallback,"camera-voice":cameraVoice,batch:batchView,"batch-edit":batchEditor,"batch-correct":()=>title("Correct the draft","For example, “Actually, 80 mL.”")+form("batch-correct",'<label class="fields">Correction<input name="text" required autofocus></label>'+submit("Apply correction")),welcome,today,guide,history,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,listen,event:eventView,"event-type":eventType,"event-details":eventDetails,"voice-access":voiceAccess,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
+  const renderers={"home-more":moreActions,"camera-text":()=>title("What happened?")+form("message",'<label class="fields">Care note<input name="text" required maxlength="320"></label>'+submit("Continue")),camera:cameraIntro,"camera-scenes":cameraScenes,"camera-fallback":cameraFallback,"camera-voice":cameraVoice,batch:batchView,"batch-edit":batchEditor,"batch-correct":()=>title("Correct the draft","For example, “Actually, 80 mL.”")+form("batch-correct",'<label class="fields">Correction<input name="text" required autofocus></label>'+submit("Apply correction")),welcome:babyProfile,today,guide,history,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,listen,event:eventView,"event-type":eventType,"event-details":eventDetails,"voice-access":voiceAccess,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
   screen.innerHTML=renderers[view]();
   screen.scrollTop=keepScroll?top:view==="guide"?screen.scrollHeight:0;
   paintFooter();paintShell();paintToast();
+  document.querySelector(".phone").classList.toggle("home-live",view==="today");
+  if(view==="today")startPreview();
 }
-function situationMenu(){return '<details class="situations"><summary>Explore care situations</summary>'+row("Camera-assisted bottle log","Try a sample scene","water_drop","camera-open")+row("Bottle and diaper","Review two events together","water_drop","sample-batch")+row("Caregiver handoff","Take over a shared timer","bedtime","handoff")+row("Evening check-in","Choose a reminder time","notifications","sample-reminder")+'</details>';}
-function welcome(){
-  return '<div class="intro">'+title("What’s happening?","Show a bottle to prepare a feed entry. You decide what gets saved.")+'</div>'+
-    '<div class="import-entry">'+row("Bring your history","Import previous logs or notes","history","import-open")+'</div>'+
-    row("What should I do next?","Ask the Guide","graphic_eq","sample-next")+situationMenu();
+let stream=null, cameraSession=0, scanTimeout, visionModel, seenItem="", cameraWaiting=false;
+let homeNote="";
+function stopPreview(){
+  ++cameraSession;
+  clearTimeout(scanTimeout);
+  if(stream)stream.getTracks().forEach(track=>track.stop());
+  stream=null;cameraWaiting=false;seenItem="";
+}
+function cameraStatus(message){
+  const status=document.querySelector("#scene-status");
+  if(status && status.textContent!==message)status.textContent=message;
+}
+function loadVision(){
+  if(!visionModel)visionModel=(async()=>{
+    if(!window.tf)await new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="vision/tf.min.js";script.onload=resolve;script.onerror=reject;document.head.append(script);
+    });
+    return tf.loadLayersModel("vision/model.json");
+  })().catch(error=>{visionModel=null;throw error;});
+  return visionModel;
+}
+async function scanPreview(model,session){
+  if(session!==cameraSession)return;
+  const video=document.querySelector("#room");
+  if(video?.readyState>=2){
+    let result;
+    try{
+      result=tf.tidy(()=>{
+        const frame=tf.browser.fromPixels(video);
+        return model.predict(tf.image.resizeBilinear(frame,[224,224]).toFloat().div(127.5).sub(1).expandDims());
+      });
+      const scores=await result.data();
+      if(session!==cameraSession)return;
+      const bottle=Math.max(scores[898],scores[737]),diaper=scores[529];
+      seenItem=Math.max(bottle,diaper)<0.24 ? "" : diaper>bottle ? "diaper" : "bottle";
+      cameraStatus(seenItem==="diaper"?"Possible diaper":seenItem==="bottle"?"Possible bottle":"Looking for a bottle or diaper…");
+    }catch{cameraStatus("Live camera · capture to choose an item");return;}finally{result?.dispose();}
+  }
+  scanTimeout=setTimeout(()=>scanPreview(model,session),850);
+}
+async function startPreview(){
+  const video=document.querySelector("#room");
+  if(!video || document.hidden)return;
+  if(db.cameraPaused){cameraStatus("Camera paused");return;}
+  if(stream){video.srcObject=stream;return;}
+  if(cameraWaiting)return;
+  const session=++cameraSession;
+  cameraWaiting=true;
+  try{
+    const media=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:640},height:{ideal:480}}});
+    if(session!==cameraSession){media.getTracks().forEach(track=>track.stop());return;}
+    stream=media;document.querySelector("#room").srcObject=media;
+    cameraStatus("Live camera · starting recognition…");
+    try{const model=await loadVision();if(session===cameraSession)scanPreview(model,session);}
+    catch{if(session===cameraSession)cameraStatus("Live camera · capture to choose an item");}
+  }catch{if(session===cameraSession)cameraStatus("Camera unavailable · type, talk, or use +");}
+  finally{if(session===cameraSession)cameraWaiting=false;}
+}
+function homeComposer(){
+  return '<form class="capture-bar" data-form="home-note">'+ib("More actions","home-more","add")+
+    '<input name="text" id="home-note" value="'+esc(homeNote)+'" aria-label="Type a care note" placeholder="Ask or log…" maxlength="320">'+
+    ib("Tap to talk","voice","mic")+'<button type="button" data-do="home-capture" class="shutter" aria-label="Capture item"><i aria-hidden="true"></i></button>'+
+    '<button type="submit" class="send-note" aria-label="Send note">'+icon("arrow_forward")+'</button></form>';
+}
+function babyProfile(){
+  const profile=db.baby||{};
+  return '<div class="intro">'+title("About your baby","Add the details you know. You can update them later.")+'</div>'+
+    form("baby-profile",'<div class="fields"><label>Birth date<input type="date" name="birth" max="'+dateValue(now()).slice(0,10)+'" value="'+esc(profile.birth||"")+'"></label>'+
+      '<label>Current weight (optional)<input type="number" min="0.001" step="any" inputmode="decimal" name="weight" value="'+esc(profile.weight||"")+'"></label>'+
+      '<label>Weight unit<select name="unit">'+options(["kg","lb"],profile.unit||"kg")+'</select></label></div><p class="micro">Today uses your camera with permission. Recognition runs on this device.</p>'+submit("Continue to Today"))+
+    button("Skip for now","profile-skip",{kind:"quiet",full:true})+quiet("Bring your history","import-open","history");
+}
+function moreActions(){
+  return title("More actions")+row("Log manually","Choose a care event","add","manual")+row("Baby details","Birth date and weight","edit","nav-welcome")+
+    row("Check-ins","Your reminders","notifications","nav-reminders")+row("Caregiver handoff","See the latest care","history","handoff")+
+    row("Bring your history","Import previous entries","history","import-open")+button(db.cameraPaused?"Resume camera":"Pause camera","toggle-preview",{kind:"outline",full:true})+
+    quiet("Try a sample scene","camera-open","water_drop");
 }
 function nextCard(){
   if(!db.suggestions)return "";
@@ -357,8 +429,8 @@ function saveCameraCommand(text){
 }
 
 function today(){
-  const entries=ordered(db.events).slice(0,3);
-  return '<p class="date">'+esc(day(now()))+'</p>'+title("Today")+nextCard()+situationMenu()+'<div class="actions">'+button("Check-ins","nav-reminders",{kind:"outline",glyph:"notifications"})+button("Caregiver handoff","handoff",{kind:"outline"})+'</div><h2>Last recorded</h2>'+(entries.length?entries.map(eventRow).join(""):empty("Nothing recorded yet","Save a feed, sleep or diaper change to start your timeline."));}
+  return '<video id="room" autoplay muted playsinline aria-label="Camera preview"></video><div class="scene-layer"><h1>Today</h1><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>'+nextCard();
+}
 function guide(){
   const messages=db.messages.slice(-6);
   return title("Guide","Ask for help, check your records, or tell me what to remember.")+(messages.length?messages.map(m=>'<div class="message '+(m.role==="you"?"you":"guide")+'">'+(m.role==="guide"?'<span class="msg-label">agentbaby</span>':'')+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>').join(""):'<div class="starter">'+row("What should I do next?","Get one concrete action","graphic_eq","sample-next")+row("Check the sleep space","Open a step-by-step guide","bedtime","sleep-guide")+'</div>')+form("message",'<label class="fieldlabel" for="message">Type a message</label><div class="compose"><input id="message" name="text" placeholder="Ask or describe what happened" required maxlength="320"><button class="btn primary" aria-label="Send message" type="submit">'+icon("arrow_forward")+'</button></div>');
@@ -531,6 +603,11 @@ root.addEventListener("submit",event=>{
     go("batch");return;
   }
   if(action==="import"){stopSpeech();prepareMigration(data.get("text")||"");}
+  if(action==="baby-profile"){
+    db.baby={birth:data.get("birth"),weight:data.get("weight"),unit:data.get("unit")};
+    db.profileSeen=true;persist();route("today");return;
+  }
+  if(action==="home-note"){const note=data.get("text").trim();if(note){homeNote="";interpret(note);}return;}
   if(action==="camera-command"){saveCameraCommand(data.get("text"));return;}
   if(action==="event" && draft){
     if(draft.camera){draft.amount=data.get("amount");draft.unit=data.get("unit");data.set("kind","Bottle");}
@@ -550,6 +627,15 @@ root.addEventListener("click",event=>{
     case "hide-next":
       db.hiddenSuggestions=[...(db.hiddenSuggestions||[]),id].slice(-50);
       changed("Suggestion dismissed.",()=>{db.hiddenSuggestions=db.hiddenSuggestions.filter(key=>key!==id);});break;
+    case "profile-skip":db.profileSeen=true;persist();route("today");break;
+    case "home-more":go("home-more");break;
+    case "toggle-preview":db.cameraPaused=!db.cameraPaused;persist();route("today");break;
+    case "home-capture":
+      cameraAt=now();
+      if(seenItem==="bottle")draftEvent("feed",{camera:true,at:cameraAt},"today");
+      else if(seenItem==="diaper")draftEvent("diaper",{kind:"Unspecified",at:cameraAt},"today");
+      else go("camera-fallback");
+      break;
     case "camera-open":cameraAt=now();go("camera");break;
     case "camera-allow":go("camera-scenes");break;
     case "camera-detect":
@@ -672,7 +758,10 @@ root.addEventListener("change",event=>{
   if(control.id==="import-file")readMigrationFile(control.files[0]);
   if(control.id==="import-image")readMigrationImage(control.files[0]);
 });
-document.addEventListener("visibilitychange",()=>{if(document.hidden && view==="camera-scenes")go("camera");if(document.hidden&&recorder){stopSpeech();setVoiceStatus("Recording paused. Review the text or start again.");}});
+root.addEventListener("input",e=>{if(e.target.id==="home-note")homeNote=e.target.value;});
+window.addEventListener("pagehide",stopPreview);
+window.addEventListener("pageshow",()=>{if(view==="today")startPreview();});
+document.addEventListener("visibilitychange",()=>{if(view==="today"){if(document.hidden)stopPreview();else startPreview();}if(document.hidden && view==="camera-scenes")go("camera");if(document.hidden&&recorder){stopSpeech();setVoiceStatus("Recording paused. Review the text or start again.");}});
 const importExample = "Yesterday at 7:30 am bottle 75 mL\nYesterday at 9:15 am wet diaper\nYesterday at 1:10 pm nap";
 const exportNotes = {
   "nara": ["Nara Baby", "On Activity, tap the avatar beside the child’s name, then Export Data. Save the CSV to Files.", "https://nara.com/pages/nara-baby-app-faqs"],
