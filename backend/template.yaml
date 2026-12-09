@@ -1,0 +1,27 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: agentbaby health API
+Resources:
+  HealthApi:
+    Type: AWS::Serverless::HttpApi
+  HealthFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      CodeUri: health/
+      Timeout: 3
+      Events:
+        GetHealth:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /health
+            PayloadFormatVersion: '2.0'
+Outputs:
+  HealthUrl:
+    Value: !Sub https://${HealthApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/health
