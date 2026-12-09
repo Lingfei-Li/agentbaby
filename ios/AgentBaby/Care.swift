@@ -97,11 +97,25 @@ enum CareParser {
     }
 }
 
+struct BabyProfile: Codable {
+    enum Unit: String, CaseIterable, Identifiable, Codable {
+        case kg, lb
+        var id: Self { self }
+    }
+
+    var birthDate: DateComponents?
+    var weight: Decimal?
+    var unit = Unit.kg
+}
+
 @MainActor @Observable
 final class CareStore {
     private struct State: Codable {
         var entries: [CareEntry] = []
         var napStart: Date?
+        var profile: BabyProfile?
+        var profilePromptDismissed: Bool?
+        var hiddenSuggestion: String?
     }
 
     private let file: URL
@@ -111,6 +125,31 @@ final class CareStore {
 
     var entries: [CareEntry] { state.entries.sorted { $0.date > $1.date } }
     var napStart: Date? { state.napStart }
+
+    var profile: BabyProfile { state.profile ?? BabyProfile() }
+    var showProfilePrompt: Bool {
+        state.profilePromptDismissed != true && (profile.birthDate == nil || profile.weight == nil)
+    }
+
+    var hiddenSuggestion: String? { state.hiddenSuggestion }
+
+    func dismissSuggestion(_ key: String) throws {
+        var next = state
+        next.hiddenSuggestion = key
+        try persist(next)
+    }
+
+    func saveProfile(_ profile: BabyProfile) throws {
+        var next = state
+        next.profile = profile
+        try persist(next)
+    }
+
+    func dismissProfilePrompt() throws {
+        var next = state
+        next.profilePromptDismissed = true
+        try persist(next)
+    }
 
     init() {
         var directoryName = "LocalCare"

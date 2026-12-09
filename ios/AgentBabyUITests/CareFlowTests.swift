@@ -5,18 +5,19 @@ final class CareFlowTests: XCTestCase {
     func testBatchCorrectionConfirmationAndUndo() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting"]
+        app.launchEnvironment["SIMULATE_UNAVAILABLE_CAMERA"] = "1"
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
 
-        app.buttons["Type"].tap()
-        let note = app.descendants(matching: .any).matching(identifier: "careNote").firstMatch
+        let note = app.textFields["homeNote"]
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         note.tap()
         note.typeText("70 mL bottle and a wet diaper")
-        app.buttons["Review entries"].tap()
+        XCTAssertEqual(note.value as? String, "70 mL bottle and a wet diaper")
+        app.buttons["Send note"].tap()
 
-        let correct = app.buttons["Correct bottle amount"]
+        let correct = app.buttons["Type a correction"]
         XCTAssertTrue(correct.waitForExistence(timeout: 5))
         correct.tap()
         let correction = app.textFields["Amount correction"]
@@ -24,10 +25,19 @@ final class CareFlowTests: XCTestCase {
         correction.tap()
         correction.typeText("Actually, 80 mL")
         app.buttons["Apply correction"].tap()
-        XCTAssertTrue(app.staticTexts["Entry 1 of 2"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.textFields["Amount"].value as? String, "80")
-        app.buttons["Next"].tap()
-        XCTAssertTrue(app.staticTexts["Diaper"].exists)
+        let bottleDraft = app.buttons["draft-0"]
+        let diaperDraft = app.buttons["draft-1"]
+        if !bottleDraft.waitForExistence(timeout: 5) {
+            let snapshot = XCTAttachment(screenshot: app.screenshot())
+            snapshot.lifetime = .keepAlways
+            add(snapshot)
+            XCTFail("Expected a bottle draft. \(app.debugDescription)")
+        }
+        XCTAssertTrue(bottleDraft.label.contains("80 mL"))
+        XCTAssertTrue(diaperDraft.label.contains("Wet"))
+        diaperDraft.tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
 
         app.buttons["Close"].tap()
         app.tabBars.buttons["History"].tap()
@@ -56,7 +66,7 @@ final class CareFlowTests: XCTestCase {
         app.launch()
         continueAfterFailure = false
 
-        app.buttons["Open camera"].tap()
+        app.buttons["Capture item"].tap()
         XCTAssertTrue(app.staticTexts["Camera is unavailable here. You can type or enter the details manually."].waitForExistence(timeout: 5))
         app.buttons["Manual entry"].firstMatch.tap()
         let diaper = app.buttons["Diaper"]
@@ -66,15 +76,47 @@ final class CareFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testNapTimerSurvivesRelaunchAndFinishesOnce() {
+    func testPipDismissalPersistsAndProfileRemainsEditable() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting"]
+        app.launchEnvironment["SIMULATE_UNAVAILABLE_CAMERA"] = "1"
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
 
+        XCTAssertTrue(app.buttons["Capture item"].exists)
+        app.buttons["Later"].tap()
+        XCTAssertFalse(app.buttons["Add details"].exists)
+        app.terminate()
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = nil
+        app.launch()
+        XCTAssertFalse(app.buttons["Add details"].exists)
+        app.buttons["More actions"].tap()
+        app.buttons["Baby details"].tap()
+        let weight = app.textFields["Current weight"]
+        XCTAssertTrue(weight.waitForExistence(timeout: 5))
+        weight.tap()
+        weight.typeText("4")
+        app.buttons["Save details"].tap()
+        XCTAssertTrue(app.buttons["More actions"].waitForExistence(timeout: 5))
+        app.buttons["More actions"].tap()
+        app.buttons["Baby details"].tap()
+        XCTAssertTrue(weight.waitForExistence(timeout: 5))
+        XCTAssertEqual(weight.value as? String, "4")
+    }
+
+    @MainActor
+    func testNapTimerSurvivesRelaunchAndFinishesOnce() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-uiTesting"]
+        app.launchEnvironment["SIMULATE_UNAVAILABLE_CAMERA"] = "1"
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+
+        app.buttons["More actions"].tap()
         app.buttons["Start nap timer"].tap()
-        XCTAssertTrue(app.staticTexts["Nap timer running"].exists)
+        XCTAssertTrue(app.staticTexts["Nap timer running"].waitForExistence(timeout: 5))
         app.terminate()
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = nil
         app.launch()

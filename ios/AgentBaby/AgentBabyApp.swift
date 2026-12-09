@@ -1,6 +1,4 @@
 import SwiftUI
-import AVFoundation
-import Vision
 
 private let pine = Color(red: 23 / 255, green: 56 / 255, blue: 44 / 255)
 private let leaf = Color(red: 216 / 255, green: 233 / 255, blue: 183 / 255)
@@ -15,6 +13,7 @@ struct AgentBabyApp: App {
 struct CareHome: View {
     @Environment(\.colorScheme) private var appearance
     @Environment(\.scenePhase) private var scene
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var store = CareStore()
     @State private var voice = VoiceCapture()
     @State private var route: Route?
@@ -26,13 +25,17 @@ struct CareHome: View {
     @State private var finishingNap = false
     @State private var feedback: LocalizedStringResource?
     @State private var inputFeedback: LocalizedStringResource?
-    @State private var camera = false
-    @State private var cameraResult: String?
+    @State private var camera = LiveCamera()
+    @AppStorage("cameraPaused") private var cameraPaused = false
+    @FocusState private var composing: Bool
+    @State private var profileBirth: Date?
+    @State private var profileWeight = ""
+    @State private var profileUnit = BabyProfile.Unit.kg
+    @State private var captureTime: Date?
 
     private enum Tab: Hashable { case today, history }
-    private enum Route: String, Identifiable {
-        case type, manual, review, correction
-        var id: String { rawValue }
+    private enum Route {
+        case type, manual, review, editDraft, correction, more, profile
     }
 
     private var background: Color {
@@ -43,76 +46,405 @@ struct CareHome: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            page(.today)
+            captureHome
                 .tabItem { Label("Today", systemImage: "sun.max") }
                 .tag(Tab.today)
-            page(.history)
+            history
                 .tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
                 .tag(Tab.history)
         }
         .tint(appearance == .dark ? leaf : pine)
-        .sheet(item: $route) { current in
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        switch current {
-                        case .type: typeEntry
-                        case .manual: manualEntry
-                        case .review: review
-                        case .correction: correctBottle
-                        }
-                    }
-                    .padding(20)
-                    .frame(maxWidth: 560)
-                    .frame(maxWidth: .infinity)
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .background(background)
-                .navigationTitle(title(for: current))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(current == .correction ? "Back" : "Close") {
-                            route = current == .correction ? .review : nil
-                        }
-                            .frame(minWidth: 48, minHeight: 48)
-                    }
-                }
+        .sheet(isPresented: Binding(get: { route != nil }, set: { if !$0 { route = nil } })) {
+            if let route {
+                sheetContent(route)
             }
         }
-        .fullScreenCover(isPresented: $camera, onDismiss: openCameraResult) {
-            CareCamera { result in
-                cameraResult = result
-                camera = false
-            }
-            .ignoresSafeArea()
+        .task(id: shouldPreview) {
+            await camera.setVisible(shouldPreview)
         }
         .onChange(of: scene) { _, phase in
             if phase == .background || (phase == .inactive && voice.recording) { voice.stop() }
         }
         .onChange(of: route) { _, current in
-            if current != .type { voice.stop() }
+            if current != .type && current != .correction { voice.stop() }
+            if current == nil { captureTime = nil }
         }
         .onChange(of: voice.transcript) { _, transcript in
-            if !transcript.isEmpty { text = transcript }
+            guard !transcript.isEmpty else { return }
+            if route == .type { text = transcript }
+            if route == .correction { correction = transcript }
         }
     }
 
-    private func page(_ page: Tab) -> some View {
+    private func sheetContent(_ current: Route) -> some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    switch current {
+                    case .type: typeEntry
+                    case .manual: manualEntry
+                    case .review: review
+                    case .editDraft: editDraft
+                    case .correction: correctBottle
+                    case .more: moreActions
+                    case .profile: profileEditor
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(background)
+            .navigationTitle(title(for: current))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    let returnsToReview = current == .correction || current == .editDraft
+                    Button(returnsToReview ? "Back" : "Close") {
+                        route = returnsToReview ? .review : nil
+                    }
+                        .frame(minWidth: 48, minHeight: 48)
+                }
+            }
+        }
+    }
+
+    private var shouldPreview: Bool {
+        scene == .active && tab == .today && route == nil && !cameraPaused && !composing
+    }
+
+    private var captureHome: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.30, green: 0.39, blue: 0.33), pine], startPoint: .topTrailing, endPoint: .bottomLeading)
+                .ignoresSafeArea()
+            if camera.status == .live && shouldPreview {
+                CameraPreview(session: camera.session)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+                LinearGradient(colors: [.black.opacity(0.68), .clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("agentbaby")
+                        .font(.system(.title3, design: .rounded, weight: .semibold))
+                        .foregroundStyle(leaf)
+                        .accessibilityAddTraits(.isHeader)
+                    HStack(alignment: .top, spacing: 12) {
+                        pip
+                        prompt
+                    }
+                    if let feedback { Text(feedback).foregroundStyle(.white) }
+                    if !store.undoIDs.isEmpty {
+                        action("Undo last log", icon: "arrow.uturn.backward") {
+                            perform("Last log removed.") { try store.undo() }
+                        }
+                    }
+                    if !drafts.isEmpty {
+                        action("Resume review", icon: "pencil") { route = .review }
+                    }
+                    Text(cameraLabel)
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(.black.opacity(0.62), in: .rect(cornerRadius: 16))
+                }
+                .padding(20)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .environment(\.colorScheme, .dark)
+        .foregroundStyle(.white)
+        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+    }
+
+    private var pip: some View {
+        ZStack(alignment: .top) {
+            Capsule().fill(leaf).frame(width: 21, height: 10)
+                .rotationEffect(.degrees(-34)).offset(x: 7)
+            RoundedRectangle(cornerRadius: 17)
+                .fill(leaf)
+                .frame(width: 43, height: 35)
+                .overlay {
+                    HStack(spacing: 9) {
+                        Circle().fill(pine).frame(width: 4, height: 5)
+                        Circle().fill(pine).frame(width: 4, height: 5)
+                    }
+                }
+                .offset(y: 12)
+        }
+        .frame(width: 48, height: 50)
+        .accessibilityLabel("Pip")
+    }
+
+    @ViewBuilder private var prompt: some View {
+        if let start = store.napStart {
+            let key = "nap-\(start.timeIntervalSinceReferenceDate)"
+            if store.hiddenSuggestion != key {
+                card {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Next up").font(.caption.weight(.semibold))
+                        Text("Nap timer running").font(.headline)
+                        Text("Started at \(start, format: .dateTime.hour().minute()).")
+                        Text(start, style: .timer).monospacedDigit()
+                        action("Finish nap", icon: "stop.fill") { finishNap(start) }
+                        action("Dismiss", icon: "xmark") { dismissSuggestion(key) }
+                    }
+                }
+            }
+        } else if let latest = store.entries.first, Date.now.timeIntervalSince(latest.date) >= 0,
+                  Date.now.timeIntervalSince(latest.date) < 86_400 {
+            let key = latest.id.uuidString
+            if store.hiddenSuggestion != key {
+                card {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Next up").font(.caption.weight(.semibold))
+                        Text("Catch up on care").font(.headline)
+                        Text("Your last entry was at \(latest.date, format: .dateTime.hour().minute()).")
+                        action("View history", icon: "clock") { tab = .history }
+                        action("Dismiss", icon: "xmark") { dismissSuggestion(key) }
+                    }
+                }
+            }
+        } else if store.showProfilePrompt && !store.unavailable {
+            card {
+                VStack(alignment: .leading, spacing: 8) {
+                    if store.profile.birthDate == nil && store.profile.weight == nil {
+                        Text("When you have a moment, add your baby’s birth date and current weight.")
+                    } else if store.profile.birthDate == nil {
+                        Text("When you have a moment, add your baby’s birth date.")
+                    } else {
+                        Text("When you have a moment, add your baby’s current weight.")
+                    }
+                    action("Add details", icon: "pencil", action: openProfile)
+                    action("Later", icon: "chevron.right") {
+                        do { try store.dismissProfilePrompt() }
+                        catch { feedback = "Couldn’t dismiss the prompt. Try again." }
+                    }
+                }
+            }
+        }
+    }
+
+    private var cameraLabel: LocalizedStringResource {
+        if cameraPaused { return "Camera paused" }
+        if composing { return "Type a care note" }
+        switch camera.status {
+        case .live:
+            switch camera.suggestion {
+            case .bottle: return "Possible bottle"
+            case .diaper: return "Possible diaper"
+            default: return "Live camera"
+            }
+        case .starting: return "Starting camera…"
+        case .denied: return "Camera access is off"
+        case .unavailable: return "Camera unavailable"
+        case .idle: return "Camera preview"
+        }
+    }
+
+    private var composer: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 4) {
+                    composerField
+                    HStack {
+                        composerButton("More actions", icon: "plus", action: openMore)
+                        Spacer(minLength: 0)
+                        composerActions
+                    }
+                }
+            } else {
+                HStack(spacing: 4) {
+                    composerButton("More actions", icon: "plus", action: openMore)
+                    composerField
+                    composerActions
+                }
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: 550)
+        .background(background, in: .rect(cornerRadius: 30))
+        .overlay(RoundedRectangle(cornerRadius: 30).strokeBorder(.primary.opacity(0.2)))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+    }
+
+    private var composerActions: some View {
+        Group {
+            composerButton("Tap to talk", icon: "mic", action: startVoice)
+            composerButton("Capture item", icon: "camera", primary: true, action: captureItem)
+            composerButton("Send note", icon: "arrow.up", action: submitNote)
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+
+    private var composerField: some View {
+        TextField("Ask or log…", text: $text)
+            .accessibilityLabel("Type a care note")
+            .accessibilityIdentifier("homeNote")
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 48)
+            .padding(.horizontal, 6)
+            .focused($composing)
+            .submitLabel(.send)
+            .onSubmit(submitNote)
+    }
+
+    private func composerButton(_ title: LocalizedStringResource, icon: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.body.weight(.semibold))
+                .frame(width: 48, height: 48)
+                .foregroundStyle(primary ? pine : Color.primary)
+                .background(primary ? leaf : .primary.opacity(0.08), in: .circle)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+    }
+
+    private func openMore() {
+        composing = false
+        route = .more
+    }
+
+    private func startVoice() {
+        composing = false
+        inputFeedback = nil
+        route = .type
+        voice.start()
+    }
+
+    private func submitNote() {
+        composing = false
+        voice.stop()
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let note = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if note.contains("?") || note.contains(/^(what|when|how|can|should|did|is)\b/) {
+            answerCareQuestion(note)
+        } else if let entries = CareParser.drafts(from: text, now: captureTime ?? .now) {
+            captureTime = nil
+            openReview(entries)
+        } else {
+            route = .type
+            inputFeedback = "Try a bottle, diaper, or nap note, or enter the details manually."
+        }
+    }
+
+    private func answerCareQuestion(_ note: String) {
+        route = .type
+        if note.contains("last") || note.contains("latest") {
+            let kind = CareKind.allCases.first { note.contains($0.rawValue) }
+            if let entry = store.entries.first(where: { kind == nil || $0.kind == kind }) {
+                inputFeedback = "Last matching entry: \(entry.kind.label), \(entry.date, format: .dateTime.month().day().hour().minute())."
+            } else {
+                inputFeedback = "There’s no matching entry in History yet."
+            }
+        } else {
+            inputFeedback = "You can ask about your last bottle, diaper, or nap, or describe what happened to prepare a log."
+        }
+    }
+
+    private func captureItem() {
+        let candidate = shouldPreview && camera.status == .live ? camera.suggestion : nil
+        composing = false
+        let now = Date.now
+        captureTime = nil
+        if let kind = candidate {
+            openReview([CareEntry(kind: kind, date: now)])
+        } else {
+            captureTime = now
+            openType()
+            switch (cameraPaused, camera.status) {
+            case (true, _): inputFeedback = "Camera is paused. You can type or enter the details manually."
+            case (_, .denied): inputFeedback = "Camera access is off. You can type or enter the details manually."
+            case (_, .unavailable): inputFeedback = "Camera is unavailable here. You can type or enter the details manually."
+            default: inputFeedback = "What would you like to log?"
+            }
+        }
+    }
+
+    private var moreActions: some View {
+        Group {
+            action("Manual entry", icon: "plus") { route = .manual }
+            action("Baby details", icon: "pencil", action: openProfile)
+            if let start = store.napStart {
+                action("Finish nap", icon: "stop.fill") { finishNap(start) }
+            } else {
+                action("Start nap timer", icon: "timer") {
+                    perform("Nap timer started.") { try store.startNap() }
+                    if store.napStart != nil { route = nil }
+                }
+            }
+            action(cameraPaused ? "Resume camera" : "Pause camera", icon: cameraPaused ? "play" : "pause") {
+                cameraPaused.toggle()
+                route = nil
+            }
+        }
+    }
+
+    private func dismissSuggestion(_ key: String) {
+        do { try store.dismissSuggestion(key) }
+        catch { feedback = "Couldn’t dismiss the prompt. Try again." }
+    }
+
+    private func finishNap(_ start: Date) {
+        openReview([CareEntry(kind: .nap, date: start, end: .now)], timer: true)
+    }
+
+    private func openProfile() {
+        let profile = store.profile
+        profileBirth = profile.birthDate.flatMap { Calendar(identifier: .gregorian).date(from: $0) }
+        profileWeight = profile.weight?.formatted(.number.grouping(.never)) ?? ""
+        profileUnit = profile.unit
+        inputFeedback = nil
+        route = .profile
+    }
+
+    @ViewBuilder private var profileEditor: some View {
+        Text("Add the details you know. You can update them later.").foregroundStyle(.secondary)
+        if let birth = profileBirth {
+            DatePicker("Birth date", selection: Binding(get: { profileBirth ?? birth }, set: { profileBirth = $0 }),
+                       in: ...Date.now, displayedComponents: .date)
+                .frame(minHeight: 48)
+            action("Clear birth date", icon: "xmark") { profileBirth = nil }
+        } else {
+            action("Add birth date", icon: "calendar") { profileBirth = .now }
+        }
+        TextField("Current weight", text: $profileWeight)
+            .keyboardType(.decimalPad)
+            .textFieldStyle(.roundedBorder)
+            .frame(minHeight: 48)
+        Picker("Weight unit", selection: $profileUnit) {
+            ForEach(BabyProfile.Unit.allCases) { unit in Text(unit.rawValue).tag(unit) }
+        }
+        .frame(minHeight: 48)
+        if let inputFeedback { Text(inputFeedback).foregroundStyle(.secondary) }
+        action("Save details", icon: "checkmark", primary: true) {
+            let input = profileWeight.trimmingCharacters(in: .whitespaces)
+            let weight = try? Decimal(input, format: .number, lenient: false)
+            guard input.isEmpty || (weight ?? 0) > 0 else {
+                inputFeedback = "Enter a weight greater than zero."
+                return
+            }
+            let birth = profileBirth.map { Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: $0) }
+            do {
+                try store.saveProfile(BabyProfile(birthDate: birth, weight: weight, unit: profileUnit))
+                route = nil
+            } catch {
+                inputFeedback = "Couldn’t save the details. Try again."
+            }
+        }
+    }
+
+    private var history: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("agentbaby")
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                    .foregroundStyle(appearance == .dark ? leaf : pine)
-                    .accessibilityHidden(true)
-                if page == .today {
-                    Text("Today").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
-                    Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
-                        .foregroundStyle(.secondary)
-                    capture
-                } else {
-                    Text("History").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
-                }
+                Text("History").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
                 if store.unavailable { Text("Care history is unavailable on this device.").foregroundStyle(.secondary) }
                 if let feedback { Text(feedback).accessibilityAddTraits(.updatesFrequently) }
                 if !store.undoIDs.isEmpty {
@@ -120,15 +452,10 @@ struct CareHome: View {
                         perform("Last log removed.") { try store.undo() }
                     }
                 }
-                if page == .today { napCard }
-                if page == .today {
-                    Text("Recent care").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                }
-                let entries = page == .today ? Array(store.entries.prefix(5)) : store.entries
-                if entries.isEmpty {
+                if store.entries.isEmpty {
                     Text("Confirmed entries will appear here.").foregroundStyle(.secondary)
                 }
-                ForEach(entries) { entry in
+                ForEach(store.entries) { entry in
                     card {
                         HStack(alignment: .top, spacing: 12) {
                             Image(systemName: entry.kind.icon).accessibilityHidden(true)
@@ -151,58 +478,6 @@ struct CareHome: View {
         .background(background)
     }
 
-    private var capture: some View {
-        card {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Log care").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                action("Open camera", icon: "camera", primary: true) { openCamera() }
-                action("Tap to talk", icon: "mic") {
-                    inputFeedback = nil
-                    route = .type
-                    voice.start()
-                }
-                if !drafts.isEmpty {
-                    action("Resume review", icon: "pencil") { route = .review }
-                }
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        action("Type", icon: "keyboard") { openType() }
-                        action("Manual entry", icon: "plus") { route = .manual }
-                    }
-                    VStack {
-                        action("Type", icon: "keyboard") { openType() }
-                        action("Manual entry", icon: "plus") { route = .manual }
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private var napCard: some View {
-        if let start = store.napStart {
-            card {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Nap timer running", systemImage: "moon.fill").font(.headline)
-                    Text(start, style: .timer).font(.title2.monospacedDigit())
-                    action("Finish nap", icon: "stop.fill") {
-                        openReview([CareEntry(kind: .nap, date: start, end: .now)], timer: true)
-                    }
-                }
-            }
-        } else {
-            card {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Nap timer").font(.headline)
-                    Text("Start a timer to log how long a nap lasts.")
-                        .foregroundStyle(.secondary)
-                    action("Start nap timer", icon: "timer") {
-                        perform("Nap timer started.") { try store.startNap() }
-                    }
-                }
-            }
-        }
-    }
-
     private var typeEntry: some View {
         Group {
             if voice.recording {
@@ -222,12 +497,10 @@ struct CareHome: View {
             Text("For example, “70 mL bottle and a wet diaper.”")
                 .foregroundStyle(.secondary)
             action("Review entries", icon: "arrow.right", primary: true) {
-                voice.stop()
-                if let entries = CareParser.drafts(from: text) {
-                    openReview(entries)
-                } else {
-                    inputFeedback = "Try a bottle, diaper, or nap note, or enter the details manually."
-                }
+                submitNote()
+            }
+            if !voice.recording {
+                action("Tap to talk", icon: "mic") { voice.start() }
             }
             action("Manual entry", icon: "plus") { route = .manual }
         }
@@ -235,7 +508,10 @@ struct CareHome: View {
 
     private var manualEntry: some View {
         ForEach(CareKind.allCases) { kind in
-            action(kind.label, icon: kind.icon) { openReview([CareEntry(kind: kind)]) }
+            action(kind.label, icon: kind.icon) {
+                openReview([CareEntry(kind: kind, date: captureTime ?? .now)])
+                captureTime = nil
+            }
         }
     }
 
@@ -243,27 +519,23 @@ struct CareHome: View {
 
     private var review: some View {
         Group {
-            if drafts.count > 1 {
-                HStack {
-                    action("Previous", icon: "chevron.left") { selectedDraft -= 1 }
-                        .disabled(selectedDraft == 0)
-                    action("Next", icon: "chevron.right") { selectedDraft += 1 }
-                        .disabled(selectedDraft == drafts.count - 1)
-                }
-                Text("Entry \(selectedDraft + 1) of \(drafts.count)")
-            }
             if !text.isEmpty && !finishingNap {
+                Text(text).foregroundStyle(.secondary)
                 Text("Check each entry’s time before saving.")
                     .foregroundStyle(.secondary)
             }
-            if drafts.indices.contains(selectedDraft) {
-                editor(draftBinding(for: drafts[selectedDraft]))
-                if !text.isEmpty && drafts[selectedDraft].kind == .bottle {
-                    action("Correct bottle amount", icon: "pencil") {
-                        correction = ""
-                        inputFeedback = nil
-                        route = .correction
-                    }
+            if drafts.count > 1 {
+                ForEach(Array(drafts.enumerated()), id: \.element.id) { index, entry in
+                    draftRow(entry, index: index)
+                }
+            } else if let entry = drafts.first {
+                editor(draftBinding(for: entry))
+            }
+            if !text.isEmpty, let bottle = correctionTarget {
+                action("Type a correction", icon: "keyboard") { openCorrection(for: bottle) }
+                action("Speak a correction", icon: "mic") {
+                    openCorrection(for: bottle)
+                    voice.start()
                 }
             }
             if let inputFeedback { Text(inputFeedback).foregroundStyle(.secondary) }
@@ -285,6 +557,54 @@ struct CareHome: View {
         }
     }
 
+    private var correctionTarget: Int? {
+        let bottles = drafts.indices.filter { drafts[$0].kind == .bottle }
+        return bottles.count == 1 ? bottles.first : nil
+    }
+
+    private func draftRow(_ entry: CareEntry, index: Int) -> some View {
+        Button {
+            selectedDraft = index
+            route = .editDraft
+        } label: {
+            card {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(entry.kind.label).font(.headline)
+                        if entry.kind == .bottle, let amount = amountInputs[entry.id], !amount.isEmpty {
+                            Text("\(amount) \(entry.unit.rawValue)")
+                        } else {
+                            entryDetail(entry)
+                        }
+                        Text(entry.date, format: .dateTime.month().day().hour().minute())
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.forward").accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: 48)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("draft-\(index)")
+    }
+
+    @ViewBuilder private var editDraft: some View {
+        if drafts.indices.contains(selectedDraft) {
+            editor(draftBinding(for: drafts[selectedDraft]))
+            action("Done", icon: "checkmark", primary: true) { route = .review }
+        }
+    }
+
+    private func openCorrection(for index: Int) {
+        selectedDraft = index
+        correction = ""
+        inputFeedback = nil
+        voice.message = nil
+        route = .correction
+    }
+
     private func draftBinding(for entry: CareEntry) -> Binding<CareEntry> {
         Binding {
             drafts.first { $0.id == entry.id } ?? entry
@@ -297,12 +617,21 @@ struct CareHome: View {
 
     private var correctBottle: some View {
         Group {
-            TextField("Amount correction", text: $correction)
+            if voice.recording {
+                Label("Listening", systemImage: "waveform")
+                action("Stop recording", icon: "stop.fill") { voice.stop() }
+            }
+            TextField("Amount correction", text: Binding(get: { correction }, set: { updated in
+                voice.stop()
+                correction = updated
+            }))
                 .textFieldStyle(.roundedBorder)
                 .frame(minHeight: 48)
             Text("For example, “Actually, 80 mL.”").foregroundStyle(.secondary)
-            if let inputFeedback { Text(inputFeedback).foregroundStyle(.secondary) }
+            if let message = voice.message ?? inputFeedback { Text(message).foregroundStyle(.secondary) }
             action("Apply correction", icon: "checkmark", primary: true) {
+                voice.stop()
+                voice.message = nil
                 guard let entries = CareParser.drafts(from: correction),
                       entries.count == 1, let entry = entries.first,
                       let amount = entry.amount, amount > 0 else {
@@ -361,7 +690,10 @@ struct CareHome: View {
         case .type: "Describe care"
         case .manual: "Manual entry"
         case .review: "Review care"
+        case .editDraft: "Edit entry"
         case .correction: "Correct amount"
+        case .more: "More actions"
+        case .profile: "About your baby"
         }
     }
 
@@ -408,40 +740,6 @@ struct CareHome: View {
         route = .review
     }
 
-    private func openCameraResult() {
-        guard let result = cameraResult else { return }
-        cameraResult = nil
-        openType()
-        if result.isEmpty {
-            inputFeedback = "No care text was found. You can type or enter the details manually."
-        } else {
-            text = result
-        }
-    }
-
-    private func openCamera() {
-        guard supportsCamera else {
-            openType()
-            inputFeedback = "Camera is unavailable here. You can type or enter the details manually."
-            return
-        }
-        Task { @MainActor in
-            if await AVCaptureDevice.requestAccess(for: .video) {
-                camera = true
-            } else {
-                openType()
-                inputFeedback = "Camera access is off. You can type or enter the details manually."
-            }
-        }
-    }
-
-    private var supportsCamera: Bool {
-        #if DEBUG
-        if ProcessInfo.processInfo.environment["SIMULATE_UNAVAILABLE_CAMERA"] == "1" { return false }
-        #endif
-        return UIImagePickerController.isSourceTypeAvailable(.camera)
-    }
-
     private func perform(_ success: LocalizedStringResource, operation: () throws -> Void) {
         do {
             try operation()
@@ -474,43 +772,5 @@ struct CareHome: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-    }
-}
-
-private struct CareCamera: UIViewControllerRepresentable {
-    let onFinish: (String?) -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = .camera
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
-
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let onFinish: (String?) -> Void
-
-        init(onFinish: @escaping (String?) -> Void) { self.onFinish = onFinish }
-
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onFinish(nil) }
-
-        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            guard let data = (info[.originalImage] as? UIImage)?.jpegData(compressionQuality: 0.85) else {
-                onFinish("")
-                return
-            }
-            Task {
-                let result = await Task.detached(priority: .userInitiated) {
-                    let request = VNRecognizeTextRequest()
-                    try? VNImageRequestHandler(data: data).perform([request])
-                    return request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n") ?? ""
-                }.value
-                onFinish(result)
-            }
-        }
     }
 }
