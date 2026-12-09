@@ -107,12 +107,19 @@ tbody tr:nth-child(even) { background: var(--canvas); }
 .archive { margin: 1.4rem 0 1rem; padding: 0.75rem 0; border-block: 1px solid var(--line); }
 .archive summary { color: var(--accent); font-weight: 650; cursor: pointer; }
 @media print { .archive { display: none; } .storyboard { break-inside: avoid; } }
+
+.brand-heading{margin-top:2rem}
+.brand-swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;margin:1rem 0 1.25rem}
+.brand-swatch{min-height:5rem;display:grid;align-content:space-between;gap:.5rem;background:var(--swatch);color:var(--swatch-ink);border:1px solid var(--line);border-radius:.55rem;padding:.65rem;font-size:.79rem;line-height:1.25}
+.brand-swatch span{font-variant-numeric:tabular-nums}
+@media(max-width:35rem){.brand-swatches{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{.brand-swatch{print-color-adjust:exact}}
 </style></head>
 <body><a class="skip" href="#design">Skip to design document</a><main class="shell">
 <header class="hero"><h1>littlewise product design</h1>
 <p><strong>Design revision · 9 December 2026 · Native iPhone app in SwiftUI</strong></p>
 </header><div class="layout">
-<nav aria-label="Contents"><h2>Contents</h2><ol><li><a href="#product-direction">Product direction</a></li><li><a href="#design-principles">Design principles</a><ul><li><a href="#day-one-i18n">Language and region</a></li></ul></li><li><a href="#competitor-research">Competitor research</a></li><li><a href="#what-to-match-improve-and-explore">What to match, improve, and explore</a></li><li><a href="#first-use-and-repeat-flows">First-use and repeat flows</a></li><li><a href="#high-fidelity-ux-direction">High-fidelity UX direction</a></li><li><a href="#tracking-guide-and-recommendation-behavior">Tracking, Guide, and recommendation behavior</a></li><li><a href="#consent-data-and-safety">Consent, data and safety</a></li><li><a href="#validation-and-launch-criteria">Validation and launch criteria</a></li><li><a href="#delivery-sequence-and-open-decisions">Delivery sequence and open decisions</a></li><li><a href="#design-discussion">Design discussion</a></li></ol></nav>
+<nav aria-label="Contents"><h2>Contents</h2><ol><li><a href="#product-direction">Product direction</a></li><li><a href="#design-principles">Design principles</a><ul><li><a href="#day-one-i18n">Language and region</a></li></ul></li><li><a href="#competitor-research">Competitor research</a></li><li><a href="#what-to-match-improve-and-explore">What to match, improve, and explore</a></li><li><a href="#first-use-and-repeat-flows">First-use and repeat flows</a></li><li><a href="#high-fidelity-ux-direction">High-fidelity UX direction</a><ul><li><a href="#brand-and-visual-identity">Brand and color</a></li><li><a href="#motion-and-haptics">Motion and haptics</a></li></ul></li><li><a href="#tracking-guide-and-recommendation-behavior">Tracking, Guide, and recommendation behavior</a></li><li><a href="#consent-data-and-safety">Consent, data and safety</a></li><li><a href="#validation-and-launch-criteria">Validation and launch criteria</a></li><li><a href="#delivery-sequence-and-open-decisions">Delivery sequence and open decisions</a></li><li><a href="#design-discussion">Design discussion</a></li></ol></nav>
 <article id="design"><h2 id="product-direction">1. Product direction</h2>
 <p>littlewise is a <strong>voice-first baby tracker that proactively suggests a next step and can remind parents at a time they choose</strong>. New parents may be unsure what to do, unable to remember what just happened, or physically busy with their baby. They should be able to open the app and say “She just had a bottle,” “What happened last?” or “What should I do next?” without first choosing a tracking category.</p>
 <p>On first open, <strong>Tap to talk</strong> is the primary action. Today shows <strong>Next up</strong> above recent entries when a relevant suggestion or reminder exists. In-app suggestions appear proactively and are easy to dismiss or disable. Parents choose which suggestions can become notifications and when they can arrive. Type and manual logging remain available from the same screen.</p>
@@ -430,6 +437,157 @@ tbody tr:nth-child(even) { background: var(--canvas); }
 </section>
 </details>
 <p><strong>Small forms.</strong> Select a category on its own screen, review type and time together, and open optional details to edit at most three fields.</p>
+<h3 id="brand-and-visual-identity" class="brand-heading">Brand and visual identity</h3>
+<figure class="brand-swatches" aria-label="littlewise palette"><div class="brand-swatch" style="--swatch:#D8E9B7;--swatch-ink:#17382C"><strong>Leaf green · accent</strong><span>#D8E9B7</span></div><div class="brand-swatch" style="--swatch:#17382C;--swatch-ink:#FFFFFF"><strong>Deep pine · action</strong><span>#17382C</span></div><div class="brand-swatch" style="--swatch:#FBFBF5;--swatch-ink:#202C25"><strong>Warm paper · surface</strong><span>#FBFBF5</span></div><div class="brand-swatch" style="--swatch:#18241E;--swatch-ink:#F1F5EA"><strong>Night · dark surface</strong><span>#18241E</span></div></figure>
+<p><strong>Recommendation.</strong> Keep the working mock’s pale leaf green <strong>#D8E9B7</strong> as the brand accent, deep pine <strong>#17382C</strong> as the primary action color, and warm paper <strong>#FBFBF5</strong> as the light surface. Use a deep green-black night appearance. The accent makes the listening mark and one important action easy to recognize. Pine gives controls enough visual weight and contrast. The warm neutral keeps the experience personal without leaning on nursery imagery. The earlier plum boards are visual exploration. The live HTML mock defines the current palette direction, and the night tokens below are the proposed native extension.</p>
+<p><strong>What littlewise should feel like.</strong> The caregiver gets a feeling of relief when an unfinished thought turns into a record or a next step. The product voice is warm, brief, and exact. It can say “I heard 70 mL about 15 minutes ago” or “You set this check-in for 8:30 pm.” In a brand line or first-use subtitle, use “Tell me what happened, or ask what to do next.” Test whether families understand both halves without an explanation.</p>
+<p><strong>Make the identity recognizable in a small space.</strong> Use the lowercase <strong>littlewise</strong> wordmark with the compact green listening mark already suggested by the prototype’s sound bars. Develop a custom three-stroke version with a clearly taller center stroke and soft, rounded ends. The silhouette should carry the app icon and one-color placements. A static mark in the header identifies the app. Only the labeled voice control can show live listening. Use platform symbols for mic, clock, navigation, and actions, so the brand mark remains identifiable. Test the app icon on a crowded home screen and at notification size. Use native San Francisco text styles throughout the iPhone UI and a semibold wordmark with restrained tracking. The web mock uses DM Sans.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Brand specification"><table>
+<thead>
+<tr>
+<th scope="col">Role</th>
+<th scope="col">Light</th>
+<th scope="col">Dark</th>
+<th scope="col">How it earns its place</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Base surface</td>
+<td><code>#FBFBF5</code></td>
+<td><code>#18241E</code></td>
+<td>Most of the canvas, including the welcome, history, and form backgrounds.</td>
+</tr>
+<tr>
+<td>Raised surface</td>
+<td><code>#EEF0E7</code></td>
+<td><code>#25362C</code></td>
+<td>Selected rows, draft cards, and short callouts. Keep the listening surface and record cards visually distinct through labels and layout.</td>
+</tr>
+<tr>
+<td>Primary text</td>
+<td><code>#202C25</code></td>
+<td><code>#F1F5EA</code></td>
+<td>Headlines, amounts, and actions. Keep timestamps and quantities aligned in mixed lists.</td>
+</tr>
+<tr>
+<td>Secondary text</td>
+<td><code>#55635A</code></td>
+<td><code>#B8C6B9</code></td>
+<td>Supporting detail that remains legible at night and at larger type sizes.</td>
+</tr>
+<tr>
+<td>Primary action</td>
+<td><code>#17382C</code> with <code>#FFFFFF</code></td>
+<td><code>#25362C</code> with <code>#D8E9B7</code></td>
+<td>One obvious primary action per screen. In dark appearance add an outline where the control needs a clearer boundary against the base.</td>
+</tr>
+<tr>
+<td>Brand accent</td>
+<td><code>#D8E9B7</code> with <code>#17382C</code></td>
+<td><code>#D8E9B7</code> on <code>#25362C</code></td>
+<td>Small brand mark, active state, or a single next-step action. Use dark text on a pale green fill.</td>
+</tr>
+<tr>
+<td>Focus and critical states</td>
+<td>Focus <code>#3F6B4A</code>, error <code>#8A3526</code></td>
+<td>Focus <code>#D8E9B7</code>, error <code>#F3B6A7</code></td>
+<td>Pair error color with a direct message and a recovery action. Keep urgent guidance visually distinct from normal prompts and successes.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The core pairs calculate to <strong>14.0:1</strong> for light primary text, <strong>6.1:1</strong> for light secondary text, <strong>9.9:1</strong> for pine on leaf green, and <strong>14.5:1</strong> for dark primary text. Leaf green on warm paper is <strong>1.24:1</strong>. Give any light green control on that surface a clear label and a visible boundary where needed. Treat these checks as token checks. Test actual fills, borders, disabled states, settings, and translations in the native build.</p>
+<h3 id="first-open-brand" class="brand-heading">First open and the moment people remember</h3>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Brand specification"><table>
+<thead>
+<tr>
+<th scope="col">Beat</th>
+<th scope="col">What the parent sees or feels</th>
+<th scope="col">What to verify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Open</strong></td>
+<td>Show <strong>What’s happening?</strong>, a one-line explanation, and a large <strong>Tap to talk</strong> within thumb reach. Make every spoken and touch route available immediately. The first-open screen gives two prompts, <strong>Help me figure out what to do</strong> and <strong>She just had a bottle</strong>. Type and manual logging remain visible as alternative controls.</td>
+<td>At a glance, a parent can see how to ask for help, how to log, and how to proceed silently. Large text can scroll the content while keeping the primary action reachable. Skip account, profile, and settings requests until they matter.</td>
+</tr>
+<tr>
+<td><strong>Speak</strong></td>
+<td>When recording starts, the small mark inside the voice control becomes a compact, bounded reading of microphone activity. Change the label to <strong>Listening</strong> and show <strong>Stop</strong> in the same location. The transcript can appear as it becomes available.</td>
+<td>Tell a permissions request, a paused microphone, and a live capture apart by text and shape. Avoid movement when the mic is unavailable or capture has ended.</td>
+</tr>
+<tr>
+<td><strong>Review</strong></td>
+<td>When the parent stops, the listening activity settles. On the review screen an <strong>I heard</strong> label sits above the transcript, then the date or time and event type. Optional amount, units, and notes remain accessible in the details sheet. A parent can see the actual amount before saving.</td>
+<td>Preserve the transcript and entries through edits or interruptions. If an amount or unit is ambiguous, ask one focused question or offer a large edit control.</td>
+</tr>
+<tr>
+<td><strong>Save and return</strong></td>
+<td>When a save succeeds, show <strong>Bottle saved</strong> and make the newly recorded item easy to find on Today. A short accent highlight connects the confirmed action with the entry. Give <strong>Undo</strong> a large target. If the first turn is a question, return one useful action with its reason instead.</td>
+<td>The parent can recall what they accomplished. A failed save retains the draft and has a clear retry action. Return visits put existing context and a relevant next action first.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The creative bet is the listening-to-record transition.</strong> It makes the brand’s listening mark a useful cue during the actual job. Carry the same restrained shape and accent across idle, listening, and completion. Give completion a small visual payoff and a tactile acknowledgement. Keep the timer, transcript, and record state useful if every animation or haptic is disabled. The first opening should feel responsive. The first completed turn should give the parent something worth remembering.</p>
+<h3 id="motion-and-haptics" class="brand-heading">Motion, haptics, and sound</h3>
+<p>The timing values are design targets for a first device pass. State changes drive motion, and the work can continue while an animation plays. Keep native pushes and sheets. Custom motion belongs inside controls and on the explicitly affected record. <a href="https://developer.apple.com/design/human-interface-guidelines/motion">Apple motion guidance</a> · <a href="https://developer.apple.com/documentation/swiftui/controlling-the-timing-and-movements-of-your-animations">SwiftUI animation timing</a></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Brand specification"><table>
+<thead>
+<tr>
+<th scope="col">Event</th>
+<th scope="col">Motion</th>
+<th scope="col">Haptic and audio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>App opens</td>
+<td>Present usable controls immediately. An optional <strong>120 ms opacity transition</strong> on the brand mark can play in parallel.</td>
+<td>Quiet opening.</td>
+</tr>
+<tr>
+<td>Press or selection</td>
+<td>Use an <strong>80–100 ms</strong> pressed-color change. Use the system treatment for pickers and switches. Keep target geometry still.</td>
+<td>Use a single system selection tick for deliberate discrete changes when a custom control needs feedback. Let a native control provide its own feedback.</td>
+</tr>
+<tr>
+<td>Capture begins or ends</td>
+<td>Use a <strong>120–160 ms</strong> label and mark transition after the recorder reports its state. Limit activity to the small waveform. End it immediately when capture ends or the app backgrounds.</td>
+<td>Suppress custom haptics and app sounds during active recording. Keep a visual and spoken-accessibility status so the parent knows what changed.</td>
+</tr>
+<tr>
+<td>Transcript becomes an editable draft</td>
+<td>Use a <strong>160–220 ms</strong> ease-out transition inside the content area. Keep the review title and controls stable as words arrive. Show partial text progressively, with a waiting or retry state when needed.</td>
+<td>Quiet. A draft may still be wrong.</td>
+</tr>
+<tr>
+<td>Entry, memory, or check-in saves</td>
+<td>Use a <strong>180–240 ms</strong> ease-out crossfade or tint on the saved item, with a short-lived confirmation. Make it interruptible and avoid moving multiple rows.</td>
+<td>One system success feedback after the write succeeds. Keep app sounds off by default.</td>
+</tr>
+<tr>
+<td>Correctable failure or Undo</td>
+<td>Show text immediately. Optionally use a <strong>120 ms</strong> crossfade where it helps the changed state read. Keep focus on the correction or retry.</td>
+<td>Keep routine validation quiet. Consider one system error feedback for a failed save after an explicit Save action. Undo uses visual confirmation.</td>
+</tr>
+<tr>
+<td>Reminder arrives or opens</td>
+<td>Let the system present the reminder. On open, highlight the relevant check-in once and show why it appeared.</td>
+<td>Use the device’s notification preferences and quiet hours. No additional app buzz or chime.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Implement this with SwiftUI state-driven animations and system sensory feedback where supported. Use an explicit <strong>Haptics</strong> preference under <strong>Settings → Feedback</strong> and honor platform settings. Keep <strong>Spoken replies</strong> a separate opt-in, with replay and an equivalent text reply. Stop speech playback before recording and handle interruptions from calls, route changes, and app backgrounding. Pair haptics with a visible state and place VoiceOver focus on the review heading or saved item when appropriate. Announce recording state changes or short transcript summaries, rather than every partial word. With <strong>Reduce Motion</strong>, keep the mark still and use a short fade or immediate transition. Measure speech capture with feedback both on and off on real iPhones. <a href="https://developer.apple.com/design/human-interface-guidelines/playing-haptics">Apple haptic guidance</a> · <a href="https://developer.apple.com/documentation/swiftui/sensoryfeedback">SwiftUI sensory feedback</a> · <a href="https://developer.apple.com/help/app-store-connect/manage-app-accessibility/reduced-motion-evaluation-criteria">Apple Reduce Motion evaluation criteria</a></p>
+<h3 id="brand-validation" class="brand-heading">How we know the brand works</h3>
+<ul>
+<li><strong>First-use comprehension.</strong> Show the screen for five seconds, then ask what littlewise does and where they would start. In a timed task, check whether they complete a voice or silent path without being coached. Watch for people who interpret the green mark as a live mic before they tap.</li>
+<li><strong>Recognition after use.</strong> After the task, show the home-screen icon without the name and test whether people can find it. Ask what they remember about the interaction before asking what they thought of the color. Repeat after a short delay to see if they recall the listening-to-record moment.</li>
+<li><strong>Feedback calibration.</strong> Compare two otherwise identical first-turn prototypes, one with the proposed motion and success haptic and one with static confirmation. Look for a clearer understanding of when the app is listening and when an entry is saved. Reduce or remove cues that seem repetitive, interrupt the work, or read as a reward for logging.</li>
+<li><strong>Care situations.</strong> Run in a dim room, one-handed, in Light and Dark appearance, with reduced motion, haptics off, and large text. Include parents who choose text, use VoiceOver, or switch between languages. Check that every target stays at least 48 × 48 pt and every screen asks for at most three inputs or questions.</li>
+</ul>
+<p><strong>Open design call.</strong> Validate the icon silhouette and the listening-to-record transition before commissioning a larger visual system. The preferred first-use direction is a calm, immediate welcome and one well-made moment after the parent acts. The existing HTML remains the interactive flow reference. Native motion, haptics, and the complete night appearance are specified here for implementation and hardware testing.</p>
+
 <h2 id="tracking-guide-and-recommendation-behavior">7. Tracking, Guide, and recommendation behavior</h2>
 <h3>Records and timers</h3>
 <p>Feed fields include time, method, optional side, duration, amount, unit, and note as appropriate. Sleep uses start and optional end with visible running or completed state. Diapers use time and one of wet, dirty, both, or unspecified. Store stable IDs, occurrence and edit times, the original unit and time zone, and the event source. Preserve records and active timers across relaunch. Backfill and editing use the same validation and store as new entries. Allow one active timer per kind and use idempotent confirmation to avoid duplicates.</p>
