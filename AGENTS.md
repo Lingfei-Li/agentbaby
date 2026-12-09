@@ -2,6 +2,14 @@
 
 These instructions apply throughout this repository. Use the [product design](docs/superpowers/specs/2026-12-09-agentbaby-design.html) for product decisions and the [interactive mock](docs/superpowers/specs/agentbaby-prototype.html) to walk the current flows. The [README](README.md) carries the browser preview links. Update the relevant specification and mock when a product decision changes, and identify what has been demonstrated versus implemented.
 
+## Required beta behavior
+
+Apply both principles to product decisions, design, implementation, and review across this repository.
+
+- **Live shared care is P0.** Give explicitly invited caregivers a common view of authorized entries, active timers, and check-ins that updates automatically. Identify who made a change and show pending edits and last sync when offline. After reconnect, reconcile concurrent actions so stopping a shared timer or completing a check-in produces one result. Enforce sharing scope and revocation on each device using the encryption requirements below.
+- **Act as a virtual postpartum doula.** Surface one practical next step with its reason, based on a stated goal, confirmed routine, or active timer. Offer a relevant timer or check-in that the caregiver can accept, manage, or dismiss. Require confirmation before scheduling a notification. Use reviewed, region-appropriate education and human-help routes. A gap in tracking alone must never trigger a health judgment or care alert.
+- **Verify changes to either flow.** Exercise a shared timer from start on one caregiver’s device to stop on another, including offline recovery and duplicate actions. For guidance, verify why the suggestion appeared, that dismissal works, and that only a confirmed check-in can notify. Report simulations separately from native release checks.
+
 ## Brand and interaction
 
 - Use lowercase **agentbaby**. The brand accent is leaf green `#D8E9B7`, the primary action is deep pine `#17382C`, and the light surface is warm paper `#FBFBF5`. Use deep green-black `#18241E` for night surfaces. Reuse semantic color tokens and verify contrast in both appearances. Leaf green against warm paper needs a contrasting label and, where needed, a visible control boundary. The design document has the full palette.
