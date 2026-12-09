@@ -10,7 +10,7 @@ const timeline = (() => {
     timer: ["Timer check-in", "Your timer check-in is ready."],
     reminder: ["Routine reminder", "You have a reminder to review."]
   };
-  function append(message, key = crypto.randomUUID()) {
+  function append(message, key = globalThis.crypto?.randomUUID?.() || Date.now()+"-"+Math.random().toString(36).slice(2)) {
     const storageKey = prefix + key;
     if (memory.has(storageKey)) return;
     lastTime = Math.max(lastTime + 0.001, performance.timeOrigin + performance.now());

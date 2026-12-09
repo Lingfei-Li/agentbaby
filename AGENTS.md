@@ -53,4 +53,4 @@ Every design, implementation, and review affecting a core flow must satisfy the 
 
 Use inline microphone capture throughout. Show real input volume, a listening label and Stop in the current input bar. The homepage composer ends with an upward Send arrow. Keep detection messages in arrival order and offer each item type once per capture session.
 
-The Timeline tab shows caregiver messages, Pip replies, and delivered notifications in arrival order. Append each message once and retain earlier entries. Opening or dismissing a notification must preserve the conversation. Keep confirmed care records in History.
+The Timeline tab shows scheduled care check-ins with time remaining and confirmed care records with their recorded times. Keep draft events, detections, messages, and notification deliveries in the append-only conversation with Pip. Reopening a notification must preserve the conversation. The manual detection trigger can resurface an offer for testing without appending a duplicate message or recording care.

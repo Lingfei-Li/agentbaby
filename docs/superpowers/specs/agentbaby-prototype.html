@@ -89,7 +89,7 @@ function empty(title,text){return '<div class="empty"><strong>'+esc(title)+'</st
 function title(heading,text=""){return '<h1>'+esc(heading)+'</h1>'+(text?'<p class="lead">'+esc(text)+'</p>':'');}
 function submit(text){return '<button class="btn primary full" type="submit">'+esc(text)+'</button>';}
 function form(name,body){return '<form data-form="'+name+'">'+body+'</form>';}
-const bubbleTabs=new Set(["guide","history","memory"]);
+const bubbleTabs=new Set(["guide","timeline","history","memory"]);
 const conversationViews=new Set([...bubbleTabs,"batch","batch-edit","batch-correct","event","event-type","event-details","memory-edit","reminder-edit","reminder-detail","timer-review","sleep-guide","feed-guide","urgent","help","handoff"]);
 let floatingConversation=false;
 function onCameraHome(){return view==="today" || floatingConversation;}
@@ -299,7 +299,7 @@ function interpret(input){
   say("I can help with a feed, nap, diaper change, a saved routine, or a check-in. Tell me which one you’d like to handle.","show-help","See common tasks");
 }
 function reminderDetail(id){const r=db.reminders.find(x=>x.id===id);if(!r)return route("reminders");draft={type:"reminder-detail",id};go("reminder-detail");}
-function activeStep(){if(view.startsWith("batch"))return 2;if(view.startsWith("import-"))return 8;return ({welcome:0,event:2,"event-type":2,"event-details":2,"timer-review":2,today:3,guide:3,help:3,"sleep-guide":3,"feed-guide":3,urgent:3,memory:4,"memory-edit":4,"reminder-edit":5,reminders:5,"reminder-detail":6,history:7,handoff:7,settings:7,"reminder-settings":5})[view]??0;}
+function activeStep(){if(view.startsWith("batch"))return 2;if(view.startsWith("import-"))return 8;return ({welcome:0,event:2,"event-type":2,"event-details":2,"timer-review":2,today:3,timeline:3,guide:3,help:3,"sleep-guide":3,"feed-guide":3,urgent:3,memory:4,"memory-edit":4,"reminder-edit":5,reminders:5,"reminder-detail":6,history:7,handoff:7,settings:7,"reminder-settings":5})[view]??0;}
 const steps=[
  ["First open","A starting point for an overwhelmed parent","Open the camera to prepare a bottle draft. You can also speak, type, or ask for help before your first log.",["Ask for help before logging anything","Find text and manual routes without searching"],"Try first open","jump-welcome"],
  ["Inline dictation","Speak in the input bar","Tap the microphone to see your voice level. Stop to edit the transcript on supported devices.",["Try a spoken bottle entry","Use the transcript if speech recognition mishears you"],"Try the sample","sample-bottle"],
@@ -326,7 +326,7 @@ function paintShell(){
   const index=activeStep(), item=steps[index];
   document.querySelector("#steps").innerHTML=steps.map((s,i)=>'<button class="step" type="button" data-do="jump" data-id="'+i+'"'+(index===i?' aria-current="step"':'')+'><span class="num">'+String(i+1).padStart(2,"0")+'</span>'+esc(s[0])+'</button>').join("");
   document.querySelector("#panel").innerHTML='<p class="label">Walkthrough notes</p><h2>'+esc(item[1])+'</h2><p>'+esc(item[2])+'</p><hr><h3>Try it</h3><ul class="checklist">'+item[3].map(s=>'<li>'+icon("check")+'<span>'+esc(s)+'</span></li>').join("")+'</ul>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true})+'<p class="bottomnote">Use sample data. This walkthrough stores entries in browser storage and simulates the Guide and reminders. Voice runs on-device when supported.</p>';
-  if(view==="today"){
+  if(view==="today" || bubbleTabs.has(view)){
     document.querySelector("#panel").insertAdjacentHTML("afterbegin",
       '<section class="detection-test"><h2>Test object detection</h2><label>Sample object<select id="test-object">'+
       options(["Bottle","Diaper"],testObject)+'</select></label>'+
@@ -347,8 +347,13 @@ function paintHeader(){
   document.querySelector("#head").innerHTML=isMain?'<div class="wordmark"><span class="brandmark">'+icon("graphic_eq")+'</span>agentbaby</div>'+ib("Settings","nav-settings","settings"):ib("Back","back","arrow_back")+'<div class="wordmark">'+esc(({"import-start":"Import history","import-file":"Import history","import-input":"Import history","import-image":"Import history","import-review":"Import history","import-done":"Import history",event:"Log","event-type":"Log","event-details":"Log",help:"Guide",handoff:"Handoff",settings:"Settings","reminder-settings":"Settings",reminders:"Check-ins","reminder-edit":"Check-ins","reminder-detail":"Check-in","memory-edit":"Memory","sleep-guide":"Guide","feed-guide":"Guide",urgent:"Guide","timer-review":"Log"})[view]||"agentbaby")+'</div><span style="width:48px"></span>';
 }
 function paintFooter(){
-  const tabs=[["today","Today","calendar_today"],["guide","Timeline","schedule"],["history","History","history"],["memory","Memory","settings"]];
-  const tabbar='<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,glyph])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key?' aria-current="page"':'')+'>'+icon(glyph)+esc(label)+'</button>').join("")+'</nav>';
+  const tabs=[
+    ["today","Today","M5 5h14v15H5z M5 10h14 M8 3v4 M16 3v4"],
+    ["timeline","Timeline","M6 5v14 M10 6h9 M10 12h6 M10 18h9"],
+    ["history","History","M3 5v5h5 M3.8 9a8.5 8.5 0 1 1 .6 8 M12 7v5l3 2"],
+    ["memory","Memory","M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z M5 17h14 M9 4v7l2-1.5 2 1.5V4"]
+  ];
+  const tabbar='<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,path])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key || (view==="guide" && key==="today")?' aria-current="page"':'')+'><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg><span>'+label+'</span></button>').join("")+'</nav>';
   let out="";
   if(view==="today" || bubbleTabs.has(view))out=sharedComposer()+tabbar;
   else if(floatingConversation)out=tabbar;
@@ -357,6 +362,18 @@ function paintFooter(){
 let dueTimeout;
 function scheduleCarePrompt(){
   clearTimeout(dueTimeout);
+  if(view==="timeline"){
+    dueTimeout=setTimeout(()=>{
+      const body=screen.querySelector(".float-body");
+      if(view!=="timeline" || !body)return;
+      for(const row of body.querySelectorAll('[data-do="reminder-detail"]')){
+        const reminder=db.reminders.find(r=>r.id===row.dataset.id);
+        if(reminder)row.querySelector(".rowcopy span").textContent=countdown(reminder.at)+" · "+timeLabel(reminder.at);
+      }
+      scheduleCarePrompt();
+    },15000);
+    return;
+  }
   if(view!=="today")return;
   const next=activeReminders().find(r=>careType(r) && r.at>now());
   if(next)dueTimeout=setTimeout(()=>{if(view==="today"){refreshPipPrompt();scheduleCarePrompt();}},Math.min(2147483647,Math.max(1,next.at-now())));
@@ -366,7 +383,7 @@ function render(keepScroll=false){
   scheduleCarePrompt();
   document.documentElement.classList.toggle("night",!!db.night);
   const top=screen.scrollTop;paintHeader();
-  const renderers={"care-previews":carePreviewControls,"home-more":moreActions,"camera-text":()=>title("What happened?")+form("message",'<label class="fields">Care note<input name="text" required maxlength="320"></label>'+submit("Continue")),camera:cameraIntro,"camera-scenes":cameraScenes,batch:batchView,"batch-edit":batchEditor,"batch-correct":()=>title("Correct the draft","For example, “Actually, 80 mL.”")+form("batch-correct",'<label class="fields">Correction<input name="text" required autofocus></label>'+submit("Apply correction")),welcome:babyProfile,today,guide,history:historyView,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,event:eventView,"event-type":eventType,"event-details":eventDetails,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
+  const renderers={"care-previews":carePreviewControls,"home-more":moreActions,"camera-text":()=>title("What happened?")+form("message",'<label class="fields">Care note<input name="text" required maxlength="320"></label>'+submit("Continue")),camera:cameraIntro,"camera-scenes":cameraScenes,batch:batchView,"batch-edit":batchEditor,"batch-correct":()=>title("Correct the draft","For example, “Actually, 80 mL.”")+form("batch-correct",'<label class="fields">Correction<input name="text" required autofocus></label>'+submit("Apply correction")),welcome:babyProfile,today,guide,timeline:careTimeline,history:historyView,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,event:eventView,"event-type":eventType,"event-details":eventDetails,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
   const phone=document.querySelector(".phone");
   let video=phone.querySelector("#room");
   if(onCameraHome() && !video){
@@ -379,8 +396,8 @@ function render(keepScroll=false){
     const tabBubble=bubbleTabs.has(view);
     const panelAction=tabBubble?"nav-today":"back";
     screen.innerHTML='<div class="floating-panel"><div class="float-head">'+pipMark()+
-      '<strong>'+(conversation?'Timeline':'Pip')+'</strong>'+button(tabBubble?"Minimize":"Back",panelAction,{kind:"quiet"})+'</div>'+
-      '<section class="float-body" tabindex="0" aria-label="'+(view==="memory"?"Memories from Pip":view==="history"?"Care history from Pip":"Conversation with Pip")+'">'+renderers[view]()+'</section></div>';
+      '<strong>'+(view==='timeline'?'Timeline':'Pip')+'</strong>'+button(tabBubble?"Minimize":"Back",panelAction,{kind:"quiet"})+'</div>'+
+      '<section class="float-body" tabindex="0" aria-label="'+(view==="timeline"?"Care timeline":view==="memory"?"Memories from Pip":view==="history"?"Care history from Pip":"Conversation with Pip")+'">'+renderers[view]()+'</section></div>';
     const body=screen.querySelector(".float-body");
     if(conversation)body.scrollTop=body.scrollHeight;
   }else screen.innerHTML=renderers[view]();
@@ -456,7 +473,7 @@ async function startPreview(){
 function sharedComposer(){
   return '<div class="composer-wrap"><div id="attachment-menu" hidden>'+
     '<label class="attach-choice">Upload file or image<input type="file" id="composer-file" accept=".csv,text/csv,image/png,image/jpeg,image/webp"></label>'+
-    button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
+    button("Conversation with Pip","nav-guide",{kind:"quiet",full:true})+button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
     '<form class="capture-bar" data-form="home-note"><button type="button" data-do="attachments" aria-label="Add attachment or action" aria-expanded="false" aria-controls="attachment-menu">'+icon("add")+'</button>'+
     '<input name="text" id="home-note" value="'+esc(homeNote)+'" aria-label="Type a care note" placeholder="Ask or log…" maxlength="320">'+
     ib("Tap to talk","voice","mic")+'<button type="submit" class="send-up" aria-label="Send note"><span aria-hidden="true">↑</span></button></form></div>';
@@ -481,12 +498,12 @@ const itemSuggestions={
 };
 const itemOffers=new Map(), announcedItems=new Set();
 const detectionFrames={bottle:0,diaper:0};
-function showItemMessage(item){
-  if(view!=="today" || announcedItems.has(item))return;
+function showItemMessage(item,manual=false){
+  if(view!=="today" || (!manual && announcedItems.has(item)))return;
   const suggestion=itemSuggestions[item];
-  itemOffers.set(item,now());
+  if(!itemOffers.has(item))itemOffers.set(item,now());
+  if(!announcedItems.has(item))timeline.append({role:"guide",text:suggestion.text});
   announcedItems.add(item);
-  timeline.append({role:"guide",text:suggestion.text});
 
   persist();
   refreshPipPrompt();
@@ -540,9 +557,9 @@ function previewCare(channel){
 }
 function nextCard(){
   const due=activeReminders().find(r=>r.at<=now() && careType(r));
-  if(due)return carePrompt(due);
   if(itemOffers.size)return Array.from(itemOffers.keys(),item=>'<section class="guide-bubble detection-message" aria-label="Message from Pip"><p>'+esc(itemSuggestions[item].text)+'</p><div class="bubble-links">'+
     button(itemSuggestions[item].label,"item-yes",{kind:"quiet",id:item})+button("Not now","item-no",{kind:"quiet",id:item})+'</div></section>').join("");
+  if(due)return carePrompt(due);
   if(!db.suggestions)return "";
   const reminder=activeReminders()[0];
   const routine=db.memoryEnabled && householdMemory();
@@ -576,8 +593,9 @@ function cameraIntro(){
     button("Allow demo camera","camera-allow",{kind:"primary",full:true})+button("Continue without camera","camera-skip",{kind:"quiet",full:true});
 }
 function cameraScenes(){
-  return title("Point at a bottle","Choose a scene to try.")+
+  return title("Try an object detection","Choose a sample scene.")+
     '<div class="bottle-scene" aria-hidden="true"><i></i></div>'+
+    row("Diaper","Try a diaper detection","check","camera-detect","diaper")+
     row("Preparing a bottle","Before feeding","water_drop","camera-detect","prepared")+
     row("Just finished a feed","After feeding","water_drop","camera-detect","finished")+
     row("Unused bottle on a table","Between feeds","water_drop","camera-detect","unused")+
@@ -585,7 +603,11 @@ function cameraScenes(){
 }
 function reviewDetection(item){
   cameraAt=now();
-  if(itemSuggestions[item])showItemMessage(item);
+  if(itemSuggestions[item]){
+    showItemMessage(item,true);
+    const bubble=document.querySelector('.detection-message [data-id="'+item+'"]');
+    bubble?.focus({preventScroll:true});bubble?.scrollIntoView({block:"nearest"});
+  }
   else {go("today");document.querySelector("#home-note")?.focus();}
 }
 function cameraReview(){
@@ -600,9 +622,22 @@ function pipMark(){return '<span class="pip" role="img" aria-label="Pip, your li
 function today(){
   return '<div class="pip-row">'+pipMark()+'<div id="pip-prompt" aria-live="polite">'+nextCard()+'</div></div><div class="scene-layer"><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>';
 }
+function countdown(at){
+  const minutes=Math.ceil((at-now())/60000);
+  if(minutes<=0)return "Due now";
+  const hours=Math.floor(minutes/60), rest=minutes%60;
+  return "In "+(hours?hours+"h"+(rest?" "+rest+" min":""):minutes+" min");
+}
+function careTimeline(){
+  const upcoming=activeReminders().map(r=>row(r.title,countdown(r.at)+" · "+timeLabel(r.at),"notifications","reminder-detail",r.id)).join("");
+  const confirmed=ordered(db.events).map(e=>row(e.category==="diaper"?"Diaper changed":eventName(e)+(e.category==="feed"?" feed logged":" logged"),
+    [timeLabel(e.at),eventNote(e)].filter(Boolean).join(" · "),glyphs[e.category],"edit-event",e.id)).join("");
+  return '<h2>Upcoming</h2>'+(upcoming || empty("No check-ins scheduled","Plan the next feed, diaper change, or other care."))+quiet("Schedule a check-in","add-reminder","add")+
+    '<h2>Confirmed</h2>'+(confirmed || empty("No care logged yet","Confirmed feeds, diaper changes, and sleep appear here."));
+}
 function guide(){
   const messages=[...db.messages,...timeline.entries()];
-  if(!messages.length)return empty("Your timeline starts here","Messages with Pip and delivered notifications will appear here.");
+  if(!messages.length)return empty("Your conversation starts here","Send a message to Pip using the bar below.");
   return messages.map(m=>{
     const sender=m.role==="you"?"You":m.role==="notification"?"Notification":"Pip";
     const stamp=m.time?new Date(m.time).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
@@ -838,15 +873,16 @@ root.addEventListener("click",event=>{
       break;
     }
     case "test-detection":
-      if(view==="today"){
+      if(onCameraHome()){
         testObject=document.querySelector("#test-object").value;
+        if(view!=="today")go("today");
         reviewDetection(testObject.toLowerCase());
       }
       break;
     case "camera-open":cameraAt=now();go("camera");break;
     case "camera-allow":go("camera-scenes");break;
     case "camera-detect":
-      if(view==="camera-scenes"){go("today");showItemMessage("bottle");}
+      if(view==="camera-scenes"){go("today");reviewDetection(id==="diaper"?"diaper":"bottle");}
       break;
     case "camera-skip":if(view==="camera-scenes")cameraAt=now();go("today");document.querySelector("#home-note")?.focus();break;
     case "camera-type":go("camera-text");break;
