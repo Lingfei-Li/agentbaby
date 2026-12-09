@@ -167,6 +167,7 @@ tbody tr:nth-child(even) { background: var(--soft); }
 <article id="design"><h2 id="product-direction">1. Product direction</h2>
 <p>agentbaby is a <strong>voice-first baby tracker that proactively suggests a next step and can remind parents at a time they choose</strong>. New parents may be unsure what to do, unable to remember what just happened, or physically busy with their baby. They should be able to open the app and say “She just had a bottle,” “What happened last?” or “What should I do next?” without first choosing a tracking category.</p>
 <p>On first open, <strong>Tap to talk</strong> is the primary action. Today shows <strong>Next up</strong> above recent entries when a relevant suggestion or reminder exists. In-app suggestions appear proactively and are easy to dismiss or disable. Parents choose which suggestions can become notifications and when they can arrive. Type and manual logging remain available from the same screen.</p>
+<p><strong>Virtual postpartum doula.</strong> Offer one practical next step tied to a caregiver’s stated goal, a confirmed routine, or a timer they started. For example, when a parent says the baby is settling for a nap, offer a sleep timer. Once started, show its start time and offer a check-in at a time the caregiver confirms. Let them stop, snooze, or dismiss it. Use reviewed guidance and route urgent concerns to human help. A tracking gap alone never justifies a feeding or health alert.</p>
 <p><strong>First-session value.</strong> Offer existing trackers a way to bring their history over on first open. Help a new parent complete a first spoken action or surface one thing they can do now. After that, show the recorded result, introduce reminders when something is worth remembering, and keep the next step optional. A new parent can get useful app instructions with an empty timeline.</p>
 <p><strong>Competitive position.</strong> Huckleberry offers AI voice logging, contextual answers, and sleep predictions. Nighp offers natural-language Siri logging and personalized timing cues. agentbaby will test whether putting voice at the front door and following it with one explainable, timely action makes the first weeks easier. The proposed advantage is a shorter path from uncertainty to action across first open, repeat use, and reminders. <a href="https://huckleberrycare.com/product/berry">Huckleberry Berry</a> · <a href="https://apps.apple.com/us/app/baby-tracker-newborn-log/id779656557">Nighp release notes</a></p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Design comparison"><table>
@@ -312,7 +313,7 @@ tbody tr:nth-child(even) { background: var(--soft); }
 <tr>
 <td><strong>2. A handoff breaks when the next caregiver lacks the latest context.</strong> High impact for shared care.</td>
 <td>Caregivers describe the value of shared logs. My Baby’s release notes document repeated requests for profile sharing, and several competitors ship it. Confidence is high that sharing is a category expectation. Frequency of stale or duplicate entries is unknown.</td>
-<td>Start with a dated, explicitly shared snapshot. Validate live sync with real caregiver pairs before marketing the app for shared tracking. <a href="https://apps.apple.com/us/app/baby-tracker-my-baby/id1439575933">My Baby release notes</a> · <a href="https://apps.apple.com/us/app/nara-baby-pregnancy-tracker/id1444639029">Nara App Store listing</a></td>
+<td>Give approved caregivers a live shared view and offer a dated snapshot for handoff. Validate live sync with real caregiver pairs before marketing the app for shared tracking. <a href="https://apps.apple.com/us/app/baby-tracker-my-baby/id1439575933">My Baby release notes</a> · <a href="https://apps.apple.com/us/app/nara-baby-pregnancy-tracker/id1444639029">Nara App Store listing</a></td>
 </tr>
 <tr>
 <td><strong>3. Parents want different levels of AI involvement.</strong> High consequence for trust.</td>
@@ -371,9 +372,9 @@ tbody tr:nth-child(even) { background: var(--soft); }
 <td>Keep mic and alternative inputs together. Ask at most one focused question per turn. Explain every suggestion. Keep alert previews neutral and honor quiet hours and per-category preferences.</td>
 </tr>
 <tr>
-<td><strong>Needs improvement · P1</strong></td>
+<td><strong>Mandatory · P0</strong></td>
 <td>Shared care</td>
-<td>Add live caregiver invites and attribution, sync freshness, and household-aware handling so two people do not both act on the same reminder. Date-stamped snapshots cover the beta.</td>
+<td>Invite a caregiver to a scoped, end-to-end encrypted household view. Show who recorded or edited each shared entry, active timers, check-in status, and last sync. Apply updates without manual refresh. Offline devices show the last synced time and pending edits. Reconcile edits on reconnect and surface conflicts. Completing a check-in on either device clears it for both.</td>
 </tr>
 <tr>
 <td><strong>Missing opportunity · hypothesis</strong></td>
@@ -857,6 +858,7 @@ tbody tr:nth-child(even) { background: var(--soft); }
 <li><strong>Prototype the voice loop on iPhone.</strong> Validate first tap, listening feedback, transcript editing, spoken and touch confirmation, and a visible fallback with synthetic test data. Compare initial choices and verify the path on hardware.</li>
 <li><strong>Prove persistence and scheduling.</strong> Build local records, timers, edit and export, a reviewed rule set for Next up, and user-confirmed reminders. Test expiration, rescheduling, permission changes, duplicate prevention, and opening a stale reminder.</li>
 <li><strong>Add first-week guidance.</strong> Connect bounded conversational interpretation to reviewed instructions, contextual log queries, and existing actions. Run content, privacy, and interruption tests before a small family pilot. Keep personalized interpretation on-device.</li>
+<li><strong>Verify the shared-care beta on two separately enrolled devices.</strong> Start a timer on one device, stop it on the other, and verify a single attributed result. Repeat while one device is offline, check freshness and reconciliation, then revoke that device and verify it cannot decrypt new updates.</li>
 <li><strong>Pilot shared care.</strong> Require key-custody and ciphertext verification, explicit caregiver enrollment, and an independent security review before enabling shared care. Use pilot evidence to prioritize additional shared-care features. Build P2 native voice shortcuts after core logging and privacy meet their release gates.</li>
 </ol>
 <p>Open decisions include which languages and regions to launch with, supported speech locales and hardware, the on-device model and secure sharing design, reviewer and launch market, the first eligible reminder categories, and the timing preferences parents actually want. Pricing stays out of first use. Beta manual tracking, history, and export are planned to remain accessible without payment.</p>
@@ -898,7 +900,7 @@ tbody tr:nth-child(even) { background: var(--soft); }
 </tr>
 <tr>
 <td><strong>Who is the app helping in the first week?</strong></td>
-<td>Start with one exhausted caregiver using one phone. If the hardest moment is passing care to a partner, move individual caregiver access and attribution earlier. This changes the priority of sync, invitations, and conflicting reminders.</td>
+<td>Support solo care and invited caregiver pairs in the beta. Test which shared facts a partner needs first at handoff.</td>
 <td>A partner takes over at 6 am. What must they be able to ask, see, and act on in the first 15 seconds?</td>
 </tr>
 <tr>

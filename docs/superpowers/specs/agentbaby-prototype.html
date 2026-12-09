@@ -202,7 +202,7 @@ function nextCard(){
 }
 function today(){
   const entries=ordered(db.events).slice(0,3);
-  return '<p class="date">'+esc(day(now()))+'</p>'+title("Today","Your care log and the next thing to handle.")+nextCard()+'<div class="actions">'+button("Add a log","manual",{kind:"secondary",glyph:"add"})+button("Check-ins","nav-reminders",{kind:"outline",glyph:"notifications"})+'</div><h2>Last recorded</h2>'+(entries.length?entries.map(eventRow).join(""):empty("Nothing recorded yet","Save a feed, sleep or diaper change to start your timeline."));}
+  return '<p class="date">'+esc(day(now()))+'</p>'+title("Today","Your care log and the next thing to handle.")+nextCard()+'<div class="actions">'+button("Add a log","manual",{kind:"secondary",glyph:"add"})+button("Check-ins","nav-reminders",{kind:"outline",glyph:"notifications"})+button("Caregiver handoff","handoff",{kind:"outline"})+'</div><h2>Last recorded</h2>'+(entries.length?entries.map(eventRow).join(""):empty("Nothing recorded yet","Save a feed, sleep or diaper change to start your timeline."));}
 function guide(){
   const messages=db.messages.slice(-6);
   return title("Guide","Ask for help, check your records, or tell me what to remember.")+(messages.length?messages.map(m=>'<div class="message '+(m.role==="you"?"you":"guide")+'">'+(m.role==="guide"?'<span class="msg-label">agentbaby</span>':'')+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>').join(""):'<div class="starter">'+row("What should I do next?","Get one concrete action","graphic_eq","sample-next")+row("Check the sleep space","Open a step-by-step guide","bedtime","sleep-guide")+'</div>')+form("message",'<label class="fieldlabel" for="message">Type a message</label><div class="compose"><input id="message" name="text" placeholder="Ask or describe what happened" required maxlength="320"><button class="btn primary" aria-label="Send message" type="submit">'+icon("arrow_forward")+'</button></div>');
@@ -268,7 +268,14 @@ function history(){
   const entries=ordered(db.events).filter(e=>filter==="all"||e.category===filter);
   return title("History","See when things happened and correct the record anytime.")+'<div class="chips" aria-label="History filters">'+Object.entries({all:"All",...labels}).map(([key,label])=>'<button type="button" class="chip" data-do="filter" data-id="'+key+'" aria-pressed="'+(filter===key)+'">'+label+'</button>').join("")+'</div>'+(entries.length?entries.map(eventRow).join(""):empty("No entries here yet","Records appear after you save an event."))+'<div class="actions">'+button("Add a log","manual",{kind:"primary",glyph:"add"})+button("Export CSV","export",{kind:"outline",glyph:"arrow_downward"})+'</div><div class="actions">'+quiet("Review a handoff","handoff","arrow_forward")+quiet("Import history","import-open","history")+'</div>';
 }
-function handoff(){const m=db.memoryEnabled&&householdMemory();return title("Caregiver handoff","Snapshot taken "+timeLabel(now())+". It reflects what was recorded here.")+(m?'<div class="card"><h3>Saved routine</h3><p>'+esc(m.text)+'</p>'+quiet("Review memory","nav-memory")+'</div>':'')+'<h2>Latest entries</h2>'+Object.keys(labels).map(k=>{const e=ordered(db.events).find(x=>x.category===k);return e?eventRow(e):'<div class="row"><span class="rowicon">'+icon(glyphs[k])+'</span><span class="rowcopy"><strong>'+labels[k]+'</strong><span>Nothing recorded</span></span></div>';}).join("")+'<div class="actions">'+button("Copy handoff","copy",{kind:"primary"})+button("Create check-in","add-reminder",{kind:"outline",glyph:"notifications"})+'</div>';}
+let demoCaregiver = "Alex";
+let demoTimer = null;
+let demoUpdate = "No shared activity yet.";
+function sharedCareDemo(){
+  const partner = demoCaregiver === "Alex" ? "Sam" : "Alex";
+  return '<section class="card"><h2>Live shared care demo</h2><p>Two simulated caregivers on this screen. Viewing as '+demoCaregiver+'.</p><p>'+esc(demoUpdate)+'</p><p>'+(demoTimer ? 'Sleep timer running since '+esc(clock(demoTimer))+'.' : 'If the baby is settling for a nap, you can time it here.')+'</p><div class="actions">'+button(demoTimer ? "Stop shared timer" : "Start shared timer","demo-timer")+button("View as "+partner,"demo-switch")+'</div></section>';
+}
+function handoff(){const m=db.memoryEnabled&&householdMemory();return title("Caregiver handoff","Snapshot taken "+timeLabel(now())+". It reflects what was recorded here.")+sharedCareDemo()+(m?'<div class="card"><h3>Saved routine</h3><p>'+esc(m.text)+'</p>'+quiet("Review memory","nav-memory")+'</div>':'')+'<h2>Latest entries</h2>'+Object.keys(labels).map(k=>{const e=ordered(db.events).find(x=>x.category===k);return e?eventRow(e):'<div class="row"><span class="rowicon">'+icon(glyphs[k])+'</span><span class="rowcopy"><strong>'+labels[k]+'</strong><span>Nothing recorded</span></span></div>';}).join("")+'<div class="actions">'+button("Copy handoff","copy",{kind:"primary"})+button("Create check-in","add-reminder",{kind:"outline",glyph:"notifications"})+'</div>';}
 function settingsRows(entries){
   return entries.map(([key,label,desc])=>'<button type="button" class="row" role="switch" aria-checked="'+db[key]+'" data-do="setting" data-id="'+key+'"><span class="rowcopy"><strong>'+label+'</strong><span>'+desc+'</span></span><span class="trail">'+(db[key]?"On":"Off")+'</span></button>').join("");
 }
@@ -435,6 +442,13 @@ root.addEventListener("click",event=>{
     case "snooze":{const r=db.reminders.find(x=>x.id===id);if(!r)break;const old=r.at;r.at=Math.max(now(),r.at)+900000;route("reminders");changed("Snoozed for 15 minutes.",()=>{r.at=old;});break;}
     case "cancel-reminder":{const r=db.reminders.find(x=>x.id===id);if(!r)break;r.status="canceled";route("reminders");changed("Check-in canceled.",()=>{r.status="active";});break;}
     case "done":{const r=db.reminders.find(x=>x.id===id);if(!r)break;r.status="done";route("today");changed("Check-in completed.",()=>{r.status="active";});break;}
+    case "demo-switch":
+      demoCaregiver = demoCaregiver === "Alex" ? "Sam" : "Alex";
+      render(true);break;
+    case "demo-timer":
+      demoUpdate = demoCaregiver + (demoTimer ? " stopped" : " started") + " the sleep timer at " + clock(now()) + ".";
+      demoTimer = demoTimer ? null : now();
+      render(true);break;
     case "handoff":route("handoff");break;
     case "copy":copyHandoff();break;
     case "filter":filter=id;render(true);screen.querySelector('[data-do="filter"][data-id="'+id+'"]').focus();break;
