@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>agentbaby · AWS backend execution plan</title>
+<style>
+  :root {
+    --paper: #FBFBF5; --surface: #fefef9; --ink: #202a24; --muted: #526057;
+    --green: #17382C; --sage: #D8E9B7; --line: #d7dfd2;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.62 var(--sans); }
+  a { color: var(--green); text-underline-offset: .2em; }
+  button { font: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #3f7560; outline-offset: 4px; }
+  .skip { position: absolute; left: -1000px; z-index: 3; background: white; padding: .8rem; }
+  .skip:focus { left: 1rem; top: 1rem; }
+  .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 100vh; }
+  aside { position: sticky; top: 0; height: 100dvh; background: #eff2e8; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2.5rem; padding: 34px 22px; overflow: auto; }
+  .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); font: 700 24px/1 var(--serif); letter-spacing: -.04em; }
+  .mark { display: grid; place-items: center; width: 34px; height: 34px; background: var(--green); color: white; border-radius: 10px 10px 10px 3px; font: italic 22px/1 var(--serif); }
+  .eyebrow { margin: 0 0 .65rem; color: var(--green); font-size: .72rem; line-height: 1.35; font-weight: 760; text-transform: uppercase; letter-spacing: .14em; }
+  nav a { display: block; padding: .44rem .6rem; margin: .13rem 0; color: var(--muted); border-radius: 5px; font-size: .88rem; text-decoration: none; }
+  nav a:hover, nav a[aria-current] { background: #dce8d7; color: #203c2f; }
+  nav a[aria-current] { font-weight: 700; }
+  .print { display: none; align-self: start; margin-top: auto; color: var(--green); background: transparent; border: 1px solid #aebfb0; border-radius: 7px; padding: .42rem .72rem; font-size: .84rem; }
+  .interactive .print { display: block; }
+  main { width: min(1120px, 100%); padding: 0 clamp(24px, 6vw, 88px) 64px; margin: 0 auto; }
+  header { padding: clamp(40px, 6vw, 80px) 0 38px; }
+  h1, h2 { font-family: var(--serif); font-weight: 500; line-height: 1.04; letter-spacing: -.047em; margin: 0; }
+  h1 { font-size: clamp(3rem, 6.9vw, 6.6rem); max-width: 16ch; }
+  h2 { font-size: clamp(2.15rem, 4.6vw, 3.8rem); margin-bottom: .8rem; }
+  h3 { font-size: 1.04rem; line-height: 1.35; margin: 0 0 .55rem; }
+  p { margin: 0 0 .85rem; }
+  p:last-child { margin-bottom: 0; }
+  .intro { color: var(--muted); font-size: clamp(1.03rem, 1.9vw, 1.22rem); max-width: 60ch; margin: 1.25rem 0 1.5rem; }
+  .doc-section { padding: 42px 0; border-top: 1px solid var(--line); scroll-margin-top: 1rem; }
+  .pair { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { padding: 1rem 1.15rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .card p, .card li { font-size: .91rem; }
+  ol { padding-left: 1.35rem; margin: .55rem 0 0; }
+  ul { padding-left: 1.15rem; margin: .55rem 0 0; }
+  li + li { margin-top: .34rem; }
+  .table-wrap { overflow-x: auto; margin: 1rem 0; border: 1px solid var(--line); border-radius: 8px; }
+  table { width: 100%; min-width: 490px; border-collapse: collapse; background: var(--surface); font-size: .89rem; }
+  th, td { text-align: left; vertical-align: top; padding: .72rem .85rem; }
+  thead { background: var(--sage); }
+  tbody tr + tr { border-top: 1px solid var(--line); }
+  code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  code { font-size: .89em; overflow-wrap: anywhere; }
+  .milestones { list-style: none; padding: 0; }
+  .milestones li { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line); margin: 0; }
+  .milestones li:first-child { border-top: 1px solid var(--line); }
+  .milestones p { font-size: .92rem; }
+  footer { border-top: 1px solid var(--line); padding-top: 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; color: var(--muted); font-size: .84rem; }
+  @media (max-width: 930px) {
+    .layout { grid-template-columns: 180px minmax(0, 1fr); }
+    aside { padding: 24px 14px; }
+    main { padding-inline: 26px; }
+  }
+  @media (max-width: 690px) {
+    .layout { display: block; }
+    aside { position: static; height: auto; padding: 14px 18px; gap: 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+    aside .eyebrow { display: none; }
+    nav { display: flex; flex-wrap: wrap; gap: .1rem .24rem; }
+    nav a { padding: .2rem .4rem; margin: 0; }
+    .interactive aside .print { display: none; }
+    main { padding-inline: 18px; }
+    .pair { grid-template-columns: 1fr; }
+    .milestones li { grid-template-columns: 1fr; gap: .25rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media print {
+    :root { --paper: white; --surface: white; }
+    body { font-size: 10pt; }
+    .layout { display: block; }
+    aside, .skip, footer a { display: none; }
+    main { width: auto; padding: 0; }
+    header, .doc-section { padding: 16px 0; }
+    h1 { font-size: 38pt; }
+    h2 { font-size: 22pt; break-after: avoid; }
+    .card, .milestones li { break-inside: avoid; }
+    table { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to plan</a>
+<div class="layout" id="top">
+  <aside>
+    <a class="brand" href="#top"><span class="mark" aria-hidden="true">A</span> agentbaby</a>
+    <div>
+      <p class="eyebrow">In this document</p>
+      <nav aria-label="Document sections">
+        <a href="#aws-api-decision">API choice and cost</a>
+        <a href="#aws-services">Pilot services and data</a>
+        <a href="#agent-runtime">Agent runtime and LLMs</a>
+        <a href="#agent-memory">Agent memory</a>
+        <a href="#aws-milestones">Implementation milestones</a>
+        <a href="#aws-launch">Pilot launch</a>
+      </nav>
+    </div>
+    <button class="print" type="button">Print / save PDF</button>
+  </aside>
+  <main id="main">
+    <header>
+      <p class="eyebrow">agentbaby · Draft for review</p>
+      <h1>AWS backend execution plan</h1>
+      <p class="intro">Start with a small serverless API for reviewed content, then add opt-in caregiver sharing. The device remains authoritative for first-open import, logging, timers, reminders, handoffs, personalized inference, and urgent guidance. Exports are generated on the device. Run the AWS pilot with synthetic data until the launch gates pass.</p>
+      <p><a href="./2026-12-09-agentbaby-architecture-rfc.html">Technical design RFC</a> · <a href="./2026-12-09-agentbaby-design.html#consent-data-and-safety">Product privacy requirements</a></p>
+    </header>
+
+    <section class="doc-section" id="aws-api-decision" aria-labelledby="aws-api-decision-title">
+      <h2 id="aws-api-decision-title">API choice and cost</h2>
+      <p><strong>Use Amazon API Gateway HTTP API with AWS Lambda.</strong> HTTP API is the lowest-priced option evaluated that meets the pilot’s requirements for native Cognito JWT authorization, per-route throttling, and versioned HTTP routes. Sign-in is needed only for sharing. Validate schemas in Lambda and check current household and device access on every private request.</p>
+      <p>These monthly API-layer estimates use published US East (N. Virginia) on-demand rates, exclude free tiers and credits, and assume one billable request or operation per call. Request payloads fit within a single HTTP API billing unit of 512 KB. Use 100,000 and 1 million requests as sensitivity cases. The earlier RFC’s 1,000 households × 200 requests/day × 30 days gives an upper test case of 6 million requests per month, or about 46 requests/sec at a 20× peak. Actual traffic will depend on sharing adoption and sync frequency. <a href="https://aws.amazon.com/api-gateway/pricing/">API Gateway pricing</a></p>
+      <div class="table-wrap" role="region" aria-label="AWS API monthly cost comparison" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">AWS API option</th><th scope="col">100k calls</th><th scope="col">1M calls</th><th scope="col">6M calls</th><th scope="col">Pilot fit</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">API Gateway HTTP API</th><td>$0.10</td><td>$1.00</td><td>$6.00</td><td>Native JWT authorization and route throttling with pay-per-request pricing.</td></tr>
+            <tr><th scope="row">API Gateway REST API</th><td>$0.35</td><td>$3.50</td><td>$21.00</td><td>Revisit if the pilot needs direct AWS WAF integration, usage plans, or gateway-side request validation. <a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html">AWS feature comparison</a></td></tr>
+            <tr><th scope="row">Lambda Function URL</th><td>$0</td><td>$0</td><td>$0</td><td>Lambda charges still apply. Signed access uses IAM and SigV4. With public access, JWT checks and route-level limits would need to run in the function or at another edge. <a href="https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html">Function URL authorization</a></td></tr>
+            <tr><th scope="row">Application Load Balancer</th><td>$16.43+</td><td>$16.43+</td><td>$16.43+</td><td>730 hours at $0.0225/hr before capacity units, public IPv4, and compute. Revisit for sustained traffic or a server workload that needs long-lived processes. <a href="https://aws.amazon.com/elasticloadbalancing/pricing/">Load balancer pricing</a></td></tr>
+            <tr><th scope="row">AppSync GraphQL</th><td>$0.40</td><td>$4.00</td><td>$24.00</td><td>Query and mutation charges. The pilot uses automatic foreground refresh over HTTP. Revisit subscriptions if polling misses the shared-view freshness or cost target. <a href="https://aws.amazon.com/appsync/pricing/">AppSync pricing</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>At 1 million requests, one 256 MB x86 Lambda invocation billed for 80 ms per request adds about $0.53, for $1.53 in API and compute. At 6 million, the same assumptions give $9.20 combined. These are request-path estimates. Before pilot sign-off, price the approved region using measured duration and payload sizes, DynamoDB read/write units (including transactional writes and polling), Cognito active users, S3 requests/storage/transfer, and CloudWatch logs. Compare tagged spend with the forecast after the first pilot billing cycle. <a href="https://aws.amazon.com/lambda/pricing/">Lambda pricing</a> · <a href="https://aws.amazon.com/dynamodb/pricing/on-demand/">DynamoDB pricing</a> · <a href="https://aws.amazon.com/cognito/pricing/">Cognito pricing</a> · <a href="https://aws.amazon.com/s3/pricing/">S3 pricing</a> · <a href="https://aws.amazon.com/cloudwatch/pricing/">CloudWatch pricing</a></p>
+
+    </section>
+
+    <section class="doc-section" id="aws-services" aria-labelledby="aws-services-title">
+      <h2 id="aws-services-title">Pilot services and data</h2>
+      <div class="table-wrap" role="region" aria-label="Pilot AWS services and data" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Service</th><th scope="col">Deployment and data boundary</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">API Gateway, Lambda, Cognito</th><td>One regional HTTP API fronts modular Python Lambda handlers. Cognito User Pools issues access tokens for optional sign-in. Use stable token subjects, separate function roles for public content and sharing, and bounded concurrency. Use on-demand Lambda with AWS service endpoints and no customer VPC for the pilot.</td></tr>
+            <tr><th scope="row">DynamoDB on demand</th><td>Store opaque household and device IDs, grants, expiring invitation digests, public device keys, wrapped key material, ciphertext envelopes, and retry receipts. Key household grants and the change feed by household. Query changes in committed sequence order using bounded pages and a household- and device-scoped opaque cursor. Use strongly consistent reads for current grants, DynamoDB transactions for conditional writes, and check expiry in handlers because TTL cleanup is asynchronous.</td></tr>
+            <tr><th scope="row">Amazon S3</th><td>Use a private, versioned bucket for reviewed content bundles. Publish immutable versions with checksums and roll back by repointing the manifest to a reviewed version. Keep a bundled client fallback. If sharing later needs large encrypted snapshots, use a separate private bucket and dedicated permissions, authorize short-lived transfers against current grants, bind finalized uploads to an immutable object version, and expire orphan uploads and old object versions. Block public access and enforce TLS and encryption at rest. Care decryption keys stay with approved devices.</td></tr>
+            <tr><th scope="row">CloudWatch and AWS Budgets</th><td>Use allowlisted fields for route, status class, duration, and request ID. Keep bodies, raw paths, authorization headers, identifiers tied to families, and signed object URLs out of service logs and traces. Set log retention, billing alerts, and alarms for errors, throttles, latency, and DynamoDB consumption. Route throttles, payload caps, and Lambda concurrency limits constrain load. Budget alerts report spend.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </section>
+
+    <section class="doc-section" id="agent-runtime" aria-labelledby="agent-runtime-title">
+      <h2 id="agent-runtime-title">Agent runtime and LLMs</h2>
+      <p>Build the agent in the SwiftUI client. AWS delivers reviewed content and relays encrypted records to approved devices. An agent turn runs on the phone with no cloud inference or per-turn API bill. The model helps interpret natural language. Swift code owns policy, queries, writes, and scheduling.</p>
+      <ol>
+        <li><strong>Capture and route.</strong> Accept typed text or a foreground, on-device transcript. Pin the selected child, reference time, time zone, and speech locale when the turn starts. Run the bundled safety rules first. A possible urgent concern or individualized medical request opens reviewed human-help guidance independently of model readiness or connectivity.</li>
+        <li><strong>Interpret.</strong> Handle known actions and queries with deterministic commands. For free-form language, ask the on-device model for a typed outcome such as <code>draft_events</code>, <code>latest_nursing</code>, <code>draft_reminder</code>, or <code>clarify</code>. A log outcome contains every event described in the turn as an editable group. Ask at most one clarification at a time and resolve shared ambiguity once. Give it the current utterance and only the typed fields needed for that intent. Treat imported text and transcripts as input data. The app binds caregiver and child scope and validates the action, fields, time, and units before running a handler.</li>
+        <li><strong>Resolve and present.</strong> Use local queries for recorded facts and approved content for educational guidance. Return localized outcomes with entry revisions or content sources. Allow per-event edits, one tap or spoken confirmation for the group, and group Undo. Commit the group and its receipt atomically with a stable operation ID. Recheck drafts before committing and require a confirmed schedule before a reminder can notify. Accept speech or typed interruption during generation or playback. Stop superseded output, keep the draft, and apply only the requested correction without committing. On timeout or cancellation, offer a usable local action and discard results from a stale turn.</li>
+      </ol>
+
+      <div class="table-wrap" role="region" aria-label="Agent model options" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Option</th><th scope="col">Pilot decision</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Swift rules and structured handlers</th><td>Ship as the default path for safety, exact recall, timers, reminders, and form-based logging. Keep this baseline usable offline with the model disabled.</td></tr>
+            <tr><th scope="row">Apple Foundation Models</th><td>Evaluate the on-device system model first for intent and field extraction. Its guided generation supports typed Swift output. Enable it only on iOS 26 or later when the on-device model is available and supports the turn’s locale. If Apple Intelligence is disabled, the device is ineligible, or the model is still downloading, use the deterministic path or offer typing and manual logging. <a href="https://developer.apple.com/documentation/foundationmodels">Foundation Models</a> · <a href="https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel">SystemLanguageModel</a></td></tr>
+            <tr><th scope="row">Bundled model via Core ML</th><td>Evaluate if Apple’s device or language coverage leaves a pilot gap. Compare a candidate on the same fixtures and measure app size, peak memory, latency, battery use, and redistribution terms before bundling weights. <a href="https://developer.apple.com/documentation/coreml">Core ML</a></td></tr>
+            <tr><th scope="row">Bedrock or other hosted LLMs</th><td>Outside the pilot’s personalized path because baby and household data must be processed locally. Reviewed public guidance is delivered as versioned content from S3.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Use a single bounded extraction attempt. At 2 seconds, surface a relevant local action or a working state with Cancel. At 5 seconds, offer a usable fallback and explicit Retry. Measure the first useful result from speech end or text submit. Version the extraction schema, prompt, and fixtures so OS or model changes can be retested. <a href="./2026-12-09-agentbaby-design.html#response-speed">Product response targets</a></p>
+    </section>
+
+    <section class="doc-section" id="agent-memory" aria-labelledby="agent-memory-title">
+      <h2 id="agent-memory-title">Agent memory</h2>
+      <p>Use an encrypted local SQLite ledger with iOS Data Protection and device-held keys in Keychain. Use indexed, scoped lookups for recall and derive summaries from current records. This supports exact times, units, corrections, and source links with no vector database or transcript archive.</p>
+      <div class="table-wrap" role="region" aria-label="On-device agent memory" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Memory</th><th scope="col">Storage and lifecycle</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Current turn</th><td>Keep raw audio session-only and the transcript in memory until the turn ends. If clarification must survive relaunch, keep only encrypted typed draft fields with caregiver and child scope, a pinned reference time, and a proposed 15-minute expiry. Clear drafts on cancellation, confirmation, or expiry. Keep a local receipt with the operation ID and affected record revisions for safe retries.</td></tr>
+            <tr><th scope="row">Care history and recall</th><td>Store confirmed events with stable IDs, revisions, original times and units, and authorship. Query by authorized child, event type, and time window. For “which side last?”, look up the latest eligible completed nursing entry and return its side, time, and source. Report unknown fields as unknown. Corrections, voids, and synced revisions feed the next query and invalidate dependent drafts or summaries.</td></tr>
+            <tr><th scope="row">Caregiver preferences</th><td>Store confirmed, typed preferences such as display units or an explicitly saved routine with scope and provenance. Let caregivers view, edit, and forget them. Derive observations from a bounded time window and its sources. A derived routine cannot schedule a reminder or become a saved preference on its own.</td></tr>
+            <tr><th scope="row">Rules and guidance</th><td>Version command rules, safety routes, and reviewed age- and region-appropriate content. Bundle the urgent path. Select at most one practical Next up action from a stated goal, confirmed routine, or active timer. Show its reason and allow dismissal. Schedule only caregiver-confirmed reminders on authorized devices through OS local notifications. Honor quiet hours and clear pending notifications when completion or cancellation syncs.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>During opt-in sharing, approved care events, active timers, and check-in state sync as ciphertext. Private drafts, transcripts, and agent preferences stay on the originating device in the pilot. Each approved device generates its own recall and handoff from the records it can decrypt.</p>
+    </section>
+
+    <section class="doc-section" id="aws-milestones" aria-labelledby="aws-milestones-title">
+      <h2 id="aws-milestones-title">Implementation milestones</h2>
+      <ol class="milestones">
+        <li><h3>1. AWS foundation</h3>
+          <p><strong>Backend.</strong> Bootstrap AWS SAM infrastructure, a Python handler, <code>GET /v1/health</code>, and a versioned OpenAPI contract. Use isolated dev and staging stacks with scoped GitHub Actions OIDC deployment roles and explicit approval for pilot deploys. Add CI for template validation, unit tests, and a post-deploy smoke test. Wire alarms and budget alerts. <strong>Exit.</strong> Deploy from a clean checkout and verify the health route, log redaction, and rollback in staging.</p></li>
+        <li><h3>2. Local agent baseline</h3>
+          <p><strong>iOS, in parallel with AWS foundation.</strong> Build the encrypted ledger, typed command handlers, local recall, confirmed preferences, and local reminders. Start with typed or simulated transcripts and connect on-device speech after the common turn path works. <strong>Exit.</strong> In airplane mode, a bottle and diaper in one turn produce two drafts. An interrupted amount correction preserves both drafts and writes zero events. Confirm the group, retry and verify exactly two records, then use Undo and verify neither remains. Verify recall after a correction or deletion and that urgent fixtures route to bundled guidance without a write.</p></li>
+        <li><h3>3. Content delivery</h3>
+          <p><strong>Backend and iOS, after foundation.</strong> Publish a region- and locale-specific manifest via <code>GET /v1/content/manifest</code> and deliver immutable public-content files from private S3 using bounded signed GET URLs. The app verifies bundle compatibility and integrity, preserves the last usable bundle, and falls back to bundled reviewed guidance. <strong>Exit.</strong> Verify content rollout and rollback, unsupported locales, and offline behavior. Confirm that logging, import, and urgent guidance still work with AWS unavailable.</p></li>
+        <li><h3>4. On-device model evaluation</h3>
+          <p><strong>iOS and product, after the local baseline.</strong> Test Foundation Models behind the same typed proposal interface. Compare it with the baseline for intent and field accuracy, clarification behavior, and p95 latency on supported hardware and pilot locales. Use synthetic examples for ambiguous times and units, unsupported requests, unsafe intent, malformed output, interruptions, and unavailable models. <strong>Exit.</strong> Enable free-form extraction only for configurations that meet the release gates. Retain the deterministic baseline on other configurations.</p></li>
+        <li><h3>5. Caregiver access</h3>
+          <p><strong>Backend and iOS, after foundation.</strong> Add Cognito authorization, household creation and roster reads under <code>/v1/households</code>, and invitation, device approval, and revocation routes. Bind invites to the intended authenticated caregiver and approved device with a single-use conditional claim. Require proof of possession of the approved device key on shared data requests. Review key verification, recovery, lost-device enrollment, and rekeying before implementing the relay. <strong>Exit.</strong> Two synthetic households pass checks for cross-household access, forwarded or expired invites, concurrent claims, account recovery without device approval, and revoked devices presenting still-valid access tokens.</p></li>
+        <li><h3>6. Ciphertext sync</h3>
+          <p><strong>Backend and iOS, after the local ledger, caregiver access, and a reviewed protocol design.</strong> Build <code>POST</code> and <code>GET /v1/households/{id}/changes</code> for ciphertext upload and cursor-based pull. Start with a 16 KiB envelope cap and a 256 KiB response page cap, then validate them with synthetic fixtures. Encrypt before upload and keep event types, units, care timestamps, child profiles, and correction semantics inside the envelope. Commit the envelope, sequence, and receipt together after conditional checks on the current grant and key epoch. Return the same receipt for identical retries and <code>409</code> for an operation ID reused with different contents. Preserve operation IDs across offline retries, retain deduplication state for the supported offline window, and require resync for older clients. Reconcile corrections and concurrent timer stops or check-in completions on-device. Refresh automatically while the shared view is in use, when the app returns to the foreground, and on reconnect. Start with polling at five-second intervals in the active shared view and measure freshness and request volume. Display attribution, last sync, and pending offline edits. On revocation, require a new key epoch before accepting new writes and distribute the new key only to remaining approved devices. <strong>Exit.</strong> Start a timer on one device and stop it on another, then repeat with offline recovery and duplicate stops. Verify one result, automatic visibility, and attribution. Repeat with completion of a shared check-in. Exercise dropped responses, interrupted uploads, overlapping pulls, and revocation with an offline device. Verify that approved devices recompute recall after a synced correction, that a revoked device cannot decrypt new changes, and that previously downloaded copies can remain with recipients.</p></li>
+        <li><h3>7. Pilot readiness</h3>
+          <p><strong>Backend, iOS, and privacy review, after ciphertext sync.</strong> Implement confirmed erasure with immediate access denial and idempotent cleanup of live records, receipts, and any stored object versions. Use DynamoDB point-in-time recovery and keep deletion markers outside the restored data set until backups expire. If cleanup needs durable asynchronous retries, use SQS with a dead-letter queue and a dedicated Lambda consumer. <strong>Exit.</strong> Restore to an isolated stack, reapply deletions before opening access, run a synthetic cold and warm load test at the modeled peak, and review the regional cost forecast and incident runbook.</p></li>
+      </ol>
+
+    </section>
+
+    <section class="doc-section" id="aws-launch" aria-labelledby="aws-launch-title">
+      <h2 id="aws-launch-title">Pilot launch</h2>
+      <div class="pair">
+        <article class="card">
+          <h3>Launch gates</h3>
+          <ul>
+            <li>Independent review of the end-to-end encryption design and implementation. Verify with traffic, storage, backups, and logs that care plaintext, transcripts, and device decryption keys stay out of AWS and support tooling.</li>
+            <li>Verify tenant and device isolation, duplicate-free retries, recoverability, and deletion before enabling sharing. Keep sharing behind a server-controlled flag until those checks pass.</li>
+            <li>Run the agent fixture suite with and without the model, across supported device and locale combinations. Require zero unintended writes and correct routing for every reviewed urgent fixture. Verify source-linked recall after edits, imports, and deletions. Inspect network traffic during an assisted turn for sensitive egress.</li>
+            <li>On the supported device and reference connection, measure p95 acknowledgement within 100 ms, actionable local results within 500 ms, and first useful assisted results within 2 s. Verify urgent routing and logging in airplane mode. Use a provisional p95 of 400 ms for the sync API on bounded pages at modeled peak and report cold and warm results.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Decisions before real family data</h3>
+          <ul>
+            <li>Confirm deployment region, data residency, pilot languages, and reviewed content regions. The pricing region is illustrative.</li>
+            <li>Confirm the minimum iOS version, eligible devices and model locales, and pilot extraction accuracy thresholds. A passed model evaluation gates free-form extraction separately from core tracking.</li>
+            <li>Approve the device enrollment and recovery protocol, shared categories, roles, offline recovery behavior, and routing metadata and backup retention windows.</li>
+            <li>Set the monthly pilot budget and alert thresholds from regional pricing and the staging measurements.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+    <footer><a href="#top">Back to top ↑</a></footer>
+  </main>
+</div>
+<script>
+  document.documentElement.classList.add('interactive');
+
+  const sectionLinks = [...document.querySelectorAll('nav a')];
+  function markSection() {
+    const sections = sectionLinks.map(link => document.querySelector(link.hash));
+    let current = 0;
+    for (const [index, section] of sections.entries()) {
+      if (section.getBoundingClientRect().top <= 125) current = index;
+    }
+    for (const [index, link] of sectionLinks.entries()) {
+      if (index === current) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  }
+  let pendingScroll = false;
+  window.addEventListener('scroll', () => {
+    if (pendingScroll) return;
+    pendingScroll = true;
+    requestAnimationFrame(() => {
+      markSection();
+      pendingScroll = false;
+    });
+  }, { passive: true });
+  window.addEventListener('resize', markSection);
+  markSection();
+
+  document.querySelector('.print').addEventListener('click', () => window.print());
+</script>
+</body>
+</html>

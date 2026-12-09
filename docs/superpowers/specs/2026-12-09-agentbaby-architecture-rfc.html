@@ -129,7 +129,7 @@
         <a href="#contract">API contract</a>
         <a href="#safety">Safety &amp; privacy</a>
         <a href="#principles">Design principles &amp; i18n</a>
-        <a href="#delivery">Delivery plan</a>
+        <a href="#delivery">AWS execution plan</a>
       </nav>
     </div>
     <button class="print" type="button">Print / save PDF</button>
@@ -138,8 +138,8 @@
     <header>
       <p class="eyebrow">agentbaby · Request for comments</p>
       <h1>Technical design RFC</h1>
-      <p class="intro"><strong>Status:</strong> Draft for review · privacy and response paths require revision</p>
-      <p class="note"><strong>P0 requirements supersede the server-readable care design below.</strong> Use an encrypted device ledger for all families, on-device speech, OCR and personalized inference, and immediate local actions. For explicit caregiver sharing, the service relays and stores end-to-end encrypted data. Only approved caregiver devices can decrypt. Server-readable care SQL, model prompts containing baby data, server-generated care exports, and jobs that inspect baby records are historical proposals. Replace these paths before implementation. See <a href="./2026-12-09-agentbaby-design.html#consent-data-and-safety">the current product requirements</a> for key custody, release checks, and supported data boundaries.</p>
+      <p class="intro"><strong>Status:</strong> Draft for review · AWS backend execution plan proposed</p>
+      <p class="note"><strong>The AWS execution plan defines the backend build.</strong> Use an encrypted device ledger for all families, on-device speech, OCR and personalized inference, and immediate local actions. For explicit caregiver sharing, the service relays and stores end-to-end encrypted data. Only approved caregiver devices can decrypt. The earlier server-readable SQL, remote model, and due-task designs remain historical proposals. See <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html">the AWS execution plan</a> and <a href="./2026-12-09-agentbaby-design.html#consent-data-and-safety">the current product requirements</a>.</p>
       <p class="note"><strong>Required beta behavior.</strong> Approved caregiver devices must automatically receive encrypted changes to shared records, timers, and check-ins. Each device displays attribution and sync freshness and reconciles duplicate actions on reconnect. The virtual postpartum doula selects an explainable action on-device from reviewed rules and confirmed context. Only a caregiver-confirmed schedule can create a notification. Evaluate the proposals below against these requirements.</p>
       <p class="section-intro">This RFC proposes the runtime, memory model, data boundaries, and cross-platform delivery plan for the persistent baby-care agent. Review the caregiver and household ownership model, the guarantees for scheduled work, and the mobile client proposal.</p>
       <p class="section-intro">The React Native and SDUI proposal requires a decision alongside the current SwiftUI direction. For product scope, caregiver flows, and interaction requirements, see the <a href="./2026-12-09-agentbaby-design.html">product requirements document</a>.</p>
@@ -147,6 +147,7 @@
 
     <section class="doc-section" id="architecture" aria-labelledby="architecture-title">
       <h2 id="architecture-title">Architecture</h2>
+      <p class="note">The diagrams, deployment topology, and capacity model in this section describe the earlier online-first proposal. Use the service inventory and load assumptions in <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html">the AWS execution plan</a> for the pilot.</p>
       <p class="section-intro">Deploy a stateless API and a background worker from one modular Python application in one region across two availability zones. A managed PostgreSQL primary owns shared application state. The API and worker scale independently. A bounded state machine handles interactive turns and scheduled work. The language model proposes typed commands from text when needed. The backend validates commands and supplies versioned domain outcomes. A presentation layer maps eligible outcomes to reviewed screen definitions. The mobile client owns timer behavior, localization, and the bundled urgent-response view.</p>
 <figure class="diagram"><figcaption>Component boundaries and data paths</figcaption>
 <div class="diagram-scroll" role="region" aria-label="Component boundaries and data paths" tabindex="0">
@@ -373,6 +374,7 @@ schedule_handoff(local_due, timezone, window_start, window_end)
 
     <section class="doc-section" id="memory" aria-labelledby="memory-title">
       <h2 id="memory-title">Data &amp; memory</h2>
+      <p class="note">Use the <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html#agent-runtime">on-device agent runtime</a> and <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html#agent-memory">agent memory plan</a> for the pilot. The earlier storage model below captures care-record and provenance semantics.</p>
       <p class="section-intro">Persistence starts with structured care records and caregiver-approved preferences. A handoff or answer is derived from current records at read time. Corrections become visible to subsequent queries immediately after commit.</p>
 
 <div class="table-wrap" tabindex="0" role="region" aria-label="Memory reference"><table>
@@ -435,6 +437,7 @@ schedule_handoff(local_due, timezone, window_start, window_end)
 
 <section class="doc-section" id="schema" aria-labelledby="schema-title">
 <h2 id="schema-title">Database design</h2>
+<p class="note">Preserve these care record semantics in the device ledger. Use the <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html#aws-services">AWS storage model</a> for the backend.</p>
 <p>A <code>caregiver</code> represents one signed-in person in one household and owns that person’s private assistant state. The roster in <code>household.caregiver_access</code> holds permissions. Creating a caregiver record alone grants no access.</p>
 <details><summary>Roster updates and revocation</summary>
 <p>Accept an invitation in one transaction. Consume the single-use invitation, create or reuse the caregiver, and add or activate the roster entry. Restrict roster mutation to validated database functions. Use the household row as the access lock for the pilot’s small rosters.</p>
@@ -532,6 +535,7 @@ CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x
 </section>
     <section class="doc-section" id="contract" aria-labelledby="contract-title">
       <h2 id="contract-title">API contract</h2>
+      <p class="note">The endpoints below document the historical server-readable API. Keep care commands, queries, and turns in the app. Build the routes in <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html#aws-milestones">the AWS execution milestones</a>.</p>
       <p class="section-intro">Manual UI and assistant actions share the same command handlers. The server resolves the caregiver from verified sign-in identity in the target household. It checks the household roster and verifies that the requested child belongs to that household.</p>
 
       <div class="table-wrap" role="region" aria-label="Version one endpoints" tabindex="0">
@@ -579,6 +583,7 @@ CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x
 
     <section class="doc-section" id="safety" aria-labelledby="safety-title">
       <h2 id="safety-title">Safety &amp; privacy</h2>
+      <p class="note">Follow <a href="./2026-12-09-agentbaby-design.html#consent-data-and-safety">the local processing and sharing requirements</a> for key custody, device storage, and provider access.</p>
       <p class="section-intro">Keep routine tracking and urgent responses in separate policy paths. The agent can describe recorded care, explain gaps in the log, and direct medical questions to a qualified professional.</p>
       <div class="pair">
         <article class="card">
@@ -635,40 +640,8 @@ CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x
 <p><strong>Localization contract.</strong> For a completed nursing session send <code>{"message_key":"nursing.completed","args":{"side":"left","duration_seconds":840},"source":{"event_id":"E42","version":3}}</code>. The locale catalog owns the entire sentence, including grammatical agreement. Use a language-script-region fallback, then supported language and product default for routine copy. English and Simplified Chinese are example test locales. Clinical copy requires separate review for each shipping locale and jurisdiction.</p>
 </section>
     <section class="doc-section" id="delivery" aria-labelledby="delivery-title">
-      <h2 id="delivery-title">Delivery plan</h2>
-      <p class="section-intro">Ship a trustworthy timeline before introducing model-driven writes. Validate with synthetic household data until privacy and safety gates pass.</p>
-      <ol class="milestones">
-        <li><h3>Care ledger</h3>
-<p>Bootstrap the API, Postgres migrations, and a synthetic household fixture. Build manual create, history, timeline, and handoff. Verify a feed can be created, read after service restart, corrected, and reflected in handoff.</p></li>
-        <li><h3>Shared access</h3>
-<p>Add sign-in, invitations, revocation, exports, and deletion. Verify tenant isolation using two households and conflicting edits using two caregivers.</p></li>
-        <li><h3>Assistant turns</h3>
-<p>Add bounded extraction, clarification, turn receipts, and escalation. Compare fixture inputs with expected actions, persisted results, and source links. Keep manual workflows available during provider outages.</p></li>
-        <li><h3>Persistent shift</h3>
-<p>Implement shared nursing intervals, source-linked handoffs, a due-task worker, and the in-app inbox. Test worker crash recovery, simultaneous timer stops, historical corrections, and household access revocation. Run the same fixtures in two display languages.</p></li>
-        <li><h3>Personal pilot</h3>
-<p>Run a backup restore and deletion drill. Review urgent templates and input cases for the pilot locale. Track manual write latency, turn latency, clarification rate, correction rate, and policy routing without recording care text.</p></li>
-      </ol>
-      <div class="pair stack">
-        <article class="card">
-          <h3>Proposed launch gates</h3>
-          <ul>
-            <li>Concurrent retries produce exactly one committed event. Interrupted turns are recoverable after their lease expires.</li>
-            <li>All isolation and revocation cases pass, including cached turn receipts and direct event-ID requests.</li>
-            <li>All reviewed urgent fixtures route to approved copy with zero care writes. Match routine answers to their source rows.</li>
-            <li>Measure p95 API time below 400 ms for manual writes and below 4 s for text turns in a small pilot load test. Keep the emergency response path independent of generative inference.</li>
-          </ul>
-        </article>
-        <article class="card">
-          <h3>Decisions to confirm</h3>
-          <ul>
-            <li>Which locale and language should the initial pilot support?</li>
-            <li>What should invited caregivers be able to edit, export, and keep on their devices?</li>
-            <li>What hosting region, provider terms, and retention windows are acceptable for family data?</li>
-            <li>Is offline logging required on the first device, and what can it cache securely?</li>
-          </ul>
-        </article>
-      </div>
+      <h2 id="delivery-title">AWS execution plan</h2>
+      <p>See the <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html">AWS backend execution plan</a> for the API cost comparison, AWS service choices, implementation milestones, and pilot launch gates.</p>
     </section>
 <section class="doc-section" id="references">
 <h2>Technical references</h2>

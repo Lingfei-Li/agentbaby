@@ -11,6 +11,8 @@ The browser prototype simulates two caregivers on one screen. Cross-device encry
 
 The RFC is a draft. The product design’s on-device privacy and encrypted sharing requirements supersede its server-readable care paths.
 
+[AWS backend execution plan](docs/superpowers/specs/2026-12-09-agentbaby-aws-backend-execution-plan.html) · [Rendered HTML](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/agentbaby/blob/main/docs/superpowers/specs/2026-12-09-agentbaby-aws-backend-execution-plan.html)
+
 [Product design HTML](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/agentbaby/blob/main/docs/superpowers/specs/2026-12-09-agentbaby-design.html)
 
 [Preview UX design HTML](https://htmlpreview.github.io/?https://github.com/Lingfei-Li/agentbaby/blob/main/docs/superpowers/specs/agentbaby-prototype.html)
