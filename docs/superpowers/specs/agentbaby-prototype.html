@@ -28,6 +28,7 @@
 .pip-row{display:flex;align-items:flex-start;gap:10px;width:100%;margin:8px 0}.pip{position:relative;display:inline-block;width:52px;height:55px;flex:0 0 52px;filter:drop-shadow(0 3px 3px #10261f60)}.pip-body{position:absolute;left:4px;bottom:4px;width:44px;height:37px;border-radius:49% 53% 40% 44%;background:radial-gradient(ellipse at 18% 68%,#eaae99 0 3px,transparent 4px),radial-gradient(ellipse at 82% 66%,#eaae99 0 3px,transparent 4px),linear-gradient(155deg,#fff2c9,#e9ce89);border:1.5px solid #5d543d;transform:rotate(-5deg)}.pip-body:before,.pip-body:after{content:"";position:absolute;top:13px;left:10px;width:4px;height:6px;border-radius:50%;background:#383e31}.pip-body:after{left:27px}.pip-body b{position:absolute;top:19px;left:17px;width:8px;height:5px;border-radius:0 0 8px 8px;border-bottom:2px solid #383e31}.pip-leaf{position:absolute;top:2px;left:23px;width:17px;height:13px;border:1px solid #476449;background:#a5c78a;border-radius:100% 5% 90% 5%;transform:rotate(-10deg)}.pip-foot{position:absolute;bottom:1px;left:10px;width:11px;height:7px;background:#a5895d;border-radius:50%;box-shadow:22px 0 #a5895d}.guide-bubble{max-width:28rem;background:#fbfbf1;color:#27392d;border-radius:4px 18px 18px 18px;padding:12px 14px 0;font-size:.95rem;line-height:1.45;box-shadow:0 3px 16px #12282025}.bubble-links{display:flex;gap:12px}.phone .bubble-links .btn{color:#284b38;background:transparent;padding:0 3px}.bubble-links .btn:first-child{text-decoration:underline;text-underline-offset:3px}.home-live .pip-row .next{margin:0;flex:1}.home-live .scene-layer{margin-top:auto;margin-bottom:8px}.scene-layer p{width:fit-content}
 .composer-wrap{position:relative}.phone:not(.home-live) .composer-wrap{margin:8px 10px 0}#attachment-menu:not([hidden]){display:grid}#attachment-menu{position:absolute;bottom:calc(100% + 6px);left:0;z-index:4;padding:6px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 18px #14291d30}.attach-choice{position:relative;display:grid;align-items:center;padding:0 14px;min-height:48px;cursor:pointer;font-weight:600}.attach-choice input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}.attach-choice:focus-within{outline:2px solid currentColor}.capture-bar input:focus-visible{outline-offset:-2px}
 .home-live #screen:has(.floating-panel){justify-content:flex-end}.floating-panel{display:flex;flex-direction:column;width:100%;max-height:88%;min-height:0;margin:12px 0 4px;background:var(--paper);color:var(--ink);border-radius:22px;box-shadow:0 8px 36px #10251e55;overflow:hidden}.float-head{flex:none;display:flex;align-items:center;padding:2px 12px;border-bottom:1px solid var(--line);gap:4px}.float-head .pip{transform:scale(.72);margin:-3px -5px}.float-head .btn{margin-left:auto}.float-body{padding:12px 16px 16px;overflow:auto;overscroll-behavior:contain}.float-body h1{font-size:1.38rem}.float-body .message{margin:6px 0}.home-live .float-head .quiet{color:var(--ink)}
+.detection-test{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:18px}.detection-test label{display:grid;gap:4px;margin:10px 0;font-size:.9rem}.detection-test select{font:inherit;min-height:48px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--paper);color:var(--ink)}.detection-test p{margin-top:8px}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -80,6 +81,7 @@ let floatingConversation=false;
 function onCameraHome(){return view==="today" || floatingConversation;}
 function go(next, focus=true){
   const wasHome=onCameraHome();
+  if(view==="today" && next!=="today")simulatedItem="";
   floatingConversation=(wasHome || next==="guide") && conversationViews.has(next);
   if(wasHome && next!=="today" && !floatingConversation)stopPreview();
   if(view.startsWith("import-")&&!next.startsWith("import-")&&migration)clearMigration(); if((view==="listen"||view==="import-input"||view==="camera-voice")&&next!==view)stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
@@ -262,6 +264,13 @@ function paintShell(){
   const index=activeStep(), item=steps[index];
   document.querySelector("#steps").innerHTML=steps.map((s,i)=>'<button class="step" type="button" data-do="jump" data-id="'+i+'"'+(index===i?' aria-current="step"':'')+'><span class="num">'+String(i+1).padStart(2,"0")+'</span>'+esc(s[0])+'</button>').join("");
   document.querySelector("#panel").innerHTML='<p class="label">Walkthrough notes</p><h2>'+esc(item[1])+'</h2><p>'+esc(item[2])+'</p><hr><h3>Try it</h3><ul class="checklist">'+item[3].map(s=>'<li>'+icon("check")+'<span>'+esc(s)+'</span></li>').join("")+'</ul>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true})+'<p class="bottomnote">Use sample data. This walkthrough stores entries in browser storage and simulates the Guide and reminders. Voice runs on-device when supported.</p>';
+  if(view==="today"){
+    document.querySelector("#panel").insertAdjacentHTML("afterbegin",
+      '<section class="detection-test"><h2>Test object detection</h2><label>Sample object<select id="test-object">'+
+      options(["Bottle","Diaper"],testObject)+'</select></label>'+
+      button("Trigger detection","test-detection",{kind:"primary",full:true})+
+      '<p>Then tap the camera shutter to review the entry.</p></section>');
+  }
   if (item === steps[2]) {
     const checks = document.createElement("p");
     checks.className = "bottomnote";
@@ -308,8 +317,10 @@ function render(keepScroll=false){
   paintFooter();paintShell();paintToast();
   document.querySelector(".phone").classList.toggle("home-live",onCameraHome());
   if(onCameraHome())startPreview();
+  if(simulatedItem)cameraStatus("");
 }
 let stream=null, cameraSession=0, scanTimeout, visionModel, seenItem="", cameraWaiting=false;
+let testObject="Bottle", simulatedItem="";
 let homeNote="", moreOrigin="today";
 function stopPreview(){
   ++cameraSession;
@@ -318,6 +329,7 @@ function stopPreview(){
   stream=null;cameraWaiting=false;seenItem="";
 }
 function cameraStatus(message){
+  if(simulatedItem)message="Simulated detection · "+simulatedItem;
   const status=document.querySelector("#scene-status");
   if(status && status.textContent!==message)status.textContent=message;
 }
@@ -669,13 +681,22 @@ root.addEventListener("click",event=>{
     }
     case "home-more":moreOrigin=view;go("home-more");break;
     case "toggle-preview":db.cameraPaused=!db.cameraPaused;persist();route("today");break;
-    case "home-capture":
+    case "test-detection":
+      if(view==="today"){
+        testObject=document.querySelector("#test-object").value;
+        simulatedItem=testObject.toLowerCase();
+        cameraStatus("");
+      }
+      break;
+    case "home-capture":{
 
+      const detected=simulatedItem || seenItem;
       cameraAt=now();
-      if(seenItem==="bottle")draftEvent("feed",{camera:true,at:cameraAt},"today");
-      else if(seenItem==="diaper")draftEvent("diaper",{kind:"Unspecified",at:cameraAt},"today");
+      if(detected==="bottle")draftEvent("feed",{camera:true,at:cameraAt},"today");
+      else if(detected==="diaper")draftEvent("diaper",{kind:"Unspecified",at:cameraAt},"today");
       else go("camera-fallback");
       break;
+    }
     case "camera-open":cameraAt=now();go("camera");break;
     case "camera-allow":go("camera-scenes");break;
     case "camera-detect":
