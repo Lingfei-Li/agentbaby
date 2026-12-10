@@ -371,6 +371,36 @@ function interpret(input){
   }
   say("What would you like to remember about my day? A feed, nap or diaper change can go in my log.","show-help","See common tasks");
 }
+function sendChatMessage(note){
+  const latest=Object.values(db.chatDrafts || {}).at(-1);
+  const correction=/^(?:actually|correction|change (?:it|the amount))\b.*?(\d+(?:[.,]\d+)?)\s*(ml|oz)\b/i.exec(note);
+  if(latest && correction){
+    const entries=latest.view==="batch"?latest.pending.entries:[latest.pending];
+    const bottles=entries.filter(entry=>entry.category==="feed" && entry.kind==="Bottle");
+    if(bottles.length===1){
+      bottles[0].amount=correction[1].replace(",",".");
+      bottles[0].unit=correction[2].toLowerCase()==="oz"?"oz":"mL";
+      timeline.append({role:"you",text:note});
+      const id=uid();
+      delete db.chatDrafts[latest.pending.chatDraftId];
+      latest.pending.chatDraftId=id;db.chatDrafts[id]=latest;
+      say("I updated the draft to "+bottles[0].amount+" "+bottles[0].unit+".","review-chat-draft","Review draft",id);
+      return;
+    }
+  }
+  interpret(note);
+  const replies={event:"I’ve drafted a care entry.",batch:"I’ve drafted your care entries.","memory-edit":"I’ve prepared a routine for you to review.","reminder-edit":"I’ve drafted a check-in.","timer-review":"I can start a sleep timer when you confirm."};
+  if(!Object.hasOwn(replies,view))return;
+  const id=uid();
+  const pending=view==="batch"?batch:draft;
+  if(!pending)return;
+  if(view==="batch")interruptBatch();
+  (db.chatDrafts??={})[id]={view,pending:{...pending,chatDraftId:id}};
+  say(replies[view],"review-chat-draft","Review draft",id);
+}
+function finishChatDraft(pending){
+  if(pending?.chatDraftId && db.chatDrafts)delete db.chatDrafts[pending.chatDraftId];
+}
 function reminderDetail(id){const r=db.reminders.find(x=>x.id===id);if(!r)return route("reminders");draft={type:"reminder-detail",id};go("reminder-detail");}
 function activeStep(){if(view.startsWith("batch"))return 2;if(view.startsWith("import-"))return 8;return ({welcome:0,event:2,"event-type":2,"event-details":2,"timer-review":2,today:3,timeline:3,guide:3,help:3,"sleep-guide":3,"feed-guide":3,urgent:3,memory:4,"memory-edit":4,"reminder-edit":5,reminders:5,"reminder-detail":6,history:7,handoff:7,settings:7,"reminder-settings":5})[view]??0;}
 const steps=[
@@ -865,7 +895,7 @@ function guide(){
   return messages.map(m=>{
     const sender=m.role==="you"?"You":m.role==="notification"?"Notification":"Pip";
     const offer=m.item && itemOffers.has(m.item) && announcedItems.get(m.item)===m.observation;
-    const actions=offer?button(itemSuggestions[m.item].label,"item-yes",{id:m.item})+button("Not now","item-no",{kind:"quiet",id:m.item}):m.action?button(m.label,m.action,{kind:"secondary",id:m.id}):"";
+    const actions=offer?button(itemSuggestions[m.item].label,"item-yes",{id:m.item})+button("Not now","item-no",{kind:"quiet",id:m.item}):m.action && (m.action!=="review-chat-draft" || db.chatDrafts?.[m.id])?button(m.label,m.action,{kind:"secondary",id:m.id}):"";
     return '<div class="chat-turn'+(m.role==="you"?' outgoing':'')+'" role="group" aria-label="'+sender+'">'+messageTime(m.time,today)+
       '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'">'+chatText(m.text)+(actions?'<div class="actions">'+actions+'</div>':'')+'</div></div>';
   }).join("");
@@ -977,6 +1007,7 @@ function saveEvent(data){
   const checkIn=db.reminders.find(r=>r.id===draft.checkInId && r.status==="active");
   if(checkIn)checkIn.status="done";
   if(draft.fromTimer)db.timer=null;
+  finishChatDraft(draft);
   const dest=old?editReturn:"today";
   draft=null;markStarted();if(floatingConversation && editReturn==="guide")say(eventName(e)+" saved for "+timeLabel(e.at)+".");else go(dest);
   changed(eventName(e)+" saved.",()=>{db.events=db.events.filter(item=>item.id!==e.id);if(old)db.events.push(old);db.timer=oldTimer;if(checkIn)checkIn.status="active";});
@@ -986,7 +1017,7 @@ function saveMemory(data){
   const prior=db.memory.find(m=>m.id===draft.id);
   const m={id:draft.id||uid(),at:now(),text};
   db.memory=db.memory.filter(x=>x.id!==m.id).concat(m);
-  db.ignoredMemory=null;markStarted();draft=null;if(floatingConversation && editReturn!=="memory")say("I’ll remember: "+text);else go("memory");
+  finishChatDraft(draft);db.ignoredMemory=null;markStarted();draft=null;if(floatingConversation && editReturn!=="memory")say("I’ll remember: "+text);else go("memory");
   changed(prior?"Memory updated.":"Routine remembered.",()=>{db.memory=db.memory.filter(x=>x.id!==m.id);if(prior)db.memory.push(prior);});
 }
 function saveReminder(data){
@@ -995,7 +1026,7 @@ function saveReminder(data){
   if(!Number.isFinite(at)||at<=now()){formError("Choose a future time for this check-in.");return;}
   const prior=db.reminders.find(r=>r.id===draft.id);
   const r={id:draft.id||uid(),title,at,notify,status:"active"};
-  db.reminders=db.reminders.filter(x=>x.id!==r.id).concat(r);markStarted();draft=null;
+  finishChatDraft(draft);db.reminders=db.reminders.filter(x=>x.id!==r.id).concat(r);markStarted();draft=null;
   const minutes=Math.ceil((at-now())/60000);
   const feeding=/^(?:feed(?:ing)?(?: (?:me|baby|the baby|my baby|him|her|them))?|bottle feed|(?:bottle )?feed time)$/i.test(title);
   const confirmation=feeding?"I’ll remind you to feed me in "+minutes+(minutes===1?" minute.":" minutes."):"You set my check-in for "+timeLabel(at)+".";
@@ -1067,7 +1098,7 @@ root.addEventListener("submit",event=>{
     db.baby={...db.baby,name:data.get("name").trim(),birth:data.get("birth"),weight:amount,unit};
     db.profileSeen=true;persist();route("today");return;
   }
-  if(action==="home-note"){const note=data.get("text").trim();if(note){homeNote="";interpret(note);}return;}
+  if(action==="home-note"){const note=data.get("text").trim();if(note){homeNote="";sendChatMessage(note);}return;}
 
   if(action==="event" && draft){
     if(draft.camera){draft.amount=data.get("amount");draft.unit=data.get("unit");data.set("kind","Bottle");}
@@ -1168,6 +1199,7 @@ root.addEventListener("click",event=>{
     case "batch-save":{
       if(!batch || batch.entries.some(e=>!e.at))break;
       interruptBatch();
+      finishChatDraft(batch);
       const saved=batch.entries, ids=new Set(saved.map(e=>e.id));
       db.events.push(...saved);batch=null;if(floatingConversation)say(saved.length+" entries saved.");else route("today");
       changed(saved.length+" entries saved.",()=>{db.events=db.events.filter(e=>!ids.has(e.id));});break;
@@ -1218,6 +1250,13 @@ root.addEventListener("click",event=>{
       break;
     }
     case "type":route("guide");document.querySelector("#home-note")?.focus();break;
+    case "review-chat-draft":{
+      const request=db.chatDrafts?.[id];
+      if(!request)break;
+      if(request.view==="batch")batch=structuredClone(request.pending);
+      else draft=structuredClone(request.pending);
+      editReturn="guide";go(request.view);break;
+    }
     case "home-suggestion":if(homeSuggestions.includes(id))interpret(id);break;
     case "manual":draftEvent("feed",{},view,true);break;
     case "event-type":captureEventBasics();categoryReturn="event";go("event-type");break;
@@ -1230,7 +1269,7 @@ root.addEventListener("click",event=>{
     }
     case "edit-event":{const e=db.events.find(x=>x.id===id);if(e)draftEvent(e.category,e,view);break;}
     case "delete-event":{const e=db.events.find(x=>x.id===id);if(!e)break;db.events=db.events.filter(x=>x.id!==id);go(editReturn);changed("Entry deleted.",()=>db.events.push(e));break;}
-    case "start-timer":if(!db.timer){db.timer={at:now()};markStarted();route("today");changed("Sleep timer started.");}else{route("today");changed("A sleep timer is already running.");}break;
+    case "start-timer":finishChatDraft(draft);if(!db.timer){db.timer={at:now()};markStarted();route("today");changed("Sleep timer started.");}else{route("today");changed("A sleep timer is already running.");}break;
     case "finish-timer":if(db.timer)draftEvent("sleep",{at:db.timer.at,end:now(),fromTimer:true},"today");break;
     case "show-help":route("help");break;
     case "sleep-guide":route("sleep-guide");break;

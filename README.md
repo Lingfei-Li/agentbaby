@@ -18,7 +18,7 @@
 - Put detailed behavior and acceptance checks in `doc/<function>/specs.md`.
 - Put working code and runtime assets in root folders.
 - [Prototype code](prototype/) lives in `/prototype`. Open the [native iOS project](app/AgentBaby.xcodeproj) in Xcode and run the AgentBaby scheme on an iPhone simulator.
-- Track opens in chat. Tap the star to enter camera and voice capture. Confirm a pending entry to save it.
+- Track opens in chat. Press Return to send a message to Pip. Choose **Review draft** in a reply when you want to check and save a care note. Tap the star to enter camera and voice capture. Confirm a pending entry to save it.
 - In the Debug simulator, open **+ → Voice sample** to try capture with a sample transcript. **+ → Reset everything** asks before clearing simulator data.
 - Under **+ → Manual entry**, search for bottle, nursing, diaper, or nap. Bottle drafts keep milk type, amount offered, and notes under **More details**.
 - Timeline shows running nap timers and agreed in-app check-ins above confirmed care. [View the shift handoff](app/screenshots/handoff.jpg).

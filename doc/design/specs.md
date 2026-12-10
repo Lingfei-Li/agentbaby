@@ -15,7 +15,7 @@
 - Use 80% opaque glass for message bubbles.
 - Place caregiver messages on the right and Pip’s replies on the left. Omit visible sender labels.
 - Place local time above each message. Add “Yesterday” or the month and day for older messages.
-- Show draft review as a turn in the thread. Keep uploads (+), typing, and the AI star in one bar. Press Enter to send.
+- Press Enter to send a message and show Pip’s reply in the conversation. Keep the composer available. Offer draft review in the reply and open the editor when the caregiver chooses it. Keep uploads (+), typing, and the AI star in one bar.
 - Speak as the baby. “I spotted a bottle. Did I just have a feed?” Ask before logging.
 - Limit each screen to three inputs or questions. Use touch targets of at least 48 × 48 pt on iOS and 48 × 48 CSS px in the prototype.
 - At p95, acknowledge in 100 ms. Target 500 ms for local results and 2 s for assisted replies.

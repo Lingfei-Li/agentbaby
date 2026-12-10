@@ -170,9 +170,18 @@ final class CareStore {
     var chat: [ChatLine] { state.chat ?? [] }
     private(set) var photos: [Data] = []
 
-    func appendChat(_ lines: [ChatLine]) throws {
+    func appendChat(_ lines: [ChatLine], replacingDraft id: UUID? = nil) throws {
         var next = state
-        next.chat = chat + lines
+        var thread = chat
+        if let id, let index = thread.firstIndex(where: { $0.id == id }) { thread[index].pendingEntries = nil }
+        next.chat = thread + lines
+        try persist(next)
+    }
+
+    func updateReply(_ id: UUID, text: String) throws {
+        var next = state
+        guard let index = next.chat?.firstIndex(where: { $0.id == id && !$0.caregiver }) else { return }
+        next.chat?[index].text = text
         try persist(next)
     }
 
@@ -274,7 +283,7 @@ final class CareStore {
         }
     }
 
-    func save(_ entries: [CareEntry], finishingNap: Bool = false) throws {
+    func save(_ entries: [CareEntry], finishingNap: Bool = false, fromMessage id: UUID? = nil) throws {
         var next = state
         let existing = Set(next.entries.map(\.id))
         next.entries.append(contentsOf: entries.filter { !existing.contains($0.id) })
@@ -283,6 +292,7 @@ final class CareStore {
             let receipt: LocalizedStringResource = saved.count == 1 ? "Entry saved." : "\(saved.count) entries saved."
             next.chat = chat + [ChatLine(caregiver: false, text: String(localized: receipt))]
         }
+        if let id, let index = next.chat?.firstIndex(where: { $0.id == id }) { next.chat?[index].pendingEntries = nil }
         if finishingNap { next.napStart = nil }
         try persist(next)
         undoIDs = Set(entries.map(\.id))

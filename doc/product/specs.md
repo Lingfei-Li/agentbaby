@@ -29,7 +29,7 @@
 ## Baby care tracking catalog
 
 - **User story.** I can log a familiar activity immediately and find a less-used one when I need it.
-- **Discovery.** Under + → Manual entry, let me search the supported activities. Speaking or typing a supported activity opens its draft directly. Only shipped activities appear in the picker.
+- **Discovery.** Under + → Manual entry, let me search the supported activities. In chat, sending a supported activity gets a reply with an optional draft to review. Selecting a logging shortcut opens its draft directly. Only shipped activities appear in the picker.
 - **Draft detail.** A bottle draft starts with time, amount consumed, and unit. Put milk type, amount offered, and notes under More details. Returning keeps the amount I entered. I can confirm without opening those fields.
 - **Notifications.** Adding or first using a tracking type schedules zero alerts. A relevant in-app suggestion may offer one check-in. Only notify after the caregiver confirms its time and delivery.
 - **Usability check.** Give a first-time caregiver three tasks with no navigation hints. Log an 80 mL bottle, find nursing in manual entry, then take over a shift with a running sleep timer. Pass when they save the bottle without browsing categories or opening More details, find nursing without coaching, and identify the timer on Timeline. Expect zero scheduled notifications.
