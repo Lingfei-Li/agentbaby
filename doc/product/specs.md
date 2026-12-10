@@ -22,11 +22,19 @@
 
 ## Local newborn paperwork
 
-**As a new parent, I want a checklist for my baby's jurisdiction so I know which paperwork applies and what to do next.**
+- **User story.** As an expectant parent, I want Pip to remember my due date and offer a local first-30-days checklist before birth, so I can prepare without having to ask.
+- When the saved due date approaches, offer the checklist as one dismissible in-app suggestion. Explain why it appeared. Confirm the country and relevant state, province, or city independently of the app language.
+- Order tasks by urgency, including opportunities during the birth stay. Show steps, documents, and any verified time window. Link each rule to the responsible authority or the parent’s current plan documents and show the last-reviewed date.
+- Check jurisdiction, program eligibility, and plan terms separately. Mark unresolved items as conditional and give the parent a way to verify them. The first 30 days are a planning horizon. Each task has its own rules.
+- In mainland China, for example, use the relevant local authority’s requirements for registering a birth in the household register (出生登记／上户口). Keep progress in the app and direct parents to official channels to apply.
+- Offer checklist-only use or opt-in deadline tracking. Parents can mark tasks done or skip them in either mode. Calculate birth-based deadlines only after the parent confirms the actual birth date and the applicable rule. A due date never starts that clock.
+- A corrected birth date or plan updates affected deadlines. Reschedule any agreed reminders once and remove stale ones. Checklist delivery and tracking alone never authorize notifications. Ask before scheduling a reminder.
 
-- Confirm the country and relevant state, province, or city with the parent. Let them change it independently of the app language.
-- Offer applicable tasks, such as applying for a newborn Social Security number in the U.S. or registering a birth in the household register (出生登记／上户口) in mainland China. For each task, show the steps, documents, applicable deadlines, and a link to the responsible authority, with a last-reviewed date. Use official guidance for the relevant jurisdiction.
-- Let parents mark tasks done, skip them, or set a reminder. Where local requirements are unverified, direct parents to the responsible authority. Keep progress in the app and send parents to official channels to apply.
+### Synthetic acceptance check
+
+- Save a December 16 due date, Washington state, and job-based coverage for a fictional family. On a pre-birth visit without a paperwork question, expect one in-app offer. The checklist covers the birth-hospital opportunity for Social Security’s Enumeration at Birth, the family’s plan enrollment window, and Washington Paid Family & Medical Leave if eligible. Each item cites its source and review date.
+- Leave leave-program eligibility unknown. Expect a conditional eligibility check. Select checklist only and confirm zero tracked deadlines and zero notifications.
+- In a separate tracking run, use a synthetic plan rule of 30 calendar days after birth. Expect no birth-based deadline from December 16 alone. Confirm a December 12 birth and expect January 11 for that plan item. Explicitly enable one reminder, correct the birth to December 13, and expect January 12 with one rescheduled reminder. Other tasks retain their own verified rules.
 
 ## P2 · Baby album and photo memories
 
