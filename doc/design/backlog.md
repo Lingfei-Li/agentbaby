@@ -1,0 +1,34 @@
+# Design backlog
+
+## P0
+
+- **Bottle feed draft · Proposed**
+  - Show amount with unit, milk type, and time in the chat draft.
+  - Keep notes optional.
+  - Try “60 mL formula, 20 minutes ago.” One tap on Save confirms all three details.
+- **Catch me up · Proposed**
+  - Offer one handoff bubble on Track with the last confirmed bottle, active timer, and next agreed check-in.
+  - Show the feed time and caregiver. Let parents tap each fact to open its record.
+  - Test with a second caregiver. They can find the amount, time, and author without scrolling.
+  - Correct the feed amount. Verify the handoff and daily total both update.
+  - For the next 30 minutes, list only agreed check-ins. Say when none are scheduled.
+
+## P1
+
+- **Diaper draft · Proposed**
+  - Offer Wet, Dirty, Both, and Dry in one tap. Allow an unknown type.
+  - Default the time to now. Save a dry change and verify it stays distinct from an unknown type.
+- **Sleep timer · Proposed**
+  - Show “Asleep since” and a “Woke up” action on Track while the timer runs.
+  - Tap “Woke up” to review the start and end before saving.
+  - Verify parents can also record both times after a nap.
+- **Daily timeline totals · Proposed**
+  - Show bottle count, recorded volume, and diaper count above confirmed entries.
+  - Tap a total to see its entries. Show upcoming check-ins separately.
+  - Save a bottle with an unknown amount. Verify only the count increases.
+
+## P2
+
+- **Personal shortcuts · Proposed**
+  - Let caregivers pin up to three frequent Track actions.
+  - Offer customization after launch. Verify the chosen shortcuts persist on return.

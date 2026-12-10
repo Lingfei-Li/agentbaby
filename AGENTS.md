@@ -18,6 +18,15 @@
 - Keep principles and specs out of implementation folders.
 - Check the result against all applicable specs. Report what passed and what remains untested.
 
+## Maintain your function’s backlog
+
+- All agents share one tracker per function at `/doc/<function>/backlog.md`.
+- Create your function’s tracker if it is missing.
+- Read it before planning work. Add new proposals and follow-ups there.
+- Give each item a priority, status, and a short check for completion.
+- Update the item when work starts, changes, or ships.
+- Link completed work to its spec or commit.
+
 ## Write every document the same way
 
 - Use simple words and short sentences.
