@@ -66,6 +66,22 @@
 #photo-picker{max-width:min(360px,88vw);padding:20px;border:1px solid var(--line);border-radius:20px;background:var(--paper);color:var(--ink)}#photo-picker::backdrop{background:#142a23aa}#photo-picker input{max-width:100%;min-height:48px}#photo-picker [hidden]{display:none}
 .reset-all{margin-top:20px}.phone .composer-wrap .capture-bar{background:linear-gradient(135deg,rgba(217,249,223,.19),rgba(13,45,35,.67) 53%,rgba(113,169,145,.28)),rgba(19,47,37,.55);border:1px solid #e0f8e9a8;backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);box-shadow:inset 0 1px 1px #ffffff66,inset 0 -1px 1px #9abda644,0 5px 18px #05271844}.phone .composer-wrap .capture-bar input::placeholder{color:#e6f1e9}
 @media(prefers-reduced-transparency:reduce){.phone .composer-wrap .capture-bar{background:#203e31;backdrop-filter:none;-webkit-backdrop-filter:none}}
+@font-face {
+  font-family: Nunito;
+  src: url("fonts/nunito-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+.camera-thread .message, .guide-bubble, .listening-hint {
+  font-family: Nunito, system-ui, sans-serif;
+  font-weight: 500;
+}
+.baby-label, .phone .tabs .tab { font-family: Nunito, system-ui, sans-serif; }
+.baby-label { font-weight: 700; }
+.bubble-time, .care-value {
+  font-family: system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -816,6 +832,12 @@ function messageTime(time,today){
   }
   return '<time class="bubble-time" datetime="'+date.toISOString()+'">'+esc([prefix,clock(date)].filter(Boolean).join(" · "))+'</time>';
 }
+function chatText(text) {
+  const measurement = /(\b\d+(?:[.,]\d+)?\s*(?:ml|l|fl oz|oz|kg|g|lbs?|cm|mm|minutes?|mins?|hours?|hrs?)\b)/gi;
+  return String(text).split(measurement).map((part, i) =>
+    i % 2 ? '<span class="care-value">' + esc(part) + '</span>' : esc(part)
+  ).join("");
+}
 function guide(){
   const messages=[...db.messages,...timeline.entries()];
   if(!messages.length)return "";
@@ -825,7 +847,7 @@ function guide(){
     const offer=m.item && itemOffers.has(m.item) && announcedItems.get(m.item)===m.observation;
     const actions=offer?button(itemSuggestions[m.item].label,"item-yes",{id:m.item})+button("Not now","item-no",{kind:"quiet",id:m.item}):m.action?button(m.label,m.action,{kind:"secondary",id:m.id}):"";
     return '<div class="chat-turn'+(m.role==="you"?' outgoing':'')+'" role="group" aria-label="'+sender+'">'+messageTime(m.time,today)+
-      '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'">'+esc(m.text)+(actions?'<div class="actions">'+actions+'</div>':'')+'</div></div>';
+      '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'">'+chatText(m.text)+(actions?'<div class="actions">'+actions+'</div>':'')+'</div></div>';
   }).join("");
 }
 function eventType(){
