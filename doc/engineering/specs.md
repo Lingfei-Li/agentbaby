@@ -94,6 +94,7 @@ flowchart LR
 
 - Dev checks. Health, manifest, app-user provisioning and household creation verified live. Invite and claim deployed to dev and tested against DynamoDB Local.
 - Protected routes. Verified Cognito access token. Household routes use the authenticated caller and current membership where applicable. Paths below abbreviate `/v1/households/{householdId}` as `{H}`.
+
 | Route | Input → result | Status |
 | --- | --- | --- |
 | `GET /health` | Public → fixed liveness JSON. | Dev |
@@ -107,6 +108,21 @@ flowchart LR
 | `GET {H}/caregivers` | List the authorized household roster. | Proposed |
 | `GET {H}/devices/{id}` · `POST {H}/devices/{id}/approve` · `DELETE {H}/devices/{id}/grant` | Read enrollment status, approve verified keys, revoke grant. Device protocol pending review. | Proposed |
 | `POST / GET {H}/changes` | Append ciphertext with stable operation ID or pull a bounded page after cursor. | Proposed |
+
+### Enrollment API details
+
+| Route | JSON request | JSON response |
+| --- | --- | --- |
+| `PUT /v1/users/me` | Empty body or `{}` | `userId` |
+| `POST /v1/households` | `householdId` | `householdId`, `role: "owner"` |
+| `POST {H}/invites` | `targetSubject`, `inviteToken` | `householdId`, `expiresAt` |
+| `POST {H}/devices/claims` | `inviteToken`, `deviceId`, `signingPublicKey` | `householdId`, `deviceId`, `status: "pending_owner_review"` |
+
+- Provision the app profile first. Household creation returns `409 user_profile_required` if it is missing.
+- Use lowercase UUIDv4 values for household and device IDs. Preserve the exact case of the verified Cognito subject.
+- Send a cryptographically random 32-byte invite token and a 32-byte Ed25519 public key as unpadded base64url.
+- First writes return `201`. Exact replays return `200`. Retry the same request on `503`.
+- Malformed input returns `400`. Missing or invalid authentication returns `401`. Inaccessible resources return `404`. Conflicting reuse returns `409`.
 
 ## Low-level design
 
@@ -133,6 +149,15 @@ flowchart LR
 - Two devices: offline edits, duplicate timer stop, one check-in completion, revocation and account recovery. Verify sync freshness and attribution.
 - One turn: bottle + diaper, interrupted amount correction, confirmation, retry and group Undo. Verify local notification delivery on hardware.
 - Measure p95 from input: 100 ms feedback, 500 ms local result, two seconds first useful assisted result.
+
+## Local backend verification
+
+- Install AWS SAM CLI, Rust's `x86_64-unknown-linux-musl` target, and a MUSL C compiler.
+- Validate the template with `sam validate --lint --template-file backend/template.yaml`.
+- Build all functions with `sam build --template-file backend/template.yaml`.
+- Start the pinned integration database with `docker run --rm -p 127.0.0.1:8440:8000 amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 -jar DynamoDBLocal.jar -inMemory -sharedDb`.
+- Run the enrollment tests with `cargo test --locked --manifest-path backend/enrollment/Cargo.toml -- --include-ignored`.
+- Verify Cognito with a dev access token against the deployed API.
 
 ## Pilot delivery
 

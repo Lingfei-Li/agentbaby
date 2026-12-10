@@ -19,6 +19,7 @@
 - Put working code and runtime assets in root folders.
 - [Prototype code](prototype/) lives in `/prototype`. Open the [native iOS project](app/AgentBaby.xcodeproj) in Xcode and run the AgentBaby scheme on an iPhone simulator.
 - [View the Today screen on the iPhone simulator](app/screenshots/today.jpg).
+- [Backend implementation](backend/) contains the Rust services and SAM template.
 - Run `python3 -m http.server 8000 --directory prototype`. Open [capture](http://localhost:8000/) or the [lock screen](http://localhost:8000/push-notifications.html).
 
 ## Writing and review

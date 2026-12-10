@@ -14,7 +14,7 @@
 - Put behavior, copy, APIs, and acceptance checks in `/doc/<function>/specs.md`.
 - Have the owning team review spec changes. Include other teams whose specs change.
 - Update the specs before or alongside the code.
-- Build in root implementation folders such as `/prototype`, `/app`, or `/service`.
+- Build in root implementation folders such as `/prototype`, `/app`, or `/backend`.
 - Keep principles and specs out of implementation folders.
 - Check the result against all applicable specs. Report what passed and what remains untested.
 
