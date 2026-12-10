@@ -44,6 +44,8 @@
 - Use five liquid-glass tabs in order: Track, Timeline, Memory, Guide, Settings.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
 - Give Memory editable starter examples. Save them only with caregiver approval.
+- Use a vivid green gradient behind chat and frosted glass on its input bar.
+- Provide Reset everything in the sidebar. Confirm before clearing the baby profile and all local prototype data.
 - Let the sidebar replay a detection without duplicating its message or logging care.
 - Each in-app check-in trigger adds one actionable message. Stack test pushes on a separate lock screen.
 

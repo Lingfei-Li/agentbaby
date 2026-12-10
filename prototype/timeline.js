@@ -35,5 +35,9 @@ const timeline = (() => {
     append({role: "notification", text: samples[kind][1], label: "Open " + samples[kind][0].toLowerCase(),
       action: "open-notice", kind, id, reminder, time}, "notice/" + id);
   }
-  return {append, entries, delivery, samples};
+  function clear(){
+    for(const key of Object.keys(localStorage))if(key.startsWith(prefix))localStorage.removeItem(key);
+    memory.clear();
+  }
+  return {append, entries, delivery, samples, clear};
 })();

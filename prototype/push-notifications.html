@@ -14,6 +14,14 @@ const $=selector=>document.querySelector(selector);
 const app=new URL("index.html",location.href);
 $("#backlink").href=app;
 const key="agentbaby-lock-preview-v1";let notes=[],expanded=false;
+function syncReset(){
+  const reset=localStorage.getItem("agentbaby-reset-id");
+  if(reset && sessionStorage.getItem("agentbaby-lock-reset")!==reset){
+    sessionStorage.removeItem(key);sessionStorage.setItem("agentbaby-lock-reset",reset);notes=[];expanded=false;
+  }
+}
+syncReset();
+window.addEventListener("storage",e=>{if(e.key==="agentbaby-reset-id"){syncReset();draw();}});
 try{notes=JSON.parse(sessionStorage.getItem(key)||"[]").filter(n=>Object.hasOwn(samples,n.kind)&&typeof n.id==="string"&&Number.isFinite(n.time));const device=localStorage.getItem("agentbaby-preview-device");if(sizes[device])$("#device").value=device;}catch{}
 notes.slice().reverse().forEach(timeline.delivery);
 function save(){try{sessionStorage.setItem(key,JSON.stringify(notes));}catch{}}
@@ -42,6 +50,6 @@ $('#toggle').onclick=()=>{expanded=!expanded;draw();};$('.clear').onclick=()=>{n
 $('#device').onchange=()=>{size();try{localStorage.setItem("agentbaby-preview-device",$('#device').value);}catch{}};
 const query=new URLSearchParams(location.search);
 if(Object.hasOwn(samples,query.get("sample"))){deliver(query.get("sample"),query.get("reminder")||"");history.replaceState(null,"",location.pathname);}
-window.addEventListener("pageshow",()=>{try{notes=JSON.parse(sessionStorage.getItem(key)||"[]");}catch{}draw();});window.addEventListener("resize",size);
+window.addEventListener("pageshow",()=>{syncReset();try{notes=JSON.parse(sessionStorage.getItem(key)||"[]");}catch{}draw();});window.addEventListener("resize",size);
 clock();size();draw();setInterval(()=>{clock();document.querySelectorAll('.age').forEach((el,i)=>{if(notes[i])el.textContent=age(notes[i]);});},15000);
 </script></body></html>

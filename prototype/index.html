@@ -52,7 +52,7 @@
 .ai-star{font-size:1.6rem;color:#d8e9b7}.listening-hint,.capture-offer,.capture-receipt{background:#fbfbf5f2;color:#17382c;border-radius:16px;padding:12px 16px}.listening-hint{position:sticky;top:0;align-self:stretch;font-weight:600}.multi-active #scene-status{font-size:.8rem;background:#172921cc;border-radius:12px;padding:4px 8px}.multi-active #screen{gap:6px}#capture-drafts{margin-top:auto;width:100%;display:grid;gap:8px}.capture-offer{display:grid;gap:6px}.capture-offer strong{font-size:1.25rem}.capture-receipt{display:flex;align-items:center;justify-content:space-between}.studio-pip{position:relative;padding:0 8px 6px}.headphones{position:absolute;left:10px;bottom:11px;width:48px;height:38px;border:4px solid #34445c;border-bottom:0;border-radius:22px 22px 0 0;box-sizing:border-box}.headphones:before,.headphones:after{content:"";position:absolute;bottom:-1px;width:8px;height:15px;background:#799ab4;border-radius:5px}.headphones:before{left:-5px}.headphones:after{right:-5px}.monitor{position:absolute;right:-10px;bottom:0;width:29px;height:20px;background:#a5d5cd;border:3px solid #364e4b;border-radius:4px;transform:rotate(-6deg)}.monitor:after{content:"";position:absolute;bottom:-7px;left:7px;width:12px;height:4px;background:#878e87}#multi-bar{min-height:48px;color:white;justify-content:space-between}#multi-bar button{margin:0;flex:none}.silent-wave{flex:1;height:2px;background:repeating-linear-gradient(to right,#d8e9b7 0 2px,transparent 2px 5px)}#sample-speech input{width:100%;min-height:48px}
 .multi-active #multi-bar{padding:0 8px 0 0}.multi-active #multi-bar .voice-strip{padding:0;background:transparent}.multi-active #multi-bar [role=status]:empty{display:none}.multi-active .voice-strip button{font-size:1.4rem}
 
-.phone:has(.camera-thread){background:linear-gradient(155deg,#12292166,#152b22a6),var(--chat-photo,none) center/cover,linear-gradient(145deg,#264038,#142b23)}
+.phone:has(.camera-thread){background:linear-gradient(155deg,#12292124,#10251c65),var(--chat-photo,none) center/cover,radial-gradient(ellipse at 10% 16%,#51976d 0%,transparent 57%),radial-gradient(ellipse at 94% 60%,#17735f 0%,transparent 55%),linear-gradient(152deg,#215341,#163f32 62%,#10291f)}
 .phone:has(.camera-thread) #screen{position:absolute;inset:0;padding:0;overflow:hidden}
 .phone:has(.camera-thread) #head,.phone:has(.camera-thread) #foot{position:absolute;left:0;right:0;z-index:3;pointer-events:none}
 .phone:has(.camera-thread) #head{top:0}.phone:has(.camera-thread) #foot{bottom:0}
@@ -64,6 +64,8 @@
 .camera-thread .message,.guide-bubble,.camera-thread .thread-review,.floating-panel,.capture-offer,.capture-receipt,.listening-hint{background:rgba(251,251,245,.8);backdrop-filter:blur(14px) saturate(135%);-webkit-backdrop-filter:blur(14px) saturate(135%);border:1px solid #ffffff75;box-shadow:inset 0 1px 0 #ffffff63,0 2px 10px #10251e22;color:#17382c}
 .camera-thread .message.you{background:rgba(216,233,183,.8)}.phone .capture-bar .ai-action{background:#d8e9b7;border-radius:50%;color:#17382c}.ai-action .ai-star{color:inherit}
 #photo-picker{max-width:min(360px,88vw);padding:20px;border:1px solid var(--line);border-radius:20px;background:var(--paper);color:var(--ink)}#photo-picker::backdrop{background:#142a23aa}#photo-picker input{max-width:100%;min-height:48px}#photo-picker [hidden]{display:none}
+.reset-all{margin-top:20px}.phone .composer-wrap .capture-bar{background:linear-gradient(135deg,rgba(217,249,223,.19),rgba(13,45,35,.67) 53%,rgba(113,169,145,.28)),rgba(19,47,37,.55);border:1px solid #e0f8e9a8;backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);box-shadow:inset 0 1px 1px #ffffff66,inset 0 -1px 1px #9abda644,0 5px 18px #05271844}.phone .composer-wrap .capture-bar input::placeholder{color:#e6f1e9}
+@media(prefers-reduced-transparency:reduce){.phone .composer-wrap .capture-bar{background:#203e31;backdrop-filter:none;-webkit-backdrop-filter:none}}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -71,7 +73,7 @@
 <option value="max">iPhone 18 Pro Max</option><option value="pro">iPhone 18 Pro</option>
 <option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option>
 <option value="fit">Fit available space</option></select></label><div class="phone"><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
-<aside id="panel" class="panel" aria-label="Prototype controls"></aside>
+<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
 </main>
 <dialog id="photo-picker" aria-labelledby="photo-heading"><h2 id="photo-heading">My photos</h2><p>Choose photos for our chat background. They stay on this device.</p><label class="fields">Baby photos (optional)<input type="file" accept="image/*" multiple></label><p role="status"></p><div class="actions"><button class="btn outline" data-clear hidden>Remove photos</button><button class="btn primary" data-done>Done</button></div></dialog>
 <script src="chat-photos.js"></script>
@@ -343,7 +345,7 @@ const steps=[
  ["First open","A starting point for an overwhelmed parent","Open the camera to prepare a bottle draft. You can also speak, type, or ask for help before your first log.",["Ask for help before logging anything","Find text and manual routes without searching"],"Try first open","jump-welcome"],
  ["Inline dictation","Speak in the input bar","Tap the microphone to see your voice level. Stop to edit the transcript on supported devices.",["Try a spoken bottle entry","Use the transcript if speech recognition mishears you"],"Try the sample","sample-bottle"],
  ["Review an entry","Confirm what the agent heard","Amount, unit, and occurrence time sit together in one draft. A reviewed draft is the bridge from conversation to reliable records.",["Change 70 mL to 80 mL","Save and check the new entry on Today"],"Open a draft","sample-bottle"],
- ["Today & guidance","Use the current situation","One Next up card leads the screen. The guide can answer from actual records and open short, sourced instructions.",["Ask about the last feed","Open the sleep-space guide"],"Ask what to do next","sample-next"],
+ ["Today & guidance","","One Next up card leads the screen. The guide can answer from actual records and open short, sourced instructions.",["Ask about the last feed","Open the sleep-space guide"],"Ask what to do next","sample-next"],
  ["Agent memory","Carry context into tomorrow","A remembered routine can drive a later suggestion. The parent can see, correct, or forget what the agent keeps.",["Save a handoff routine","Return to Today to see the reason"],"Try remembering a routine","sample-memory"],
  ["Set a check-in","Define what the agent will do","The parent confirms the purpose and time. The preview uses a local reminder queue and a simulated delivery control.",["Schedule an evening handoff","Review or change the reminder time"],"Draft a check-in","sample-reminder"],
  ["Handle a reminder","Return with context intact","A check-in opens its own detail. Snooze, complete, or review the handoff without being forced to log an event.",["Simulate the reminder arriving","Snooze or complete it"],"Simulate arrival","simulate"],
@@ -361,10 +363,22 @@ function jump(index){
   if(index===6){const next=activeReminders()[0];if(next){reminderDetail(next.id);return;}interpret(sample.reminder);return;}
   route("history");
 }
+async function resetPrototype(){
+  if(!window.confirm("Reset everything on this device? This clears baby details, photos, care logs, conversations, memories, timers, check-ins, and prototype settings."))return;
+  try{
+    await chatPhotos.clear();
+    timeline.clear();
+    for(const key of [storage,"littlewise-prototype-v1","little-days-prototype-v1","agentbaby-preview-device"])localStorage.removeItem(key);
+    sessionStorage.removeItem("agentbaby-lock-preview-v1");
+    localStorage.setItem("agentbaby-reset-id",uid());
+    location.replace(location.pathname);
+  }catch{window.alert("Reset could not finish. Please try again.");}
+}
+window.addEventListener("storage",e=>{if(e.key==="agentbaby-reset-id")location.replace(location.pathname);});
 function paintShell(){
   const index=activeStep(), item=steps[index];
   document.querySelector("#steps").innerHTML=steps.map((s,i)=>'<button class="step" type="button" data-do="jump" data-id="'+i+'"'+(index===i?' aria-current="step"':'')+'><span class="num">'+String(i+1).padStart(2,"0")+'</span>'+esc(s[0])+'</button>').join("");
-  document.querySelector("#panel").innerHTML='<h2>'+esc(item[1])+'</h2><p>'+esc(item[2])+'</p>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true})+'<p class="bottomnote">Use sample data. This walkthrough stores entries in browser storage and simulates the Guide and reminders. Voice runs on-device when supported.</p>';
+  document.querySelector("#panel").innerHTML=(item[1]?'<h2>'+esc(item[1])+'</h2>':'')+'<p>'+esc(item[2])+'</p>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true})+'<p class="bottomnote">Use sample data. This walkthrough stores entries in browser storage and simulates the Guide and reminders. Voice runs on-device when supported.</p>';
   if(view==="today" || bubbleTabs.has(view)){
     document.querySelector("#panel").insertAdjacentHTML("afterbegin",captureTestControls()+carePreviewControls());
   }
@@ -1025,6 +1039,7 @@ root.addEventListener("submit",event=>{
 root.addEventListener("click",event=>{
   const el=event.target.closest("button[data-do]");if(!el)return;
   const action=el.dataset.do,id=el.dataset.id;
+  if(action==="reset"){resetPrototype();return;}
   if(action==="multi-close"){closeMultimodal();return;}
   if(action==="multi-open"){openMultimodal();return;}
   if(multimodal){
@@ -1142,7 +1157,7 @@ root.addEventListener("click",event=>{
     }
     case "jump":jump(Number(id));break;
     case "jump-welcome":go("today");break;
-    case "reset":if(window.confirm("Clear this prototype’s entries, memories and check-ins?")){stopSpeech();clearMigration();profileDeferred=false;chatPhotos.clear().catch(()=>{});itemOffers.clear();announcedItems.clear();db=initial();draft=null;notice=null;filter="all";persist();go("today");}break;
+
     case "back":goBack();break;
     case "voice":{
       if(!document.querySelector("#home-note"))go("guide");
