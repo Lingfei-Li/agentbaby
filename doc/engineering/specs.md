@@ -1,11 +1,8 @@
 # Engineering specs
 
-- These service statuses come from the engineering RFC.
-- Browser demos use synthetic data. Check native features on hardware.
-
 ## Entities
 
-### Identity and enrollment · implemented
+### Identity and enrollment
 
 | Entity | Key and attributes | Lifecycle |
 | --- | --- | --- |
@@ -16,7 +13,7 @@
 | Invite | Household ID + SHA-256 token digest, issuer and target user IDs, expiry, deletion time, optional claimed device UUID. | Owner issues one token for one identity. Single claim within 15 minutes. |
 | Pending device | Household ID + device UUIDv4, target user, invite digest, 32-byte Ed25519 public key, status, deletion time. | Claim consumes invite and creates candidate atomically. Exact pending retries accepted until seven days after invite expiry. No data grant. |
 
-### Shared access · proposed
+### Shared access
 
 | Entity | Key and attributes | Lifecycle |
 | --- | --- | --- |
@@ -27,7 +24,7 @@
 | Receipt / cursor | Receipt: sender + household + operation, request digest, sequence. Cursor: household, device, scope, last sequence. | Identical retries recover one receipt. Devices commit applied changes and cursor together. |
 | Erasure marker | Opaque deletion ID, scope, time, cleanup state. | Deny access immediately. Reapply deletions before restored backups reopen. |
 
-### Device ledger · proposed native model
+### Device ledger
 
 | Entity | Key and attributes | Lifecycle |
 | --- | --- | --- |
@@ -39,7 +36,7 @@
 | Local receipt / outbox | Operation ID, input binding, affected revisions. Queued share: upload ID, scope, state. | Commit group, receipt and eligible outbox entries together. |
 | Next up / handoff | Scope, source revisions, time window, reason, action, dismissal. | Derive from confirmed context. Recompute after corrections. |
 
-### Public content · synthetic delivery implemented
+### Public content
 
 - Manifest. Region, locale, schema version, status, bundle hash, signed URL, expiry. Dev serves US/en-US with a five-minute URL.
 - Bundle. S3 object key + version ID, SHA-256, schema version, region, locale, articles. Current fixture contains zero care articles.
