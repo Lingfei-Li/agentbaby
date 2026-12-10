@@ -7,11 +7,11 @@
 
 | As a caregiver, I want to… | Acceptance criteria |
 | --- | --- |
-| Log the first feed while holding my baby. | Every launch opens to capture. Logging and guidance work without a profile or account. Ask for sign-in only when I choose a feature that needs identity, such as sharing. Keep the composer available during setup. |
+| Log the first feed while holding my baby. | Open to Track chat with camera and microphone off. The star starts camera-first capture in one tap. Keep the activity catalog off the launch screen. Logging and guidance work without a profile or account. Ask for sign-in only when I choose a feature that needs identity, such as sharing. Keep the composer available during setup. |
 | Show Pip a bottle or diaper without having to explain the whole event. | After camera permission, recognize possible items locally in the foreground. Ask what happened. A bottle on the counter creates zero records. Offer each item type once per capture session, in detection order. “Not now” dismisses the offer. |
 | Finish logging with the camera unavailable or in a dark room. | Deny or revoke camera permission, or simulate unavailable hardware. From the same screen I can speak, type, or enter care manually. Leaving capture or hiding the app stops the camera. |
 | Speak while my hands are full, or type while the baby sleeps. | Start voice only when I tap the mic. Show real input volume, a listening label, and Stop in the same bar. Stop foreground capture when interrupted. Preserve any available partial transcript and offer retry, text, or manual entry if local speech fails. Replies are silent unless enabled. |
-| Continue the same conversation after a camera observation. | Open chat and draft review over the live preview. Follow up in the same composer or minimize it to return to capture. Put file and image selection under +. Canceling a picker leaves the draft intact. |
+| Continue the same conversation after a camera observation. | In capture, combine the camera observation and spoken details in one pending record. Confirm once and keep capture active. Back stops the sensors and discards unconfirmed capture details. In chat, type follow-ups or review drafts in the thread. Put file and image selection under +. Canceling a picker leaves the chat draft intact. |
 
 ## P0 · Record, correct, and recall care
 
@@ -22,13 +22,17 @@
 | Correct Pip mid-reply without starting over. | Interrupt by voice or text while Pip generates or speaks. Stop the old reply, ignore late results, and change only the requested field. Opening optional details or closing and resuming review preserves the drafts. Discard writes nothing. |
 | Know whether my record was saved. | Confirm once and show success only after local persistence succeeds. A failed save keeps the review available. Repeating the same confirmation writes each event once. Undo reverses the group together. |
 | Find the last feed and fix a mistaken time. | History groups confirmed records by care date and supports category filtering, backfill, edits, deletion, and Undo. Recall answers link to the confirmed entry and show its time and amount if known. With no matching entry, say so. Keep History and manual edits available offline without Pip. |
-| Understand what happened and what is still scheduled. | Timeline distinguishes confirmed care from upcoming countdowns. Chat preserves caregiver messages, Pip replies, and each delivered check-in in arrival order. Reopening or clearing a push keeps earlier messages and adds no duplicate. |
+| Understand what happened and what is still scheduled. | Lead Timeline with an active timer or agreed check-in when present, then show confirmed care by occurrence time. Keep category filters one tap away and omit empty sections for unused types. Chat preserves caregiver messages, Pip replies, and each delivered check-in in arrival order. Reopening or clearing a push keeps earlier messages and adds no duplicate. |
 
 - **Batch check.** Enter “70 mL bottle and a wet diaper.” Interrupt with “Actually, 80 mL.” Inspect both drafts. Expect zero records before confirmation, exactly two after retrying confirmation, and neither after group Undo.
 
 ## Baby care tracking catalog
 
-**As a caregiver, I want to record the details that matter for the next shift without filling in fields I don’t know.**
+- **User story.** I can log a familiar activity immediately and find a less-used one when I need it.
+- **Discovery.** Under + → Manual entry, let me search the supported activities. Speaking or typing a supported activity opens its draft directly. Only shipped activities appear in the picker.
+- **Draft detail.** A bottle draft starts with time, amount consumed, and unit. Put milk type, amount offered, and notes under More details. Returning keeps the amount I entered. I can confirm without opening those fields.
+- **Notifications.** Adding or first using a tracking type schedules zero alerts. A relevant in-app suggestion may offer one check-in. Only notify after the caregiver confirms its time and delivery.
+- **Usability check.** Give a first-time caregiver three tasks with no navigation hints. Log an 80 mL bottle, find nursing in manual entry, then take over a shift with a running sleep timer. Pass when they save the bottle without browsing categories or opening More details, find nursing without coaching, and identify the timer on Timeline. Expect zero scheduled notifications.
 
 ### P0 · Daily care
 

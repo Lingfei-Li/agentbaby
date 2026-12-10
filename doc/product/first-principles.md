@@ -11,7 +11,7 @@
 
 ## Product priorities
 
-1. **Make recording a feed easy with one hand.** Open to the camera, offer voice second, and keep text available when the room needs to stay quiet.
+1. **Make recording a feed easy with one hand.** Keep camera-first capture one tap away, with voice second and text for quiet moments. As tracking expands, a familiar task should take no extra steps.
 2. **Make the handoff dependable.** Keep care private and give invited caregivers a shared view they can trust when they take over.
 3. **Offer one practical next step.** Show the reason alongside the action. Let the caregiver accept or dismiss it.
 
