@@ -1,24 +1,78 @@
 # Product specs
 
-- [Product vision and priorities](first-principles.md#product-vision)
+- [Product vision and priorities](first-principles.md) · [Interaction design](../design/specs.md) · [Engineering and release checks](../engineering/specs.md)
+- P0 covers the core care loop from first log to shared handoff. P1 and P2 additions are identified below. The stories describe expected behavior. The browser demonstrates flows with synthetic data. Hardware checks are still required for native capture, notification delivery, and encrypted sharing.
 
-## Care and handoff
+## P0 · First use and capture
 
-| User story | Acceptance criteria |
+| As a caregiver, I want to… | Acceptance criteria |
 | --- | --- |
-| As a parent holding my baby, I can log a feed with one hand. | Open to the camera. A bottle detection offers a draft. I can also speak or type. With any input, I can review and correct the amount, confirm the feed, then undo it. |
-| As the caregiver taking over, I can see what my partner recorded and finish what they started. | Invited caregivers see the same confirmed feed, author, active timer, and check-in. The shared view shows pending edits and last sync. After reconnect or a retry, stopping a timer or completing a check-in produces one result. Care stays on-device by default. Shared entries are end-to-end encrypted. |
-| As a parent returning to Pip, I can see one useful next step and why it fits our routine. | Use this baby’s confirmed records, our stated goals and approved routines, and active timers or check-ins. Update the suggestion after a correction, timer stop, or completed check-in. I can accept or dismiss it. Only an agreed check-in can notify. A missing log alone never triggers a health judgment or alert. |
+| Log the first feed while holding my baby. | Every launch opens to capture. Logging and guidance work without a profile or account. Ask for sign-in only when I choose a feature that needs identity, such as sharing. Keep the composer available during setup. |
+| Show Pip a bottle or diaper without having to explain the whole event. | After camera permission, recognize possible items locally in the foreground. Ask what happened. A bottle on the counter creates zero records. Offer each item type once per capture session, in detection order. “Not now” dismisses the offer. |
+| Finish logging with the camera unavailable or in a dark room. | Deny or revoke camera permission, or simulate unavailable hardware. From the same screen I can speak, type, or enter care manually. Leaving capture or hiding the app stops the camera. |
+| Speak while my hands are full, or type while the baby sleeps. | Start voice only when I tap the mic. Show real input volume, a listening label, and Stop in the same bar. Stop foreground capture when interrupted. Preserve any available partial transcript and offer retry, text, or manual entry if local speech fails. Replies are silent unless enabled. |
+| Continue the same conversation after a camera observation. | Open chat and draft review over the live preview. Follow up in the same composer or minimize it to return to capture. Put file and image selection under +. Canceling a picker leaves the draft intact. |
 
-- **Personalization check.** Maya’s parents want to check bottle supplies half an hour after her first overnight feed. When Sam confirms that feed at 2:10 a.m., Pip asks, “I just had my first overnight bottle. You wanted to check supplies half an hour later. Set a check-in for 2:40?” If Sam accepts, the caregiver taking over can complete it.
+## P0 · Record, correct, and recall care
 
-## Access and guidance
-
-| User story | Acceptance criteria |
+| As a caregiver, I want to… | Acceptance criteria |
 | --- | --- |
-| As a new parent, I can start without an account. | Logging and guidance work from first open. Sign-in appears only when I choose a feature that needs identity, such as caregiver sharing. |
-| As a multilingual caregiver, I can speak in whichever language comes naturally. | Aim to support every spoken language. Verify which work on-device. Pip detects supported languages and adapts when I switch. I can type or use manual entry where speech is unavailable. |
-| As a parent asking for care guidance, I can check where the advice comes from. | Use curated, professionally reviewed caregiving books suited to my baby’s age and care region. Show the title, edition, and relevant section. |
+| Record what I know, including a feed that happened earlier. | Support bottle amount and unit, nursing side and duration when known, sleep start and end, and wet, dirty, both, or unspecified diapers. Let me adjust the occurrence time. Preserve unknown optional fields and original units. |
+| Describe several events in one breath. | Parse every event in spoken or typed input into separately editable drafts. Ask one question at a time. If both events share an ambiguous time, resolve it once. Show the group before a single tap or spoken confirmation. |
+| Correct Pip mid-reply without starting over. | Interrupt by voice or text while Pip generates or speaks. Stop the old reply, ignore late results, and change only the requested field. Opening optional details or closing and resuming review preserves the drafts. Discard writes nothing. |
+| Know whether my record was saved. | Confirm once and show success only after local persistence succeeds. A failed save keeps the review available. Repeating the same confirmation writes each event once. Undo reverses the group together. |
+| Find the last feed and fix a mistaken time. | History groups confirmed records by care date and supports category filtering, backfill, edits, deletion, and Undo. Recall answers link to the confirmed entry and show its time and amount if known. With no matching entry, say so. Keep History and manual edits available offline without Pip. |
+| Understand what happened and what is still scheduled. | Timeline distinguishes confirmed care from upcoming countdowns. Chat preserves caregiver messages, Pip replies, and each delivered check-in in arrival order. Reopening or clearing a push keeps earlier messages and adds no duplicate. |
+
+- **Batch check.** Enter “70 mL bottle and a wet diaper.” Interrupt with “Actually, 80 mL.” Inspect both drafts. Expect zero records before confirmation, exactly two after retrying confirmation, and neither after group Undo.
+
+## P0 · Bring history and take it with me
+
+| As a caregiver, I want to… | Acceptance criteria |
+| --- | --- |
+| Bring another tracker’s history before setup or later. | Offer optional “Bring your history” on first open and “Import history” in History. Accept supported CSV mappings, pasted or spoken notes, and screenshot text. Review locally before writing. If a layout or local OCR is unsupported, offer another source or manual text. |
+| Keep the right child, dates, and amounts when migrating. | Separate ready rows, exact duplicates, and rows needing review. Show source, occurrence time, amount, and unit. Ask about ambiguous date order, time zone, units, or mixed children. Let me correct, skip, or import just the clean rows. Never invent missing values. |
+| Retry or undo a migration safely. | Cancel before confirmation and expect zero records. Import overlapping exports twice and expect one copy of each event. Undo the batch without removing unrelated entries or later edits. Historical events start no timers or reminders. Clear temporary audio and images on completion or cancellation. |
+| Give someone a dated handoff or take a copy of my records. | Preview a handoff with the latest confirmed care, active timers, and agreed check-ins as of the displayed time. Offer CSV export from History, with original times and units. Show the chosen destination. Exporting a snapshot grants no live access. |
+
+## P0 · Timers, reminders, and personal guidance
+
+| As a caregiver, I want to… | Acceptance criteria |
+| --- | --- |
+| Track a nap or nursing session across interruptions. | Show the timer kind and start time. Starting the same kind twice returns the running timer. Relaunch offline and resume from the saved start. A stop request with no active timer reports that state. Review and confirm the finish once. Ending it clears its related check-in. |
+| Set a check-in without being interrupted unexpectedly. | Offer one next step with its reason. Ask before scheduling a notification or requesting notification permission. Honor quiet hours and system settings. When notifications are denied or revoked, retain the in-app check-in. Dismissal persists across visits. |
+| Ask “Remind me later” and decide on the time. | Ask for the missing time. Show the reason, time, and delivery choice for confirmation. I can edit or cancel a saved check-in. Moving its time replaces the old alert. Canceling leaves the care history intact. |
+| Act on a check-in when it arrives. | Show discreet lock-screen text. Open the current check-in, snooze it 15 minutes, or skip it. Snooze replaces the old due time. Skip closes the check-in without creating care. Opening a stale alert rechecks its status. |
+| Have Pip remember what matters to our family. | Ask before saving a routine. Memory shows approved context and lets me edit, forget, or pause its use. Starter examples require approval. Editing or forgetting a routine changes future suggestions. Pausing memory leaves records and timers accessible. |
+| Know why Pip suggests something now. | Use confirmed facts, stated goals, approved routines, and active timers or check-ins. Show one reason and action. Prefer an agreed check-in over a generic suggestion. Recompute after corrections or completion. I can turn off proactive suggestions. With no relevant context, keep capture available. If I ask what to do and context is missing, ask one focused question. A gap in tracking alone never prompts a care alert. |
+| Get trustworthy postpartum guidance and reach human help. | Separate what was recorded from educational guidance. Use curated, professionally reviewed caregiving books for the baby’s age and care region. Show title, edition, and section. Ask for missing age or region before giving advice that depends on it. For an urgent concern, surface the reviewed local human-help route offline. When no local route is verified, avoid guessing a number. Keep diagnosis and dosing out of Pip’s replies. |
+
+- **Personalization check.** Maya’s parents ask to check bottle supplies 30 minutes after her first overnight feed. Sam confirms that feed at 2:10 a.m. Pip explains the routine and offers a 2:40 check-in. Dismissal schedules nothing. If Sam accepts, the incoming caregiver can complete it.
+
+## P0 · Share the next shift
+
+| As a caregiver, I want to… | Acceptance criteria |
+| --- | --- |
+| Choose who can see care and on which device. | Identify the invited person and sharing scope. A claimed invite leaves the device pending until approved. A declined, expired, or wrong-person invite grants no access. A used invite cannot enroll a second device. A retry of the same pending claim creates no second device. |
+| See what my partner did without refreshing. | Approved devices automatically receive authorized entries, authors and edits, running timers, and check-in state. Keep private drafts local. Encrypt shared data end to end. Servers and staff have no care plaintext or decryption keys. |
+| Trust the handoff when either phone loses its connection. | Show last sync and pending edits. Allow local logging and timer actions offline. On reconnect, reconcile retries, show conflicting edits that need review, and preserve authors. Two stops or check-in completions produce one shared outcome. |
+| Remove a lost phone or recover onto a new phone. | Require approval by a trusted device or the approved user-held recovery method. Account sign-in alone grants no baby data. Revoking an offline phone blocks future updates after rekeying, including on reconnect. Explain that previously copied or exported data can remain. |
+
+- **Two-phone check.** Enroll two devices. Start a timer on A and stop it on B. Repeat with B offline and both caregivers stopping the same timer. After reconnect, expect one attributed finish on both phones. Revoke B while offline, create new care on A, and verify B cannot decrypt it.
+
+## P0 · Language, privacy, and accessible use
+
+| As a caregiver, I want to… | Acceptance criteria |
+| --- | --- |
+| Speak in the language that comes naturally. | Aim to support every language. Verify on-device speech support by language and device. Detect supported language switches. Offer typing or manual entry when recognition is unavailable. Set speech language, interface language, units, care region, and current help region independently. |
+| Travel without changing what a record means. | Parse local decimals, dates, and units. Changing locale, display units, or time zone preserves the original quantity and event instant. Test reminders across a daylight-saving transition and a caregiver traveling to another zone. Each reminder fires at most once under its saved time-zone rule. |
+| Log one-handed with large text, a screen reader, or reduced motion. | Keep controls at least 48 × 48 pt on iOS or CSS px in the browser. Limit each screen to three editable inputs or questions. At large text sizes and in right-to-left layouts, keep Save, Stop, and fallback controls reachable. Announce recording, failure, and success with a label. Verify focus order, keyboard access, light and dark contrast, and Reduce Motion. |
+| Get a useful response while care is happening. | At p95, acknowledge the interaction within 100 ms. From end of speech or text submission, target 500 ms for an actionable local result and two seconds for a first useful assisted response on the reference connection. If processing stalls, offer cancel, retry, or manual entry. |
+| Keep sensitive material on the device. | Process care, transcripts, attachments, imports, and personal memory locally. Keep raw audio session-only. Check that remote AI, diagnostics, analytics, crash reports, and plaintext backups receive no private content. Retain core logging, timer control, and reviewed help offline. |
+
+## P1 · Optional baby details
+
+- **User story.** I can fill in my baby’s profile a little at a time. Ask only for the missing birth date or weight. “Later” lasts one launch and leaves the composer available. If I save only the birth date, the next launch asks only for weight. I can edit either under +.
 
 ## P1 · Local newborn paperwork
 
@@ -33,7 +87,7 @@
 ### Synthetic acceptance check
 
 - Save a December 16 due date, Washington state, and job-based coverage for a fictional family. On a pre-birth visit without a paperwork question, expect one in-app offer. The checklist covers the birth-hospital opportunity for Social Security’s Enumeration at Birth, the family’s plan enrollment window, and Washington Paid Family & Medical Leave if eligible. Each item cites its source and review date.
-- Leave leave-program eligibility unknown. Expect a conditional eligibility check. Select checklist only and confirm zero tracked deadlines and zero notifications.
+- Keep the family’s leave-program eligibility unknown. Expect a conditional eligibility check. Select checklist only and confirm zero tracked deadlines and zero notifications.
 - In a separate tracking run, use a synthetic plan rule of 30 calendar days after birth. Expect no birth-based deadline from December 16 alone. Confirm a December 12 birth and expect January 11 for that plan item. Explicitly enable one reminder, correct the birth to December 13, and expect January 12 with one rescheduled reminder. Other tasks retain their own verified rules.
 
 ## P2 · Baby album and photo memories
@@ -41,3 +95,9 @@
 - **User story.** As a parent, I can turn baby photos into a private album and editable memories.
 - **Acceptance criteria.** With permission, scan accessible photos on-device and use object detection to suggest baby photos. Group them by time and match existing geotags to familiar places I select. Photos without geotags remain eligible.
 - I can review and correct matches before creating anything. Use only confirmed groups, preserve the originals, and keep the album private by default.
+
+## P2 · Native voice shortcuts
+
+- **User story.** With my hands full, I can use a supported iPhone shortcut to draft a bottle or diaper entry or start or stop a timer. Use the same review, confirmation, and retry rules as in the app.
+- Require local device authentication before accessing records. For a missing unit, ambiguous child, or already-running timer, resolve the detail or report the existing state. Repeating an invocation creates no duplicate.
+- Verify locked, unlocked, app-quit, and unsupported-language cases on hardware. Keep identifying details out of assistant suggestions and spoken replies. Where private on-device processing is unverified, expose only a generic shortcut to open agentbaby.
