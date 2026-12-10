@@ -840,7 +840,7 @@ function cameraReview(){
 }
 function pipMark(listening=false){
   const asset="assets/pip/"+(listening?"listening":"home");
-  return '<picture class="pip-avatar"><source media="(prefers-reduced-motion: reduce)" srcset="'+asset+'.png"><img src="'+asset+'.gif" alt="'+(listening?"Pip listening at a monitor":"Pip")+'"></picture>';
+  return '<picture class="pip-avatar"><source media="(prefers-reduced-motion: reduce)" srcset="'+asset+'.png"><img src="'+asset+'-clear.gif" alt="'+(listening?"Pip listening at a monitor":"Pip")+'"></picture>';
 }
 let profileDeferred=false;
 function profilePrompt(){

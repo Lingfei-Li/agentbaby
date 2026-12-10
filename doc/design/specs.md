@@ -61,8 +61,9 @@
 - Preserve each draft when opening optional fields.
 - Label pending edits and the last sync for shared care.
 - Keep push copy discreet. Offer Snooze, Skip, and an action.
-- Show [standing Pip](../../prototype/assets/pip/home.gif) on Track.
-- Switch to [headphones Pip](../../prototype/assets/pip/listening.gif) during multimodal capture. Restore standing Pip on exit.
+- Show [standing Pip](../../prototype/assets/pip/home-clear.gif) on Track.
+- Keep the area around Pip transparent on both the home and camera backgrounds.
+- Switch to [headphones Pip](../../prototype/assets/pip/listening-clear.gif) during multimodal capture. Restore standing Pip on exit.
 - Use the matching [standing still](../../prototype/assets/pip/home.png) or [listening still](../../prototype/assets/pip/listening.png) when Reduce Motion is on.
 - Treat the avatar as decorative when a message already names Pip.
 - Keep its face, hat, and leaf visible at header size.
