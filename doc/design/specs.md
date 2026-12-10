@@ -6,7 +6,9 @@
 ## P0 · Core interactions
 
 - Open directly to live capture. Start local detection after permission. Keep manual entry available if permission is denied.
-- Keep chat and drafts over the camera. Use one bar for uploads (+), text, inline voice and Send (↑).
+- Today opens on the conversation. Draw each message directly over the camera.
+- Place caregiver messages on the right and Pip’s replies on the left.
+- Show draft review as a turn in the thread. Use one bar for uploads (+), text, inline voice and Send (↑).
 - Speak as the baby. “I spotted a bottle. Did I just have a feed?” Ask before logging.
 - Limit each screen to three inputs or questions. Use touch targets of at least 48 × 48 pt on iOS and 48 × 48 CSS px in the prototype.
 - At p95, acknowledge in 100 ms. Target 500 ms for local results and 2 s for assisted replies.

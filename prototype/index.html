@@ -39,6 +39,14 @@
 .dictating>:not(.voice-strip){display:none!important}.voice-strip{display:flex;align-items:center;width:100%;min-width:0;gap:8px;color:white;background:#20392c;border-radius:24px;padding:0 8px}.voice-strip span{font-size:.8rem}.voice-strip canvas{min-width:20px;flex:1;height:32px;width:0}.phone .voice-strip button{background:#d8e9b7;color:#18382c;min-width:48px}.capture-bar textarea{min-width:0;flex:1}.phone .capture-bar input{color:white}
 .capture-bar .send-up{background:#d8e9b7;color:#17382c;font-size:1.6rem;font-weight:600}.detection-message+.detection-message{margin-top:6px}.voice-strip .btn{white-space:nowrap}
 .pip-messages{min-width:0;flex:1}.profile-prompt{margin-bottom:6px}.floating-panel>.profile-prompt{flex:none;align-self:stretch;max-width:none;margin:0;border-radius:0;box-shadow:none;border-bottom:1px solid var(--line);padding:8px 14px 0}.profile-prompt p{margin:0}
+.home-live #screen:has(.camera-thread){overflow:hidden;min-height:0}
+.home-live #screen>.scene-layer{margin:0}.home-live #screen>.scene-layer p{margin:0 0 4px;font-size:.72rem}
+.camera-thread{width:100%;min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:flex;flex-direction:column}
+.camera-thread #pip-prompt{flex:none;margin-top:auto}
+.camera-thread .message{width:fit-content;max-width:88%;color:#17382c;background:#fbfbf5f5;box-sizing:border-box}
+.camera-thread .message.you{background:#d8e9b7;margin-left:auto}.camera-thread .msg-label{color:#475b50}
+.thread-review{flex:none;background:var(--paper);color:var(--ink);border-radius:14px;padding:12px;align-self:flex-start;max-width:100%;box-sizing:border-box}
+.thread-review>.quiet:first-child{float:right}.thread-review h1{font-size:1.2rem}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -95,6 +103,7 @@ const conversationViews=new Set([...bubbleTabs,"batch","batch-edit","batch-corre
 let floatingConversation=false;
 function onCameraHome(){return view==="today" || floatingConversation;}
 function go(next, focus=true){
+  if(next==="guide")next="today";
 
   const wasHome=onCameraHome();
   floatingConversation=(wasHome || bubbleTabs.has(next)) && conversationViews.has(next);
@@ -395,18 +404,18 @@ function render(keepScroll=false){
     video.id="room";video.autoplay=true;video.muted=true;video.playsInline=true;
     video.setAttribute("aria-label","Camera preview");phone.prepend(video);
   }else if(!onCameraHome() && video)video.remove();
-  if(floatingConversation){
-    const conversation=view==="guide";
-    const tabBubble=bubbleTabs.has(view);
-    const panelAction=tabBubble?"nav-today":"back";
+  const inlineReview=floatingConversation && !bubbleTabs.has(view);
+  if(view==="today" || inlineReview){
+    screen.innerHTML=today(inlineReview?renderers[view]():"");
+    const thread=screen.querySelector(".camera-thread");
+    if(inlineReview)thread.querySelector(".thread-review").scrollIntoView({block:"start"});
+    else thread.scrollTop=thread.scrollHeight;
+  }else if(floatingConversation){
     screen.innerHTML='<div class="floating-panel"><div class="float-head">'+pipMark()+
-      '<strong>'+(view==='timeline'?'Timeline':'Pip')+'</strong>'+button(tabBubble?"Minimize":"Back",panelAction,{kind:"quiet"})+'</div>'+
-      (conversation?profilePrompt():"")+
-      '<section class="float-body" tabindex="0" aria-label="'+(view==="timeline"?"Care timeline":view==="memory"?"Memories from Pip":view==="history"?"Care history from Pip":"Conversation with Pip")+'">'+renderers[view]()+'</section></div>';
-    const body=screen.querySelector(".float-body");
-    if(conversation)body.scrollTop=body.scrollHeight;
+      '<strong>'+(view==='timeline'?'Timeline':'Pip')+'</strong>'+button("Minimize","nav-today",{kind:"quiet"})+'</div>'+
+      '<section class="float-body" tabindex="0" aria-label="'+(view==="timeline"?"Care timeline":view==="memory"?"Memories from Pip":"Care history from Pip")+'">'+renderers[view]()+'</section></div>';
   }else screen.innerHTML=renderers[view]();
-  screen.scrollTop=keepScroll?top:view==="guide"?screen.scrollHeight:0;
+  screen.scrollTop=keepScroll?top:0;
   paintFooter();paintShell();paintToast();
   document.querySelector(".phone").classList.toggle("home-live",onCameraHome());
   if(onCameraHome())startPreview();
@@ -478,7 +487,7 @@ async function startPreview(){
 function sharedComposer(){
   return '<div class="composer-wrap"><div id="attachment-menu" hidden>'+
     '<label class="attach-choice">Upload file or image<input type="file" id="composer-file" accept=".csv,text/csv,image/png,image/jpeg,image/webp"></label>'+
-    button("Conversation with Pip","nav-guide",{kind:"quiet",full:true})+button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
+    button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
     '<form class="capture-bar" data-form="home-note"><button type="button" data-do="attachments" aria-label="Add attachment or action" aria-expanded="false" aria-controls="attachment-menu">'+icon("add")+'</button>'+
     '<input name="text" id="home-note" value="'+esc(homeNote)+'" aria-label="Type a care note" placeholder="Ask or log…" maxlength="320">'+
     ib("Tap to talk","voice","mic")+'<button type="submit" class="send-up" aria-label="Send note"><span aria-hidden="true">↑</span></button></form></div>';
@@ -504,21 +513,28 @@ const itemSuggestions={
   bottle:{text:"I spotted a bottle. Did I just have a feed?",label:"Log a feed"},
   diaper:{text:"I spotted a diaper. Did you just change mine?",label:"Log a change"}
 };
-const itemOffers=new Map(), announcedItems=new Set();
+const itemOffers=new Map(), announcedItems=new Map();
 const detectionFrames={bottle:0,diaper:0};
 function showItemMessage(item,manual=false){
   if(view!=="today" || (!manual && announcedItems.has(item)))return;
   const suggestion=itemSuggestions[item];
   if(!itemOffers.has(item))itemOffers.set(item,now());
-  if(!announcedItems.has(item))timeline.append({role:"guide",text:suggestion.text});
-  announcedItems.add(item);
+  if(!announcedItems.has(item)){
+    const observation=uid();
+    announcedItems.set(item,observation);
+    timeline.append({role:"guide",text:suggestion.text,item,observation});
+  }
 
   persist();
   refreshPipPrompt();
 }
 function refreshPipPrompt(){
   const prompt=document.querySelector("#pip-prompt");
-  if(prompt)prompt.innerHTML=nextCard();
+  if(!prompt)return;
+  const thread=prompt.parentElement;
+  const follow=thread.scrollHeight-thread.scrollTop-thread.clientHeight<32;
+  prompt.innerHTML=threadMessages();
+  if(follow)thread.scrollTop=thread.scrollHeight;
 }
 function respondToItem(item,accept,reply){
   if(!itemOffers.has(item))return;
@@ -569,10 +585,6 @@ function previewCare(channel){
   route("guide");
 }
 function nextCard(){
-  const due=activeReminders().find(r=>r.at<=now() && careType(r));
-  const detections=Array.from(itemOffers.keys(),item=>'<section class="guide-bubble detection-message" aria-label="Message from Pip"><p>'+esc(itemSuggestions[item].text)+'</p><div class="bubble-links">'+
-    button(itemSuggestions[item].label,"item-yes",{kind:"quiet",id:item})+button("Not now","item-no",{kind:"quiet",id:item})+'</div></section>').join("");
-  if(detections || due)return detections+(due?carePrompt(due):"");
   if(!db.suggestions)return "";
   const reminder=activeReminders()[0];
   const routine=db.memoryEnabled && householdMemory();
@@ -593,8 +605,8 @@ function nextCard(){
     label="View handoff";action="handoff";
   }else return "";
   if((db.hiddenSuggestions||[]).includes(key))return "";
-  return '<section class="card next"><div class="tag">Next up</div><h3>'+esc(heading)+'</h3><p>'+esc(reason)+'</p><div class="actions">'+
-    button(label,action,{kind:"bright",id})+button("Dismiss","hide-next",{kind:"bright",id:key})+'</div></section>';
+  return '<section class="message guide next-turn"><span class="msg-label">Pip · Next up</span><h3>'+esc(heading)+'</h3><p>'+esc(reason)+'</p><div class="actions">'+
+    button(label,action,{kind:"secondary",id})+button("Dismiss","hide-next",{kind:"quiet",id:key})+'</div></section>';
 }
 let cameraAt = 0;
 function cameraIntro(){
@@ -635,8 +647,17 @@ function profilePrompt(){
   return '<section class="guide-bubble profile-prompt" aria-label="Baby details reminder from Pip"><p>When you have a moment, could you add my '+missing.join(" and my ")+'?</p><div class="bubble-links">'+
     button("Add details","nav-welcome",{kind:"quiet"})+button("Later","profile-later",{kind:"quiet"})+'</div></section>';
 }
-function today(){
-  return '<div class="pip-row">'+pipMark()+'<div class="pip-messages">'+profilePrompt()+'<div id="pip-prompt" aria-live="polite">'+nextCard()+'</div></div></div><div class="scene-layer"><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>';
+function threadMessages(){
+  const due=activeReminders().find(r=>r.at<=now() && careType(r));
+  if(due)recordCareMessage(due);
+  return guide()+(!due && !itemOffers.size?nextCard():"");
+}
+function today(review=""){
+  const prompt=profilePrompt();
+  return '<div class="pip-row">'+pipMark()+'<div class="pip-messages">'+prompt+'</div></div>'+
+    '<div class="scene-layer"><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>'+
+    '<section class="camera-thread" tabindex="0" aria-label="Conversation with Pip"><div id="pip-prompt" aria-live="polite">'+threadMessages()+'</div>'+
+    (review?'<section class="thread-review">'+button("Back","back",{kind:"quiet"})+review+'</section>':'')+'</section>';
 }
 function countdown(at){
   const minutes=Math.ceil((at-now())/60000);
@@ -653,11 +674,13 @@ function careTimeline(){
 }
 function guide(){
   const messages=[...db.messages,...timeline.entries()];
-  if(!messages.length)return empty("Your conversation starts here","Send a message to Pip using the bar below.");
+  if(!messages.length)return "";
   return messages.map(m=>{
     const sender=m.role==="you"?"You":m.role==="notification"?"Notification":"Pip";
     const stamp=m.time?new Date(m.time).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
-    return '<div class="message '+(m.role==="you"?"you":"guide")+'"><span class="msg-label">'+sender+(stamp?" · "+esc(stamp):"")+'</span>'+esc(m.text)+(m.action?'<div class="actions">'+button(m.label,m.action,{kind:"secondary",id:m.id})+'</div>':'')+'</div>';
+    const offer=m.item && itemOffers.has(m.item) && announcedItems.get(m.item)===m.observation;
+    const actions=offer?button(itemSuggestions[m.item].label,"item-yes",{id:m.item})+button("Not now","item-no",{kind:"quiet",id:m.item}):m.action?button(m.label,m.action,{kind:"secondary",id:m.id}):"";
+    return '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'"><span class="msg-label">'+sender+(stamp?" · "+esc(stamp):"")+'</span>'+esc(m.text)+(actions?'<div class="actions">'+actions+'</div>':'')+'</div>';
   }).join("");
 }
 function eventType(){
