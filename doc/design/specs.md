@@ -5,11 +5,15 @@
 
 ## P0 · Core interactions
 
-- Open directly to live capture. Start local detection after permission. Keep manual entry available if permission is denied.
-- Track opens on the conversation. Draw each message directly over the camera.
+- Launch in chat with the camera and microphone off.
+- Tap the star to enter multimodal mode. Hide the conversation and open the foreground camera.
+- Pin the speaking and capture prompt at the top. Show Pip wearing headphones at a monitor.
+- Replace typing with a live microphone waveform. Keep X on its right edge.
+- Merge object detections and spoken details into a pending record. Confirm saves once and keeps capture active.
+- X stops both sensors and restores chat. Discard unconfirmed details on exit.
 - Place caregiver messages on the right and Pip’s replies on the left. Omit visible sender labels.
 - Place local time above each message. Add “Yesterday” or the month and day for older messages.
-- Show draft review as a turn in the thread. Use one bar for uploads (+), text, inline voice and Send (↑).
+- Show draft review as a turn in the thread. Use one bar for uploads (+), text, multimodal capture (✦), and Send (↑).
 - Speak as the baby. “I spotted a bottle. Did I just have a feed?” Ask before logging.
 - Limit each screen to three inputs or questions. Use touch targets of at least 48 × 48 pt on iOS and 48 × 48 CSS px in the prototype.
 - At p95, acknowledge in 100 ms. Target 500 ms for local results and 2 s for assisted replies.
@@ -23,8 +27,8 @@
 
 - On launch, ask only for the missing birth date or weight. Pin the prompt above new messages. “Later” lasts one launch.
 - Stack each detected item once per capture session. Append messages. Reopening a push preserves the conversation.
-- Show confirmed care and scheduled countdowns in Timeline. Show editable History and scrollable Memory in overlays over capture.
-- Show live volume and Stop inside the composer. Keep typing and manual entry available.
+- Show confirmed care and scheduled countdowns in Timeline. Keep History editable and Memory scrollable.
+- Show live volume and X inside the composer. Keep typing and manual entry available.
 - Follow the caregiver’s language. Use reviewed, age- and region-appropriate care sources.
 - Review imports before saving. Preserve original times and units.
 
@@ -56,6 +60,8 @@
 | --- | --- | --- | --- |
 | [Bottle observation](screens/capture.png) | [Feed draft](screens/review.png) | [Care entries](screens/timeline.png) | [Stacked pushes](screens/push.png) |
 
+- [Listening Pip, waveform, and a pending record](screens/multimodal.png)
+
 ## Language and regional settings
 
 - Set speech language, display units, and care region separately.
@@ -65,6 +71,8 @@
 
 ## Acceptance checks
 
+- Test “breast milk”, then “30 mL”, then “left”. Confirm one record and stay in capture.
+- The prototype simulates intent extraction locally. Use sidebar samples to test without hardware.
 - Detect a bottle. Enter 80 mL. Check that only Save adds the feed to Timeline and History.
 - Log a bottle and diaper in one turn. Correct the amount while Pip replies.
 - Confirm zero records before Save. Retry Save. Expect two records. Undo both.

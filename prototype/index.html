@@ -49,6 +49,8 @@
 .thread-review>.quiet:first-child{float:right}.thread-review h1{font-size:1.2rem}
 .apphead:has(.baby-identity){justify-content:center;border:0;background:transparent;padding:8px 12px 4px}.baby-identity{display:grid;justify-items:center;gap:2px;min-width:0;max-width:100%}.baby-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:999px;background:#20362ee8;color:#fff;padding:3px 14px;font-size:.9rem;line-height:1.3}.pip-row .profile-prompt{max-width:none}
 .chat-turn{margin:10px 0}.camera-thread .chat-turn .message{margin-top:3px;margin-bottom:0}.bubble-time{display:block;width:fit-content;font-size:.72rem;line-height:1.4;color:white;background:#162922c9;border-radius:8px;padding:1px 6px}.outgoing .bubble-time{margin-left:auto}#scene-status:empty{display:none}
+.ai-star{font-size:1.6rem;color:#d8e9b7}.listening-hint,.capture-offer,.capture-receipt{background:#fbfbf5f2;color:#17382c;border-radius:16px;padding:12px 16px}.listening-hint{position:sticky;top:0;align-self:stretch;font-weight:600}.multi-active #scene-status{font-size:.8rem;background:#172921cc;border-radius:12px;padding:4px 8px}.multi-active #screen{gap:6px}#capture-drafts{margin-top:auto;width:100%;display:grid;gap:8px}.capture-offer{display:grid;gap:6px}.capture-offer strong{font-size:1.25rem}.capture-receipt{display:flex;align-items:center;justify-content:space-between}.studio-pip{position:relative;padding:0 8px 6px}.headphones{position:absolute;left:10px;bottom:11px;width:48px;height:38px;border:4px solid #34445c;border-bottom:0;border-radius:22px 22px 0 0;box-sizing:border-box}.headphones:before,.headphones:after{content:"";position:absolute;bottom:-1px;width:8px;height:15px;background:#799ab4;border-radius:5px}.headphones:before{left:-5px}.headphones:after{right:-5px}.monitor{position:absolute;right:-10px;bottom:0;width:29px;height:20px;background:#a5d5cd;border:3px solid #364e4b;border-radius:4px;transform:rotate(-6deg)}.monitor:after{content:"";position:absolute;bottom:-7px;left:7px;width:12px;height:4px;background:#878e87}#multi-bar{min-height:48px;color:white;justify-content:space-between}#multi-bar button{margin-left:auto}.silent-wave{flex:1;height:2px;background:repeating-linear-gradient(to right,#d8e9b7 0 2px,transparent 2px 5px)}#sample-speech input{width:100%;min-height:48px}
+.manual-detail{color:white;background:#19382ee8;border-radius:16px;padding:0 12px;max-width:100%}.manual-detail summary,.manual-detail button{min-height:48px;align-content:center}.manual-detail form{display:flex;gap:6px;padding:0 0 8px}.manual-detail input{min-width:0}.multi-active #multi-bar{padding:4px 8px}.multi-active .voice-strip button{font-size:1.4rem}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -105,6 +107,7 @@ const conversationViews=new Set([...bubbleTabs,"batch","batch-edit","batch-corre
 let floatingConversation=false;
 function onCameraHome(){return view==="today" || floatingConversation;}
 function go(next, focus=true){
+  if(multimodal)return;
   if(next==="guide")next="today";
 
   const wasHome=onCameraHome();
@@ -115,8 +118,8 @@ function changed(message,undo=null){persist();notice={message,undo};render(true)
 function markStarted(){if(!db.started){db.started=true;persist();}}
 function route(next){if(next!=="welcome")markStarted();go(next);}
 function paintToast(){document.querySelector("#toast").innerHTML=notice?'<span>'+esc(notice.message)+'</span>'+(notice.undo?'<button type="button" data-do="undo">Undo</button>':''):'';}
-function eventName(e){return e.category==="feed"?e.kind==="Nursing"?"Nursing":"Bottle":e.category==="sleep"?"Sleep":"Diaper change";}
-function eventNote(e){return e.category==="feed"?[e.amount?e.amount+" "+e.unit:"",e.kind==="Nursing"&&e.detail?e.detail:""].filter(Boolean).join(" · "):e.category==="diaper"?e.kind:e.end?Math.max(0,Math.round((e.end-e.at)/60000))+" min":"";}
+function eventName(e){if(["Breast milk","Feed"].includes(e.kind))return e.kind;return e.category==="feed"?e.kind==="Nursing"?"Nursing":"Bottle":e.category==="sleep"?"Sleep":"Diaper change";}
+function eventNote(e){return e.category==="feed"?[e.amount?e.amount+" "+e.unit:"",e.detail||""].filter(Boolean).join(" · "):e.category==="diaper"?e.kind:e.end?Math.max(0,Math.round((e.end-e.at)/60000))+" min":"";}
 function eventRow(e){return row(eventName(e),[eventNote(e),e.caregiver?timeLabel(e.at):since(e.at),e.caregiver].filter(Boolean).join(" · "),glyphs[e.category],"edit-event",e.id);}
 let speechTurn=null;
 function stopSpeech(){
@@ -130,12 +133,12 @@ function stopSpeech(){
   turn.strip.remove();
   turn.bar.classList.remove("dictating");
 }
-async function startDictation(bar,target,onFinal){
+async function startDictation(bar,target,onFinal,sessionMode=false){
   if(!bar)return;
   stopSpeech();
   const strip=document.createElement("div");
   strip.className="voice-strip";
-  strip.innerHTML='<span role="status">Starting mic…</span><canvas width="280" height="36" aria-hidden="true"></canvas>'+button("Stop","inline-stop",{kind:"quiet"});
+  strip.innerHTML='<span role="status">Starting mic…</span><canvas width="280" height="36" aria-hidden="true"></canvas>'+(sessionMode?exitModeButton():button("Stop","inline-stop",{kind:"quiet"}));
   bar.classList.add("dictating");bar.append(strip);
   const turn={bar,strip,prefix:target?.value||""};speechTurn=turn;
   const status=strip.querySelector('[role=status]');
@@ -160,18 +163,24 @@ async function startDictation(bar,target,onFinal){
     paint();status.textContent="Listening";strip.querySelector("button").focus({preventScroll:true});
     const Engine=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!Engine || !("processLocally" in Engine.prototype)){status.textContent="Mic on · meter only";return;}
-    const engine=new Engine();turn.engine=engine;engine.processLocally=true;engine.lang="en-US";engine.interimResults=true;
+    const engine=new Engine();turn.engine=engine;engine.processLocally=true;engine.lang="en-US";engine.interimResults=true;engine.continuous=sessionMode;
     engine.onresult=e=>{
       if(speechTurn!==turn)return;
       const words=Array.from(e.results).map(x=>x[0].transcript).join(" ").trim();
       if(target){target.value=[turn.prefix,words].filter(Boolean).join(" ").slice(0,target.maxLength>0?target.maxLength:Infinity);target.dispatchEvent(new Event("input",{bubbles:true}));}
-      if(onFinal && e.results[e.results.length-1].isFinal)onFinal(words);
+      if(sessionMode){
+        for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)onFinal(e.results[i][0].transcript);
+      }else if(onFinal && e.results[e.results.length-1].isFinal)onFinal(words);
     };
-    engine.onerror=()=>{if(speechTurn===turn){stopSpeech();changedWithoutRender("On-device dictation unavailable. You can type instead.");}};
-    engine.onend=()=>{if(speechTurn===turn)stopSpeech();};
+    engine.onerror=e=>{if(sessionMode && speechTurn===turn){if(e.error!=="no-speech"){turn.failed=true;status.textContent="Mic on · meter only";}return;}if(speechTurn===turn){stopSpeech();changedWithoutRender("On-device dictation unavailable. You can type instead.");}};
+    engine.onend=()=>{
+      if(speechTurn!==turn)return;
+      if(!sessionMode){stopSpeech();return;}
+      if(!turn.failed && !document.hidden){try{engine.start();}catch{status.textContent="Mic on · meter only";}}
+    };
     engine.start();
   }catch{
-    if(speechTurn===turn){stopSpeech();changedWithoutRender("Microphone unavailable. You can type instead.");target?.focus();}
+    if(speechTurn===turn){stopSpeech();if(sessionMode){bar.querySelector("button")?.focus({preventScroll:true});}else{changedWithoutRender("Microphone unavailable. You can type instead.");target?.focus();}}
   }
 }
 function voiceField(action,placeholder){
@@ -395,18 +404,13 @@ function scheduleCarePrompt(){
   if(next)dueTimeout=setTimeout(()=>{if(view==="today"){refreshPipPrompt();scheduleCarePrompt();}},Math.min(2147483647,Math.max(1,next.at-now())));
 }
 function render(keepScroll=false){
+  if(multimodal)return;
   stopSpeech();
   scheduleCarePrompt();
   document.documentElement.classList.toggle("night",!!db.night);
   const top=screen.scrollTop;paintHeader();
   const renderers={"care-previews":carePreviewControls,"home-more":moreActions,"camera-text":()=>title("What happened?")+form("message",'<label class="fields">Care note<input name="text" required maxlength="320"></label>'+submit("Continue")),camera:cameraIntro,"camera-scenes":cameraScenes,batch:batchView,"batch-edit":batchEditor,"batch-correct":()=>title("Correct the draft","For example, “Actually, 80 mL.”")+form("batch-correct",'<label class="fields">Correction<input name="text" required autofocus></label>'+submit("Apply correction")),welcome:babyProfile,"baby-name":babyName,today,guide,timeline:careTimeline,history:historyView,memory,settings,"import-start":migrationStart,"import-file":migrationFile,"import-input":migrationInput,"import-image":migrationInput,"import-review":migrationReview,"import-done":migrationDone,"reminder-settings":reminderSettings,help,event:eventView,"event-type":eventType,"event-details":eventDetails,"memory-edit":memoryEdit,"reminder-edit":reminderEdit,reminders,"reminder-detail":reminderView,handoff,"sleep-guide":sleepGuide,"feed-guide":feedGuide,urgent,"timer-review":timerReview};
   const phone=document.querySelector(".phone");
-  let video=phone.querySelector("#room");
-  if(onCameraHome() && !video){
-    video=document.createElement("video");
-    video.id="room";video.autoplay=true;video.muted=true;video.playsInline=true;
-    video.setAttribute("aria-label","Camera preview");phone.prepend(video);
-  }else if(!onCameraHome() && video)video.remove();
   const inlineReview=floatingConversation && !bubbleTabs.has(view);
   if(view==="today" || inlineReview){
     screen.innerHTML=today(inlineReview?renderers[view]():"");
@@ -421,7 +425,7 @@ function render(keepScroll=false){
   screen.scrollTop=keepScroll?top:0;
   paintFooter();paintShell();paintToast();
   document.querySelector(".phone").classList.toggle("home-live",onCameraHome());
-  if(onCameraHome())startPreview();
+
 }
 let stream=null, cameraSession=0, scanTimeout, visionModel, seenItem="", cameraWaiting=false;
 let testObject="Bottle";
@@ -462,17 +466,17 @@ async function scanPreview(model,session){
       seenItem=Math.max(bottle,diaper)<0.24 ? "" : diaper>bottle ? "diaper" : "bottle";
       for(const [item,score] of Object.entries({bottle,diaper})){
         detectionFrames[item]=score>=0.24 ? detectionFrames[item]+1 : 0;
-        if(detectionFrames[item]>=2 && db.suggestions)showItemMessage(item);
+        if(detectionFrames[item]>=2)captureObject(item);
       }
       cameraStatus(seenItem==="diaper"?"Possible diaper":seenItem==="bottle"?"Possible bottle":"");
-    }catch{cameraStatus("Live camera · type or talk to log");return;}finally{result?.dispose();}
+    }catch{cameraStatus("Live camera · recognition unavailable");return;}finally{result?.dispose();}
   }
   scanTimeout=setTimeout(()=>scanPreview(model,session),850);
 }
 async function startPreview(){
   const video=document.querySelector("#room");
-  if(!video || document.hidden)return;
-  if(db.cameraPaused){cameraStatus("Camera paused");return;}
+  if(!multimodal || !video || document.hidden)return;
+
   if(stream){if(video.srcObject!==stream)video.srcObject=stream;return;}
   if(cameraWaiting)return;
   const session=++cameraSession;
@@ -483,9 +487,86 @@ async function startPreview(){
     stream=media;document.querySelector("#room").srcObject=media;
     cameraStatus("Live camera · starting recognition…");
     try{const model=await loadVision();if(session===cameraSession)scanPreview(model,session);}
-    catch{if(session===cameraSession)cameraStatus("Live camera · type or talk to log");}
-  }catch{if(session===cameraSession)cameraStatus("Camera unavailable · type, talk, or use +");}
+    catch{if(session===cameraSession)cameraStatus("Live camera · recognition unavailable");}
+  }catch{if(session===cameraSession)cameraStatus("Camera unavailable · speak or type a detail");}
   finally{if(session===cameraSession)cameraWaiting=false;}
+}
+let multimodal=null;
+function exitModeButton(){return '<button type="button" data-do="multi-close" aria-label="Exit multimodal mode">×</button>';}
+function openMultimodal(){
+  if(multimodal)return;
+  stopSpeech();clearTimeout(dueTimeout);
+  multimodal={drafts:new Map(),seen:new Set(),lastCategory:"",saved:null};
+  const phone=document.querySelector(".phone");
+  phone.classList.add("home-live","multi-active");
+  const video=document.createElement("video");
+  video.id="room";video.autoplay=true;video.muted=true;video.playsInline=true;
+  video.setAttribute("aria-label","Live capture preview");phone.prepend(video);
+  document.querySelector("#head").innerHTML='<div class="baby-identity"><div class="studio-pip" role="img" aria-label="Pip wearing headphones at a monitor">'+pipMark()+'<i class="headphones"></i><i class="monitor"></i></div><strong class="baby-label">'+esc(db.baby?.name||"agentbaby")+'</strong></div>';
+  screen.innerHTML='<div class="listening-hint">Speak or show me a care item. I’ll pick out the details for you to confirm.</div><p id="scene-status" role="status">Starting camera…</p><div id="capture-drafts" aria-live="polite"></div><details class="manual-detail"><summary>Type a detail</summary><form id="capture-detail"><input name="words" aria-label="Care detail" required maxlength="320" placeholder="e.g. 30 mL"><button>Apply</button></form></details>';
+  document.querySelector("#foot").innerHTML='<div class="capture-bar" id="multi-bar"><span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span>'+exitModeButton()+'</div>';
+  document.querySelector("#panel").innerHTML='<section class="detection-test"><h2>Test capture</h2><label>Sample object<select id="test-object"><option>Bottle</option><option>Diaper</option></select></label>'+button("Trigger detection","test-detection",{full:true})+'<form id="sample-speech"><label>Simulated speech<input name="words" placeholder="Breast milk, 30 mL, left" required></label>'+submit("Send sample")+'</form></section>';
+  document.querySelector("#sample-speech").onsubmit=e=>{e.preventDefault();captureWords(e.target.words.value);e.target.reset();};
+  document.querySelector("#capture-detail").onsubmit=e=>{e.preventDefault();captureWords(e.target.words.value);e.target.reset();e.target.closest("details").open=false;};
+  document.querySelector("#multi-bar button").focus({preventScroll:true});
+  resumeMultimodal();
+}
+function resumeMultimodal(){
+  if(!multimodal || document.hidden)return;
+  startPreview();
+  if(!speechTurn)startDictation(document.querySelector("#multi-bar"),null,captureWords,true);
+}
+function closeMultimodal(){
+  if(!multimodal)return;
+  multimodal=null;stopPreview();stopSpeech();document.querySelector("#room")?.remove();
+  document.querySelector(".phone").classList.remove("multi-active");render();
+  document.querySelector('[data-do="multi-open"]')?.focus();
+}
+function captureObject(item,manual=false){
+  if(!multimodal || (!manual && multimodal.seen.has(item)))return;
+  multimodal.seen.add(item);
+  const category=item==="diaper"?"diaper":"feed";
+  if(!multimodal.drafts.has(category))captureWords(item);
+}
+function captureWords(words){
+  if(!multimodal)return;
+  const text=words.toLowerCase();
+  const category=/diaper|nappy|wet|dirty/.test(text)?"diaper":/\bnap\b|\bsleep\b/.test(text)?"sleep":/milk|bottle|feed|nurs|breast|pump|\bml\b|milliliter|millilitre|\boz\b/.test(text)?"feed":multimodal.lastCategory;
+  if(!category)return;
+  const pending=multimodal.drafts.get(category);
+  const d=pending||{id:uid(),at:now(),category,kind:category==="feed"?"Feed":category==="sleep"?"Nap":"Unspecified",amount:"",unit:"",detail:""};
+  if(category==="feed"){
+    if(/breast\s?milk|expressed|pump/.test(text))d.kind="Breast milk";
+    else if(/nurs|breastfeed/.test(text))d.kind="Nursing";
+    else if(/bottle/.test(text))d.kind="Bottle";
+    const amount=text.match(/(\d+(?:[.,]\d+)?)\s*(ml|millilit(?:er|re)s?|oz|ounces?)\b/i);
+    if(amount){d.amount=amount[1].replace(",",".");d.unit=/oz|ounce/.test(amount[2])?"oz":"mL";}
+    const side=text.match(/\b(left|right)\b/);if(side)d.detail=side[1];
+  }else if(/wet|dirty/.test(text)){d.kind=/wet/.test(text)&&/dirty/.test(text)?"Both":/wet/.test(text)?"Wet":"Dirty";}
+  multimodal.lastCategory=category;multimodal.drafts.set(category,d);paintCaptureDrafts();
+}
+function captureLabel(d){
+  return [d.category==="diaper"?"Diaper change":eventName(d),eventNote(d)].filter(Boolean).join(" · ");
+}
+function paintCaptureDrafts(){
+  const drafts=Array.from(multimodal.drafts.values());
+  document.querySelector("#capture-drafts").innerHTML=drafts.map(d=>'<section class="capture-offer"><small>Ready to log?</small><strong>'+esc(captureLabel(d))+'</strong>'+button("Confirm","multi-confirm",{id:d.id,kind:"primary"})+'</section>').join("")+
+    (multimodal.saved?'<div class="capture-receipt">Logged '+esc(captureLabel(multimodal.saved))+button("Undo","multi-undo",{kind:"quiet"})+'</div>':"");
+}
+function confirmCapture(id){
+  const d=Array.from(multimodal.drafts.values()).find(item=>item.id===id);
+  if(!d)return;
+  multimodal.drafts.delete(d.category);
+  multimodal.lastCategory=Array.from(multimodal.drafts.keys()).at(-1)||"";
+  const entry={...d,caregiver:demoCaregiver,note:""};
+  db.events.push(entry);multimodal.saved=entry;persist();
+  timeline.append({role:"guide",text:"Logged "+captureLabel(entry)+".",action:"edit-event",label:"Review entry",id});
+  paintCaptureDrafts();
+}
+function undoCapture(){
+  const entry=multimodal.saved;if(!entry)return;
+  db.events=db.events.filter(e=>e.id!==entry.id);multimodal.saved=null;persist();
+  timeline.append({role:"guide",text:"Undid "+captureLabel(entry)+"."});paintCaptureDrafts();
 }
 function sharedComposer(){
   return '<div class="composer-wrap"><div id="attachment-menu" hidden>'+
@@ -493,7 +574,7 @@ function sharedComposer(){
     button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
     '<form class="capture-bar" data-form="home-note"><button type="button" data-do="attachments" aria-label="Add attachment or action" aria-expanded="false" aria-controls="attachment-menu">'+icon("add")+'</button>'+
     '<input name="text" id="home-note" value="'+esc(homeNote)+'" aria-label="Type a care note" placeholder="Ask or log…" maxlength="320">'+
-    ib("Tap to talk","voice","mic")+'<button type="submit" class="send-up" aria-label="Send note"><span aria-hidden="true">↑</span></button></form></div>';
+    '<button type="button" data-do="multi-open" aria-label="Start multimodal mode"><span class="ai-star" aria-hidden="true">✦</span></button>'+'<button type="submit" class="send-up" aria-label="Send note"><span aria-hidden="true">↑</span></button></form></div>';
 }
 function babyName(){
   return title("What’s my name?")+form("baby-name",'<label class="fields">My name<input name="name" maxlength="80" autocomplete="off" value="'+esc(db.baby?.name||"")+'"></label>'+submit("Save name"));
@@ -511,7 +592,7 @@ function babyProfile(){
 function moreActions(){
   return title("More actions")+'<a class="notification-link" href="push-notifications.html">Push notifications</a>'+row("Preview a care check-in","Bottle feed or sleep","notifications","nav-care-previews")+row("Log manually","Choose a care event","add","manual")+row("Baby details","Birth date and weight","edit","nav-welcome")+row("My name",db.baby?.name||"What’s my name?","edit","nav-baby-name")+
     row("Check-ins","Your reminders","notifications","nav-reminders")+row("Caregiver handoff","See the latest care","history","handoff")+
-    row("Bring your history","Import previous entries","history","import-open")+button(db.cameraPaused?"Resume camera":"Pause camera","toggle-preview",{kind:"outline",full:true})+
+    row("Bring your history","Import previous entries","history","import-open")+
     quiet("Try a sample scene","camera-open","water_drop");
 }
 const itemSuggestions={
@@ -660,7 +741,6 @@ function threadMessages(){
 function today(review=""){
   const prompt=profilePrompt();
   return (prompt?'<div class="pip-row"><div class="pip-messages">'+prompt+'</div></div>':"")+
-    '<div class="scene-layer"><p role="status" id="scene-status">'+(stream?"Live camera":"Starting camera…")+'</p></div>'+
     '<section class="camera-thread" tabindex="0" aria-label="Conversation with Pip"><div id="pip-prompt" aria-live="polite">'+threadMessages()+'</div>'+
     (review?'<section class="thread-review">'+button("Back","back",{kind:"quiet"})+review+'</section>':'')+'</section>';
 }
@@ -709,7 +789,7 @@ function options(values,selected){
 }
 function eventView(){
   const d=draft;if(!d)return title("Log an event");if(d.camera)return cameraReview();
-  const kinds=d.category==="feed"?["Bottle","Nursing"]:d.category==="sleep"?["Nap","Night sleep","Sleep"]:["Wet","Dirty","Both","Unspecified"];
+  const kinds=d.category==="feed"?(["Breast milk","Feed"].includes(d.kind)?[d.kind,"Bottle","Nursing"]:["Bottle","Nursing"]):d.category==="sleep"?["Nap","Night sleep","Sleep"]:["Wet","Dirty","Both","Unspecified"];
   const detail=d.category==="feed"&&d.amount?d.amount+(d.unit?" "+d.unit:" · choose a unit"):d.category==="sleep"&&d.end?"Ends "+timeLabel(d.end):d.note||"Optional";
   const detailLabel=d.category==="feed"?"Amount and notes":d.category==="sleep"?"End time and notes":"Notes";
   const qualifier=d.transcript?"Check the details before adding this to your timeline.":"Add only the details you know.";
@@ -803,7 +883,7 @@ function saveEvent(data){
   if(end!==null&&(!Number.isFinite(end)||end<at||end>now()+60000)){formError("Choose an end time after the start and before now.");return;}
   if(amount&&!unit){captureEventBasics();go("event-details");formError("Choose mL or oz for this amount, or clear it.");return;}
   const old=draft.id&&db.events.find(e=>e.id===draft.id), oldTimer=db.timer;
-  const e={id:draft.id||uid(),category:draft.category,kind:data.get("kind"),at,end,amount,unit,note:draft.note||"",caregiver:old ? old.caregiver : demoCaregiver};
+  const e={id:draft.id||uid(),category:draft.category,kind:data.get("kind"),at,end,amount,unit,detail:draft.detail||"",note:draft.note||"",caregiver:old ? old.caregiver : demoCaregiver};
   db.events=db.events.filter(item=>item.id!==e.id).concat(e);
   const checkIn=db.reminders.find(r=>r.id===draft.checkInId && r.status==="active");
   if(checkIn)checkIn.status="done";
@@ -907,6 +987,14 @@ root.addEventListener("submit",event=>{
 root.addEventListener("click",event=>{
   const el=event.target.closest("button[data-do]");if(!el)return;
   const action=el.dataset.do,id=el.dataset.id;
+  if(action==="multi-close"){closeMultimodal();return;}
+  if(action==="multi-open"){openMultimodal();return;}
+  if(multimodal){
+    if(action==="multi-confirm")confirmCapture(id);
+    if(action==="multi-undo")undoCapture();
+    if(action==="test-detection")captureObject(document.querySelector("#test-object").value.toLowerCase(),true);
+    return;
+  }
   if(action.startsWith("nav-")){route(action.slice(4));return;}
   if(action.startsWith("sample-")){stopSpeech();interpret(sample[action.slice(7)]||sample.next);return;}
   switch(action){
@@ -1099,8 +1187,8 @@ root.addEventListener("change",event=>{
 });
 root.addEventListener("input",e=>{if(e.target.id==="home-note")homeNote=e.target.value;});
 window.addEventListener("pagehide",()=>{stopPreview();stopSpeech();});
-window.addEventListener("pageshow",()=>{if(onCameraHome())startPreview();});
-document.addEventListener("visibilitychange",()=>{if(onCameraHome()){if(document.hidden)stopPreview();else startPreview();}if(document.hidden && view==="camera-scenes")go("camera");if(document.hidden)stopSpeech();});
+window.addEventListener("pageshow",resumeMultimodal);
+document.addEventListener("visibilitychange",()=>{if(multimodal){if(document.hidden)stopPreview();else resumeMultimodal();}if(document.hidden && view==="camera-scenes")go("camera");if(document.hidden)stopSpeech();});
 const importExample = "Yesterday at 7:30 am bottle 75 mL\nYesterday at 9:15 am wet diaper\nYesterday at 1:10 pm nap";
 const exportNotes = {
   "nara": ["Nara Baby", "On Activity, tap the avatar beside the child’s name, then Export Data. Save the CSV to Files.", "https://nara.com/pages/nara-baby-app-faqs"],
