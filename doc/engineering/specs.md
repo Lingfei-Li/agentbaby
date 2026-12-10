@@ -141,6 +141,8 @@ flowchart LR
 
 ### Optional app-help model check
 
+- The dev route is deployed. Live tests passed for auth, free-text rejection, and the unavailable response. AWS Bedrock runtime returned Error 002 for this account. Successful model selection remains pending.
+
 | Contract | Value |
 | --- | --- |
 | Route | `POST /v1/guide/help`. Enable with `EnableGuideHelp=true` on `agentbaby-health-dev` or `agentbaby-dev` in `us-west-2`. The default is off. |
