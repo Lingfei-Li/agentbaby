@@ -6,11 +6,18 @@ private let leaf = Color(red: 216 / 255, green: 233 / 255, blue: 183 / 255)
 @main
 struct AgentBabyApp: App {
     var body: some Scene {
-        WindowGroup { CareHome() }
+        WindowGroup { CareHomeRoot() }
     }
 }
 
+private struct CareHomeRoot: View {
+    @State private var session = UUID()
+    var body: some View { CareHome(didReset: { session = UUID() }).id(session) }
+}
+
 struct CareHome: View {
+    let didReset: () -> Void
+    @State private var confirmingReset = false
     @Environment(\.colorScheme) private var appearance
     @Environment(\.scenePhase) private var scene
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -32,21 +39,28 @@ struct CareHome: View {
     @State private var profileBirth: Date?
     @State private var profileWeight = ""
     @State private var profileUnit = BabyProfile.Unit.kg
-    @State private var captureTime: Date?
-    @State private var menuCandidate: CaptureOffer?
+    @State private var sampleWords = "Breast milk, 30 mL, left"
 
-    @State private var offers: [CaptureOffer] = []
     @State private var seenKinds: Set<CareKind> = []
     @State private var reviewing: CaptureOffer?
     @State private var deferredProfile = false
-    @State private var dictationPrefix = ""
+    @State private var capturing = false
+    @State private var captureBatch = CaptureBatch()
+    @State private var levels: [Double] = []
+    @State private var collapsedReview = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var routine = ""
     @State private var showingHistory = false
     @AppStorage("nightAppearance") private var nightAppearance = false
     @AppStorage("showSuggestions") private var showSuggestions = true
+    private let starterMemories: [LocalizedStringResource] = [
+        "Sam takes over the evening handoff.",
+        "We keep spare diapers in the hallway basket.",
+        "We sing the same lullaby before naps."
+    ]
     private enum Tab: Hashable { case track, timeline, memory, guide, settings }
     private enum Route {
-        case type, manual, review, editDraft, correction, more, profile
+        case type, manual, editDraft, correction, more, profile, personalization, sampleVoice
     }
 
     private var background: Color {
@@ -56,38 +70,54 @@ struct CareHome: View {
     }
 
     var body: some View {
-        TabView(selection: $tab) {
+        TabView(selection: Binding(get: { tab }, set: { destination in
+            if capturing { endCapture() }
+            tab = destination
+        })) {
             captureHome
                 .tabItem { Label("Track", systemImage: "bubble.left") }
                 .tag(Tab.track)
-            ledger(timeline: true)
+            tabPanel("Timeline") { ledger(timeline: true) }
                 .tabItem { Label("Timeline", systemImage: "list.bullet") }.tag(Tab.timeline)
-            Form {
-                Section("Approved routine") {
-                    TextField("Routine", text: $routine, axis: .vertical).frame(minHeight: 48)
-                    Button("Save routine") { perform("Routine saved.") { try store.setRoutine(routine) } }.frame(minHeight: 48)
-                    if store.routine != nil {
-                        Button("Forget routine") { perform("Routine removed.") { try store.setRoutine(""); routine = "" } }.frame(minHeight: 48)
+            tabPanel("Memory") {
+                Form {
+                    Section("Approved routine") {
+                        TextField("Routine", text: $routine, axis: .vertical).frame(minHeight: 48)
+                        Button("Save routine") { perform("Routine saved.") { try store.setRoutine(routine) } }.frame(minHeight: 48)
+                        if store.routine != nil {
+                            Button("Forget routine") { perform("Routine removed.") { try store.setRoutine(""); routine = "" } }.frame(minHeight: 48)
+                        }
                     }
-                }
-            }.onAppear { routine = store.routine ?? "" }
+                    if store.routine == nil {
+                        Section("Try a starter memory") {
+                            ForEach(starterMemories.indices, id: \.self) { index in
+                                Button { routine = String(localized: starterMemories[index]) } label: {
+                                    Text(starterMemories[index]).frame(minHeight: 48)
+                                }
+                            }
+                        }
+                    }
+                }.onAppear { routine = store.routine ?? "" }
+            }
                 .tabItem { Label("Memory", systemImage: "book.closed") }.tag(Tab.memory)
-            NavigationStack {
-                List {
-                    Section("What would help right now?") {
-                        Button { showingHistory = true } label: {
-                            Label("See what happened last", systemImage: "clock.arrow.circlepath").frame(minHeight: 48)
-                        }
-                        Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/A-Parents-Guide-to-Safe-Sleep.aspx")!) {
-                            Label("Check the sleep space", systemImage: "moon").frame(minHeight: 48)
-                        }
-                        Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/feeding-nutrition/Pages/how-often-and-how-much-should-your-baby-eat.aspx")!) {
-                            Label("Notice feeding cues", systemImage: "drop").frame(minHeight: 48)
+            tabPanel("Guide") {
+                NavigationStack {
+                    List {
+                        Section("What would help right now?") {
+                            Button { showingHistory = true } label: {
+                                Label("See what happened last", systemImage: "clock.arrow.circlepath").frame(minHeight: 48)
+                            }
+                            Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/A-Parents-Guide-to-Safe-Sleep.aspx")!) {
+                                Label("Check the sleep space", systemImage: "moon").frame(minHeight: 48)
+                            }
+                            Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/feeding-nutrition/Pages/how-often-and-how-much-should-your-baby-eat.aspx")!) {
+                                Label("Notice feeding cues", systemImage: "drop").frame(minHeight: 48)
+                            }
                         }
                     }
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationDestination(isPresented: $showingHistory) { ledger(timeline: false) }
                 }
-                .navigationTitle("Guide")
-                .navigationDestination(isPresented: $showingHistory) { ledger(timeline: false) }
             }
             .tabItem { Label("Guide", systemImage: "lightbulb") }.tag(Tab.guide)
             NavigationStack {
@@ -111,30 +141,67 @@ struct CareHome: View {
             await camera.setVisible(shouldPreview)
         }
         .onChange(of: camera.suggestion) { _, kind in
-            if shouldPreview, let kind, seenKinds.insert(kind).inserted { offer(kind) }
+            if shouldPreview, let kind, seenKinds.insert(kind).inserted { captureBatch.observe(kind) }
         }
         .onChange(of: tab) { _, selected in
-            voice.stop()
+            endCapture()
             composing = false
             seenKinds.removeAll()
             if selected != .track {
                 reviewing = nil
-                offers.removeAll()
             }
             if selected != .guide { showingHistory = false }
         }
         .onChange(of: scene) { _, phase in
-            if phase == .background || (phase == .inactive && voice.recording) { voice.stop() }
+            if phase == .background { endCapture() }
+            else if phase == .inactive && voice.recording { voice.stop() }
         }
         .onChange(of: route) { _, current in
-            if current != .type && current != .correction { voice.stop() }
-            if current == nil { captureTime = nil }
+            if !capturing && current != .type && current != .correction { voice.stop() }
         }
         .onChange(of: voice.transcript) { _, transcript in
             guard !transcript.isEmpty else { return }
-            if route == nil && tab == .track { text = dictationPrefix + transcript }
             if route == .type { text = transcript }
             if route == .correction { correction = transcript }
+        }
+        .onChange(of: voice.completedTurn) { _, _ in
+            guard capturing, scene == .active, !voice.transcript.isEmpty else { return }
+            captureBatch.hear(voice.transcript)
+            voice.start()
+        }
+        .onChange(of: voice.level) { _, level in
+            if capturing && voice.recording { levels = Array((levels + [level]).suffix(42)) }
+        }
+    }
+
+    @ViewBuilder private func tabPanel<Content: View>(_ title: LocalizedStringResource, @ViewBuilder content: @escaping () -> Content) -> some View {
+        if capturing {
+            captureHome
+        } else {
+            GeometryReader { geometry in
+                ZStack {
+                    ChatBackdrop(photos: store.photos)
+                    VStack(spacing: 4) {
+                        identity
+                        Spacer(minLength: 0)
+                        VStack(spacing: 0) {
+                            HStack {
+                                Text(title).font(.headline)
+                                Spacer()
+                                Button("Minimize") { tab = .track }.frame(minHeight: 48)
+                            }.padding(.horizontal)
+                            Divider()
+                            content()
+                                .scrollContentBackground(.hidden)
+                        }
+                        .frame(maxWidth: 560, maxHeight: geometry.size.height * (typeSize.isAccessibilitySize ? 0.84 : 0.65))
+                        .background(background, in: .rect(cornerRadius: 22))
+                        .clipShape(.rect(cornerRadius: 22))
+                        .padding(.horizontal, 12)
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { composer }
         }
     }
 
@@ -145,11 +212,18 @@ struct CareHome: View {
                     switch current {
                     case .type: typeEntry
                     case .manual: manualEntry
-                    case .review: review
                     case .editDraft: editDraft
                     case .correction: correctBottle
                     case .more: moreActions
                     case .profile: profileEditor
+                    case .sampleVoice:
+                        TextField("Voice sample", text: $sampleWords).frame(minHeight: 48)
+                        action("Test voice capture", icon: "waveform") {
+                            route = nil
+                            beginCapture()
+                            captureBatch.hear(sampleWords)
+                        }
+                    case .personalization: ChatPersonalization(store: store) { route = .profile }
                     }
                 }
                 .padding(20)
@@ -164,7 +238,7 @@ struct CareHome: View {
                 ToolbarItem(placement: .cancellationAction) {
                     let returnsToReview = current == .correction || current == .editDraft
                     Button(returnsToReview ? "Back" : "Close") {
-                        route = returnsToReview ? .review : nil
+                        route = current == .personalization ? .profile : nil
                     }
                         .frame(minWidth: 48, minHeight: 48)
                 }
@@ -173,13 +247,12 @@ struct CareHome: View {
     }
 
     private var shouldPreview: Bool {
-        scene == .active && tab == .track && route == nil && !cameraPaused && !composing
+        capturing && scene == .active && route == nil && !cameraPaused && !composing
     }
 
     private var captureHome: some View {
         ZStack {
-            RadialGradient(colors: [Color(red: 0.24, green: 0.33, blue: 0.27), Color(red: 0.09, green: 0.16, blue: 0.13)], center: .trailing, startRadius: 12, endRadius: 480)
-                .ignoresSafeArea()
+            ChatBackdrop(photos: capturing ? [] : store.photos)
             if camera.status == .live && shouldPreview {
                 CameraPreview(session: camera.session)
                     .ignoresSafeArea()
@@ -188,98 +261,160 @@ struct CareHome: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }
-            GeometryReader { bounds in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        HStack {
-                            Image(systemName: "waveform").padding(6).foregroundStyle(pine).background(leaf, in: .rect(cornerRadius: 8))
-                            Text("agentbaby").foregroundStyle(.white)
-                            Spacer()
-                        }
-                            .font(.system(.title3, design: .rounded, weight: .semibold))
-                            .foregroundStyle(leaf)
-                            .accessibilityAddTraits(.isHeader)
-                        if let reviewing {
-                            Spacer(minLength: 12)
-                            CaptureReview(offer: reviewing) { entry in
-                                try store.save([entry])
-                                self.reviewing = nil
-                                feedback = "Entry saved."
-                            } discard: { self.reviewing = nil }
-                            .id(reviewing.id)
-                            .environment(\.colorScheme, appearance)
-                        } else {
-                            HStack(alignment: .top, spacing: 12) {
-                                if !typeSize.isAccessibilitySize { pip }
-                                VStack(alignment: .leading, spacing: 6) {
-                                    prompt
-                                    ForEach(offers) { item in
-                                        bubble {
-                                            Text(item.message)
-                                            bubbleActions {
-                                                link(item.action) {
-                                                    voice.stop()
-                                                    offers.removeAll { $0.id == item.id }
-                                                    reviewing = item
+            if capturing {
+                captureSession
+            } else {
+                GeometryReader { geometry in
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 10) {
+                                prompt
+                                Spacer(minLength: store.chat.isEmpty ? 0 : 12)
+                                ForEach(store.chat) { line in
+                                    VStack(alignment: line.caregiver ? .trailing : .leading, spacing: 4) {
+                                        ChatStamp(date: line.date)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(line.text)
+                                            if line.addEntry == true { chatAction("Add an entry") { route = .manual } }
+                                            if let kind = line.offer, line.resolved != true {
+                                                let item = CaptureOffer(kind: kind, time: line.date)
+                                                bubbleActions {
+                                                    chatAction(item.action) { resolve(line, item: item, accept: true) }
+                                                    link("Not now") { resolve(line, item: item, accept: false) }
                                                 }
-                                                link("Not now") { offers.removeAll { $0.id == item.id } }
                                             }
+                                        }
+                                        .padding(12).foregroundStyle(pine)
+                                        .background((line.caregiver ? leaf : Color.white).opacity(reduceTransparency ? 1 : 0.80), in: .rect(cornerRadius: 14))
+                                        .background(.ultraThinMaterial, in: .rect(cornerRadius: 14))
+                                    }
+                                    .padding(line.caregiver ? .leading : .trailing, typeSize.isAccessibilitySize ? 0 : 30)
+                                    .frame(maxWidth: .infinity, alignment: line.caregiver ? .trailing : .leading)
+                                }
+                                if let reviewing {
+                                    CaptureReview(offer: reviewing) { entry in
+                                        try store.save([entry])
+                                        self.reviewing = nil
+                                        feedback = "Entry saved."
+                                    } discard: { self.reviewing = nil }
+                                    .id(reviewing.id).environment(\.colorScheme, appearance)
+                                }
+                                if !drafts.isEmpty {
+                                    if collapsedReview {
+                                        action("Resume review", icon: "pencil") { collapsedReview = false }
+                                    } else {
+                                        bubble {
+                                            review
+                                            link("Close") { collapsedReview = true }
                                         }
                                     }
                                 }
+                                if let feedback, store.chat.last?.text != String(localized: feedback) { Text(feedback) }
+                                if !store.undoIDs.isEmpty { undoAction }
+                                Color.clear.frame(height: 1).id("bottom")
                             }
+                            .padding(.horizontal, 16).padding(.top, 76).padding(.bottom, 12)
+                            .frame(maxWidth: 560, minHeight: geometry.size.height, alignment: .topLeading).frame(maxWidth: .infinity)
                         }
-                        if let feedback { Text(feedback).foregroundStyle(.white) }
-                        if !store.undoIDs.isEmpty {
-                            action("Undo last log", icon: "arrow.uturn.backward") {
-                                perform("Last log removed.") { try store.undo() }
-                            }
-                        }
-                        if !drafts.isEmpty {
-                            action("Resume review", icon: "pencil") { route = .review }
-                        }
-
+                        .onChange(of: store.chat.count + drafts.count) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
+                        .onChange(of: reviewing?.id) { _, id in if id != nil { proxy.scrollTo("bottom", anchor: .bottom) } }
+                        .scrollDismissesKeyboard(.interactively)
+                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.09), .init(color: .black, location: 0.98), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                     }
-                    .padding(16)
-                    .frame(maxWidth: 560, minHeight: bounds.size.height, alignment: .topLeading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .overlay(alignment: .top) { identity.background(LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)).allowsHitTesting(false) }
             }
-            .scrollDismissesKeyboard(.interactively)
         }
         .environment(\.colorScheme, .dark)
         .foregroundStyle(.white)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(alignment: .leading, spacing: 4) {
-                if voice.recording {
-                    Label("Listening", systemImage: "mic.fill")
-                    ProgressView(value: voice.level).accessibilityLabel("Microphone level")
-                } else if let message = voice.message { Text(message) }
-                if reviewing == nil {
-                    Text(cameraLabel).font(.caption).padding(7).background(.black.opacity(0.65), in: .capsule)
-                    composer
-                }
-            }.padding(.horizontal, 8).foregroundStyle(.white)
+            if capturing { captureControls }
+            else if reviewing == nil && (drafts.isEmpty || collapsedReview) { composer }
         }
     }
 
-    private var pip: some View {
-        ZStack(alignment: .top) {
-            Capsule().fill(leaf).frame(width: 21, height: 10)
-                .rotationEffect(.degrees(-34)).offset(x: 7)
-            RoundedRectangle(cornerRadius: 17)
-                .fill(Color(red: 0.98, green: 0.90, blue: 0.72))
-                .frame(width: 43, height: 35)
-                .overlay {
-                    HStack(spacing: 9) {
-                        Circle().fill(pine).frame(width: 4, height: 5)
-                        Circle().fill(pine).frame(width: 4, height: 5)
+    private var identity: some View {
+        PipIdentity(name: store.profile.name.flatMap { $0.isEmpty ? nil : $0 } ?? "agentbaby", listening: capturing)
+            .frame(maxWidth: .infinity).padding(.vertical, 4)
+    }
+
+    private var pendingCapture: CaptureBatch {
+        var batch = captureBatch
+        if !voice.transcript.isEmpty { batch.hear(voice.transcript) }
+        return batch
+    }
+
+    private var captureSession: some View {
+        VStack(spacing: 8) {
+            identity
+            bubble { Text("Speak or show me a care item. I’ll pick out the details for you to confirm.").bold() }
+            Text(cameraLabel).font(.caption)
+            Spacer()
+            ScrollView {
+                if !pendingCapture.entries.isEmpty {
+                    bubble {
+                        Text("Ready to log?").font(.caption)
+                        ForEach(pendingCapture.entries) { entry in
+                            HStack {
+                                Text(entry.milk ?? String(localized: entry.kind.label)).bold()
+                                entryDetail(entry)
+                            }
+                        }
+                        action("Confirm", icon: "checkmark", primary: true, action: saveCapture)
                     }
                 }
-                .offset(y: 12)
+                if let feedback { Text(feedback) }
+                if !store.undoIDs.isEmpty { undoAction }
+            }.defaultScrollAnchor(.bottom).frame(maxHeight: 210)
+        }.padding(.horizontal, 16)
+    }
+
+    private var undoAction: some View {
+        action("Undo last log", icon: "arrow.uturn.backward") {
+            perform("Last log removed.") { try store.undo() }
         }
-        .frame(width: 48, height: 50)
-        .accessibilityHidden(true)
+    }
+
+    private var captureControls: some View {
+        HStack {
+            composerButton("Exit multimodal mode", icon: "arrow.backward", primary: true, action: endCapture)
+            if voice.recording {
+                Text("Listening").font(.caption)
+                MicWave(levels: levels)
+            } else {
+                Text(voice.starting ? "Starting microphone…" : "Mic unavailable").font(.caption)
+                Spacer()
+            }
+        }
+        .padding(.trailing, 14).foregroundStyle(.white)
+        .background(pine, in: .capsule).padding(.horizontal, 12).padding(.vertical, 6)
+    }
+
+    private func beginCapture() {
+        composing = false
+        capturing = true
+        feedback = nil
+        seenKinds.removeAll()
+        voice.start()
+    }
+
+    private func endCapture() {
+        voice.stop()
+        capturing = false
+        captureBatch = CaptureBatch()
+        levels.removeAll()
+    }
+
+    private func saveCapture() {
+        let pending = pendingCapture.entries
+        guard !pending.isEmpty else { return }
+        do {
+            try store.save(pending)
+            voice.stop()
+            captureBatch = CaptureBatch()
+            voice.start()
+            feedback = "Entry saved."
+        } catch { feedback = "Couldn’t save. Your draft is still here." }
     }
 
     @ViewBuilder private var prompt: some View {
@@ -316,11 +451,11 @@ struct CareHome: View {
             bubble {
                 VStack(alignment: .leading, spacing: 8) {
                     if store.profile.birthDate == nil && store.profile.weight == nil {
-                        Text("When you have a moment, add your baby’s birth date and current weight.")
+                        Text("When you have a moment, add my birth date and current weight.")
                     } else if store.profile.birthDate == nil {
-                        Text("When you have a moment, add your baby’s birth date.")
+                        Text("When you have a moment, add my birth date.")
                     } else {
-                        Text("When you have a moment, add your baby’s current weight.")
+                        Text("When you have a moment, add my current weight.")
                     }
                     bubbleActions {
                         link("Add details") { openProfile(missingOnly: true) }
@@ -335,7 +470,9 @@ struct CareHome: View {
         VStack(alignment: .leading, spacing: 2, content: content)
             .font(.subheadline).fixedSize(horizontal: false, vertical: true).padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(pine)
-            .background(Color(red: 0.984, green: 0.984, blue: 0.961), in: .rect(cornerRadius: 16))
+            .background(Color(red: 0.984, green: 0.984, blue: 0.961).opacity(reduceTransparency ? 1 : 0.80), in: .rect(cornerRadius: 16))
+            .background(.ultraThinMaterial, in: .rect(cornerRadius: 16))
+            .environment(\.colorScheme, .light)
     }
 
     private func bubbleActions<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -345,14 +482,30 @@ struct CareHome: View {
         return layout { content() }
     }
 
+    private func chatAction(_ title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.bold()).frame(minWidth: 48, maxWidth: .infinity, minHeight: 48)
+                .background(Color.white.opacity(0.66), in: .rect(cornerRadius: 10))
+        }.buttonStyle(.plain)
+    }
+
     private func link(_ title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
         Button(action: action) { Text(title).bold().underline().frame(minWidth: 48, minHeight: 48) }
             .buttonStyle(.plain)
     }
 
     private func offer(_ kind: CareKind) {
-        guard !offers.contains(where: { $0.kind == kind }) else { return }
-        offers.append(CaptureOffer(kind: kind))
+        guard !store.chat.contains(where: { $0.offer == kind && $0.resolved != true }) else { return }
+        let item = CaptureOffer(kind: kind)
+        do { try store.appendChat([ChatLine(caregiver: false, text: String(localized: item.message), offer: kind)]) }
+        catch { feedback = "Couldn’t update your care log. Try again." }
+    }
+
+    private func resolve(_ line: ChatLine, item: CaptureOffer, accept: Bool) {
+        do {
+            try store.resolveOffer(line.id, reply: accept ? String(localized: item.action) : String(localized: "Not now"))
+            if accept { reviewing = item }
+        } catch { feedback = "Couldn’t update your care log. Try again." }
     }
 
     private var cameraLabel: LocalizedStringResource {
@@ -391,22 +544,26 @@ struct CareHome: View {
                 }
             }
         }
-        .padding(8)
+        .padding(4)
         .frame(maxWidth: 550)
-        .background(pine, in: .rect(cornerRadius: 30)).environment(\.colorScheme, .dark)
-        .overlay(RoundedRectangle(cornerRadius: 30).strokeBorder(.primary.opacity(0.2)))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .background {
+            if reduceTransparency {
+                Capsule().fill(pine)
+            } else {
+                Capsule().fill(.ultraThinMaterial)
+                    .overlay {
+                        Capsule().fill(LinearGradient(colors: [leaf.opacity(0.18), pine.opacity(0.78), pine.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    }
+            }
+        }
+        .overlay(Capsule().strokeBorder(.white.opacity(0.55)))
+        .environment(\.colorScheme, .dark)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
     }
 
     private var composerActions: some View {
-        Group {
-            composerButton(voice.recording ? "Stop recording" : "Tap to talk", icon: voice.recording ? "stop.fill" : "mic") {
-                if voice.recording { voice.stop() } else { startVoice() }
-            }
-            composerButton("Send note", icon: "arrow.up", primary: true, action: submitNote)
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
+        composerButton("Start multimodal mode", icon: "sparkle", primary: true, action: beginCapture)
     }
 
     private var composerField: some View {
@@ -436,26 +593,28 @@ struct CareHome: View {
 
     private func openMore() {
         composing = false
-        menuCandidate = camera.status == .live ? camera.suggestion.map { CaptureOffer(kind: $0) } : nil
         route = .more
-    }
-
-    private func startVoice() {
-        composing = false
-        inputFeedback = nil
-        dictationPrefix = text.isEmpty ? "" : text + " "
-        voice.start()
     }
 
     private func submitNote() {
         composing = false
         voice.stop()
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        tab = .track
+        let submitted = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let note = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if note.contains("?") || note.contains(/^(what|when|how|can|should|did|is)\b/) {
             answerCareQuestion(note)
-        } else if let entries = CareParser.drafts(from: text, now: captureTime ?? .now) {
-            captureTime = nil
+            if let inputFeedback {
+                do {
+                    try store.appendChat([ChatLine(caregiver: true, text: submitted), ChatLine(caregiver: false, text: String(localized: inputFeedback), addEntry: store.entries.isEmpty)])
+                    text = ""
+                    route = nil
+                } catch { feedback = "Couldn’t update your care log. Try again." }
+            }
+        } else if let entries = CareParser.drafts(from: text) {
+            do { try store.appendChat([ChatLine(caregiver: true, text: submitted)]) }
+            catch { feedback = "Couldn’t update your care log. Try again."; return }
             openReview(entries)
         } else {
             route = .type
@@ -464,9 +623,8 @@ struct CareHome: View {
     }
 
     private func answerCareQuestion(_ note: String) {
-        route = .type
         if note.contains("last") || note.contains("latest") {
-            let kind = CareKind.allCases.first { note.contains($0.rawValue) }
+            let kind: CareKind? = note.contains("feed") || note.contains("milk") ? .bottle : CareKind.allCases.first { note.contains($0.rawValue) }
             if let entry = store.entries.first(where: { kind == nil || $0.kind == kind }) {
                 inputFeedback = "Last matching entry: \(entry.kind.label), \(entry.date, format: .dateTime.month().day().hour().minute())."
             } else {
@@ -477,25 +635,6 @@ struct CareHome: View {
         }
     }
 
-    private func captureItem() {
-        composing = false
-        let now = Date.now
-        captureTime = nil
-        if let menuCandidate {
-            reviewing = menuCandidate
-            route = nil
-        } else {
-            captureTime = now
-            openType()
-            switch (cameraPaused, camera.status) {
-            case (true, _): inputFeedback = "Camera is paused. You can type or enter the details manually."
-            case (_, .denied): inputFeedback = "Camera access is off. You can type or enter the details manually."
-            case (_, .unavailable): inputFeedback = "Camera is unavailable here. You can type or enter the details manually."
-            default: inputFeedback = "What would you like to log?"
-            }
-        }
-    }
-
     private var moreActions: some View {
         Group {
             CaptureAttachment { note in
@@ -503,10 +642,11 @@ struct CareHome: View {
                 inputFeedback = nil
                 route = .type
             }
-            action("Capture item", icon: "camera", action: captureItem)
+            action("Capture item", icon: "camera") { route = nil; beginCapture() }
             #if DEBUG
-            action("Sample bottle", icon: "drop") { route = nil; offer(.bottle) }
-            action("Sample diaper", icon: "square.stack") { route = nil; offer(.diaper) }
+            action("Voice sample", icon: "waveform") { route = .sampleVoice }
+            action("Sample bottle", icon: "drop") { tab = .track; route = nil; offer(.bottle) }
+            action("Sample diaper", icon: "square.stack") { tab = .track; route = nil; offer(.diaper) }
             #endif
             action("Manual entry", icon: "plus") { route = .manual }
             action("Baby details", icon: "pencil") { openProfile() }
@@ -522,6 +662,25 @@ struct CareHome: View {
                 cameraPaused.toggle()
                 route = nil
             }
+            #if DEBUG && targetEnvironment(simulator)
+            Button("Reset everything", role: .destructive) { confirmingReset = true }
+                .frame(minHeight: 48)
+                .alert("Reset everything on this simulator?", isPresented: $confirmingReset) {
+                    Button("Clear simulator data", role: .destructive) {
+                        do {
+                            try store.resetSimulatorData()
+                            cameraPaused = false
+                            nightAppearance = false
+                            showSuggestions = true
+                            didReset()
+                        } catch { inputFeedback = "Couldn’t reset this simulator. Try again." }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This clears baby details, photos, conversations, care records, routines, timers, and settings.")
+                }
+            if let inputFeedback { Text(inputFeedback) }
+            #endif
         }
     }
 
@@ -546,6 +705,7 @@ struct CareHome: View {
 
     @ViewBuilder private var profileEditor: some View {
         Text("Add the details you know. You can update them later.").foregroundStyle(.secondary)
+        action("Name and chat photos", icon: "photo") { route = .personalization }
         if !missingDetailsOnly || store.profile.birthDate == nil {
             if let birth = profileBirth {
                 DatePicker("Birth date", selection: Binding(get: { profileBirth ?? birth }, set: { profileBirth = $0 }),
@@ -576,7 +736,7 @@ struct CareHome: View {
             }
             let birth = profileBirth.map { Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: $0) }
             do {
-                try store.saveProfile(BabyProfile(birthDate: birth, weight: weight, unit: profileUnit))
+                try store.saveProfile(BabyProfile(name: store.profile.name, birthDate: birth, weight: weight, unit: profileUnit))
                 deferredProfile = true
                 route = nil
             } catch {
@@ -588,7 +748,7 @@ struct CareHome: View {
     private func ledger(timeline: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text(timeline ? "Timeline" : "History").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
+                if !timeline { Text("History").font(.title.bold()).accessibilityAddTraits(.isHeader) }
                 if timeline { Text("Upcoming").font(.headline); Text("No check-ins scheduled"); Text("Confirmed").font(.headline) }
                 if store.unavailable { Text("Care history is unavailable on this device.").foregroundStyle(.secondary) }
                 if let feedback { Text(feedback).accessibilityAddTraits(.updatesFrequently) }
@@ -605,7 +765,7 @@ struct CareHome: View {
                         HStack(alignment: .top, spacing: 12) {
                             Image(systemName: entry.kind.icon).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(entry.kind.label).font(.headline)
+                                Text(entry.milk ?? String(localized: entry.kind.label)).font(.headline)
                                 entryDetail(entry)
                                 Text(entry.date, format: .dateTime.month(.abbreviated).day().hour().minute())
                                     .foregroundStyle(.secondary)
@@ -654,8 +814,7 @@ struct CareHome: View {
     private var manualEntry: some View {
         ForEach(CareKind.allCases) { kind in
             action(kind.label, icon: kind.icon) {
-                openReview([CareEntry(kind: kind, date: captureTime ?? .now)])
-                captureTime = nil
+                openReview([CareEntry(kind: kind)])
             }
         }
     }
@@ -665,7 +824,6 @@ struct CareHome: View {
     private var review: some View {
         Group {
             if !text.isEmpty && !finishingNap {
-                Text(text).foregroundStyle(.secondary)
                 Text("Check each entry’s time before saving.")
                     .foregroundStyle(.secondary)
             }
@@ -738,7 +896,7 @@ struct CareHome: View {
     @ViewBuilder private var editDraft: some View {
         if drafts.indices.contains(selectedDraft) {
             editor(draftBinding(for: drafts[selectedDraft]))
-            action("Done", icon: "checkmark", primary: true) { route = .review }
+            action("Done", icon: "checkmark", primary: true) { route = nil; collapsedReview = false }
         }
     }
 
@@ -786,7 +944,8 @@ struct CareHome: View {
                 amountInputs[drafts[selectedDraft].id] = amount.formatted(.number.grouping(.never))
                 drafts[selectedDraft].unit = entry.unit
                 inputFeedback = nil
-                route = .review
+                route = nil
+                collapsedReview = false
             }
         }
     }
@@ -828,25 +987,20 @@ struct CareHome: View {
         } else if let end = entry.end {
             Text(Duration.seconds(end.timeIntervalSince(entry.date)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2)))
         }
+        if let side = entry.side { Text(side == "left" ? "Left" : "Right") }
     }
 
     private func title(for route: Route) -> LocalizedStringResource {
         switch route {
         case .type: "Describe care"
         case .manual: "Manual entry"
-        case .review: "Review care"
         case .editDraft: "Edit entry"
         case .correction: "Correct amount"
         case .more: "More actions"
         case .profile: "About your baby"
+        case .sampleVoice: "Voice sample"
+        case .personalization: "Name and chat photos"
         }
-    }
-
-    private func openType() {
-        voice.stop()
-        voice.message = nil
-        inputFeedback = nil
-        route = .type
     }
 
     private func validatedDrafts() -> [CareEntry]? {
@@ -875,6 +1029,7 @@ struct CareHome: View {
     }
 
     private func openReview(_ entries: [CareEntry], timer: Bool = false) {
+        tab = .track
         drafts = entries
         amountInputs = Dictionary(uniqueKeysWithValues: entries.compactMap { entry in
             entry.amount.map { (entry.id, $0.formatted(.number.grouping(.never))) }
@@ -882,7 +1037,8 @@ struct CareHome: View {
         selectedDraft = 0
         finishingNap = timer
         inputFeedback = nil
-        route = .review
+        route = nil
+        collapsedReview = false
     }
 
     private func perform(_ success: LocalizedStringResource, operation: () throws -> Void) {

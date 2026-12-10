@@ -30,6 +30,8 @@ struct CareEntry: Codable, Identifiable {
     var id = UUID()
     var kind: CareKind
     var date = Date()
+    var milk: String?
+    var side: String?
     var amount: Decimal?
     var unit = BottleUnit.ml
     var diaper = Diaper.unspecified
@@ -103,6 +105,7 @@ struct BabyProfile: Codable {
         var id: Self { self }
     }
 
+    var name: String?
     var birthDate: DateComponents?
     var weight: Decimal?
     var unit = Unit.kg
@@ -115,6 +118,8 @@ final class CareStore {
         var napStart: Date?
         var profile: BabyProfile?
         var routine: String?
+        var chat: [ChatLine]?
+        var photoFile: UUID?
         var hiddenSuggestion: String?
     }
 
@@ -125,6 +130,53 @@ final class CareStore {
 
     var entries: [CareEntry] { state.entries.sorted { $0.date > $1.date } }
     var napStart: Date? { state.napStart }
+
+    var chat: [ChatLine] { state.chat ?? [] }
+    private(set) var photos: [Data] = []
+
+    func appendChat(_ lines: [ChatLine]) throws {
+        var next = state
+        next.chat = chat + lines
+        try persist(next)
+    }
+
+    func resolveOffer(_ id: UUID, reply: String) throws {
+        var next = state
+        guard var lines = next.chat, let index = lines.firstIndex(where: { $0.id == id }),
+              lines[index].resolved != true else { return }
+        lines[index].resolved = true
+        lines.append(ChatLine(caregiver: true, text: reply))
+        next.chat = lines
+        try persist(next)
+    }
+
+    func setAppearance(name: String, photos: [Data]) throws {
+        var next = state
+        var updated = profile
+        updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        next.profile = updated
+        guard self.photos != photos else { try persist(next); return }
+
+        let oldID = state.photoFile
+        let newID = photos.isEmpty ? nil : UUID()
+        if let newID {
+            let encoder = PropertyListEncoder()
+            encoder.outputFormat = .binary
+            try encoder.encode(photos).write(to: photoURL(newID), options: [.atomic, .completeFileProtection])
+        }
+        next.photoFile = newID
+        do { try persist(next) }
+        catch {
+            if let newID { try? FileManager.default.removeItem(at: photoURL(newID)) }
+            throw error
+        }
+        self.photos = photos
+        if let oldID { try? FileManager.default.removeItem(at: photoURL(oldID)) }
+    }
+
+    private func photoURL(_ id: UUID) -> URL {
+        file.deletingLastPathComponent().appending(path: "photos-" + id.uuidString + ".plist")
+    }
 
     var profile: BabyProfile { state.profile ?? BabyProfile() }
     var showProfilePrompt: Bool {
@@ -177,6 +229,9 @@ final class CareStore {
             try directory.setResourceValues(values)
             if FileManager.default.fileExists(atPath: file.path) {
                 state = try JSONDecoder().decode(State.self, from: Data(contentsOf: file))
+                if let id = state.photoFile {
+                    photos = (try? PropertyListDecoder().decode([Data].self, from: Data(contentsOf: photoURL(id)))) ?? []
+                }
             }
         } catch {
             unavailable = true
@@ -187,6 +242,11 @@ final class CareStore {
         var next = state
         let existing = Set(next.entries.map(\.id))
         next.entries.append(contentsOf: entries.filter { !existing.contains($0.id) })
+        let saved = entries.filter { !existing.contains($0.id) }
+        if !saved.isEmpty {
+            let receipt: LocalizedStringResource = saved.count == 1 ? "Entry saved." : "\(saved.count) entries saved."
+            next.chat = chat + [ChatLine(caregiver: false, text: String(localized: receipt))]
+        }
         if finishingNap { next.napStart = nil }
         try persist(next)
         undoIDs = Set(entries.map(\.id))
@@ -202,9 +262,19 @@ final class CareStore {
     func undo() throws {
         var next = state
         next.entries.removeAll { undoIDs.contains($0.id) }
+        next.chat = chat + [ChatLine(caregiver: false, text: String(localized: "Last log removed."))]
         try persist(next)
         undoIDs = []
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    func resetSimulatorData() throws {
+        let directory = file.deletingLastPathComponent()
+        if FileManager.default.fileExists(atPath: directory.path) {
+            try FileManager.default.removeItem(at: directory)
+        }
+    }
+    #endif
 
     private func persist(_ next: State) throws {
         guard !unavailable else { throw CocoaError(.fileWriteUnknown) }

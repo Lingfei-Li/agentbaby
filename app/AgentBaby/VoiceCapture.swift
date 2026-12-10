@@ -9,6 +9,8 @@ final class VoiceCapture {
     private var task: SFSpeechRecognitionTask?
     private var sessionID: UUID?
     private(set) var level = 0.0
+    var starting: Bool { sessionID != nil && !recording }
+    private(set) var completedTurn = 0
     private(set) var recording = false
     private(set) var transcript = ""
     var message: LocalizedStringResource?
@@ -17,6 +19,9 @@ final class VoiceCapture {
         guard sessionID == nil else { return }
         message = nil
         transcript = ""
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiTesting") { return }
+        #endif
         let id = UUID()
         sessionID = id
         Task {
@@ -97,6 +102,7 @@ final class VoiceCapture {
                 guard let self, self.sessionID == id else { return }
                 if let text { self.transcript = text }
                 if final || failed {
+                    if final && !failed { self.completedTurn += 1 }
                     self.finish(id, message: failed ? "Speech stopped. You can edit your care note." : nil)
                 }
             }

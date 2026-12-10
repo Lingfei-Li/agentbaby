@@ -18,7 +18,9 @@
 - Put detailed behavior and acceptance checks in `doc/<function>/specs.md`.
 - Put working code and runtime assets in root folders.
 - [Prototype code](prototype/) lives in `/prototype`. Open the [native iOS project](app/AgentBaby.xcodeproj) in Xcode and run the AgentBaby scheme on an iPhone simulator.
-- [View the Track tab on the iPhone simulator](app/screenshots/track.jpg).
+- Track opens in chat. Tap the star to enter camera and voice capture. Confirm a pending entry to save it.
+- In the Debug simulator, open **+ → Voice sample** to try capture with a sample transcript. **+ → Reset everything** asks before clearing simulator data.
+- [View Track chat](app/screenshots/track.jpg) · [View a pending capture](app/screenshots/capture.jpg).
 - [Backend implementation](backend/) contains the Rust services and SAM template.
 - Run `python3 -m http.server 8000 --directory prototype`. Open [capture](http://localhost:8000/) or the [lock screen](http://localhost:8000/push-notifications.html).
 

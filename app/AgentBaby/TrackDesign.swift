@@ -1,0 +1,198 @@
+import PhotosUI
+import SwiftUI
+import ImageIO
+
+struct ChatLine: Identifiable, Codable {
+    var id = UUID()
+    var date = Date()
+    let caregiver: Bool
+    let text: String
+    var offer: CareKind?
+    var resolved: Bool?
+    var addEntry: Bool?
+}
+
+struct PipIdentity: View {
+    let name: String
+    let listening: Bool
+
+    var body: some View {
+        VStack(spacing: 2) {
+            ZStack {
+                Capsule().fill(.green.opacity(0.85)).frame(width: 16, height: 8)
+                    .rotationEffect(.degrees(-38)).offset(x: 7, y: -16)
+                RoundedRectangle(cornerRadius: 14).fill(Color(red: 1, green: 0.88, blue: 0.65))
+                    .frame(width: 33, height: 28)
+                HStack(spacing: 9) {
+                    Circle().frame(width: 3, height: 4)
+                    Circle().frame(width: 3, height: 4)
+                }.foregroundStyle(.black)
+                Capsule().fill(.brown).frame(width: 6, height: 2).offset(y: 6)
+                if listening {
+                    Image(systemName: "headphones").font(.system(size: 40)).foregroundStyle(.gray)
+                    Image(systemName: "desktopcomputer").font(.caption.bold()).foregroundStyle(.white)
+                        .padding(2).background(.teal, in: .rect(cornerRadius: 2)).offset(x: 13, y: 12)
+                }
+            }
+            .frame(height: 40).accessibilityHidden(true)
+            Text(name).font(.subheadline.bold()).foregroundStyle(.white)
+                .shadow(color: .black, radius: 1, x: 1, y: 1).shadow(color: .black, radius: 1, x: -1, y: -1)
+                .lineLimit(2)
+        }.accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct ChatStamp: View {
+    let date: Date
+    var body: some View {
+        Group {
+            if Calendar.current.isDateInToday(date) {
+                Text(date, format: .dateTime.hour().minute())
+            } else if Calendar.current.isDateInYesterday(date) {
+                Text("Yesterday, \(date, format: .dateTime.hour().minute())")
+            } else { Text(date, format: .dateTime.month().day().hour().minute()) }
+        }.font(.caption2.weight(.medium)).foregroundStyle(.white)
+    }
+}
+
+struct ChatBackdrop: View {
+    let photos: [Data]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scene
+    @State private var index = 0
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.13, green: 0.33, blue: 0.25), Color(red: 0.06, green: 0.16, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            RadialGradient(colors: [Color(red: 0.32, green: 0.59, blue: 0.43).opacity(0.78), .clear],
+                           center: UnitPoint(x: 0.10, y: 0.16), startRadius: 0, endRadius: 400)
+            RadialGradient(colors: [Color(red: 0.09, green: 0.45, blue: 0.37).opacity(0.75), .clear],
+                           center: UnitPoint(x: 0.94, y: 0.60), startRadius: 0, endRadius: 340)
+            LinearGradient(colors: [.black.opacity(0.13), .black.opacity(0.32)], startPoint: .top, endPoint: .bottom)
+            if !photos.isEmpty {
+                GeometryReader { bounds in
+                    if let image = UIImage(data: photos[index % photos.count]) {
+                        Image(uiImage: image).resizable().scaledToFill()
+                            .frame(width: bounds.size.width, height: bounds.size.height).clipped()
+                            .overlay(.black.opacity(0.32))
+                    }
+                }
+            }
+        }.ignoresSafeArea().accessibilityHidden(true)
+        .task(id: reduceMotion || scene != .active || photos.count < 2) {
+            index = 0
+            guard !reduceMotion, scene == .active, photos.count > 1 else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                index = (index + 1) % photos.count
+            }
+        }
+    }
+}
+
+struct ChatPersonalization: View {
+    let store: CareStore
+    let done: () -> Void
+    @State private var name: String
+    @State private var photos: [Data]
+    @State private var selection: [PhotosPickerItem] = []
+    @State private var loading = false
+    @State private var error: LocalizedStringResource?
+
+    init(store: CareStore, done: @escaping () -> Void) {
+        self.store = store
+        self.done = done
+        _name = State(initialValue: store.profile.name ?? "")
+        _photos = State(initialValue: store.photos)
+    }
+
+    var body: some View {
+        TextField("Baby’s name", text: $name).textFieldStyle(.roundedBorder).frame(minHeight: 48)
+        PhotosPicker(selection: $selection, maxSelectionCount: 4, matching: .images) {
+            Label("Choose chat photos", systemImage: "photo.on.rectangle").frame(minHeight: 48)
+        }
+        if !photos.isEmpty {
+            ScrollView(.horizontal) {
+                HStack {
+                    ForEach(photos.indices, id: \.self) { index in
+                        if let image = UIImage(data: photos[index]) {
+                            Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipped()
+                        }
+                    }
+                }
+            }
+            Button("Remove photos") { selection = []; photos = [] }.frame(minHeight: 48)
+        }
+        if loading { ProgressView("Preparing photos") }
+        if let error { Text(error) }
+        Button("Save") {
+            do { try store.setAppearance(name: name, photos: photos); done() }
+            catch { self.error = "Couldn’t save the details. Try again." }
+        }.frame(minHeight: 48).disabled(loading)
+        .task(id: selection) {
+            guard !selection.isEmpty else { loading = false; return }
+            loading = true
+            defer { if !Task.isCancelled { loading = false } }
+            var resized: [Data] = []
+            do {
+                for item in selection {
+                    guard let bytes = try await item.loadTransferable(type: Data.self) else { throw CocoaError(.fileReadCorruptFile) }
+                    let jpeg = try await Task.detached {
+                        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1200, kCGImageSourceCreateThumbnailWithTransform: true]
+                        guard let src = CGImageSourceCreateWithData(bytes as CFData, nil),
+                              let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary),
+                              let data = UIImage(cgImage: cg).jpegData(compressionQuality: 0.72) else { throw CocoaError(.fileReadCorruptFile) }
+                        return data
+                    }.value
+                    try Task.checkCancellation()
+                    resized.append(jpeg)
+                }
+                photos = resized
+            } catch { if !Task.isCancelled { self.error = "Couldn’t read this photo." } }
+        }
+    }
+}
+
+struct CaptureBatch {
+    var entries: [CareEntry] = []
+
+    mutating func observe(_ kind: CareKind) {
+        if !entries.contains(where: { $0.kind == kind }) { entries.append(CareEntry(kind: kind)) }
+    }
+
+    mutating func hear(_ words: String) {
+        let note = words.lowercased()
+        var parsed = CareParser.drafts(from: note) ?? []
+        if parsed.isEmpty && (note.contains("milk") || note.contains("nursing") || note.contains("breast")) {
+            parsed = [CareEntry(kind: .bottle)]
+        }
+        if parsed.isEmpty, let last = entries.last { parsed = [CareEntry(kind: last.kind)] }
+        for detail in parsed {
+            observe(detail.kind)
+            guard let index = entries.firstIndex(where: { $0.kind == detail.kind }) else { continue }
+            if let amount = detail.amount { entries[index].amount = amount; entries[index].unit = detail.unit }
+            if detail.diaper != .unspecified { entries[index].diaper = detail.diaper }
+            if detail.kind == .bottle {
+                if note.contains("breast milk") { entries[index].milk = "Breast milk" }
+                if note.contains("nursing") { entries[index].milk = "Nursing" }
+                if let match = note.firstMatch(of: /\b(left|right)\b/) { entries[index].side = String(match.1) }
+            }
+        }
+    }
+}
+
+struct MicWave: View {
+    let levels: [Double]
+    var body: some View {
+        Canvas { context, size in
+            let step = size.width / 42
+            for i in 0..<42 {
+                let index = levels.count - 42 + i
+                let amplitude = index >= 0 ? levels[index] : 0
+                let height = max(2, amplitude * size.height)
+                let rect = CGRect(x: CGFloat(i) * step, y: (size.height - height) / 2, width: max(1, step * 0.48), height: height)
+                context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(.white))
+            }
+        }.frame(height: 28).accessibilityHidden(true)
+    }
+}

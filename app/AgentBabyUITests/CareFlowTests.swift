@@ -8,6 +8,93 @@ final class CareFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testChatAndMultimodalCapture() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-uiTesting"]
+        app.launchEnvironment["SIMULATE_UNAVAILABLE_CAMERA"] = "1"
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        XCTAssertFalse(app.staticTexts["Camera unavailable"].exists)
+        let note = app.textFields["homeNote"]
+        note.tap()
+        note.typeText("When was my last bottle?\n")
+        XCTAssertTrue(app.staticTexts["There’s no matching entry in History yet."].waitForExistence(timeout: 5))
+        app.buttons["More actions"].tap()
+        app.buttons["Sample bottle"].tap()
+        let chat = XCTAttachment(screenshot: app.screenshot())
+        chat.name = "Chat redesign"
+        chat.lifetime = .keepAlways
+        add(chat)
+        app.buttons["More actions"].tap()
+        app.buttons["Voice sample"].tap()
+        app.buttons["Test voice capture"].tap()
+        XCTAssertTrue(app.staticTexts["Breast milk"].exists)
+        XCTAssertTrue(app.staticTexts["30 mL"].exists)
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Capture redesign"
+        capture.lifetime = .keepAlways
+        add(capture)
+        app.buttons["Confirm"].tap()
+        XCTAssertTrue(app.buttons["Exit multimodal mode"].exists)
+        XCTAssertFalse(app.buttons["Confirm"].exists)
+        app.tabBars.buttons["Timeline"].tap()
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "careRecord-bottle").count, 1)
+        app.buttons["Start multimodal mode"].tap()
+        app.buttons["Exit multimodal mode"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Timeline"].isSelected)
+    }
+
+    @MainActor
+    func testProfileNameAndChatSurviveRelaunch() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-uiTesting"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        app.buttons["Add details"].tap()
+        app.buttons["Name and chat photos"].tap()
+        let name = app.textFields["Baby’s name"]
+        name.tap()
+        name.typeText("Maya")
+        app.buttons["Save"].tap()
+        app.buttons["Close"].tap()
+        let note = app.textFields["homeNote"]
+        note.tap()
+        note.typeText("When was my last feed?\n")
+        app.terminate()
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = nil
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Maya"].exists)
+        XCTAssertTrue(app.staticTexts["When was my last feed?"].exists)
+        XCTAssertTrue(app.buttons["Add an entry"].exists)
+        openHistory(in: app)
+        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
+    }
+
+    @MainActor
+    func testSimulatorResetRequiresConfirmation() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-uiTesting"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        app.buttons["More actions"].tap()
+        app.buttons["Sample bottle"].tap()
+        app.buttons["More actions"].tap()
+        let reset = app.buttons["Reset everything"]
+        reset.tap()
+        app.buttons["Cancel"].tap()
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.buttons["Log a feed"].exists)
+        app.buttons["More actions"].tap()
+        reset.tap()
+        app.buttons["Clear simulator data"].tap()
+        XCTAssertTrue(app.textFields["homeNote"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Log a feed"].exists)
+    }
+
+    @MainActor
     func testPrototypeTabOrderAndNavigation() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting"]
@@ -44,7 +131,7 @@ final class CareFlowTests: XCTestCase {
         continueAfterFailure = false
         XCTAssertTrue(app.buttons["More actions"].isHittable)
         XCTAssertTrue(app.textFields["homeNote"].isHittable)
-        XCTAssertTrue(app.buttons["Tap to talk"].isHittable)
+        XCTAssertTrue(app.buttons["Start multimodal mode"].isHittable)
         let later = app.buttons["Later"]
         if !later.isHittable { app.scrollViews.firstMatch.swipeUp() }
         XCTAssertTrue(later.isHittable)
@@ -114,7 +201,7 @@ final class CareFlowTests: XCTestCase {
         note.tap()
         note.typeText("70 mL bottle and a wet diaper")
         XCTAssertEqual(note.value as? String, "70 mL bottle and a wet diaper")
-        app.buttons["Send note"].tap()
+        note.typeText("\n")
 
         let correct = app.buttons["Type a correction"]
         XCTAssertTrue(correct.waitForExistence(timeout: 5))
@@ -167,7 +254,9 @@ final class CareFlowTests: XCTestCase {
 
         app.buttons["More actions"].tap()
         app.buttons["Capture item"].tap()
-        XCTAssertTrue(app.staticTexts["Camera is unavailable here. You can type or enter the details manually."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Camera unavailable"].waitForExistence(timeout: 5))
+        app.buttons["Exit multimodal mode"].tap()
+        app.buttons["More actions"].tap()
         app.buttons["Manual entry"].firstMatch.tap()
         let diaper = app.buttons["Diaper"]
         XCTAssertTrue(diaper.waitForExistence(timeout: 5))

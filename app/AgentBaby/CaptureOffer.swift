@@ -3,10 +3,10 @@ import SwiftUI
 struct CaptureOffer: Identifiable {
     let id = UUID()
     let kind: CareKind
-    let time = Date()
+    var time = Date()
 
     var message: LocalizedStringResource {
-        kind == .bottle ? "I spotted a bottle. If you’ve just given a feed, I can help you log it." : "I spotted a diaper. Would you like to log a diaper change?"
+        kind == .bottle ? "I spotted a bottle. Did I just have a feed?" : "I spotted a diaper. Did I just have a change?"
     }
     var action: LocalizedStringResource {
         kind == .bottle ? "Log a feed" : "Log a change"
