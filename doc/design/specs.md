@@ -82,6 +82,17 @@
 - Preserve original quantities and times when a family travels or changes language.
 - Use reviewed local help routes. Keep urgent guidance available offline.
 
+## Timeline and handoffs
+
+- Open a caregiver handoff note on Timeline. Focus its saved event.
+- Open the event to read the snapshot. Keep Timeline selected.
+- Save the author, time, latest care details, timer, shared activity, routine, and scheduled check-ins.
+- Reopening the same note keeps one snapshot. Later edits leave its contents intact.
+- Show day and Monday-to-Sunday week views. Use local dates.
+- Place point events on the time axis. Span sleep bars from start to end across days.
+- Put period, category, recommendation, and compact controls above the calendar.
+- Label scheduled check-ins. Keep current suggestions separate from recorded events.
+
 ## Track suggestions
 
 - Focus the Track text field to show Pip’s current recommendations.
@@ -89,7 +100,11 @@
 - Hide the row when focus leaves the input and suggestions, or when Pip returns no actions.
 - In the prototype sidebar, choose a care context and a maximum of one to three suggestions.
 - Automatic mode uses a running timer, scheduled check-ins, or the latest recorded feed to pick the context.
-- Tap “Log a feed” or “Log a diaper” to open a draft in chat. Save confirms it.
+- Tap “Log a feed” or “Log a diaper” for a message from Pip. Keep Track selected and its composer visible.
+- Invite free-form replies in any order. Keep details across messages and accept corrections.
+- Ask for unclear times. Sending the details saves the entry. Show a short receipt and offer Undo.
+- Apply later corrections to the same entry. Keep earlier messages in chat.
+- Turn off browser autocomplete, autocorrect, and spellcheck in the Track composer.
 - Tap “What should I do now?” for a next step from Pip.
 - Tap “What’s in the next 30 minutes?” to see active check-ins due within that window.
 - Say when the window is empty. Keep each question and answer in chat.

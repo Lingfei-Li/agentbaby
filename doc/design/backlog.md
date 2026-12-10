@@ -5,7 +5,7 @@
 - **Bottle feed draft · Proposed**
   - Show amount with unit, milk type, and time in the chat draft.
   - Keep notes optional.
-  - Try “60 mL formula, 20 minutes ago.” One tap on Save confirms all three details.
+  - Try “60 mL formula, 20 minutes ago.” Sending the details records all three.
 - **Catch me up · Proposed**
   - Offer one handoff bubble on Track with the last confirmed bottle, active timer, and next agreed check-in.
   - Show the feed time and caregiver. Let parents tap each fact to open its record.
@@ -38,3 +38,12 @@
 - **P0 · Contextual Track suggestions and dedicated tab pages · Done**
   - Focus Track’s input to see recommendations. Switch tabs to open a separate page.
   - [Design spec](specs.md#track-suggestions)
+
+- **P0 · Conversational feed and diaper prompts · Done**
+  - Reply in any order on Track. Sending details logs once. Later corrections update that entry.
+  - [Design spec](specs.md#track-suggestions)
+
+- **P0 · Timeline calendar and handoff snapshots · Done**
+  - Open the same handoff twice. Verify one event with the original details.
+  - Switch day and week, filter events, and toggle compact rows and recommendations.
+  - [Design spec](specs.md#timeline-and-handoffs)
