@@ -1,1 +1,0 @@
-- [Pilot recruitment, handoff measure, and expansion criteria](specs.md#first-pilot)
