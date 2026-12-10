@@ -6,7 +6,7 @@
 ## P0 · Core interactions
 
 - Open directly to live capture. Start local detection after permission. Keep manual entry available if permission is denied.
-- Today opens on the conversation. Draw each message directly over the camera.
+- Track opens on the conversation. Draw each message directly over the camera.
 - Place caregiver messages on the right and Pip’s replies on the left.
 - Show draft review as a turn in the thread. Use one bar for uploads (+), text, inline voice and Send (↑).
 - Speak as the baby. “I spotted a bottle. Did I just have a feed?” Ask before logging.
@@ -29,7 +29,9 @@
 
 ## P2 · Presentation and prototyping
 
-- Use liquid-glass tabs with readable labels across phone sizes and folded or unfolded layouts.
+- Center Pip at the top. Show the saved baby name underneath. Default to “agentbaby”.
+- Use five liquid-glass tabs in order: Track, Timeline, Memory, Guide, Settings.
+- Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
 - Give Memory editable starter examples. Save them only with caregiver approval.
 - Let the sidebar replay a detection without duplicating its message or logging care.
 - Each in-app check-in trigger adds one actionable message. Stack test pushes on a separate lock screen.
