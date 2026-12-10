@@ -89,7 +89,10 @@
 - Hide the row when focus leaves the input and suggestions, or when Pip returns no actions.
 - In the prototype sidebar, choose a care context and a maximum of one to three suggestions.
 - Automatic mode uses a running timer, scheduled check-ins, or the latest recorded feed to pick the context.
-- Tap “Log a feed” or “Log a diaper” to open a draft in chat. Save confirms it.
+- Tap “Log a feed” or “Log a diaper” for a message from Pip. Keep Track selected and its composer visible.
+- Invite free-form replies in any order. Keep details across messages and accept corrections.
+- Ask for unclear times. Show a short summary in chat. Confirm saves one entry.
+- Turn off browser autocomplete, autocorrect, and spellcheck in the Track composer.
 - Tap “What should I do now?” for a next step from Pip.
 - Tap “What’s in the next 30 minutes?” to see active check-ins due within that window.
 - Say when the window is empty. Keep each question and answer in chat.

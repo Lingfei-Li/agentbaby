@@ -38,3 +38,7 @@
 - **P0 · Contextual Track suggestions and dedicated tab pages · Done**
   - Focus Track’s input to see recommendations. Switch tabs to open a separate page.
   - [Design spec](specs.md#track-suggestions)
+
+- **P0 · Conversational feed and diaper prompts · Done**
+  - Reply in any order on Track. Confirm the summary to log once.
+  - [Design spec](specs.md#track-suggestions)
