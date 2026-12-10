@@ -12,7 +12,7 @@ Pip is the family's persistent personal agent. A parent can show Pip a bottle, t
 2. **Make the handoff dependable.** Invited caregivers should see the same confirmed feed, its author, and any shared timer or check-in. Either caregiver can finish a timer once. Show when changes are waiting to sync. Keep care data on-device by default and encrypt it end to end when shared.
 3. **Offer one practical next step.** If the parent has chosen a routine, Pip can offer a check-in and explain which routine prompted it. The parent can accept or dismiss it. A notification requires confirmation. A gap in the log says nothing about the baby's health.
 
-## Supplementary product principles
+## Access and guidance
 
 - **Start without an account.** Parents can log care and get guidance from first open. Ask them to sign in only when they choose a feature that requires identity, such as live caregiver sharing.
 - **Speak any language.** Pip detects and adapts to the language the parent speaks, including when they switch languages. Support every language as the product goal, verify which languages work on-device, and offer text or manual entry where speech support is unavailable.
