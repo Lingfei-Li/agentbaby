@@ -96,6 +96,7 @@
 @media (prefers-reduced-motion: reduce) {
   .pip-avatar img { transform:scale(1.38); }
 }
+.phone:has(.camera-thread) #toast:not(:empty){position:absolute;z-index:4;bottom:var(--float-bottom);left:10px;right:10px}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -376,16 +377,23 @@ function interpret(input){
   }
   say("What would you like to remember about my day? A feed, nap or diaper change can go in my log.","show-help","See common tasks");
 }
-function saveConversationLog(id){
-  const log=db.conversationLog;
-  if(!log || log.revision!==id || log.at==null)return;
-  draft={...log,note:log.notes.join(" · ")};
+function writeConversationLog(log){
+  const prior=db.events.find(e=>e.id===log.eventId);
+  const entry={...prior,id:prior?.id||uid(),category:log.category,kind:log.kind,at:log.at,
+    amount:log.amount,unit:log.unit,detail:log.detail||"",note:log.notes.join(" · "),
+    end:null,caregiver:prior?.caregiver||demoCaregiver};
+  db.events=db.events.filter(e=>e.id!==entry.id).concat(entry);
+  const previousTarget=db.lastChatEvent;
+  db.lastChatEvent=entry.id;
   delete db.conversationLog;
-  const fields=new FormData();
-  fields.set("kind",draft.kind);
-  fields.set("at",new Date(draft.at).toISOString());
-  timeline.append({role:"guide",text:"My "+(log.category==="feed"?"feed":"diaper change")+" is logged."});
-  saveEvent(fields);
+  const summary=[entry.category==="diaper"?(entry.kind==="Unspecified"?"Diaper change":entry.kind+" diaper"):entry.kind,
+    eventNote(entry) && entry.category!=="diaper"?eventNote(entry):"",timeLabel(entry.at)].filter(Boolean).join(" · ");
+  say((prior?"Updated":"Logged")+" — "+summary+".");
+  changed(prior?"Entry updated.":"Entry logged.",()=>{
+    db.events=db.events.filter(e=>e.id!==entry.id);
+    if(prior)db.events.push(prior);
+    db.lastChatEvent=previousTarget;
+  });
 }
 function continueConversationLog(note){
   const start=/^log (?:a |my )?(feed|bottle|diaper)(?: change)?[.!]?$/i.exec(note);
@@ -396,14 +404,22 @@ function continueConversationLog(note){
     say((diaper?"How was my diaper?":"How did my feed go?")+" Tell me in your own words, in any order. "+(diaper?"For example, “wet, about 10 minutes ago.”":"For example, “20 minutes ago, 60 mL of formula.”"));
     return true;
   }
-  const log=db.conversationLog;
+  let log=db.conversationLog;
+  if(!log){
+    const previous=db.events.find(e=>e.id===db.lastChatEvent);
+    if(!previous)return false;
+    const correction=/^(actually\b|correction\b|make that\b|change (it|that|the amount)\b|also\b|it was\b)/i.test(note);
+    const extra=previous.category==="diaper"?/^(wet|dirty|dry|clean|mixed|both|poopy)\b/i:/^(\d+(?:[.,]\d+)?\s*(ml|oz)\b|formula\b|breast milk\b)/i;
+    if(!correction && !extra.test(note) && !/^(?:at \d|\d+\s*(?:minutes?|hours?) ago)/i.test(note))return false;
+    log={...previous,eventId:previous.id,notes:previous.note?[previous.note]:[]};
+  }
   if(!log || /^(?:what|when|how|why|show|remind|remember|log |start )/i.test(note) || /emergency|not breathing|unresponsive|fever|medication/i.test(note))return false;
   timeline.append({role:"you",text:note});
   if(/^(cancel|discard|never mind|nevermind)[.!]?$/i.test(note)){
     delete db.conversationLog;say("I’ve discarded that draft.");return true;
   }
   if(log.revision && /^(confirm|save|save it|yes)[.!]?$/i.test(note)){
-    saveConversationLog(log.revision);return true;
+    writeConversationLog(log);return true;
   }
   log.notes.push(note);
   if(log.category==="diaper"){
@@ -424,10 +440,8 @@ function continueConversationLog(note){
   if(/\bago\b|\bat\s+\d|yesterday|last night/i.test(clockText))log.at=careTime(clockText).at;
   if(/\b(just now|right now)\b/i.test(note))log.at=now();
   log.revision=null;
-  if(log.at==null){say("What time was that? You can say “8:15 pm” or “10 minutes ago.”");return true;}
-  log.revision=uid();
-  const summary=log.category==="diaper"?(log.kind==="Unspecified"?"Diaper change":log.kind+" diaper"): [log.kind,log.amount && log.amount+" "+log.unit,log.detail].filter(Boolean).join(" · ");
-  say(summary+" at "+clock(log.at)+". I’ll include your words in the note. Anything to change?","save-conversation-log","Confirm log",log.revision);
+  if(log.at==null){db.conversationLog=log;say("What time was that? You can say “8:15 pm” or “10 minutes ago.”");return true;}
+  writeConversationLog(log);
   return true;
 }
 function sendChatMessage(note){
@@ -449,6 +463,16 @@ function sendChatMessage(note){
     }
   }
   interpret(note);
+  if(view==="event" && ["feed","diaper"].includes(draft?.category)){
+    const log={...draft,notes:[note]};
+    log.at=careTime(note).at;
+    const milk=note.match(/\b(formula|breast milk|expressed milk)\b/i);
+    if(milk && log.category==="feed")log.detail=milk[1];
+    draft=null;
+    if(log.at==null){db.conversationLog=log;say("What time was that? You can say “8:15 pm” or “10 minutes ago.”");}
+    else writeConversationLog(log);
+    return;
+  }
   const replies={event:"I’ve drafted a care entry.",batch:"I’ve drafted your care entries.","memory-edit":"I’ve prepared a routine for you to review.","reminder-edit":"I’ve drafted a check-in.","timer-review":"I can start a sleep timer when you confirm."};
   if(!Object.hasOwn(replies,view))return;
   const id=uid();
@@ -1355,7 +1379,7 @@ root.addEventListener("click",event=>{
       else draft=structuredClone(request.pending);
       editReturn="guide";go(request.view);break;
     }
-    case "save-conversation-log":saveConversationLog(id);break;
+    case "save-conversation-log":if(db.conversationLog?.revision===id)writeConversationLog(db.conversationLog);break;
     case "home-suggestion":if(recommendedActions().includes(id))sendChatMessage(id);break;
     case "manual":draftEvent("feed",{},view,true);break;
     case "event-type":captureEventBasics();categoryReturn="event";go("event-type");break;

@@ -91,7 +91,8 @@
 - Automatic mode uses a running timer, scheduled check-ins, or the latest recorded feed to pick the context.
 - Tap “Log a feed” or “Log a diaper” for a message from Pip. Keep Track selected and its composer visible.
 - Invite free-form replies in any order. Keep details across messages and accept corrections.
-- Ask for unclear times. Show a short summary in chat. Confirm saves one entry.
+- Ask for unclear times. Sending the details saves the entry. Show a short receipt and offer Undo.
+- Apply later corrections to the same entry. Keep earlier messages in chat.
 - Turn off browser autocomplete, autocorrect, and spellcheck in the Track composer.
 - Tap “What should I do now?” for a next step from Pip.
 - Tap “What’s in the next 30 minutes?” to see active check-ins due within that window.
