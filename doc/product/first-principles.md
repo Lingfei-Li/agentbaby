@@ -1,6 +1,6 @@
 # Product first principles
 
-[Product vision](product-vision.md)
+[Product vision](specs.md#product-vision)
 ## Product vision
 
 - Help first-time parents take over the night shift while their partner sleeps.
