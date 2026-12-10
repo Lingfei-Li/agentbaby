@@ -1,1 +1,0 @@
-- [Open the current document](../doc/product/specs.md).
