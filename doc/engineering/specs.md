@@ -1,0 +1,149 @@
+# Engineering specs
+
+- These service statuses come from the engineering RFC.
+- Browser demos use synthetic data. Check native features on hardware.
+
+## Entities
+
+### Identity and enrollment · implemented
+
+| Entity | Key and attributes | Lifecycle |
+| --- | --- | --- |
+| Cognito identity | Issuer URL + case-sensitive subject string. | Authenticates one account. Can exist before app setup. |
+| App user | Opaque user ID = hex SHA-256 of issuer, zero byte, subject. Profile contains its key only. | One durable profile per identity. Required to create a household. |
+| Household | Household UUIDv4, owner user ID. | Sharing boundary. Created atomically with owner membership. |
+| Caregiver membership | Household ID + user ID, role. | One role per person per household. Only owner creation implemented. |
+| Invite | Household ID + SHA-256 token digest, issuer and target user IDs, expiry, deletion time, optional claimed device UUID. | Owner issues one token for one identity. Single claim within 15 minutes. |
+| Pending device | Household ID + device UUIDv4, target user, invite digest, 32-byte Ed25519 public key, status, deletion time. | Claim consumes invite and creates candidate atomically. Exact pending retries accepted until seven days after invite expiry. No data grant. |
+
+### Shared access · proposed
+
+| Entity | Key and attributes | Lifecycle |
+| --- | --- | --- |
+| Approved device | Household + device IDs, user, verified signing and encryption public keys, approval proof, state. | Trusted device approves exact keys. Recovery requires fresh approval. |
+| Device grant | Household + device + opaque scope, user, permissions, version, active/revoked state. | Check membership, current grant and fresh device proof on each shared request. |
+| Key epoch / wrapped key | Scope + epoch number. Per recipient: device, grant version, wrapping format, encrypted epoch key. | Rotate after revocation. Deliver new keys only to remaining approved devices. |
+| Envelope / feed | Household + sequence, scope, operation, sender, epoch, format, authenticated ciphertext. | Append in committed order. Care attributes and revisions stay encrypted. |
+| Receipt / cursor | Receipt: sender + household + operation, request digest, sequence. Cursor: household, device, scope, last sequence. | Identical retries recover one receipt. Devices commit applied changes and cursor together. |
+| Erasure marker | Opaque deletion ID, scope, time, cleanup state. | Deny access immediately. Reapply deletions before restored backups reopen. |
+
+### Device ledger · proposed native model
+
+| Entity | Key and attributes | Lifecycle |
+| --- | --- | --- |
+| Child | Local child ID. Optional name, birth date, weight, unit and measurement time. | Optional profile. First log works without setup. |
+| Care event / revision | Stable event ID, child, type, effective instant and zone, author, typed value/unit. Revision ID, predecessor, editor, operation, change. | Confirmation creates an event. Edits and group Undo add revisions. Imported records retain original dates and units. |
+| Timer / check-in | Timer ID, child, start/stop, authors. Check-in ID, source, due time, zone rule, state, revision, optional local notification ID. | Resume from saved start. Reconcile concurrent stops or completions once. Notify only after confirmation. |
+| Preference / routine | ID, caregiver or child scope, typed value, source, confirmation, revision, optional expiry. | Caregiver can edit or forget. Derived observations remain separate. |
+| Private draft | Draft ID, child and caregiver, proposals, missing fields, source revisions, turn version, operation ID, expiry. | Resume or interrupt locally. Abandoned clarifications expire after 15 minutes. |
+| Local receipt / outbox | Operation ID, input binding, affected revisions. Queued share: upload ID, scope, state. | Commit group, receipt and eligible outbox entries together. |
+| Next up / handoff | Scope, source revisions, time window, reason, action, dismissal. | Derive from confirmed context. Recompute after corrections. |
+
+### Public content · synthetic delivery implemented
+
+- Manifest. Region, locale, schema version, status, bundle hash, signed URL, expiry. Dev serves US/en-US with a five-minute URL.
+- Bundle. S3 object key + version ID, SHA-256, schema version, region, locale, articles. Current fixture contains zero care articles.
+
+## Databases
+
+| Store | Keys or access pattern | Status |
+| --- | --- | --- |
+| Cognito User Pool | Credentials and verified token claims. | Dev · identity |
+| DynamoDB enrollment | String pk/sk. USER#{userId} → PROFILE. HOUSEHOLD#{id} → METADATA, MEMBER#{userId}, INVITE#{digest}, DEVICE#{deviceId}. | Dev · strong access reads. Epoch-second expiry checked on write. TTL cleans up later. |
+| Roster and household list | Roster: query household pk and MEMBER# prefix. My households: proposed sparse membership index by user, ordered by household. | List APIs proposed. Page results. Recheck base membership before protected reads. |
+| DynamoDB relay | Household feed by sequence. Atomically check grant/epoch and write envelope, sequence and receipt. | Proposed · bounded pages and offline retry window. |
+| Versioned S3 | Private bucket. Immutable bundles/{sha256}.json + object version. | Dev · checksum-verified public content |
+| Device storage | Web prototype: browser localStorage. Swift prototype: atomic, backup-excluded JSON with iOS file protection. | Native target: encrypted SQLite ledger + OS-protected keys. |
+
+## Services
+
+| Service | Responsibility | Status |
+| --- | --- | --- |
+| Web frontend | HTML/CSS/JavaScript capture UI. Node.js serves the prototype and proxies public content. Service worker caches the shell. | Prototype · synthetic data, simulated sharing |
+| iOS client | SwiftUI, AVFoundation, Vision and on-device Speech. Group draft, save, timer and Undo. | Native prototype · device release checks pending |
+| Regional HTTP API | API Gateway routes public and Cognito-authorized calls to Rust Lambda. | AWS dev |
+| Enrollment / content | Separate Lambda handlers for identity and household writes, health, and regional manifests. | AWS dev |
+| Encrypted relay | Check grant and epoch, relay ciphertext, return receipt. Approved clients decrypt and reconcile. | Proposed |
+
+## Architecture diagram
+
+```mermaid
+flowchart LR
+    Input[Camera, voice, text] --> Review[Local review]
+    Review --> Ledger[Device care ledger]
+    Phone[Signed-in device] --> Auth[Cognito and enrollment]
+    Ledger -->|Approved encrypted changes| Relay[Grant-checked relay]
+    Relay -->|Ciphertext| Partner[Approved caregiver device]
+    Content[Content service] -->|Versioned download| Phone
+```
+
+- Camera · voice · textlocal review + confirmationDevice care ledger
+- Web / iOS clientpublic HTTPS · devGateway → Rust Lambda
+- Content Lambdaversioned download URLPrivate S3 bundle
+- Signed-in clientCognito JWT → enrollmentDynamoDB metadata
+- Approved deviceencrypted changes · proposedGrant-checked relay
+- Relayciphertext · proposedOther approved device
+
+## Persistent personal agent core architecture
+
+- Capture. Camera first, voice second, text or manual fallback. Process sensitive inputs locally. Keep raw audio session-only.
+- Draft. Parse every event in one turn. One clarification at a time. Interrupt to correct a field. Discard superseded output.
+- Confirm. One confirmation commits the group. Retry returns its receipt. Undo reverses the group. Zero care writes before confirmation.
+- Remember. Restore timers, drafts and check-ins on launch. Derive one dismissible next step from a confirmed goal, routine or timer. Show its reason.
+- Share. Proposed clients seal authorized changes, retry offline uploads and refresh automatically while the shared view is active, on foreground and on reconnect. Show author, pending edits and last sync.
+- Notify. Register an OS notification only after caregiver confirmation. Honor quiet hours. Reconcile cancellation or completion across devices.
+
+## APIs
+
+- Dev checks. Health, manifest, app-user provisioning and household creation verified live. Invite and claim deployed to dev and tested against DynamoDB Local.
+- Protected routes. Verified Cognito access token. Household routes use the authenticated caller and current membership where applicable. Paths below abbreviate `/v1/households/{householdId}` as `{H}`.
+| Route | Input → result | Status |
+| --- | --- | --- |
+| `GET /health` | Public → fixed liveness JSON. | Dev |
+| `GET /v1/content/manifest` | Region + locale → checksum and signed download for one object version. | Dev |
+| `PUT /v1/users/me` | Authenticated identity → durable app user ID. | Dev |
+| `POST /v1/households` | Household UUID → owner membership. | Dev |
+| `POST {H}/invites` | Owner, target subject, random token → expiry. | Dev |
+| `POST {H}/devices/claims` | Target, invite token, device UUID, signing public key → pending review. | Dev |
+| `GET / PATCH / DELETE /v1/users/me` | Read/update own permitted profile fields or request confirmed erasure. | Proposed CRUD |
+| `GET /v1/households` · `GET / PATCH / DELETE {H}` | List own households, read detail, update allowed metadata or request authorized erasure. | Proposed CRUD |
+| `GET {H}/caregivers` | List the authorized household roster. | Proposed |
+| `GET {H}/devices/{id}` · `POST {H}/devices/{id}/approve` · `DELETE {H}/devices/{id}/grant` | Read enrollment status, approve verified keys, revoke grant. Device protocol pending review. | Proposed |
+| `POST / GET {H}/changes` | Append ciphertext with stable operation ID or pull a bounded page after cursor. | Proposed |
+
+## Low-level design
+
+### Stack and deployment
+
+- Backend: Rust • AWS Lambda on Amazon Linux 2023 • API Gateway HTTP API • DynamoDB • Cognito • S3.
+- Infrastructure: AWS CloudFormation via SAM. Required stack names: `agentbaby-dev` and `agentbaby-prod`. Prefix named resources with the stack name and a service suffix where supported, e.g. `agentbaby-dev-enrollment`. Existing dev naming predates this convention. Production deployment pending.
+- Client: native SwiftUI target, encrypted SQLite proposed. Deterministic local commands first. Evaluate Apple Foundation Models for typed extraction on supported devices.
+- Web prototype: HTML, CSS, JavaScript and Node.js. Browser storage and cached public assets. Synthetic records only.
+
+### Internationalization
+
+- Swift String Catalogs and Foundation formatters. Separate UI/speech languages, units, care region and current help region.
+- Preserve original quantity, unit, instant and time zone. Test right-to-left layout, larger text, travel and daylight-saving changes.
+
+### Security and privacy
+
+- No care plaintext, transcripts, photos, imports or private keys in AWS, remote AI, telemetry or plaintext backups. Encrypt transport and storage.
+- Device-scoped grants, proof of possession and key rotation before relay launch. Revocation blocks future access. Downloaded copies may persist.
+- Offline urgent help uses reviewed age-, language- and region-matched content. No diagnosis, dosing or alerts inferred from missing logs.
+
+### Beta checks
+
+- Two devices: offline edits, duplicate timer stop, one check-in completion, revocation and account recovery. Verify sync freshness and attribution.
+- One turn: bottle + diaper, interrupted amount correction, confirmation, retry and group Undo. Verify local notification delivery on hardware.
+- Measure p95 from input: 100 ms feedback, 500 ms local result, two seconds first useful assisted result.
+
+## Pilot delivery
+
+- Use the Rust service stack in the current RFC. The earlier AWS plan describes a Python proposal.
+- Test enrollment, reviewed content, recoverable offline edits, and scoped revocation.
+- Use synthetic data until key recovery, erasure, consent, and operations pass review.
+- Verify real notification delivery, device key handling, and sync on two devices.
+- Track API cost, throttling, latency, and errors. Exclude care data from logs.
+- Verify sync freshness and retries before expanding beyond the pilot.
+- [Original architecture diagram and RFC](https://github.com/Lingfei-Li/agentbaby/blob/ae98a76bddf8a618644103d2e17930db7a93cf52/docs/superpowers/specs/2026-12-09-agentbaby-architecture-rfc.html)
+- [Original AWS cost estimates, rollout plan, and launch gates](https://github.com/Lingfei-Li/agentbaby/blob/ae98a76bddf8a618644103d2e17930db7a93cf52/docs/superpowers/specs/2026-12-09-agentbaby-aws-backend-execution-plan.html)
