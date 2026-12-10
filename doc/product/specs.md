@@ -20,6 +20,14 @@
 | As a multilingual caregiver, I can speak in whichever language comes naturally. | Aim to support every spoken language. Verify which work on-device. Pip detects supported languages and adapts when I switch. I can type or use manual entry where speech is unavailable. |
 | As a parent asking for care guidance, I can check where the advice comes from. | Use curated, professionally reviewed caregiving books suited to my baby’s age and care region. Show the title, edition, and relevant section. |
 
+## Local newborn paperwork
+
+**As a new parent, I want a checklist for my baby's jurisdiction so I know which paperwork applies and what to do next.**
+
+- Confirm the country and relevant state, province, or city with the parent. Let them change it independently of the app language.
+- Offer applicable tasks, such as applying for a newborn Social Security number in the U.S. or registering a birth in the household register (出生登记／上户口) in mainland China. For each task, show the steps, documents, applicable deadlines, and a link to the responsible authority, with a last-reviewed date. Use official guidance for the relevant jurisdiction.
+- Let parents mark tasks done, skip them, or set a reminder. Where local requirements are unverified, direct parents to the responsible authority. Keep progress in the app and send parents to official channels to apply.
+
 ## P2 · Baby album and photo memories
 
 - **User story.** As a parent, I can turn baby photos into a private album and editable memories.
