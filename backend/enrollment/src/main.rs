@@ -1,3 +1,4 @@
+mod reads;
 mod store;
 
 use std::{
@@ -30,6 +31,7 @@ enum Failure {
     Unauthenticated,
     InvalidRequest,
     UserProfileRequired,
+    UserProfileUnavailable,
     HouseholdUnavailable,
     HouseholdConflict,
     InviteUnavailable,
@@ -44,6 +46,7 @@ impl Failure {
             Self::Unauthenticated => (401, "authentication_required"),
             Self::InvalidRequest => (400, "invalid_request"),
             Self::UserProfileRequired => (409, "user_profile_required"),
+            Self::UserProfileUnavailable => (404, "user_profile_unavailable"),
             Self::HouseholdUnavailable => (404, "household_unavailable"),
             Self::HouseholdConflict => (409, "household_conflict"),
             Self::InviteUnavailable => (404, "invite_unavailable"),
@@ -95,6 +98,9 @@ async fn dispatch(event: &Value, store: &Store, issuer: &str, now: u64) -> Resul
     if event["isBase64Encoded"] != false {
         return Err(Failure::InvalidRequest);
     }
+    if let Some(route) = route.and_then(reads::Route::from_route_key) {
+        return reads::dispatch(route, event, store, &principal).await;
+    }
     if route == Some(PROVISION) {
         match &event["body"] {
             Value::Null => {}
@@ -112,13 +118,6 @@ async fn dispatch(event: &Value, store: &Store, issuer: &str, now: u64) -> Resul
         .as_str()
         .filter(|body| body.len() <= MAX_BODY_BYTES)
         .ok_or(Failure::InvalidRequest)?;
-    let household = || {
-        event["pathParameters"]["householdId"]
-            .as_str()
-            .filter(|value| canonical_uuid(value))
-            .ok_or(Failure::InvalidRequest)
-    };
-
     match route {
         Some(CREATE) => {
             let input: NewHousehold = decode(body)?;
@@ -134,7 +133,7 @@ async fn dispatch(event: &Value, store: &Store, issuer: &str, now: u64) -> Resul
             ))
         }
         Some(ISSUE) => {
-            let household = household()?;
+            let household = household_id(event)?;
             let input: NewInvite = decode(body)?;
             if !valid_subject(&input.target_subject) {
                 return Err(Failure::InvalidRequest);
@@ -150,7 +149,7 @@ async fn dispatch(event: &Value, store: &Store, issuer: &str, now: u64) -> Resul
             ))
         }
         Some(CLAIM) => {
-            let household = household()?;
+            let household = household_id(event)?;
             let input: DeviceClaim = decode(body)?;
             if !canonical_uuid(&input.device_id) {
                 return Err(Failure::InvalidRequest);
@@ -191,6 +190,13 @@ fn canonical_uuid(value: &str) -> bool {
         .is_ok_and(|uuid| uuid.get_version_num() == 4 && uuid.to_string() == value)
 }
 
+fn household_id(event: &Value) -> Result<&str, Failure> {
+    event["pathParameters"]["householdId"]
+        .as_str()
+        .filter(|value| canonical_uuid(value))
+        .ok_or(Failure::InvalidRequest)
+}
+
 fn valid_subject(subject: &str) -> bool {
     !subject.is_empty()
         && subject.len() <= MAX_SUBJECT_BYTES
@@ -218,6 +224,13 @@ fn user_id(issuer: &str, subject: &str) -> String {
     hash.update([0]);
     hash.update(subject.as_bytes());
     hex::encode(hash.finalize())
+}
+
+fn opaque_user_id(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn status(created: bool) -> u16 {
