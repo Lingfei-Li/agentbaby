@@ -78,6 +78,14 @@
 - Preserve original quantities and times when a family travels or changes language.
 - Use reviewed local help routes. Keep urgent guidance available offline.
 
+## Track suggestions
+
+- Show four suggested actions below the conversation on Track.
+- Tap “Log a feed” or “Log a diaper” to open a draft in chat. Save confirms it.
+- Tap “What should I do now?” for a next step from Pip.
+- Tap “What’s in the next 30 minutes?” to see active check-ins due within that window.
+- Say when the window is empty. Keep each question and answer in chat.
+
 ## Acceptance checks
 
 - Test “breast milk”, then “30 mL”, then “left”. Confirm one record and stay in capture.

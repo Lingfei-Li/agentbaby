@@ -82,6 +82,16 @@
   font-family: system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
+.home-suggestions {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
+  flex:none; margin:8px 0 0;
+}
+.home-suggestions .btn {
+  min-height:48px; padding:6px 10px; margin:0; line-height:1.2;
+  font:600 .86rem/1.2 Nunito,system-ui,sans-serif;
+  color:#17382c; background:rgba(244,251,239,.84); border:1px solid #ffffff70;
+  border-radius:18px; backdrop-filter:blur(12px);
+}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -318,6 +328,12 @@ function interpret(input){
   if(/^(?:what(?:’s|'s| is) (?:my baby[’']s|your) name|(?:set|edit|add) (?:my baby[’']s|your) name)[?!.]*$/i.test(raw)){
     say(db.baby?.name?"My name is "+db.baby.name+".":"What’s my name?","nav-baby-name",db.baby?.name?"Edit name":"Add name");return;
   }
+  if(/^what(?:’s|'s| is) (?:in the |coming up in the )?next 30 minutes[?!.]*$/.test(text)){
+    const start=now(), end=start+30*60000;
+    const checkIns=activeReminders().filter(r=>r.at>=start && r.at<=end);
+    say(checkIns.length?"Here’s what’s coming up for me: "+checkIns.map(r=>r.title+" at "+clock(new Date(r.at))).join(" · ")+".":"I have no check-ins scheduled for the next 30 minutes.");
+    return;
+  }
   if (beginBatch(raw)) return;
   if(/^remember\b|^save (?:this|a note)\b/.test(text)){draftMemory(raw.replace(/^(?:remember(?: that)?|save (?:this|a note))[: ,]*/i,""));editReturn="guide";return;}
   if(/remind|schedule a check.in/.test(text)){const at=expectTime(raw);const label=raw.replace(/^.*?remind me(?: to)?\s*/i,"").replace(/\s+(in\s+\d+\s+\w+|at\s+\d{1,2}(?::\d{2})?\s*(am|pm))\b.*$/i,"").trim();draftReminder(label||"Evening handoff",at||now()+1800000);if(!at)draft.requiresTime=true;editReturn="guide";render(true);return;}
@@ -361,7 +377,7 @@ const steps=[
  ["First open","A starting point for an overwhelmed parent","Open the camera to prepare a bottle draft. You can also speak, type, or ask for help before your first log.",["Ask for help before logging anything","Find text and manual routes without searching"],"Try first open","jump-welcome"],
  ["Inline dictation","Speak in the input bar","Tap the microphone to see your voice level. Stop to edit the transcript on supported devices.",["Try a spoken bottle entry","Use the transcript if speech recognition mishears you"],"Try the sample","sample-bottle"],
  ["Review an entry","Confirm what the agent heard","Amount, unit, and occurrence time sit together in one draft. A reviewed draft is the bridge from conversation to reliable records.",["Change 70 mL to 80 mL","Save and check the new entry on Today"],"Open a draft","sample-bottle"],
- ["Today & guidance","","One Next up card leads the screen. The guide can answer from actual records and open short, sourced instructions.",["Ask about the last feed","Open the sleep-space guide"],"Ask what to do next","sample-next"],
+ ["Today & guidance"],
  ["Agent memory","Carry context into tomorrow","A remembered routine can drive a later suggestion. The parent can see, correct, or forget what the agent keeps.",["Save a handoff routine","Return to Today to see the reason"],"Try remembering a routine","sample-memory"],
  ["Set a check-in","Define what the agent will do","The parent confirms the purpose and time. The preview uses a local reminder queue and a simulated delivery control.",["Schedule an evening handoff","Review or change the reminder time"],"Draft a check-in","sample-reminder"],
  ["Handle a reminder","Return with context intact","A check-in opens its own detail. Snooze, complete, or review the handoff without being forced to log an event.",["Simulate the reminder arriving","Snooze or complete it"],"Simulate arrival","simulate"],
@@ -394,7 +410,7 @@ window.addEventListener("storage",e=>{if(e.key==="agentbaby-reset-id")location.r
 function paintShell(){
   const index=activeStep(), item=steps[index];
   document.querySelector("#steps").innerHTML=steps.map((s,i)=>'<button class="step" type="button" data-do="jump" data-id="'+i+'"'+(index===i?' aria-current="step"':'')+'><span class="num">'+String(i+1).padStart(2,"0")+'</span>'+esc(s[0])+'</button>').join("");
-  document.querySelector("#panel").innerHTML=(item[1]?'<h2>'+esc(item[1])+'</h2>':'')+'<p>'+esc(item[2])+'</p>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true})+'<p class="bottomnote">Use sample data. This walkthrough stores entries in browser storage and simulates the Guide and reminders. Voice runs on-device when supported.</p>';
+  document.querySelector("#panel").innerHTML=item[1]?'<h2>'+esc(item[1])+'</h2><p>'+esc(item[2])+'</p>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true}):"";
   if(view==="today" || bubbleTabs.has(view)){
     document.querySelector("#panel").insertAdjacentHTML("afterbegin",captureTestControls()+carePreviewControls());
   }
@@ -801,11 +817,15 @@ function threadMessages(){
   if(due)recordCareMessage(due);
   return guide()+(!due && !itemOffers.size?nextCard():"");
 }
+const homeSuggestions=["Log a feed","Log a diaper","What should I do now?","What’s in the next 30 minutes?"];
+function suggestedActions(){
+  return '<div class="home-suggestions" role="group" aria-label="Suggested actions">'+homeSuggestions.map(label=>button(label,"home-suggestion",{id:label})).join("")+'</div>';
+}
 function today(review=""){
   const prompt=profilePrompt();
   return (prompt?'<div class="pip-row"><div class="pip-messages">'+prompt+'</div></div>':"")+
     '<section class="camera-thread" tabindex="0" aria-label="Conversation with Pip"><div id="pip-prompt" aria-live="polite">'+threadMessages()+'</div>'+
-    (review?'<section class="thread-review">'+button("Back","back",{kind:"quiet"})+review+'</section>':'')+'</section>';
+    (review?'<section class="thread-review">'+button("Back","back",{kind:"quiet"})+review+'</section>':suggestedActions())+'</section>';
 }
 function countdown(at){
   const minutes=Math.ceil((at-now())/60000);
@@ -1198,6 +1218,7 @@ root.addEventListener("click",event=>{
       break;
     }
     case "type":route("guide");document.querySelector("#home-note")?.focus();break;
+    case "home-suggestion":if(homeSuggestions.includes(id))interpret(id);break;
     case "manual":draftEvent("feed",{},view,true);break;
     case "event-type":captureEventBasics();categoryReturn="event";go("event-type");break;
     case "event-details":captureEventBasics();go("event-details");break;
