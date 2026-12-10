@@ -1,5 +1,7 @@
 # agentbaby engineering handoff
 
+[Design principles](../design-principles.md)
+
 Start with one complete interaction. Launch into the camera, trigger a bottle detection, accept Pip’s offer, enter 80 mL, and save. Before Save there is a message and a draft. After Save there is one confirmed feed in Timeline and History. The screens below capture this flow with synthetic data from the first-person Pip prototype.
 
 | Detection on Today | Editable feed draft | Scheduled and confirmed care | Expanded notification stack |

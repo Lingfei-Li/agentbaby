@@ -1,5 +1,7 @@
 # agentbaby repository standards
 
+Follow the prioritized [Design principles](docs/design-principles.md) for all UX changes.
+
 These instructions apply throughout this repository. Use the [product design](docs/superpowers/specs/2026-12-09-agentbaby-design.html) for product decisions and the [interactive mock](docs/superpowers/specs/agentbaby-prototype.html) to walk the current flows. The [README](README.md) carries the browser preview links. Update the relevant specification and mock when a product decision changes, and identify what has been demonstrated versus implemented.
 
 ## Required beta behavior
