@@ -185,6 +185,15 @@ Resources:
           KeyType: HASH
         - AttributeName: sk
           KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: MembershipByUser
+          KeySchema:
+            - AttributeName: sk
+              KeyType: HASH
+            - AttributeName: pk
+              KeyType: RANGE
+          Projection:
+            ProjectionType: KEYS_ONLY
       TimeToLiveSpecification:
         AttributeName: deleteAt
         Enabled: true
@@ -256,11 +265,52 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:ConditionCheckItem
               Resource: !GetAtt EnrollmentTable.Arn
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource:
+                - !GetAtt EnrollmentTable.Arn
+                - !Sub ${EnrollmentTable.Arn}/index/MembershipByUser
       Environment:
         Variables:
           ENROLLMENT_TABLE: !Ref EnrollmentTable
           ENROLLMENT_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
       Events:
+        GetUser:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /v1/users/me
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        ListHouseholds:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /v1/households
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        GetHousehold:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /v1/households/{householdId}
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        ListCaregivers:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /v1/households/{householdId}/caregivers
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
         ProvisionUser:
           Type: HttpApi
           Properties:

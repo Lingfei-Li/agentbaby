@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | Cognito User Pool | Credentials and verified token claims. | Dev · identity |
 | DynamoDB enrollment | String pk/sk. USER#{userId} → PROFILE. HOUSEHOLD#{id} → METADATA, MEMBER#{userId}, INVITE#{digest}, DEVICE#{deviceId}. | Dev · strong access reads. Epoch-second expiry checked on write. TTL cleans up later. |
-| Roster and household list | Roster: query household pk and MEMBER# prefix. My households: proposed sparse membership index by user, ordered by household. | List APIs proposed. Page results. Recheck base membership before protected reads. |
+| Roster and household list | Query the base table for the household's MEMBER# prefix. Query MembershipByUser by MEMBER#userId and order by household. This keys-only index reverses pk and sk. | Page results and recheck base membership. The index uses existing keys, so DynamoDB builds it from existing records. |
 | DynamoDB relay | Household feed by sequence. Atomically check grant/epoch and write envelope, sequence and receipt. | Proposed · bounded pages and offline retry window. |
 | Versioned S3 | Private bucket. Immutable bundles/{sha256}.json + object version. | Dev · checksum-verified public content |
 | Device storage | Web prototype: browser localStorage. Swift prototype: atomic, backup-excluded JSON with iOS file protection. | Native target: encrypted SQLite ledger + OS-protected keys. |
@@ -103,13 +103,26 @@ flowchart LR
 | `POST /v1/households` | Household UUID → owner membership. | Dev |
 | `POST {H}/invites` | Owner, target subject, random token → expiry. | Dev |
 | `POST {H}/devices/claims` | Target, invite token, device UUID, signing public key → pending review. | Dev |
-| `GET / PATCH / DELETE /v1/users/me` | Read/update own permitted profile fields or request confirmed erasure. | Proposed CRUD |
-| `GET /v1/households` · `GET / PATCH / DELETE {H}` | List own households, read detail, update allowed metadata or request authorized erasure. | Proposed CRUD |
-| `GET {H}/caregivers` | List the authorized household roster. | Proposed |
+| `GET /v1/users/me` | Return the caller's app user ID after profile setup. | Implemented locally |
+| `GET /v1/households` | List the caller's households and current role. | Implemented locally |
+| `GET {H}` | Return the household ID and caller's role. | Implemented locally |
+| `GET {H}/caregivers` | List the household's active caregivers by opaque app user ID and role. | Implemented locally |
+| `PATCH / DELETE /v1/users/me` | Update permitted profile fields or request confirmed erasure. | Proposed |
+| `PATCH / DELETE {H}` | Update allowed metadata or request authorized erasure. | Proposed |
 | `GET {H}/devices/{id}` · `POST {H}/devices/{id}/approve` · `DELETE {H}/devices/{id}/grant` | Read enrollment status, approve verified keys, revoke grant. Device protocol pending review. | Proposed |
 | `POST / GET {H}/changes` | Append ciphertext with stable operation ID or pull a bounded page after cursor. | Proposed |
 
 ### Enrollment API details
+
+- Reads require a Cognito access token. An unprovisioned caller gets `404 user_profile_unavailable` from `GET /v1/users/me`.
+- Household detail and roster return `404 household_unavailable` for a missing household or missing active membership.
+- Household and roster lists accept `limit` from 1 to 25 and an opaque, scoped `cursor`. The default page size is 20.
+- Household pages return `households`. Roster pages return `caregivers`. Follow `nextCursor` until it is null, even after an empty page.
+- The keys-only index also contains other table keys. The service queries only the caller's membership key and the household prefix.
+- A household item has `householdId` and `role`. A roster item has `userId` and `role`. Responses exclude Cognito subjects, profile details, invites and device keys.
+- Household list uses the index for discovery and rechecks each candidate with a transactional base-table read. Newly created households can take time to appear in the list. Household detail reads the base table.
+- Roster uses a strong base-table query. The service rechecks the caller's membership before returning the page.
+- Wait for `MembershipByUser` to reach `ACTIVE` before verifying a deploy. Household list can return `503 enrollment_unavailable` until the in-place index is ready.
 
 | Route | JSON request | JSON response |
 | --- | --- | --- |
