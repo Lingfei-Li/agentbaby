@@ -49,7 +49,7 @@
 .thread-review>.quiet:first-child{float:right}.thread-review h1{font-size:1.2rem}
 .apphead:has(.baby-identity){justify-content:center;border:0;background:transparent;padding:8px 12px 4px}.baby-identity{display:grid;justify-items:center;gap:2px;min-width:0;max-width:100%}.baby-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:999px;background:#20362ee8;color:#fff;padding:3px 14px;font-size:.9rem;line-height:1.3}.pip-row .profile-prompt{max-width:none}
 .chat-turn{margin:10px 0}.camera-thread .chat-turn .message{margin-top:3px;margin-bottom:0}.bubble-time{display:block;width:fit-content;font-size:.72rem;line-height:1.4;color:white;background:#162922c9;border-radius:8px;padding:1px 6px}.outgoing .bubble-time{margin-left:auto}#scene-status:empty{display:none}
-.ai-star{font-size:1.6rem;color:#d8e9b7}.listening-hint,.capture-offer,.capture-receipt{background:#fbfbf5f2;color:#17382c;border-radius:16px;padding:12px 16px}.listening-hint{position:sticky;top:0;align-self:stretch;font-weight:600}.multi-active #scene-status{font-size:.8rem;background:#172921cc;border-radius:12px;padding:4px 8px}.multi-active #screen{gap:6px}#capture-drafts{margin-top:auto;width:100%;display:grid;gap:8px}.capture-offer{display:grid;gap:6px}.capture-offer strong{font-size:1.25rem}.capture-receipt{display:flex;align-items:center;justify-content:space-between}.studio-pip{position:relative;padding:0 8px 6px}.headphones{position:absolute;left:10px;bottom:11px;width:48px;height:38px;border:4px solid #34445c;border-bottom:0;border-radius:22px 22px 0 0;box-sizing:border-box}.headphones:before,.headphones:after{content:"";position:absolute;bottom:-1px;width:8px;height:15px;background:#799ab4;border-radius:5px}.headphones:before{left:-5px}.headphones:after{right:-5px}.monitor{position:absolute;right:-10px;bottom:0;width:29px;height:20px;background:#a5d5cd;border:3px solid #364e4b;border-radius:4px;transform:rotate(-6deg)}.monitor:after{content:"";position:absolute;bottom:-7px;left:7px;width:12px;height:4px;background:#878e87}#multi-bar{min-height:48px;color:white;justify-content:space-between}#multi-bar button{margin-left:auto}.silent-wave{flex:1;height:2px;background:repeating-linear-gradient(to right,#d8e9b7 0 2px,transparent 2px 5px)}#sample-speech input{width:100%;min-height:48px}
+.ai-star{font-size:1.6rem;color:#d8e9b7}.listening-hint,.capture-offer,.capture-receipt{background:#fbfbf5f2;color:#17382c;border-radius:16px;padding:12px 16px}.listening-hint{position:sticky;top:0;align-self:stretch;font-weight:600}.multi-active #scene-status{font-size:.8rem;background:#172921cc;border-radius:12px;padding:4px 8px}.multi-active #screen{gap:6px}#capture-drafts{margin-top:auto;width:100%;display:grid;gap:8px}.capture-offer{display:grid;gap:6px}.capture-offer strong{font-size:1.25rem}.capture-receipt{display:flex;align-items:center;justify-content:space-between}.studio-pip{position:relative;padding:0 8px 6px}.headphones{position:absolute;left:10px;bottom:11px;width:48px;height:38px;border:4px solid #34445c;border-bottom:0;border-radius:22px 22px 0 0;box-sizing:border-box}.headphones:before,.headphones:after{content:"";position:absolute;bottom:-1px;width:8px;height:15px;background:#799ab4;border-radius:5px}.headphones:before{left:-5px}.headphones:after{right:-5px}.monitor{position:absolute;right:-10px;bottom:0;width:29px;height:20px;background:#a5d5cd;border:3px solid #364e4b;border-radius:4px;transform:rotate(-6deg)}.monitor:after{content:"";position:absolute;bottom:-7px;left:7px;width:12px;height:4px;background:#878e87}#multi-bar{min-height:48px;color:white;justify-content:space-between}#multi-bar button{margin:0;flex:none}.silent-wave{flex:1;height:2px;background:repeating-linear-gradient(to right,#d8e9b7 0 2px,transparent 2px 5px)}#sample-speech input{width:100%;min-height:48px}
 .manual-detail{color:white;background:#19382ee8;border-radius:16px;padding:0 12px;max-width:100%}.manual-detail summary,.manual-detail button{min-height:48px;align-content:center}.manual-detail form{display:flex;gap:6px;padding:0 0 8px}.manual-detail input{min-width:0}.multi-active #multi-bar{padding:4px 8px}.multi-active .voice-strip button{font-size:1.4rem}
 </style></head>
 <body><main class="workspace">
@@ -138,7 +138,7 @@ async function startDictation(bar,target,onFinal,sessionMode=false){
   stopSpeech();
   const strip=document.createElement("div");
   strip.className="voice-strip";
-  strip.innerHTML='<span role="status">Starting mic…</span><canvas width="280" height="36" aria-hidden="true"></canvas>'+(sessionMode?exitModeButton():button("Stop","inline-stop",{kind:"quiet"}));
+  strip.innerHTML=(sessionMode?exitModeButton():"")+'<span role="status">Starting mic…</span><canvas width="280" height="36" aria-hidden="true"></canvas>'+(sessionMode?"":button("Stop","inline-stop",{kind:"quiet"}));
   bar.classList.add("dictating");bar.append(strip);
   const turn={bar,strip,prefix:target?.value||""};speechTurn=turn;
   const status=strip.querySelector('[role=status]');
@@ -351,11 +351,7 @@ function paintShell(){
   document.querySelector("#steps").innerHTML=steps.map((s,i)=>'<button class="step" type="button" data-do="jump" data-id="'+i+'"'+(index===i?' aria-current="step"':'')+'><span class="num">'+String(i+1).padStart(2,"0")+'</span>'+esc(s[0])+'</button>').join("");
   document.querySelector("#panel").innerHTML='<p class="label">Walkthrough notes</p><h2>'+esc(item[1])+'</h2><p>'+esc(item[2])+'</p><hr><h3>Try it</h3><ul class="checklist">'+item[3].map(s=>'<li>'+icon("check")+'<span>'+esc(s)+'</span></li>').join("")+'</ul>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true})+'<p class="bottomnote">Use sample data. This walkthrough stores entries in browser storage and simulates the Guide and reminders. Voice runs on-device when supported.</p>';
   if(view==="today" || bubbleTabs.has(view)){
-    document.querySelector("#panel").insertAdjacentHTML("afterbegin",
-      '<section class="detection-test"><h2>Test object detection</h2><label>Sample object<select id="test-object">'+
-      options(["Bottle","Diaper"],testObject)+'</select></label>'+
-      button("Trigger detection","test-detection",{kind:"primary",full:true})+
-      '<p>Pip will ask whether to log the action.</p></section>'+carePreviewControls());
+    document.querySelector("#panel").insertAdjacentHTML("afterbegin",captureTestControls()+carePreviewControls());
   }
   if (item === steps[2]) {
     const checks = document.createElement("p");
@@ -370,7 +366,7 @@ function paintHeader(){
   const isMain=onCameraHome() || view==="settings";
   document.querySelector("#head").innerHTML=isMain?'<div class="baby-identity">'+pipMark()+'<strong class="baby-label">'+esc(db.baby?.name?.trim()||"agentbaby")+'</strong></div>':ib("Back","back","arrow_back")+'<div class="wordmark">'+esc(({"import-start":"Import history","import-file":"Import history","import-input":"Import history","import-image":"Import history","import-review":"Import history","import-done":"Import history",event:"Log","event-type":"Log","event-details":"Log",help:"Guide",handoff:"Handoff",settings:"Settings","reminder-settings":"Settings",reminders:"Check-ins","reminder-edit":"Check-ins","reminder-detail":"Check-in","memory-edit":"Memory","sleep-guide":"Guide","feed-guide":"Guide",urgent:"Guide","timer-review":"Log"})[view]||"")+'</div><span style="width:48px"></span>';
 }
-function paintFooter(){
+function bottomTabs(){
   const tabs=[
     ["today","Track","M20 11a8 8 0 0 1-8 8H8l-5 3 1.3-5A8 8 0 1 1 20 11z"],
     ["timeline","Timeline","M6 5v14 M10 6h9 M10 12h6 M10 18h9"],
@@ -378,7 +374,10 @@ function paintFooter(){
     ["help","Guide","M8 15a6 6 0 1 1 8 0l-1 2H9z M9 20h6 M11 22h2"],
     ["settings","Settings","M10 3h4l.6 2.3 1.5.9 2.3-.6 2 3.5-1.7 1.7v2.4l1.7 1.7-2 3.5-2.3-.6-1.5.9L14 21h-4l-.6-2.3-1.5-.9-2.3.6-2-3.5 1.7-1.7v-2.4L3.6 9.1l2-3.5 2.3.6 1.5-.9z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"]
   ];
-  const tabbar='<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,path])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key || (view==="guide" && key==="today")?' aria-current="page"':'')+'><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg><span>'+label+'</span></button>').join("")+'</nav>';
+  return '<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,path])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key || (view==="guide" && key==="today")?' aria-current="page"':'')+'><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg><span>'+label+'</span></button>').join("")+'</nav>';
+}
+function paintFooter(){
+  const tabbar=bottomTabs();
   let out="";
   if(view==="today" || bubbleTabs.has(view))out=sharedComposer()+tabbar;
   else if(floatingConversation || ["settings","reminder-settings"].includes(view))out=tabbar;
@@ -491,8 +490,14 @@ async function startPreview(){
   }catch{if(session===cameraSession)cameraStatus("Camera unavailable · speak or type a detail");}
   finally{if(session===cameraSession)cameraWaiting=false;}
 }
+let voiceSample="Breast milk, 30 mL, left";
+function captureTestControls(){
+  return '<section class="detection-test"><h2>Test capture</h2><label>Camera sample<select id="test-object">'+
+    options(["Bottle","Diaper"],testObject)+'</select></label>'+button("Trigger detection","test-detection",{full:true})+
+    '<form id="sample-speech"><label>Voice sample<input name="words" value="'+esc(voiceSample)+'" required maxlength="320"></label>'+submit("Test voice capture")+'</form></section>';
+}
 let multimodal=null;
-function exitModeButton(){return '<button type="button" data-do="multi-close" aria-label="Exit multimodal mode">×</button>';}
+function exitModeButton(){return '<button type="button" data-do="multi-close" aria-label="Exit multimodal mode">←</button>';}
 function openMultimodal(){
   if(multimodal)return;
   stopSpeech();clearTimeout(dueTimeout);
@@ -504,9 +509,8 @@ function openMultimodal(){
   video.setAttribute("aria-label","Live capture preview");phone.prepend(video);
   document.querySelector("#head").innerHTML='<div class="baby-identity"><div class="studio-pip" role="img" aria-label="Pip wearing headphones at a monitor">'+pipMark()+'<i class="headphones"></i><i class="monitor"></i></div><strong class="baby-label">'+esc(db.baby?.name||"agentbaby")+'</strong></div>';
   screen.innerHTML='<div class="listening-hint">Speak or show me a care item. I’ll pick out the details for you to confirm.</div><p id="scene-status" role="status">Starting camera…</p><div id="capture-drafts" aria-live="polite"></div><details class="manual-detail"><summary>Type a detail</summary><form id="capture-detail"><input name="words" aria-label="Care detail" required maxlength="320" placeholder="e.g. 30 mL"><button>Apply</button></form></details>';
-  document.querySelector("#foot").innerHTML='<div class="capture-bar" id="multi-bar"><span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span>'+exitModeButton()+'</div>';
-  document.querySelector("#panel").innerHTML='<section class="detection-test"><h2>Test capture</h2><label>Sample object<select id="test-object"><option>Bottle</option><option>Diaper</option></select></label>'+button("Trigger detection","test-detection",{full:true})+'<form id="sample-speech"><label>Simulated speech<input name="words" placeholder="Breast milk, 30 mL, left" required></label>'+submit("Send sample")+'</form></section>';
-  document.querySelector("#sample-speech").onsubmit=e=>{e.preventDefault();captureWords(e.target.words.value);e.target.reset();};
+  document.querySelector("#foot").innerHTML='<div class="capture-bar" id="multi-bar">'+exitModeButton()+'<span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span></div>'+bottomTabs();
+  document.querySelector("#panel").innerHTML=captureTestControls();
   document.querySelector("#capture-detail").onsubmit=e=>{e.preventDefault();captureWords(e.target.words.value);e.target.reset();e.target.closest("details").open=false;};
   document.querySelector("#multi-bar button").focus({preventScroll:true});
   resumeMultimodal();
@@ -516,10 +520,12 @@ function resumeMultimodal(){
   startPreview();
   if(!speechTurn)startDictation(document.querySelector("#multi-bar"),null,captureWords,true);
 }
-function closeMultimodal(){
+function closeMultimodal(destination){
   if(!multimodal)return;
   multimodal=null;stopPreview();stopSpeech();document.querySelector("#room")?.remove();
-  document.querySelector(".phone").classList.remove("multi-active");render();
+  document.querySelector(".phone").classList.remove("multi-active");
+  if(destination){route(destination);return;}
+  render();
   document.querySelector('[data-do="multi-open"]')?.focus();
 }
 function captureObject(item,manual=false){
@@ -949,6 +955,11 @@ function goBack(){
   route("today");
 }
 root.addEventListener("submit",event=>{
+  if(event.target.id==="sample-speech"){
+    event.preventDefault();voiceSample=event.target.elements.words.value.trim();
+    if(voiceSample){if(!multimodal)openMultimodal();captureWords(voiceSample);}
+    return;
+  }
   const formEl=event.target.closest("[data-form]");if(!formEl)return;event.preventDefault();
   const data=new FormData(formEl);
   const action=formEl.dataset.form;
@@ -990,6 +1001,7 @@ root.addEventListener("click",event=>{
   if(action==="multi-close"){closeMultimodal();return;}
   if(action==="multi-open"){openMultimodal();return;}
   if(multimodal){
+    if(el.closest(".tabs") && action.startsWith("nav-")){closeMultimodal(action.slice(4));return;}
     if(action==="multi-confirm")confirmCapture(id);
     if(action==="multi-undo")undoCapture();
     if(action==="test-detection")captureObject(document.querySelector("#test-object").value.toLowerCase(),true);
