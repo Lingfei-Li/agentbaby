@@ -278,7 +278,18 @@ struct CareHome: View {
         ZStack {
             ChatBackdrop(photos: capturing ? [] : store.photos)
             if camera.status == .live && shouldPreview {
-                CameraPreview(session: camera.session)
+                Group {
+                    #if DEBUG && targetEnvironment(simulator)
+                    if let frame = camera.simulatorFrame {
+                        GeometryReader { bounds in
+                            Image(uiImage: frame).resizable().scaledToFill()
+                                .frame(width: bounds.size.width, height: bounds.size.height).clipped()
+                        }
+                    } else { CameraPreview(session: camera.session) }
+                    #else
+                    CameraPreview(session: camera.session)
+                    #endif
+                }
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
                 LinearGradient(colors: [.black.opacity(0.68), .clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)

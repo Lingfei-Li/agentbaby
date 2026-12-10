@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.agentbaby.simulator-capture</string>
+<key>CFBundleName</key><string>agentbaby Simulator Capture</string>
+<key>CFBundleExecutable</key><string>SimulatorCapture</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSUIElement</key><true/>
+<key>NSCameraUsageDescription</key><string>Show your Mac camera in the local agentbaby simulator while you use capture.</string>
+<key>NSMicrophoneUsageDescription</key><string>Use your Mac microphone for voice capture in the local agentbaby simulator.</string>
+</dict></plist>

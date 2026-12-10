@@ -15,6 +15,10 @@ final class VoiceCapture {
     private(set) var transcript = ""
     var message: LocalizedStringResource?
 
+    #if DEBUG && targetEnvironment(simulator)
+    private var bridge: SimulatorCaptureClient?
+    #endif
+
     func start() {
         guard sessionID == nil else { return }
         message = nil
@@ -24,6 +28,20 @@ final class VoiceCapture {
         #endif
         let id = UUID()
         sessionID = id
+        #if DEBUG && targetEnvironment(simulator)
+        bridge = SimulatorCaptureClient(channel: "voice " + Locale.current.identifier, receive: { [weak self] packet in
+            guard let self, self.sessionID == id, case .data(let bytes) = packet,
+                  let update = try? JSONDecoder().decode(SimulatorVoiceUpdate.self, from: bytes) else { return }
+            self.recording = update.recording
+            self.level = update.level
+            self.transcript = update.transcript
+            if update.final { self.completedTurn += 1 }
+            if !update.recording { self.finish(id, message: update.failed ? "Check microphone access and the local speech model on your Mac." : nil) }
+        }, ended: { [weak self] in
+            self?.finish(id, message: "Simulator capture disconnected. Restart the Mac bridge.")
+        })
+        if bridge != nil { return }
+        #endif
         Task {
             let recognizer = SFSpeechRecognizer(locale: .current)
             guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
@@ -50,6 +68,10 @@ final class VoiceCapture {
     func stop() {
         guard sessionID != nil else { return }
         sessionID = nil
+        #if DEBUG && targetEnvironment(simulator)
+        bridge?.stop()
+        bridge = nil
+        #endif
         if request != nil {
             engine.stop()
             engine.inputNode.removeTap(onBus: 0)

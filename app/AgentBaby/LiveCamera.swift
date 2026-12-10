@@ -13,20 +13,53 @@ final class LiveCamera {
     private var activation = UUID()
     var session: AVCaptureSession { pipeline.session }
 
+    #if DEBUG && targetEnvironment(simulator)
+    private var bridge: SimulatorCaptureClient?
+    private(set) var simulatorFrame: UIImage?
+    #endif
+
     func setVisible(_ visible: Bool) async {
         let id = UUID()
         activation = id
         suggestion = nil
+        #if DEBUG && targetEnvironment(simulator)
+        bridge?.stop()
+        bridge = nil
+        simulatorFrame = nil
+        #endif
         guard visible else {
             if status == .starting || status == .live { status = .idle }
             pipeline.stop()
             return
         }
         #if DEBUG
-        if ProcessInfo.processInfo.environment["SIMULATE_UNAVAILABLE_CAMERA"] == "1" {
+        if ProcessInfo.processInfo.environment["SIMULATE_UNAVAILABLE_CAMERA"] == "1" || ProcessInfo.processInfo.arguments.contains("-uiTesting") {
             status = .unavailable
             return
         }
+        #endif
+        #if DEBUG && targetEnvironment(simulator)
+        status = .starting
+        bridge = SimulatorCaptureClient(channel: "camera", receive: { [weak self] packet in
+            guard let self, self.activation == id else { return }
+            switch packet {
+            case .data(let bytes):
+                if let image = UIImage(data: bytes) {
+                    self.simulatorFrame = image
+                    self.status = .live
+                }
+            case .string(let value):
+                if value == "denied" { self.status = .denied }
+                else if value == "unavailable" { self.status = .unavailable }
+                else { self.suggestion = CareKind(rawValue: value) }
+            @unknown default: break
+            }
+        }, ended: { [weak self] in
+            guard let self, self.activation == id else { return }
+            self.simulatorFrame = nil
+            if self.status != .denied { self.status = .unavailable }
+        })
+        if bridge != nil { return }
         #endif
         guard AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil else {
             status = .unavailable
