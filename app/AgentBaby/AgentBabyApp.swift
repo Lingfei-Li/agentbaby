@@ -5,6 +5,8 @@ private let leaf = Color(red: 216 / 255, green: 233 / 255, blue: 183 / 255)
 
 @main
 struct AgentBabyApp: App {
+    init() { CareTypography.install() }
+
     var body: some Scene {
         WindowGroup { CareHomeRoot() }
     }
@@ -60,7 +62,7 @@ struct CareHome: View {
     ]
     private enum Tab: Hashable { case track, timeline, memory, guide, settings }
     private enum Route {
-        case type, manual, editDraft, correction, more, profile, personalization, sampleVoice
+        case checkIn, type, manual, editDraft, correction, more, profile, personalization, sampleVoice
     }
 
     private var background: Color {
@@ -157,6 +159,7 @@ struct CareHome: View {
             else if phase == .inactive && voice.recording { voice.stop() }
         }
         .onChange(of: route) { _, current in
+            if current != .manual { activityQuery = "" }
             if !capturing && current != .type && current != .correction { voice.stop() }
         }
         .onChange(of: voice.transcript) { _, transcript in
@@ -210,6 +213,23 @@ struct CareHome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     switch current {
+                    case .checkIn:
+                        TextField("Check-in name", text: $checkIn.title).frame(minHeight: 48)
+                        DatePicker("Check-in time", selection: $checkIn.due, in: Date.now...).frame(minHeight: 48)
+                        Text("This check-in appears on Timeline.").font(.footnote)
+                        action("Confirm check-in", icon: "checkmark", primary: true) {
+                            checkIn.title = checkIn.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !checkIn.title.isEmpty, checkIn.due > Date.now else {
+                                inputFeedback = "Choose a name and a future time."
+                                return
+                            }
+                            do {
+                                try store.schedule(checkIn)
+                                route = nil
+                                tab = .timeline
+                            } catch { inputFeedback = "Couldn’t update your care log. Try again." }
+                        }.disabled(checkIn.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || checkIn.due <= .now)
+                        if let inputFeedback { Text(inputFeedback) }
                     case .type: typeEntry
                     case .manual: manualEntry
                     case .editDraft: editDraft
@@ -274,7 +294,7 @@ struct CareHome: View {
                                     VStack(alignment: line.caregiver ? .trailing : .leading, spacing: 4) {
                                         ChatStamp(date: line.date)
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(line.text)
+                                            Text(CareTypography.message(line.text))
                                             if line.addEntry == true { chatAction("Add an entry") { route = .manual } }
                                             if let kind = line.offer, line.resolved != true {
                                                 let item = CaptureOffer(kind: kind, time: line.date)
@@ -468,7 +488,7 @@ struct CareHome: View {
 
     private func bubble<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 2, content: content)
-            .font(.subheadline).fixedSize(horizontal: false, vertical: true).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .font(CareTypography.chat).fixedSize(horizontal: false, vertical: true).padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(pine)
             .background(Color(red: 0.984, green: 0.984, blue: 0.961).opacity(reduceTransparency ? 1 : 0.80), in: .rect(cornerRadius: 16))
             .background(.ultraThinMaterial, in: .rect(cornerRadius: 16))
@@ -624,9 +644,17 @@ struct CareHome: View {
 
     private func answerCareQuestion(_ note: String) {
         if note.contains("last") || note.contains("latest") {
-            let kind: CareKind? = note.contains("feed") || note.contains("milk") ? .bottle : CareKind.allCases.first { note.contains($0.rawValue) }
-            if let entry = store.entries.first(where: { kind == nil || $0.kind == kind }) {
-                inputFeedback = "Last matching entry: \(entry.kind.label), \(entry.date, format: .dateTime.month().day().hour().minute())."
+            let kind = CareKind.allCases.first { note.contains($0.rawValue) }
+            let asksAboutFeed = note.contains("feed") || note.contains("milk")
+            if let entry = store.entries.first(where: { entry in
+                if let kind { return entry.kind == kind }
+                return !asksAboutFeed || entry.kind == .bottle || entry.kind == .nursing
+            }) {
+                if let amount = entry.amount {
+                    inputFeedback = "Last matching entry: \(entry.kind.label), \(amount.formatted()) \(entry.unit.rawValue), \(entry.date, format: .dateTime.month().day().hour().minute())."
+                } else {
+                    inputFeedback = "Last matching entry: \(entry.kind.label), \(entry.date, format: .dateTime.month().day().hour().minute())."
+                }
             } else {
                 inputFeedback = "There’s no matching entry in History yet."
             }
@@ -649,6 +677,11 @@ struct CareHome: View {
             action("Sample diaper", icon: "square.stack") { tab = .track; route = nil; offer(.diaper) }
             #endif
             action("Manual entry", icon: "plus") { route = .manual }
+            action("Schedule check-in", icon: "calendar.badge.plus") {
+                checkIn = AgreedCheckIn(id: UUID(), title: "", due: Date.now.addingTimeInterval(1800))
+                inputFeedback = nil
+                route = .checkIn
+            }
             action("Baby details", icon: "pencil") { openProfile() }
             if let start = store.napStart {
                 action("Finish nap", icon: "stop.fill") { finishNap(start) }
@@ -718,7 +751,7 @@ struct CareHome: View {
         }
         if !missingDetailsOnly || store.profile.weight == nil {
             TextField("Current weight", text: $profileWeight)
-                .keyboardType(.decimalPad)
+                .keyboardType(.decimalPad).monospacedDigit()
                 .textFieldStyle(.roundedBorder)
                 .frame(minHeight: 48)
             Picker("Weight unit", selection: $profileUnit) {
@@ -746,10 +779,40 @@ struct CareHome: View {
     }
 
     private func ledger(timeline: Bool) -> some View {
-        ScrollView {
+        let category = timeline ? $timelineCategory : $historyCategory
+        let entries = store.entries.filter { category.wrappedValue == nil || $0.kind == category.wrappedValue }
+        return ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if !timeline { Text("History").font(.title.bold()).accessibilityAddTraits(.isHeader) }
-                if timeline { Text("Upcoming").font(.headline); Text("No check-ins scheduled"); Text("Confirmed").font(.headline) }
+                if timeline, let start = store.napStart {
+                    card {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Nap timer running").font(.headline)
+                            Text(start, style: .timer).monospacedDigit()
+                            action("Finish nap", icon: "stop.fill") { finishNap(start) }
+                        }
+                    }
+                }
+                if timeline {
+                    ForEach(store.checkIns) { check in
+                        card {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(check.title).font(.headline)
+                                Text(check.due, format: .dateTime.month().day().hour().minute()).monospacedDigit()
+                                action("Complete check-in", icon: "checkmark") {
+                                    perform("Check-in completed.") { try store.completeCheckIn(check.id) }
+                                }
+                            }
+                        }
+                    }
+                }
+                if !store.entries.isEmpty {
+                    Picker("Category", selection: category) {
+                        Text("All activities").tag(nil as CareKind?)
+                        ForEach(CareKind.allCases) { Text($0.label).tag($0 as CareKind?) }
+                    }.pickerStyle(.menu).frame(minHeight: 48).accessibilityIdentifier("careCategory")
+                }
+                if timeline && !entries.isEmpty { Text("Confirmed").font(.headline) }
                 if store.unavailable { Text("Care history is unavailable on this device.").foregroundStyle(.secondary) }
                 if let feedback { Text(feedback).accessibilityAddTraits(.updatesFrequently) }
                 if !store.undoIDs.isEmpty {
@@ -760,14 +823,20 @@ struct CareHome: View {
                 if store.entries.isEmpty {
                     Text("Confirmed entries will appear here.").foregroundStyle(.secondary)
                 }
-                ForEach(store.entries) { entry in
+                if entries.isEmpty && !store.entries.isEmpty { Text("No matching entries") }
+                ForEach(entries) { entry in
                     card {
                         HStack(alignment: .top, spacing: 12) {
                             Image(systemName: entry.kind.icon).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(entry.milk ?? String(localized: entry.kind.label)).font(.headline)
+                                Text(entry.kind.label).font(.headline)
+                                if let milk = entry.milk { Text(milk) }
                                 entryDetail(entry)
-                                Text(entry.date, format: .dateTime.month(.abbreviated).day().hour().minute())
+                                if let offered = entry.amountOffered {
+                                    Text("Offered \(offered.formatted()) \((entry.offeredUnit ?? entry.unit).rawValue)").monospacedDigit()
+                                }
+                                if let notes = entry.notes { Text(notes) }
+                                Text(entry.date, format: .dateTime.month(.abbreviated).day().hour().minute()).monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -811,14 +880,19 @@ struct CareHome: View {
         }
     }
 
-    private var manualEntry: some View {
-        ForEach(CareKind.allCases) { kind in
-            action(kind.label, icon: kind.icon) {
-                openReview([CareEntry(kind: kind)])
-            }
+    @ViewBuilder private var manualEntry: some View {
+        let matches = CareKind.allCases.filter { activityQuery.isEmpty || String(localized: $0.label).localizedStandardContains(activityQuery) }
+        TextField("Search activities", text: $activityQuery).textFieldStyle(.roundedBorder).frame(minHeight: 48)
+        ForEach(matches) { kind in
+            action(kind.label, icon: kind.icon) { openReview([CareEntry(kind: kind)]) }
         }
+        if matches.isEmpty { Text("No matching activities") }
     }
 
+    @State private var checkIn = AgreedCheckIn(id: UUID(), title: "", due: .now)
+    @State private var activityQuery = ""
+    @State private var timelineCategory: CareKind?
+    @State private var historyCategory: CareKind?
     @State private var selectedDraft = 0
 
     private var review: some View {
@@ -958,13 +1032,22 @@ struct CareHome: View {
             case .bottle:
                 let id = entry.wrappedValue.id
                 TextField("Amount", text: Binding(get: { amountInputs[id, default: ""] }, set: { amountInputs[id] = $0 }))
-                    .keyboardType(.decimalPad)
+                    .keyboardType(.decimalPad).monospacedDigit()
                     .textFieldStyle(.roundedBorder)
                     .frame(minHeight: 48)
                 Picker("Unit", selection: entry.unit) {
                     ForEach(BottleUnit.allCases) { unit in Text(unit.rawValue).tag(unit) }
                 }
                 .frame(minHeight: 48)
+                BottleDetailsButton(entry: entry)
+            case .nursing:
+                Picker("Side", selection: entry.side) {
+                    Text("Unspecified").tag(nil as String?)
+                    Text("Left").tag("left" as String?)
+                    Text("Right").tag("right" as String?)
+                }.frame(minHeight: 48)
+                TextField("Duration in minutes", value: entry.nursingMinutes, format: .number)
+                    .keyboardType(.numberPad).monospacedDigit().frame(minHeight: 48)
             case .diaper:
                 Picker("Diaper type", selection: entry.diaper) {
                     ForEach(CareEntry.Diaper.allCases) { kind in Text(kind.label).tag(kind) }
@@ -981,17 +1064,19 @@ struct CareHome: View {
 
     @ViewBuilder private func entryDetail(_ entry: CareEntry) -> some View {
         if let amount = entry.amount {
-            Text("\(amount.formatted()) \(entry.unit.rawValue)")
+            Text("\(amount.formatted()) \(entry.unit.rawValue)").monospacedDigit()
         } else if entry.kind == .diaper {
             Text(entry.diaper.label)
         } else if let end = entry.end {
             Text(Duration.seconds(end.timeIntervalSince(entry.date)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2)))
         }
+        if let minutes = entry.nursingMinutes { Text(Duration.seconds(Double(minutes) * 60).formatted(.units(allowed: [.minutes]))).monospacedDigit() }
         if let side = entry.side { Text(side == "left" ? "Left" : "Right") }
     }
 
     private func title(for route: Route) -> LocalizedStringResource {
         switch route {
+        case .checkIn: "Schedule check-in"
         case .type: "Describe care"
         case .manual: "Manual entry"
         case .editDraft: "Edit entry"
@@ -1018,6 +1103,10 @@ struct CareHome: View {
                     inputFeedback = "Enter an amount greater than zero."
                     return nil
                 }
+            }
+            if let minutes = entry.nursingMinutes, minutes <= 0 {
+                inputFeedback = "Enter a duration greater than zero."
+                return nil
             }
             if let end = entry.end, end < entry.date {
                 selectedDraft = index

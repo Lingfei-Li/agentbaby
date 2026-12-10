@@ -2,10 +2,11 @@ import Foundation
 import Observation
 
 enum CareKind: String, CaseIterable, Codable, Identifiable {
-    case bottle, diaper, nap
+    case bottle, nursing, diaper, nap
     var id: Self { self }
     var label: LocalizedStringResource {
         switch self {
+        case .nursing: "Nursing"
         case .bottle: "Bottle"
         case .diaper: "Diaper"
         case .nap: "Nap"
@@ -13,6 +14,7 @@ enum CareKind: String, CaseIterable, Codable, Identifiable {
     }
     var icon: String {
         switch self {
+        case .nursing: "heart"
         case .bottle: "drop.fill"
         case .diaper: "checkmark"
         case .nap: "moon.fill"
@@ -32,6 +34,10 @@ struct CareEntry: Codable, Identifiable {
     var date = Date()
     var milk: String?
     var side: String?
+    var amountOffered: Decimal?
+    var offeredUnit: BottleUnit?
+    var notes: String?
+    var nursingMinutes: Int?
     var amount: Decimal?
     var unit = BottleUnit.ml
     var diaper = Diaper.unspecified
@@ -56,7 +62,7 @@ enum CareParser {
         guard !text.contains("?") else { return nil }
         let normalized = text.lowercased()
         let clauses = normalized.replacingOccurrences(
-            of: #"\s+(?:and then|and|then)\s+(?=(?:[^,;\n]*\b(?:bottle|diaper|nappy|nap|sleep|ml|oz)\b))|[;\n]+"#,
+            of: #"\s+(?:and then|and|then)\s+(?=(?:[^,;\n]*\b(?:bottle|nursing|nursed|breastfeeding|diaper|nappy|nap|sleep|ml|oz)\b))|[;\n]+"#,
             with: "\n", options: .regularExpression
         ).split(separator: "\n")
         guard !clauses.isEmpty else { return nil }
@@ -85,9 +91,17 @@ enum CareParser {
             }
             return entry
         }
+        if text.contains(/\b(nursing|nursed|breastfeed|breastfeeding|breastfed)\b/) {
+            var entry = CareEntry(kind: .nursing)
+            entry.side = text.firstMatch(of: /\b(left|right)\b/).map { String($0.1) }
+            entry.nursingMinutes = text.firstMatch(of: /\b(\d+)\s*(?:minutes?|mins?)\b(?!\s+ago)/).flatMap { Int($0.1) }
+            return entry
+        }
         let amount = text.firstMatch(of: /(\d+(?:[.,]\d+)?)\s*(ml|milliliters?|fl\s*oz|oz|ounces?)\b/)
-        if amount != nil || text.contains(/\bbottle\b/) {
+        if amount != nil || text.contains(/\b(bottle|breast milk|expressed milk|formula)\b/) {
             var entry = CareEntry(kind: .bottle)
+            if text.contains("breast milk") || text.contains("expressed milk") { entry.milk = "Breast milk" }
+            if text.contains("formula") { entry.milk = "Formula" }
             if let amount {
                 entry.amount = Decimal(string: amount.1.replacingOccurrences(of: ",", with: "."), locale: Locale(identifier: "en_US_POSIX"))
                 entry.unit = amount.2.hasPrefix("m") ? .ml : .oz
@@ -111,10 +125,17 @@ struct BabyProfile: Codable {
     var unit = Unit.kg
 }
 
+struct AgreedCheckIn: Codable, Identifiable {
+    let id: UUID
+    var title: String
+    var due: Date
+}
+
 @MainActor @Observable
 final class CareStore {
     private struct State: Codable {
         var entries: [CareEntry] = []
+        var checkIns: [AgreedCheckIn]?
         var napStart: Date?
         var profile: BabyProfile?
         var routine: String?
@@ -130,6 +151,21 @@ final class CareStore {
 
     var entries: [CareEntry] { state.entries.sorted { $0.date > $1.date } }
     var napStart: Date? { state.napStart }
+
+    var checkIns: [AgreedCheckIn] { (state.checkIns ?? []).sorted { $0.due < $1.due } }
+
+    func schedule(_ checkIn: AgreedCheckIn) throws {
+        var next = state
+        guard !checkIns.contains(where: { $0.id == checkIn.id }) else { return }
+        next.checkIns = checkIns + [checkIn]
+        try persist(next)
+    }
+
+    func completeCheckIn(_ id: UUID) throws {
+        var next = state
+        next.checkIns = checkIns.filter { $0.id != id }
+        try persist(next)
+    }
 
     var chat: [ChatLine] { state.chat ?? [] }
     private(set) var photos: [Data] = []

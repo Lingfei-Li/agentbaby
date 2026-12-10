@@ -35,7 +35,7 @@ struct PipIdentity: View {
                 }
             }
             .frame(height: 40).accessibilityHidden(true)
-            Text(name).font(.subheadline.bold()).foregroundStyle(.white)
+            Text(name).font(.custom(CareTypography.bold, size: 15, relativeTo: .subheadline)).foregroundStyle(.white)
                 .shadow(color: .black, radius: 1, x: 1, y: 1).shadow(color: .black, radius: 1, x: -1, y: -1)
                 .lineLimit(2)
         }.accessibilityAddTraits(.isHeader)
@@ -51,7 +51,7 @@ struct ChatStamp: View {
             } else if Calendar.current.isDateInYesterday(date) {
                 Text("Yesterday, \(date, format: .dateTime.hour().minute())")
             } else { Text(date, format: .dateTime.month().day().hour().minute()) }
-        }.font(.caption2.weight(.medium)).foregroundStyle(.white)
+        }.font(.caption2.weight(.medium).monospacedDigit()).foregroundStyle(.white)
     }
 }
 
@@ -172,9 +172,11 @@ struct CaptureBatch {
             guard let index = entries.firstIndex(where: { $0.kind == detail.kind }) else { continue }
             if let amount = detail.amount { entries[index].amount = amount; entries[index].unit = detail.unit }
             if detail.diaper != .unspecified { entries[index].diaper = detail.diaper }
-            if detail.kind == .bottle {
+            if let milk = detail.milk { entries[index].milk = milk }
+            if let side = detail.side { entries[index].side = side }
+            if let minutes = detail.nursingMinutes { entries[index].nursingMinutes = minutes }
+            if detail.kind == .bottle || detail.kind == .nursing {
                 if note.contains("breast milk") { entries[index].milk = "Breast milk" }
-                if note.contains("nursing") { entries[index].milk = "Nursing" }
                 if let match = note.firstMatch(of: /\b(left|right)\b/) { entries[index].side = String(match.1) }
             }
         }

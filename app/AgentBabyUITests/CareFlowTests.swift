@@ -8,6 +8,76 @@ final class CareFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testQuietBottleDetailsAndSearchableNursing() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-uiTesting"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        let note = app.textFields["homeNote"]
+        note.tap()
+        note.typeText("80 mL bottle\n")
+        XCTAssertFalse(app.textFields["Search activities"].exists)
+        app.buttons["More details"].tap()
+        let milk = app.textFields["Milk type"]
+        milk.tap()
+        milk.typeText("Formula")
+        let offered = app.textFields["Amount offered (mL)"]
+        offered.tap()
+        offered.typeText("100")
+        app.buttons["Done"].tap()
+        XCTAssertEqual(app.textFields["Amount"].value as? String, "80")
+        app.buttons["Confirm entry"].tap()
+
+        app.buttons["More actions"].tap()
+        app.buttons["Manual entry"].tap()
+        let search = app.textFields["Search activities"]
+        search.tap()
+        search.typeText("nurs")
+        XCTAssertFalse(app.buttons["Bottle"].exists)
+        app.buttons["Nursing"].tap()
+        app.buttons["Confirm entry"].tap()
+        app.tabBars.buttons["Timeline"].tap()
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "careRecord-nursing").count, 1)
+        let bottle = app.descendants(matching: .any).matching(identifier: "careRecord-bottle").firstMatch
+        XCTAssertTrue(bottle.label.contains("80 mL"))
+        XCTAssertTrue(bottle.label.contains("100 mL"))
+        XCTAssertTrue(bottle.label.contains("Formula"))
+        app.buttons["careCategory"].tap()
+        app.buttons["Nursing"].tap()
+        XCTAssertFalse(bottle.exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "careRecord-nursing").firstMatch.exists)
+    }
+
+    @MainActor
+    func testTimelineHandoffShowsTimerAndAgreedCheckIn() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-uiTesting"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        app.buttons["More actions"].tap()
+        app.buttons["Start nap timer"].tap()
+        app.buttons["More actions"].tap()
+        app.buttons["Schedule check-in"].tap()
+        app.textFields["Check-in name"].tap()
+        app.textFields["Check-in name"].typeText("Shift handoff")
+        app.buttons["Confirm check-in"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Timeline"].isSelected)
+        let timer = app.staticTexts["Nap timer running"]
+        let checkIn = app.staticTexts["Shift handoff"]
+        XCTAssertTrue(timer.exists && checkIn.exists)
+        XCTAssertLessThan(timer.frame.minY, checkIn.frame.minY)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Timeline handoff"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["Complete check-in"].tap()
+        XCTAssertFalse(checkIn.exists)
+        XCTAssertTrue(timer.exists)
+    }
+
+    @MainActor
     func testChatAndMultimodalCapture() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting"]

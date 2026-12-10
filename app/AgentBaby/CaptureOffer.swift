@@ -32,10 +32,11 @@ struct CaptureReview: View {
             DatePicker("Occurred", selection: $entry.date).frame(minHeight: 48)
             if entry.kind == .bottle {
                 TextField("Amount (optional)", text: $amount)
-                    .keyboardType(.decimalPad).textFieldStyle(.roundedBorder).frame(minHeight: 48)
+                    .keyboardType(.decimalPad).monospacedDigit().textFieldStyle(.roundedBorder).frame(minHeight: 48)
                 Picker("Unit", selection: $entry.unit) {
                     ForEach(BottleUnit.allCases) { Text($0.rawValue).tag($0) }
                 }.frame(minHeight: 48)
+                BottleDetailsButton(entry: $entry)
             } else {
                 Picker("Diaper type", selection: $entry.diaper) {
                     ForEach(CareEntry.Diaper.allCases) { Text($0.label).tag($0) }
