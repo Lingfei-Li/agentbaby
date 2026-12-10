@@ -48,6 +48,7 @@
 .thread-review{flex:none;background:var(--paper);color:var(--ink);border-radius:14px;padding:12px;align-self:flex-start;max-width:100%;box-sizing:border-box}
 .thread-review>.quiet:first-child{float:right}.thread-review h1{font-size:1.2rem}
 .apphead:has(.baby-identity){justify-content:center;border:0;background:transparent;padding:8px 12px 4px}.baby-identity{display:grid;justify-items:center;gap:2px;min-width:0;max-width:100%}.baby-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:999px;background:#20362ee8;color:#fff;padding:3px 14px;font-size:.9rem;line-height:1.3}.pip-row .profile-prompt{max-width:none}
+.chat-turn{margin:10px 0}.camera-thread .chat-turn .message{margin-top:3px;margin-bottom:0}.bubble-time{display:block;width:fit-content;font-size:.72rem;line-height:1.4;color:white;background:#162922c9;border-radius:8px;padding:1px 6px}.outgoing .bubble-time{margin-left:auto}#scene-status:empty{display:none}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -463,7 +464,7 @@ async function scanPreview(model,session){
         detectionFrames[item]=score>=0.24 ? detectionFrames[item]+1 : 0;
         if(detectionFrames[item]>=2 && db.suggestions)showItemMessage(item);
       }
-      cameraStatus(seenItem==="diaper"?"Possible diaper":seenItem==="bottle"?"Possible bottle":"Looking for a bottle or diaper…");
+      cameraStatus(seenItem==="diaper"?"Possible diaper":seenItem==="bottle"?"Possible bottle":"");
     }catch{cameraStatus("Live camera · type or talk to log");return;}finally{result?.dispose();}
   }
   scanTimeout=setTimeout(()=>scanPreview(model,session),850);
@@ -499,10 +500,12 @@ function babyName(){
 }
 function babyProfile(){
   const profile=db.baby||{};
-  return '<div class="intro">'+title("About me","When was I born, and how much do I weigh now? Add whatever you know.")+'</div>'+
-    form("baby-profile",'<div class="fields"><label>Birth date<input type="date" name="birth" max="'+dateValue(now()).slice(0,10)+'" value="'+esc(profile.birth||"")+'"></label>'+
-      '<label>Current weight (optional)<input type="number" min="0.001" step="any" inputmode="decimal" name="weight" value="'+esc(profile.weight||"")+'"></label>'+
-      '<label>Weight unit<select name="unit">'+options(["kg","lb"],profile.unit||"kg")+'</select></label></div><p class="micro">Today uses your camera with permission. Recognition runs on this device.</p>'+submit("Save details"))+
+  const unit=profile.unit==="lb"?"lb":"kg";
+  return '<div class="intro">'+title("About me","Add whatever you know.")+'</div>'+
+    form("baby-profile",'<div class="fields"><label>My name (optional)<input name="name" maxlength="80" autocomplete="off" value="'+esc(profile.name||"")+'"></label>'+
+      '<label>Birth date<input type="date" name="birth" max="'+dateValue(now()).slice(0,10)+'" value="'+esc(profile.birth||"")+'"></label>'+
+      '<label>Current weight ('+unit+')<input name="weight" placeholder="e.g. 3.5 kg or 8 lb" value="'+esc(profile.weight?profile.weight+" "+unit:"")+'"></label></div>'+
+      '<p id="form-error" role="alert"></p>'+submit("Save details"))+
     button("Back to capture","profile-skip",{kind:"quiet",full:true})+quiet("Bring your history","import-open","history");
 }
 function moreActions(){
@@ -607,7 +610,7 @@ function nextCard(){
     label="View handoff";action="handoff";
   }else return "";
   if((db.hiddenSuggestions||[]).includes(key))return "";
-  return '<section class="message guide next-turn"><span class="msg-label">Pip · Next up</span><h3>'+esc(heading)+'</h3><p>'+esc(reason)+'</p><div class="actions">'+
+  return '<section class="message guide next-turn"><span class="msg-label">Next up</span><h3>'+esc(heading)+'</h3><p>'+esc(reason)+'</p><div class="actions">'+
     button(label,action,{kind:"secondary",id})+button("Dismiss","hide-next",{kind:"quiet",id:key})+'</div></section>';
 }
 let cameraAt = 0;
@@ -674,15 +677,28 @@ function careTimeline(){
   return '<h2>Upcoming</h2>'+(upcoming || empty("No check-ins scheduled","Plan the next feed, diaper change, or other care."))+quiet("Schedule a check-in","add-reminder","add")+
     '<h2>Confirmed</h2>'+(confirmed || empty("No care logged yet","Confirmed feeds, diaper changes, and sleep appear here."));
 }
+function messageTime(time,today){
+  if(time==null)return "";
+  const date=new Date(time);
+  if(!Number.isFinite(date.getTime()))return "";
+  const yesterday=new Date(today);
+  yesterday.setDate(today.getDate()-1);
+  let prefix="";
+  if(date.toDateString()!==today.toDateString()){
+    prefix=date.toDateString()===yesterday.toDateString()?"Yesterday":date.toLocaleDateString(undefined,{month:"short",day:"numeric"});
+  }
+  return '<time class="bubble-time" datetime="'+date.toISOString()+'">'+esc([prefix,clock(date)].filter(Boolean).join(" · "))+'</time>';
+}
 function guide(){
   const messages=[...db.messages,...timeline.entries()];
   if(!messages.length)return "";
+  const today=new Date();
   return messages.map(m=>{
     const sender=m.role==="you"?"You":m.role==="notification"?"Notification":"Pip";
-    const stamp=m.time?new Date(m.time).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
     const offer=m.item && itemOffers.has(m.item) && announcedItems.get(m.item)===m.observation;
     const actions=offer?button(itemSuggestions[m.item].label,"item-yes",{id:m.item})+button("Not now","item-no",{kind:"quiet",id:m.item}):m.action?button(m.label,m.action,{kind:"secondary",id:m.id}):"";
-    return '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'"><span class="msg-label">'+sender+(stamp?" · "+esc(stamp):"")+'</span>'+esc(m.text)+(actions?'<div class="actions">'+actions+'</div>':'')+'</div>';
+    return '<div class="chat-turn'+(m.role==="you"?' outgoing':'')+'" role="group" aria-label="'+sender+'">'+messageTime(m.time,today)+
+      '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'">'+esc(m.text)+(actions?'<div class="actions">'+actions+'</div>':'')+'</div></div>';
   }).join("");
 }
 function eventType(){
@@ -869,7 +885,12 @@ root.addEventListener("submit",event=>{
     db.baby={...db.baby,name:data.get("name").trim()};persist();route("today");return;
   }
   if(action==="baby-profile"){
-    db.baby={...db.baby,birth:data.get("birth"),weight:data.get("weight"),unit:data.get("unit")};
+    const weight=data.get("weight").trim();
+    const match=/^(\d+(?:[.,]\d+)?|[.,]\d+)\s*(kg|lbs?)?$/i.exec(weight);
+    const amount=match?.[1].replace(",",".")||"";
+    if(weight && (!match || !Number.isFinite(Number(amount)) || Number(amount)<0.001)){formError("Enter a weight such as 3.5 kg or 8 lb.");return;}
+    const unit=match?.[2]?(/lb/i.test(match[2])?"lb":"kg"):(db.baby?.unit||"kg");
+    db.baby={...db.baby,name:data.get("name").trim(),birth:data.get("birth"),weight:amount,unit};
     db.profileSeen=true;persist();route("today");return;
   }
   if(action==="home-note"){const note=data.get("text").trim();if(note){homeNote="";interpret(note);}return;}
