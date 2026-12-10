@@ -28,12 +28,20 @@ struct CareHome: View {
     @State private var camera = LiveCamera()
     @AppStorage("cameraPaused") private var cameraPaused = false
     @FocusState private var composing: Bool
+    @State private var missingDetailsOnly = false
     @State private var profileBirth: Date?
     @State private var profileWeight = ""
     @State private var profileUnit = BabyProfile.Unit.kg
     @State private var captureTime: Date?
+    @State private var menuCandidate: CaptureOffer?
 
-    private enum Tab: Hashable { case today, history }
+    @State private var offers: [CaptureOffer] = []
+    @State private var seenKinds: Set<CareKind> = []
+    @State private var reviewing: CaptureOffer?
+    @State private var deferredProfile = false
+    @State private var dictationPrefix = ""
+    @State private var routine = ""
+    private enum Tab: Hashable { case today, timeline, history, memory }
     private enum Route {
         case type, manual, review, editDraft, correction, more, profile
     }
@@ -49,9 +57,21 @@ struct CareHome: View {
             captureHome
                 .tabItem { Label("Today", systemImage: "sun.max") }
                 .tag(Tab.today)
-            history
+            ledger(timeline: true)
+                .tabItem { Label("Timeline", systemImage: "list.bullet") }.tag(Tab.timeline)
+            ledger(timeline: false)
                 .tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
                 .tag(Tab.history)
+            Form {
+                Section("Approved routine") {
+                    TextField("Routine", text: $routine, axis: .vertical).frame(minHeight: 48)
+                    Button("Save routine") { perform("Routine saved.") { try store.setRoutine(routine) } }.frame(minHeight: 48)
+                    if store.routine != nil {
+                        Button("Forget routine") { perform("Routine removed.") { try store.setRoutine(""); routine = "" } }.frame(minHeight: 48)
+                    }
+                }
+            }.onAppear { routine = store.routine ?? "" }
+                .tabItem { Label("Memory", systemImage: "book") }.tag(Tab.memory)
         }
         .tint(appearance == .dark ? leaf : pine)
         .sheet(isPresented: Binding(get: { route != nil }, set: { if !$0 { route = nil } })) {
@@ -62,6 +82,10 @@ struct CareHome: View {
         .task(id: shouldPreview) {
             await camera.setVisible(shouldPreview)
         }
+        .onChange(of: camera.suggestion) { _, kind in
+            if shouldPreview, let kind, seenKinds.insert(kind).inserted { offer(kind) }
+        }
+        .onChange(of: tab) { _, _ in voice.stop(); seenKinds.removeAll() }
         .onChange(of: scene) { _, phase in
             if phase == .background || (phase == .inactive && voice.recording) { voice.stop() }
         }
@@ -71,6 +95,7 @@ struct CareHome: View {
         }
         .onChange(of: voice.transcript) { _, transcript in
             guard !transcript.isEmpty else { return }
+            if route == nil && tab == .today { text = dictationPrefix + transcript }
             if route == .type { text = transcript }
             if route == .correction { correction = transcript }
         }
@@ -116,7 +141,7 @@ struct CareHome: View {
 
     private var captureHome: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.30, green: 0.39, blue: 0.33), pine], startPoint: .topTrailing, endPoint: .bottomLeading)
+            RadialGradient(colors: [Color(red: 0.24, green: 0.33, blue: 0.27), Color(red: 0.09, green: 0.16, blue: 0.13)], center: .trailing, startRadius: 12, endRadius: 480)
                 .ignoresSafeArea()
             if camera.status == .live && shouldPreview {
                 CameraPreview(session: camera.session)
@@ -126,40 +151,80 @@ struct CareHome: View {
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("agentbaby")
-                        .font(.system(.title3, design: .rounded, weight: .semibold))
-                        .foregroundStyle(leaf)
-                        .accessibilityAddTraits(.isHeader)
-                    HStack(alignment: .top, spacing: 12) {
-                        pip
-                        prompt
-                    }
-                    if let feedback { Text(feedback).foregroundStyle(.white) }
-                    if !store.undoIDs.isEmpty {
-                        action("Undo last log", icon: "arrow.uturn.backward") {
-                            perform("Last log removed.") { try store.undo() }
+            GeometryReader { bounds in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack {
+                            Image(systemName: "waveform").padding(6).foregroundStyle(pine).background(leaf, in: .rect(cornerRadius: 8))
+                            Text("agentbaby").foregroundStyle(.white)
+                            Spacer()
+                            composerButton("Capture settings", icon: "gearshape", action: openMore)
                         }
+                            .font(.system(.title3, design: .rounded, weight: .semibold))
+                            .foregroundStyle(leaf)
+                            .accessibilityAddTraits(.isHeader)
+                        if let reviewing {
+                            Spacer(minLength: 12)
+                            CaptureReview(offer: reviewing) { entry in
+                                try store.save([entry])
+                                self.reviewing = nil
+                                feedback = "Entry saved."
+                            } discard: { self.reviewing = nil }
+                            .id(reviewing.id)
+                            .environment(\.colorScheme, appearance)
+                        } else {
+                            HStack(alignment: .top, spacing: 12) {
+                                if !typeSize.isAccessibilitySize { pip }
+                                VStack(alignment: .leading, spacing: 6) {
+                                    prompt
+                                    ForEach(offers) { item in
+                                        bubble {
+                                            Text(item.message)
+                                            bubbleActions {
+                                                link(item.action) {
+                                                    voice.stop()
+                                                    offers.removeAll { $0.id == item.id }
+                                                    reviewing = item
+                                                }
+                                                link("Not now") { offers.removeAll { $0.id == item.id } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if let feedback { Text(feedback).foregroundStyle(.white) }
+                        if !store.undoIDs.isEmpty {
+                            action("Undo last log", icon: "arrow.uturn.backward") {
+                                perform("Last log removed.") { try store.undo() }
+                            }
+                        }
+                        if !drafts.isEmpty {
+                            action("Resume review", icon: "pencil") { route = .review }
+                        }
+
                     }
-                    if !drafts.isEmpty {
-                        action("Resume review", icon: "pencil") { route = .review }
-                    }
-                    Text(cameraLabel)
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(.black.opacity(0.62), in: .rect(cornerRadius: 16))
+                    .padding(16)
+                    .frame(maxWidth: 560, minHeight: bounds.size.height, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(20)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollDismissesKeyboard(.interactively)
         }
         .environment(\.colorScheme, .dark)
         .foregroundStyle(.white)
-        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                if voice.recording {
+                    Label("Listening", systemImage: "mic.fill")
+                    ProgressView(value: voice.level).accessibilityLabel("Microphone level")
+                } else if let message = voice.message { Text(message) }
+                if reviewing == nil {
+                    Text(cameraLabel).font(.caption).padding(7).background(.black.opacity(0.65), in: .capsule)
+                    composer
+                }
+            }.padding(.horizontal, 8).foregroundStyle(.white)
+        }
     }
 
     private var pip: some View {
@@ -167,7 +232,7 @@ struct CareHome: View {
             Capsule().fill(leaf).frame(width: 21, height: 10)
                 .rotationEffect(.degrees(-34)).offset(x: 7)
             RoundedRectangle(cornerRadius: 17)
-                .fill(leaf)
+                .fill(Color(red: 0.98, green: 0.90, blue: 0.72))
                 .frame(width: 43, height: 35)
                 .overlay {
                     HStack(spacing: 9) {
@@ -178,7 +243,7 @@ struct CareHome: View {
                 .offset(y: 12)
         }
         .frame(width: 48, height: 50)
-        .accessibilityLabel("Pip")
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder private var prompt: some View {
@@ -210,8 +275,9 @@ struct CareHome: View {
                     }
                 }
             }
-        } else if store.showProfilePrompt && !store.unavailable {
-            card(onPreview: true) {
+        }
+        if !deferredProfile && store.showProfilePrompt && !store.unavailable {
+            bubble {
                 VStack(alignment: .leading, spacing: 8) {
                     if store.profile.birthDate == nil && store.profile.weight == nil {
                         Text("When you have a moment, add your baby’s birth date and current weight.")
@@ -220,14 +286,37 @@ struct CareHome: View {
                     } else {
                         Text("When you have a moment, add your baby’s current weight.")
                     }
-                    action("Add details", icon: "pencil", action: openProfile)
-                    action("Later", icon: "chevron.right") {
-                        do { try store.dismissProfilePrompt() }
-                        catch { feedback = "Couldn’t dismiss the prompt. Try again." }
+                    bubbleActions {
+                        link("Add details") { openProfile(missingOnly: true) }
+                        link("Later") { deferredProfile = true }
                     }
                 }
             }
         }
+    }
+
+    private func bubble<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 2, content: content)
+            .font(.subheadline).fixedSize(horizontal: false, vertical: true).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(pine)
+            .background(Color(red: 0.984, green: 0.984, blue: 0.961), in: .rect(cornerRadius: 16))
+    }
+
+    private func bubbleActions<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading))
+            : AnyLayout(HStackLayout())
+        return layout { content() }
+    }
+
+    private func link(_ title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).bold().underline().frame(minWidth: 48, minHeight: 48) }
+            .buttonStyle(.plain)
+    }
+
+    private func offer(_ kind: CareKind) {
+        guard !offers.contains(where: { $0.kind == kind }) else { return }
+        offers.append(CaptureOffer(kind: kind))
     }
 
     private var cameraLabel: LocalizedStringResource {
@@ -268,7 +357,7 @@ struct CareHome: View {
         }
         .padding(8)
         .frame(maxWidth: 550)
-        .background(background, in: .rect(cornerRadius: 30))
+        .background(pine, in: .rect(cornerRadius: 30)).environment(\.colorScheme, .dark)
         .overlay(RoundedRectangle(cornerRadius: 30).strokeBorder(.primary.opacity(0.2)))
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -276,16 +365,17 @@ struct CareHome: View {
 
     private var composerActions: some View {
         Group {
-            composerButton("Tap to talk", icon: "mic", action: startVoice)
-            composerButton("Capture item", icon: "camera", primary: true, action: captureItem)
-            composerButton("Send note", icon: "arrow.up", action: submitNote)
+            composerButton(voice.recording ? "Stop recording" : "Tap to talk", icon: voice.recording ? "stop.fill" : "mic") {
+                if voice.recording { voice.stop() } else { startVoice() }
+            }
+            composerButton("Send note", icon: "arrow.up", primary: true, action: submitNote)
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
 
     private var composerField: some View {
-        TextField("Ask or log…", text: $text, prompt: Text("Ask or log…")
-            .foregroundStyle(appearance == .dark ? Color(red: 0.66, green: 0.72, blue: 0.67) : Color(red: 0.31, green: 0.38, blue: 0.34)))
+        TextField("Ask or log…", text: Binding(get: { text }, set: { voice.stop(); text = $0 }), prompt: Text("Ask or log…")
+            .foregroundStyle(Color(red: 0.78, green: 0.82, blue: 0.79)))
             .accessibilityLabel("Type a care note")
             .accessibilityIdentifier("homeNote")
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 48)
@@ -310,13 +400,14 @@ struct CareHome: View {
 
     private func openMore() {
         composing = false
+        menuCandidate = camera.status == .live ? camera.suggestion.map { CaptureOffer(kind: $0) } : nil
         route = .more
     }
 
     private func startVoice() {
         composing = false
         inputFeedback = nil
-        route = .type
+        dictationPrefix = text.isEmpty ? "" : text + " "
         voice.start()
     }
 
@@ -351,12 +442,12 @@ struct CareHome: View {
     }
 
     private func captureItem() {
-        let candidate = shouldPreview && camera.status == .live ? camera.suggestion : nil
         composing = false
         let now = Date.now
         captureTime = nil
-        if let kind = candidate {
-            openReview([CareEntry(kind: kind, date: now)])
+        if let menuCandidate {
+            reviewing = menuCandidate
+            route = nil
         } else {
             captureTime = now
             openType()
@@ -371,8 +462,18 @@ struct CareHome: View {
 
     private var moreActions: some View {
         Group {
+            CaptureAttachment { note in
+                text = text.isEmpty ? note : text + "\n" + note
+                inputFeedback = nil
+                route = .type
+            }
+            action("Capture item", icon: "camera", action: captureItem)
+            #if DEBUG
+            action("Sample bottle", icon: "drop") { route = nil; offer(.bottle) }
+            action("Sample diaper", icon: "square.stack") { route = nil; offer(.diaper) }
+            #endif
             action("Manual entry", icon: "plus") { route = .manual }
-            action("Baby details", icon: "pencil", action: openProfile)
+            action("Baby details", icon: "pencil") { openProfile() }
             if let start = store.napStart {
                 action("Finish nap", icon: "stop.fill") { finishNap(start) }
             } else {
@@ -397,7 +498,8 @@ struct CareHome: View {
         openReview([CareEntry(kind: .nap, date: start, end: .now)], timer: true)
     }
 
-    private func openProfile() {
+    private func openProfile(missingOnly: Bool = false) {
+        missingDetailsOnly = missingOnly
         let profile = store.profile
         profileBirth = profile.birthDate.flatMap { Calendar(identifier: .gregorian).date(from: $0) }
         profileWeight = profile.weight?.formatted(.number.grouping(.never)) ?? ""
@@ -408,22 +510,26 @@ struct CareHome: View {
 
     @ViewBuilder private var profileEditor: some View {
         Text("Add the details you know. You can update them later.").foregroundStyle(.secondary)
-        if let birth = profileBirth {
-            DatePicker("Birth date", selection: Binding(get: { profileBirth ?? birth }, set: { profileBirth = $0 }),
-                       in: ...Date.now, displayedComponents: .date)
+        if !missingDetailsOnly || store.profile.birthDate == nil {
+            if let birth = profileBirth {
+                DatePicker("Birth date", selection: Binding(get: { profileBirth ?? birth }, set: { profileBirth = $0 }),
+                           in: ...Date.now, displayedComponents: .date)
+                    .frame(minHeight: 48)
+                action("Clear birth date", icon: "xmark") { profileBirth = nil }
+            } else {
+                action("Add birth date", icon: "calendar") { profileBirth = .now }
+            }
+        }
+        if !missingDetailsOnly || store.profile.weight == nil {
+            TextField("Current weight", text: $profileWeight)
+                .keyboardType(.decimalPad)
+                .textFieldStyle(.roundedBorder)
                 .frame(minHeight: 48)
-            action("Clear birth date", icon: "xmark") { profileBirth = nil }
-        } else {
-            action("Add birth date", icon: "calendar") { profileBirth = .now }
-        }
-        TextField("Current weight", text: $profileWeight)
-            .keyboardType(.decimalPad)
-            .textFieldStyle(.roundedBorder)
+            Picker("Weight unit", selection: $profileUnit) {
+                ForEach(BabyProfile.Unit.allCases) { unit in Text(unit.rawValue).tag(unit) }
+            }
             .frame(minHeight: 48)
-        Picker("Weight unit", selection: $profileUnit) {
-            ForEach(BabyProfile.Unit.allCases) { unit in Text(unit.rawValue).tag(unit) }
         }
-        .frame(minHeight: 48)
         if let inputFeedback { Text(inputFeedback).foregroundStyle(.secondary) }
         action("Save details", icon: "checkmark", primary: true) {
             let input = profileWeight.trimmingCharacters(in: .whitespaces)
@@ -435,6 +541,7 @@ struct CareHome: View {
             let birth = profileBirth.map { Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: $0) }
             do {
                 try store.saveProfile(BabyProfile(birthDate: birth, weight: weight, unit: profileUnit))
+                deferredProfile = true
                 route = nil
             } catch {
                 inputFeedback = "Couldn’t save the details. Try again."
@@ -442,10 +549,11 @@ struct CareHome: View {
         }
     }
 
-    private var history: some View {
+    private func ledger(timeline: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("History").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
+                Text(timeline ? "Timeline" : "History").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
+                if timeline { Text("Upcoming").font(.headline); Text("No check-ins scheduled"); Text("Confirmed").font(.headline) }
                 if store.unavailable { Text("Care history is unavailable on this device.").foregroundStyle(.secondary) }
                 if let feedback { Text(feedback).accessibilityAddTraits(.updatesFrequently) }
                 if !store.undoIDs.isEmpty {

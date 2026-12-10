@@ -25,8 +25,10 @@ The RFC is a draft. The product design’s on-device privacy and encrypted shari
 
 Open [AgentBaby.xcodeproj](ios/AgentBaby.xcodeproj) in Xcode, select the **AgentBaby** scheme and an iPhone simulator, and run. The target requires iOS 17 or later and has no external dependencies. Use **Product → Test** to run the care logging and timer UI tests.
 
-The app starts in Capture. The floating bar has typing, voice, the camera shutter, and **+** for manual entries, baby details, and the nap timer. Pip’s optional profile prompt can be dismissed across launches. Try “70 mL bottle and a wet diaper” in the bar, review both entries, and confirm them together. History and Undo remain available, and a running nap timer survives relaunch.
+The app opens on Today. In a Debug build, tap **+ → Sample bottle → Log a feed**, enter **80 mL**, and tap **Save feed**. The same confirmed feed appears in Timeline and History. Undo removes it from both. **Not now** dismisses an observation, and **Later** defers the optional baby details prompt until the next launch.
 
-The foreground camera preview uses Vision to classify frames locally and puts a possible bottle or diaper into review when the shutter is tapped. When the scene is unclear or the camera is unavailable, typed and manual entry remain available. The simulator can exercise the fallback with an unavailable camera. Live recognition, interruption handling on hardware, and on-device speech require a separate iPhone check. For a personal-device build, choose your Apple development team in Signing & Capabilities and set a signing-compatible bundle identifier if Xcode requires one.
+The capture bar supports typing and foreground, on-device dictation. Under **+**, a photo or text file can supply an editable note. Try “70 mL bottle and a wet diaper” to review and confirm a group. The camera uses Vision locally and offers possible bottles or diapers for review. With camera access off, typing and manual entry remain available. Simulator sample scenes exercise the offer and save flow. Real camera classification and speech still need device testing.
+
+For a personal-device build, choose your Apple development team in Signing & Capabilities and set a signing-compatible bundle identifier if Xcode requires one.
 
 This milestone stores care records locally. Encrypted shared care, history import, regional guidance, and notifications remain beta work.

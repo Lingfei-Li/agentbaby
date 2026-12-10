@@ -114,7 +114,7 @@ final class CareStore {
         var entries: [CareEntry] = []
         var napStart: Date?
         var profile: BabyProfile?
-        var profilePromptDismissed: Bool?
+        var routine: String?
         var hiddenSuggestion: String?
     }
 
@@ -128,7 +128,7 @@ final class CareStore {
 
     var profile: BabyProfile { state.profile ?? BabyProfile() }
     var showProfilePrompt: Bool {
-        state.profilePromptDismissed != true && (profile.birthDate == nil || profile.weight == nil)
+        profile.birthDate == nil || profile.weight == nil
     }
 
     var hiddenSuggestion: String? { state.hiddenSuggestion }
@@ -145,9 +145,12 @@ final class CareStore {
         try persist(next)
     }
 
-    func dismissProfilePrompt() throws {
+    var routine: String? { state.routine }
+
+    func setRoutine(_ text: String) throws {
         var next = state
-        next.profilePromptDismissed = true
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        next.routine = value.isEmpty ? nil : value
         try persist(next)
     }
 

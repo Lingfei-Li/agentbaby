@@ -2,6 +2,67 @@ import XCTest
 
 final class CareFlowTests: XCTestCase {
     @MainActor
+    func testCaptureAtAccessibilityTextSize() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-uiTesting", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchEnvironment["SIMULATE_UNAVAILABLE_CAMERA"] = "1"
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        XCTAssertTrue(app.buttons["More actions"].isHittable)
+        XCTAssertTrue(app.textFields["homeNote"].isHittable)
+        XCTAssertTrue(app.buttons["Tap to talk"].isHittable)
+        let later = app.buttons["Later"]
+        if !later.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(later.isHittable)
+        later.tap()
+        XCTAssertTrue(app.buttons["Add details"].waitForNonExistence(timeout: 3))
+    }
+
+    @MainActor
+    func testBottleObservationToConfirmedFeed() {
+        let app = XCUIApplication()
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launchEnvironment["SIMULATE_UNAVAILABLE_CAMERA"] = "1"
+        app.launchArguments += ["-uiTesting"]
+        app.launch()
+        continueAfterFailure = false
+        func detect() {
+            app.buttons["More actions"].tap()
+            app.buttons["Sample bottle"].tap()
+            XCTAssertTrue(app.buttons["Log a feed"].waitForExistence(timeout: 5))
+        }
+        detect()
+        let snapshot = XCTAttachment(screenshot: app.screenshot())
+        snapshot.name = "Today with bottle observation"
+        snapshot.lifetime = .keepAlways
+        add(snapshot)
+        XCTAssertTrue(app.buttons["Add details"].exists)
+        app.buttons["Not now"].tap()
+        app.tabBars.buttons["History"].tap()
+        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
+        app.tabBars.buttons["Today"].tap()
+        detect()
+        app.buttons["Log a feed"].tap()
+        app.buttons["Discard"].tap()
+        detect()
+        app.buttons["Log a feed"].tap()
+        let amount = app.textFields["Amount (optional)"]
+        amount.tap()
+        amount.typeText("80")
+        app.buttons["Save feed"].tap()
+        for tab in ["Timeline", "History"] {
+            app.tabBars.buttons[tab].tap()
+            let feed = app.descendants(matching: .any).matching(identifier: "careRecord-bottle")
+            XCTAssertEqual(feed.count, 1)
+            XCTAssertTrue(feed.firstMatch.label.contains("80 mL"))
+        }
+        app.buttons["Undo last log"].tap()
+        app.tabBars.buttons["Timeline"].tap()
+        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
+    }
+
+    @MainActor
     func testBatchCorrectionConfirmationAndUndo() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting"]
@@ -66,6 +127,7 @@ final class CareFlowTests: XCTestCase {
         app.launch()
         continueAfterFailure = false
 
+        app.buttons["More actions"].tap()
         app.buttons["Capture item"].tap()
         XCTAssertTrue(app.staticTexts["Camera is unavailable here. You can type or enter the details manually."].waitForExistence(timeout: 5))
         app.buttons["Manual entry"].firstMatch.tap()
@@ -76,7 +138,7 @@ final class CareFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testPipDismissalPersistsAndProfileRemainsEditable() {
+    func testPipDefersForOneLaunchAndProfileRemainsEditable() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting"]
         app.launchEnvironment["SIMULATE_UNAVAILABLE_CAMERA"] = "1"
@@ -84,13 +146,13 @@ final class CareFlowTests: XCTestCase {
         app.launch()
         continueAfterFailure = false
 
-        XCTAssertTrue(app.buttons["Capture item"].exists)
+        XCTAssertTrue(app.buttons["More actions"].exists)
         app.buttons["Later"].tap()
         XCTAssertFalse(app.buttons["Add details"].exists)
         app.terminate()
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = nil
         app.launch()
-        XCTAssertFalse(app.buttons["Add details"].exists)
+        XCTAssertTrue(app.buttons["Add details"].exists)
         app.buttons["More actions"].tap()
         app.buttons["Baby details"].tap()
         let weight = app.textFields["Current weight"]

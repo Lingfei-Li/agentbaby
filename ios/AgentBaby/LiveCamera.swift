@@ -18,7 +18,7 @@ final class LiveCamera {
         activation = id
         suggestion = nil
         guard visible else {
-            status = .idle
+            if status == .starting || status == .live { status = .idle }
             pipeline.stop()
             return
         }

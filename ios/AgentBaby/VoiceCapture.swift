@@ -8,6 +8,7 @@ final class VoiceCapture {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var sessionID: UUID?
+    private(set) var level = 0.0
     private(set) var recording = false
     private(set) var transcript = ""
     var message: LocalizedStringResource?
@@ -75,8 +76,15 @@ final class VoiceCapture {
             throw CocoaError(.featureUnsupported)
         }
         request = bufferRequest
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             bufferRequest.append(buffer)
+            if let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 {
+                let peak = (0..<Int(buffer.frameLength)).reduce(Float.zero) { max($0, abs(samples[$1])) }
+                Task { @MainActor [weak self] in
+                    guard let self, self.sessionID == id else { return }
+                    self.level = min(1, Double(peak) * 4)
+                }
+            }
         }
         engine.prepare()
         try engine.start()
