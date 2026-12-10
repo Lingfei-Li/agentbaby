@@ -11,9 +11,11 @@
 - Replace typing with a live microphone waveform. Place a back arrow at its left edge.
 - Merge object detections and spoken details into a pending record. Confirm saves once and keeps capture active.
 - Back stops both sensors and returns to the previous view. Keep all five tabs visible. Selecting a tab stops capture and opens that tab. Discard unconfirmed details on exit.
+- Extend the scrollable chat behind Pip and the composer. Fade and blur its top and bottom edges.
+- Use 80% opaque glass for message bubbles.
 - Place caregiver messages on the right and Pip’s replies on the left. Omit visible sender labels.
 - Place local time above each message. Add “Yesterday” or the month and day for older messages.
-- Show draft review as a turn in the thread. Use one bar for uploads (+), text, multimodal capture (✦), and Send (↑).
+- Show draft review as a turn in the thread. Keep uploads (+), typing, and the AI star in one bar. Press Enter to send.
 - Speak as the baby. “I spotted a bottle. Did I just have a feed?” Ask before logging.
 - Limit each screen to three inputs or questions. Use touch targets of at least 48 × 48 pt on iOS and 48 × 48 CSS px in the prototype.
 - At p95, acknowledge in 100 ms. Target 500 ms for local results and 2 s for assisted replies.
@@ -35,6 +37,8 @@
 ## P2 · Presentation and prototyping
 
 - Offer an optional name alongside birth date and weight.
+- Offer baby photos in the profile. Store them on-device and rotate the chat background every ten seconds.
+- Use the green background before photos are added. Hold a single photo when reduced motion is enabled.
 - Keep the camera quiet while searching for items.
 - Center Pip at the top. Show the saved baby name underneath. Default to “agentbaby”.
 - Use five liquid-glass tabs in order: Track, Timeline, Memory, Guide, Settings.

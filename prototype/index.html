@@ -37,7 +37,7 @@
 @media(prefers-reduced-transparency:reduce){.phone .tabs{background:#d9e7df;backdrop-filter:none}.night .phone .tabs{background:#31473c}}
 .notification-link{display:flex;align-items:center;min-height:48px;color:inherit;text-underline-offset:4px}.rail .notification-link{color:#e1efd8;padding:0 8px;margin-bottom:14px}
 .dictating>:not(.voice-strip){display:none!important}.voice-strip{display:flex;align-items:center;width:100%;min-width:0;gap:8px;color:white;background:#20392c;border-radius:24px;padding:0 8px}.voice-strip span{font-size:.8rem}.voice-strip canvas{min-width:20px;flex:1;height:32px;width:0}.phone .voice-strip button{background:#d8e9b7;color:#18382c;min-width:48px}.capture-bar textarea{min-width:0;flex:1}.phone .capture-bar input{color:white}
-.capture-bar .send-up{background:#d8e9b7;color:#17382c;font-size:1.6rem;font-weight:600}.detection-message+.detection-message{margin-top:6px}.voice-strip .btn{white-space:nowrap}
+.detection-message+.detection-message{margin-top:6px}.voice-strip .btn{white-space:nowrap}
 .pip-messages{min-width:0;flex:1}.profile-prompt{margin-bottom:6px}.floating-panel>.profile-prompt{flex:none;align-self:stretch;max-width:none;margin:0;border-radius:0;box-shadow:none;border-bottom:1px solid var(--line);padding:8px 14px 0}.profile-prompt p{margin:0}
 .home-live #screen:has(.camera-thread){overflow:hidden;min-height:0}
 .home-live #screen>.scene-layer{margin:0}.home-live #screen>.scene-layer p{margin:0 0 4px;font-size:.72rem}
@@ -51,6 +51,19 @@
 .chat-turn{margin:10px 0}.camera-thread .chat-turn .message{margin-top:3px;margin-bottom:0}.bubble-time{display:block;width:fit-content;font-size:.72rem;line-height:1.4;color:white;background:#162922c9;border-radius:8px;padding:1px 6px}.outgoing .bubble-time{margin-left:auto}#scene-status:empty{display:none}
 .ai-star{font-size:1.6rem;color:#d8e9b7}.listening-hint,.capture-offer,.capture-receipt{background:#fbfbf5f2;color:#17382c;border-radius:16px;padding:12px 16px}.listening-hint{position:sticky;top:0;align-self:stretch;font-weight:600}.multi-active #scene-status{font-size:.8rem;background:#172921cc;border-radius:12px;padding:4px 8px}.multi-active #screen{gap:6px}#capture-drafts{margin-top:auto;width:100%;display:grid;gap:8px}.capture-offer{display:grid;gap:6px}.capture-offer strong{font-size:1.25rem}.capture-receipt{display:flex;align-items:center;justify-content:space-between}.studio-pip{position:relative;padding:0 8px 6px}.headphones{position:absolute;left:10px;bottom:11px;width:48px;height:38px;border:4px solid #34445c;border-bottom:0;border-radius:22px 22px 0 0;box-sizing:border-box}.headphones:before,.headphones:after{content:"";position:absolute;bottom:-1px;width:8px;height:15px;background:#799ab4;border-radius:5px}.headphones:before{left:-5px}.headphones:after{right:-5px}.monitor{position:absolute;right:-10px;bottom:0;width:29px;height:20px;background:#a5d5cd;border:3px solid #364e4b;border-radius:4px;transform:rotate(-6deg)}.monitor:after{content:"";position:absolute;bottom:-7px;left:7px;width:12px;height:4px;background:#878e87}#multi-bar{min-height:48px;color:white;justify-content:space-between}#multi-bar button{margin:0;flex:none}.silent-wave{flex:1;height:2px;background:repeating-linear-gradient(to right,#d8e9b7 0 2px,transparent 2px 5px)}#sample-speech input{width:100%;min-height:48px}
 .manual-detail{color:white;background:#19382ee8;border-radius:16px;padding:0 12px;max-width:100%}.manual-detail summary,.manual-detail button{min-height:48px;align-content:center}.manual-detail form{display:flex;gap:6px;padding:0 0 8px}.manual-detail input{min-width:0}.multi-active #multi-bar{padding:4px 8px}.multi-active .voice-strip button{font-size:1.4rem}
+
+.phone:has(.camera-thread){background:linear-gradient(155deg,#12292166,#152b22a6),var(--chat-photo,none) center/cover,linear-gradient(145deg,#264038,#142b23)}
+.phone:has(.camera-thread) #screen{position:absolute;inset:0;padding:0;overflow:hidden}
+.phone:has(.camera-thread) #head,.phone:has(.camera-thread) #foot{position:absolute;left:0;right:0;z-index:3;pointer-events:none}
+.phone:has(.camera-thread) #head{top:0}.phone:has(.camera-thread) #foot{bottom:0}
+.phone:has(.camera-thread) #foot button,.phone:has(.camera-thread) #foot input,.phone:has(.camera-thread) #foot .capture-bar,.phone:has(.camera-thread) #foot .tabs,.phone:has(.camera-thread) #attachment-menu{pointer-events:auto}
+.phone:has(.camera-thread) #head::before,.phone:has(.camera-thread) #foot::before{content:"";position:absolute;inset:0 0 -12px;z-index:-1;pointer-events:none;background:#13271e44;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);mask-image:linear-gradient(black 30%,transparent)}
+.phone:has(.camera-thread) #foot::before{inset:-12px 0 0;mask-image:linear-gradient(transparent,black 72%)}
+#screen>.camera-thread{position:absolute;inset:0;box-sizing:border-box;mask-image:linear-gradient(to bottom,transparent,#000 var(--float-top),#000 calc(100% - var(--float-bottom)),transparent);padding:calc(var(--float-top) + var(--float-prompt) + 14px) 16px calc(var(--float-bottom) + 12px);scroll-padding:calc(var(--float-top) + var(--float-prompt) + 14px) 0 calc(var(--float-bottom) + 12px)}
+#screen:has(.camera-thread)>.pip-row{position:absolute;z-index:2;inset:var(--float-top) 16px auto;width:auto;margin:0}
+.camera-thread .message,.guide-bubble,.camera-thread .thread-review,.floating-panel,.capture-offer,.capture-receipt,.listening-hint{background:rgba(251,251,245,.8);backdrop-filter:blur(14px) saturate(135%);-webkit-backdrop-filter:blur(14px) saturate(135%);border:1px solid #ffffff75;box-shadow:inset 0 1px 0 #ffffff63,0 2px 10px #10251e22;color:#17382c}
+.camera-thread .message.you{background:rgba(216,233,183,.8)}.phone .capture-bar .ai-action{background:#d8e9b7;border-radius:50%;color:#17382c}.ai-action .ai-star{color:inherit}
+#photo-picker{max-width:min(360px,88vw);padding:20px;border:1px solid var(--line);border-radius:20px;background:var(--paper);color:var(--ink)}#photo-picker::backdrop{background:#142a23aa}#photo-picker input{max-width:100%;min-height:48px}#photo-picker [hidden]{display:none}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -60,6 +73,8 @@
 <option value="fit">Fit available space</option></select></label><div class="phone"><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
 <aside id="panel" class="panel" aria-label="Walkthrough notes"></aside>
 </main>
+<dialog id="photo-picker" aria-labelledby="photo-heading"><h2 id="photo-heading">My photos</h2><p>Choose photos for our chat background. They stay on this device.</p><label class="fields">Baby photos (optional)<input type="file" accept="image/*" multiple></label><p role="status"></p><div class="actions"><button class="btn outline" data-clear hidden>Remove photos</button><button class="btn primary" data-done>Done</button></div></dialog>
+<script src="chat-photos.js"></script>
 <script src="timeline.js"></script>
 <script>
 "use strict";
@@ -402,6 +417,14 @@ function scheduleCarePrompt(){
   const next=activeReminders().find(r=>careType(r) && r.at>now());
   if(next)dueTimeout=setTimeout(()=>{if(view==="today"){refreshPipPrompt();scheduleCarePrompt();}},Math.min(2147483647,Math.max(1,next.at-now())));
 }
+function measureChat(){
+  const phone=document.querySelector(".phone");
+  phone.style.setProperty("--float-top",document.querySelector("#head").offsetHeight+"px");
+  phone.style.setProperty("--float-bottom",document.querySelector("#foot").offsetHeight+"px");
+  phone.style.setProperty("--float-prompt",(phone.querySelector(".pip-row")?.offsetHeight||0)+"px");
+}
+const chromeObserver=new ResizeObserver(measureChat);
+for(const el of document.querySelectorAll("#head,#foot,.phone"))chromeObserver.observe(el);
 function render(keepScroll=false){
   if(multimodal)return;
   stopSpeech();
@@ -413,9 +436,7 @@ function render(keepScroll=false){
   const inlineReview=floatingConversation && !bubbleTabs.has(view);
   if(view==="today" || inlineReview){
     screen.innerHTML=today(inlineReview?renderers[view]():"");
-    const thread=screen.querySelector(".camera-thread");
-    if(inlineReview)thread.querySelector(".thread-review").scrollIntoView({block:"start"});
-    else thread.scrollTop=thread.scrollHeight;
+
   }else if(floatingConversation){
     screen.innerHTML='<div class="floating-panel"><div class="float-head">'+
       '<strong>'+(view==='timeline'?'Timeline':view==='help'?'Guide':view==='history'?'History':'Memory')+'</strong>'+button("Minimize","nav-today",{kind:"quiet"})+'</div>'+
@@ -423,7 +444,12 @@ function render(keepScroll=false){
   }else screen.innerHTML=renderers[view]();
   screen.scrollTop=keepScroll?top:0;
   paintFooter();paintShell();paintToast();
-  document.querySelector(".phone").classList.toggle("home-live",onCameraHome());
+  phone.classList.toggle("home-live",onCameraHome());
+  measureChat();
+  const thread=phone.querySelector(".camera-thread");
+  if(inlineReview)thread.querySelector(".thread-review").scrollIntoView({block:"start"});
+  else if(thread && !keepScroll)thread.scrollTop=thread.scrollHeight;
+  chatPhotos.schedule();
 
 }
 let stream=null, cameraSession=0, scanTimeout, visionModel, seenItem="", cameraWaiting=false;
@@ -513,6 +539,7 @@ function openMultimodal(){
   document.querySelector("#panel").innerHTML=captureTestControls();
   document.querySelector("#capture-detail").onsubmit=e=>{e.preventDefault();captureWords(e.target.words.value);e.target.reset();e.target.closest("details").open=false;};
   document.querySelector("#multi-bar button").focus({preventScroll:true});
+  chatPhotos.schedule();
   resumeMultimodal();
 }
 function resumeMultimodal(){
@@ -579,8 +606,8 @@ function sharedComposer(){
     '<label class="attach-choice">Upload file or image<input type="file" id="composer-file" accept=".csv,text/csv,image/png,image/jpeg,image/webp"></label>'+
     button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
     '<form class="capture-bar" data-form="home-note"><button type="button" data-do="attachments" aria-label="Add attachment or action" aria-expanded="false" aria-controls="attachment-menu">'+icon("add")+'</button>'+
-    '<input name="text" id="home-note" value="'+esc(homeNote)+'" aria-label="Type a care note" placeholder="Ask or log…" maxlength="320">'+
-    '<button type="button" data-do="multi-open" aria-label="Start multimodal mode"><span class="ai-star" aria-hidden="true">✦</span></button>'+'<button type="submit" class="send-up" aria-label="Send note"><span aria-hidden="true">↑</span></button></form></div>';
+    '<input name="text" id="home-note" value="'+esc(homeNote)+'" enterkeyhint="send" aria-label="Type a care note" placeholder="Ask or log…" maxlength="320">'+
+    '<button type="button" data-do="multi-open" class="ai-action" aria-label="Start multimodal mode"><span class="ai-star" aria-hidden="true">✦</span></button></form></div>';
 }
 function babyName(){
   return title("What’s my name?")+form("baby-name",'<label class="fields">My name<input name="name" maxlength="80" autocomplete="off" value="'+esc(db.baby?.name||"")+'"></label>'+submit("Save name"));
@@ -588,11 +615,12 @@ function babyName(){
 function babyProfile(){
   const profile=db.baby||{};
   const unit=profile.unit==="lb"?"lb":"kg";
-  return '<div class="intro">'+title("About me","Add whatever you know.")+'</div>'+
+  return '<div class="intro">'+title("About me","Add whatever you know. You can also choose photos for our chat.")+'</div>'+
     form("baby-profile",'<div class="fields"><label>My name (optional)<input name="name" maxlength="80" autocomplete="off" value="'+esc(profile.name||"")+'"></label>'+
       '<label>Birth date<input type="date" name="birth" max="'+dateValue(now()).slice(0,10)+'" value="'+esc(profile.birth||"")+'"></label>'+
       '<label>Current weight ('+unit+')<input name="weight" placeholder="e.g. 3.5 kg or 8 lb" value="'+esc(profile.weight?profile.weight+" "+unit:"")+'"></label></div>'+
       '<p id="form-error" role="alert"></p>'+submit("Save details"))+
+    button("Baby photos (optional)","profile-photos",{kind:"outline",full:true})+
     button("Back to capture","profile-skip",{kind:"quiet",full:true})+quiet("Bring your history","import-open","history");
 }
 function moreActions(){
@@ -1013,6 +1041,7 @@ root.addEventListener("click",event=>{
     case "hide-next":
       db.hiddenSuggestions=[...(db.hiddenSuggestions||[]),id].slice(-50);
       changed("Suggestion dismissed.",()=>{db.hiddenSuggestions=db.hiddenSuggestions.filter(key=>key!==id);});break;
+    case "profile-photos":chatPhotos.open();break;
     case "profile-later":profileDeferred=true;render(true);break;
     case "profile-skip":db.profileSeen=true;persist();route("today");break;
     case "open-notice":{
@@ -1114,7 +1143,7 @@ root.addEventListener("click",event=>{
     }
     case "jump":jump(Number(id));break;
     case "jump-welcome":go("today");break;
-    case "reset":if(window.confirm("Clear this prototype’s entries, memories and check-ins?")){stopSpeech();clearMigration();profileDeferred=false;itemOffers.clear();announcedItems.clear();db=initial();draft=null;notice=null;filter="all";persist();go("today");}break;
+    case "reset":if(window.confirm("Clear this prototype’s entries, memories and check-ins?")){stopSpeech();clearMigration();profileDeferred=false;chatPhotos.clear().catch(()=>{});itemOffers.clear();announcedItems.clear();db=initial();draft=null;notice=null;filter="all";persist();go("today");}break;
     case "back":goBack();break;
     case "voice":{
       if(!document.querySelector("#home-note"))go("guide");
