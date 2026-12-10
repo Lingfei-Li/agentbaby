@@ -71,7 +71,7 @@
 <option value="max">iPhone 18 Pro Max</option><option value="pro">iPhone 18 Pro</option>
 <option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option>
 <option value="fit">Fit available space</option></select></label><div class="phone"><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
-<aside id="panel" class="panel" aria-label="Walkthrough notes"></aside>
+<aside id="panel" class="panel" aria-label="Prototype controls"></aside>
 </main>
 <dialog id="photo-picker" aria-labelledby="photo-heading"><h2 id="photo-heading">My photos</h2><p>Choose photos for our chat background. They stay on this device.</p><label class="fields">Baby photos (optional)<input type="file" accept="image/*" multiple></label><p role="status"></p><div class="actions"><button class="btn outline" data-clear hidden>Remove photos</button><button class="btn primary" data-done>Done</button></div></dialog>
 <script src="chat-photos.js"></script>
@@ -364,7 +364,7 @@ function jump(index){
 function paintShell(){
   const index=activeStep(), item=steps[index];
   document.querySelector("#steps").innerHTML=steps.map((s,i)=>'<button class="step" type="button" data-do="jump" data-id="'+i+'"'+(index===i?' aria-current="step"':'')+'><span class="num">'+String(i+1).padStart(2,"0")+'</span>'+esc(s[0])+'</button>').join("");
-  document.querySelector("#panel").innerHTML='<p class="label">Walkthrough notes</p><h2>'+esc(item[1])+'</h2><p>'+esc(item[2])+'</p><hr><h3>Try it</h3><ul class="checklist">'+item[3].map(s=>'<li>'+icon("check")+'<span>'+esc(s)+'</span></li>').join("")+'</ul>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true})+'<p class="bottomnote">Use sample data. This walkthrough stores entries in browser storage and simulates the Guide and reminders. Voice runs on-device when supported.</p>';
+  document.querySelector("#panel").innerHTML='<h2>'+esc(item[1])+'</h2><p>'+esc(item[2])+'</p>'+button(item[4],item[5],{kind:"outline",glyph:"arrow_forward",full:true})+'<p class="bottomnote">Use sample data. This walkthrough stores entries in browser storage and simulates the Guide and reminders. Voice runs on-device when supported.</p>';
   if(view==="today" || bubbleTabs.has(view)){
     document.querySelector("#panel").insertAdjacentHTML("afterbegin",captureTestControls()+carePreviewControls());
   }
