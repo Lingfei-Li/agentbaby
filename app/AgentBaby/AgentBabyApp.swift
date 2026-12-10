@@ -17,7 +17,7 @@ struct CareHome: View {
     @State private var store = CareStore()
     @State private var voice = VoiceCapture()
     @State private var route: Route?
-    @State private var tab = Tab.today
+    @State private var tab = Tab.track
     @State private var text = ""
     @State private var drafts: [CareEntry] = []
     @State private var amountInputs: [UUID: String] = [:]
@@ -41,7 +41,10 @@ struct CareHome: View {
     @State private var deferredProfile = false
     @State private var dictationPrefix = ""
     @State private var routine = ""
-    private enum Tab: Hashable { case today, timeline, history, memory }
+    @State private var showingHistory = false
+    @AppStorage("nightAppearance") private var nightAppearance = false
+    @AppStorage("showSuggestions") private var showSuggestions = true
+    private enum Tab: Hashable { case track, timeline, memory, guide, settings }
     private enum Route {
         case type, manual, review, editDraft, correction, more, profile
     }
@@ -55,13 +58,10 @@ struct CareHome: View {
     var body: some View {
         TabView(selection: $tab) {
             captureHome
-                .tabItem { Label("Today", systemImage: "sun.max") }
-                .tag(Tab.today)
+                .tabItem { Label("Track", systemImage: "bubble.left") }
+                .tag(Tab.track)
             ledger(timeline: true)
                 .tabItem { Label("Timeline", systemImage: "list.bullet") }.tag(Tab.timeline)
-            ledger(timeline: false)
-                .tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
-                .tag(Tab.history)
             Form {
                 Section("Approved routine") {
                     TextField("Routine", text: $routine, axis: .vertical).frame(minHeight: 48)
@@ -71,8 +71,36 @@ struct CareHome: View {
                     }
                 }
             }.onAppear { routine = store.routine ?? "" }
-                .tabItem { Label("Memory", systemImage: "book") }.tag(Tab.memory)
+                .tabItem { Label("Memory", systemImage: "book.closed") }.tag(Tab.memory)
+            NavigationStack {
+                List {
+                    Section("What would help right now?") {
+                        Button { showingHistory = true } label: {
+                            Label("See what happened last", systemImage: "clock.arrow.circlepath").frame(minHeight: 48)
+                        }
+                        Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/A-Parents-Guide-to-Safe-Sleep.aspx")!) {
+                            Label("Check the sleep space", systemImage: "moon").frame(minHeight: 48)
+                        }
+                        Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/feeding-nutrition/Pages/how-often-and-how-much-should-your-baby-eat.aspx")!) {
+                            Label("Notice feeding cues", systemImage: "drop").frame(minHeight: 48)
+                        }
+                    }
+                }
+                .navigationTitle("Guide")
+                .navigationDestination(isPresented: $showingHistory) { ledger(timeline: false) }
+            }
+            .tabItem { Label("Guide", systemImage: "lightbulb") }.tag(Tab.guide)
+            NavigationStack {
+                Form {
+                    Toggle("Night appearance", isOn: $nightAppearance).frame(minHeight: 48)
+                    Toggle("Proactive suggestions", isOn: $showSuggestions).frame(minHeight: 48)
+                    Button("Baby details") { openProfile() }.frame(minHeight: 48)
+                }
+                .navigationTitle("Settings")
+            }
+            .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
         }
+        .preferredColorScheme(nightAppearance ? .dark : nil)
         .tint(appearance == .dark ? leaf : pine)
         .sheet(isPresented: Binding(get: { route != nil }, set: { if !$0 { route = nil } })) {
             if let route {
@@ -85,7 +113,16 @@ struct CareHome: View {
         .onChange(of: camera.suggestion) { _, kind in
             if shouldPreview, let kind, seenKinds.insert(kind).inserted { offer(kind) }
         }
-        .onChange(of: tab) { _, _ in voice.stop(); seenKinds.removeAll() }
+        .onChange(of: tab) { _, selected in
+            voice.stop()
+            composing = false
+            seenKinds.removeAll()
+            if selected != .track {
+                reviewing = nil
+                offers.removeAll()
+            }
+            if selected != .guide { showingHistory = false }
+        }
         .onChange(of: scene) { _, phase in
             if phase == .background || (phase == .inactive && voice.recording) { voice.stop() }
         }
@@ -95,7 +132,7 @@ struct CareHome: View {
         }
         .onChange(of: voice.transcript) { _, transcript in
             guard !transcript.isEmpty else { return }
-            if route == nil && tab == .today { text = dictationPrefix + transcript }
+            if route == nil && tab == .track { text = dictationPrefix + transcript }
             if route == .type { text = transcript }
             if route == .correction { correction = transcript }
         }
@@ -136,7 +173,7 @@ struct CareHome: View {
     }
 
     private var shouldPreview: Bool {
-        scene == .active && tab == .today && route == nil && !cameraPaused && !composing
+        scene == .active && tab == .track && route == nil && !cameraPaused && !composing
     }
 
     private var captureHome: some View {
@@ -158,7 +195,6 @@ struct CareHome: View {
                             Image(systemName: "waveform").padding(6).foregroundStyle(pine).background(leaf, in: .rect(cornerRadius: 8))
                             Text("agentbaby").foregroundStyle(.white)
                             Spacer()
-                            composerButton("Capture settings", icon: "gearshape", action: openMore)
                         }
                             .font(.system(.title3, design: .rounded, weight: .semibold))
                             .foregroundStyle(leaf)
@@ -249,7 +285,7 @@ struct CareHome: View {
     @ViewBuilder private var prompt: some View {
         if let start = store.napStart {
             let key = "nap-\(start.timeIntervalSinceReferenceDate)"
-            if store.hiddenSuggestion != key {
+            if showSuggestions && store.hiddenSuggestion != key {
                 card(onPreview: true) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Next up").font(.caption.weight(.semibold))
@@ -264,13 +300,13 @@ struct CareHome: View {
         } else if let latest = store.entries.first, Date.now.timeIntervalSince(latest.date) >= 0,
                   Date.now.timeIntervalSince(latest.date) < 86_400 {
             let key = latest.id.uuidString
-            if store.hiddenSuggestion != key {
+            if showSuggestions && store.hiddenSuggestion != key {
                 card(onPreview: true) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Next up").font(.caption.weight(.semibold))
                         Text("Catch up on care").font(.headline)
                         Text("Your last entry was at \(latest.date, format: .dateTime.hour().minute()).")
-                        action("View history", icon: "clock") { tab = .history }
+                        action("View history", icon: "clock") { tab = .guide; showingHistory = true }
                         action("Dismiss", icon: "xmark") { dismissSuggestion(key) }
                     }
                 }
@@ -658,7 +694,7 @@ struct CareHome: View {
                     drafts = []
                     amountInputs = [:]
                     route = nil
-                    tab = .today
+                    tab = .track
                 } catch {
                     inputFeedback = "Couldn’t save the entries. Your draft is still here."
                 }

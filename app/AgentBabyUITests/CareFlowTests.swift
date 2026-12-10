@@ -2,6 +2,39 @@ import XCTest
 
 final class CareFlowTests: XCTestCase {
     @MainActor
+    private func openHistory(in app: XCUIApplication) {
+        app.tabBars.buttons["Guide"].tap()
+        app.buttons["See what happened last"].tap()
+    }
+
+    @MainActor
+    func testPrototypeTabOrderAndNavigation() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-uiTesting"]
+        app.launchEnvironment["SIMULATE_UNAVAILABLE_CAMERA"] = "1"
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        let tabs = app.tabBars.buttons
+        XCTAssertEqual(tabs.allElementsBoundByIndex.map(\.label), ["Track", "Timeline", "Memory", "Guide", "Settings"])
+        XCTAssertTrue(tabs["Track"].isSelected)
+        app.buttons["More actions"].tap()
+        app.buttons["Sample bottle"].tap()
+        app.buttons["Log a feed"].tap()
+        tabs["Timeline"].tap()
+        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
+        tabs["Memory"].tap()
+        XCTAssertTrue(app.buttons["Save routine"].exists)
+        openHistory(in: app)
+        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
+        tabs["Settings"].tap()
+        XCTAssertTrue(app.switches["Night appearance"].exists)
+        tabs["Track"].tap()
+        XCTAssertTrue(app.textFields["homeNote"].exists)
+        XCTAssertFalse(app.buttons["Save feed"].exists)
+    }
+
+    @MainActor
     func testCaptureAtAccessibilityTextSize() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
@@ -17,6 +50,11 @@ final class CareFlowTests: XCTestCase {
         XCTAssertTrue(later.isHittable)
         later.tap()
         XCTAssertTrue(app.buttons["Add details"].waitForNonExistence(timeout: 3))
+        for tab in app.tabBars.buttons.allElementsBoundByIndex {
+            XCTAssertTrue(tab.isHittable)
+            XCTAssertGreaterThanOrEqual(tab.frame.width, 48)
+            XCTAssertGreaterThanOrEqual(tab.frame.height, 48)
+        }
     }
 
     @MainActor
@@ -34,14 +72,14 @@ final class CareFlowTests: XCTestCase {
         }
         detect()
         let snapshot = XCTAttachment(screenshot: app.screenshot())
-        snapshot.name = "Today with bottle observation"
+        snapshot.name = "Track with bottle observation"
         snapshot.lifetime = .keepAlways
         add(snapshot)
         XCTAssertTrue(app.buttons["Add details"].exists)
         app.buttons["Not now"].tap()
-        app.tabBars.buttons["History"].tap()
+        openHistory(in: app)
         XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Track"].tap()
         detect()
         app.buttons["Log a feed"].tap()
         app.buttons["Discard"].tap()
@@ -52,7 +90,7 @@ final class CareFlowTests: XCTestCase {
         amount.typeText("80")
         app.buttons["Save feed"].tap()
         for tab in ["Timeline", "History"] {
-            app.tabBars.buttons[tab].tap()
+            if tab == "History" { openHistory(in: app) } else { app.tabBars.buttons[tab].tap() }
             let feed = app.descendants(matching: .any).matching(identifier: "careRecord-bottle")
             XCTAssertEqual(feed.count, 1)
             XCTAssertTrue(feed.firstMatch.label.contains("80 mL"))
@@ -101,14 +139,14 @@ final class CareFlowTests: XCTestCase {
         app.buttons["Done"].tap()
 
         app.buttons["Close"].tap()
-        app.tabBars.buttons["History"].tap()
+        openHistory(in: app)
         XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
 
-        app.tabBars.buttons["Today"].tap()
+        app.tabBars.buttons["Track"].tap()
         app.buttons["Resume review"].tap()
         app.buttons["Confirm all entries"].tap()
         XCTAssertTrue(app.staticTexts["2 entries saved."].waitForExistence(timeout: 5))
-        app.tabBars.buttons["History"].tap()
+        openHistory(in: app)
         let bottle = app.descendants(matching: .any).matching(identifier: "careRecord-bottle")
         let diaper = app.descendants(matching: .any).matching(identifier: "careRecord-diaper")
         XCTAssertEqual(bottle.count, 1)
@@ -187,7 +225,7 @@ final class CareFlowTests: XCTestCase {
         app.buttons["Confirm entry"].tap()
         XCTAssertTrue(app.staticTexts["Entry saved."].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Finish nap"].exists)
-        app.tabBars.buttons["History"].tap()
+        openHistory(in: app)
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "careRecord-nap").count, 1)
     }
 }
