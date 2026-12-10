@@ -414,6 +414,38 @@ final class CareFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testTrackPromptsStayPinnedAndPageHorizontally() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        app.buttons["More actions"].tap()
+        app.buttons["Manual entry"].tap()
+        app.buttons["Bottle"].tap()
+        app.buttons["Confirm entry"].tap()
+
+        let rail = app.scrollViews["trackPromptCarousel"]
+        XCTAssertTrue(rail.waitForExistence(timeout: 4))
+        let profile = app.descendants(matching: .any)["profilePromptCard"]
+        XCTAssertEqual(app.frame.maxX - profile.frame.minX, 10, accuracy: 1)
+        XCTAssertLessThanOrEqual(rail.frame.maxY - app.frame.minY, app.frame.height / 3 + 1)
+        let top = rail.frame.minY
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Pinned Track prompts"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.swipeUp()
+        XCTAssertEqual(rail.frame.minY, top, accuracy: 1)
+        rail.swipeLeft()
+        XCTAssertTrue(app.buttons["Later"].isHittable)
+        app.buttons["Later"].tap()
+        XCTAssertFalse(rail.exists)
+        app.buttons["Dismiss"].tap()
+        XCTAssertFalse(app.staticTexts["Next up"].exists)
+    }
+
+    @MainActor
     func testNapTimerSurvivesRelaunchAndFinishesOnce() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting"]

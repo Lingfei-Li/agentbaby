@@ -13,7 +13,7 @@
 - Back stops both sensors and returns to the previous view. Keep all five tabs visible. Selecting a tab stops capture and opens that tab. Discard unconfirmed details on exit.
 - Extend the scrollable chat behind Pip and the composer. Fade and blur its top and bottom edges.
 - Pin Next up and the baby-details reminder beneath Pip on Track.
-- Swipe horizontally between prompts. Show 10 CSS pixels of the second card at the right edge.
+- Swipe horizontally between prompts. Show 10 points of the second card at the trailing edge on iOS and 10 CSS pixels in the prototype.
 - Keep Pip and the pinned row within the top third of the device. Allow long cards to scroll inside.
 - Use 80% opaque glass for message bubbles.
 - Place caregiver messages on the right and Pip’s replies on the left. Omit visible sender labels.

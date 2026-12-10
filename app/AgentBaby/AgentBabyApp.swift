@@ -314,71 +314,82 @@ struct CareHome: View {
                 captureSession
             } else {
                 GeometryReader { geometry in
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 10) {
-                                prompt
-                                Spacer(minLength: store.chat.isEmpty ? 0 : 12)
-                                ForEach(store.chat) { line in
-                                    VStack(alignment: line.caregiver ? .trailing : .leading, spacing: 4) {
-                                        ChatStamp(date: line.date)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(CareTypography.message(pendingProse == line.id ? String(localized: "Pip is replying…") : line.text))
+                    VStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            if geometry.size.height > 420 && !typeSize.isAccessibilitySize {
+                                identity
+                            } else {
+                                Text(store.profile.name ?? "agentbaby").font(.headline)
+                                    .lineLimit(1).accessibilityAddTraits(.isHeader)
+                            }
+                            promptStrip(width: geometry.size.width)
+                        }
+                        .frame(maxHeight: geometry.size.height / 3, alignment: .top)
+                        .fixedSize(horizontal: false, vertical: true)
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Spacer(minLength: store.chat.isEmpty ? 0 : 12)
+                                    ForEach(store.chat) { line in
+                                        VStack(alignment: line.caregiver ? .trailing : .leading, spacing: 4) {
+                                            ChatStamp(date: line.date)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(CareTypography.message(pendingProse == line.id ? String(localized: "Pip is replying…") : line.text))
 
-                                            if let pending = line.pendingEntries, line.id != reviewMessageID {
-                                                chatAction("Review draft") { openReview(pending, messageID: line.id) }
-                                            }
-                                            if line.addEntry == true { chatAction("Add an entry") { route = .manual } }
-                                            if let kind = line.offer, line.resolved != true {
-                                                let item = CaptureOffer(kind: kind, time: line.date)
-                                                bubbleActions {
-                                                    chatAction(item.action) { resolve(line, item: item, accept: true) }.accessibilityIdentifier("observation-" + kind.rawValue)
-                                                    link("Not now") { resolve(line, item: item, accept: false) }
+                                                if let pending = line.pendingEntries, line.id != reviewMessageID {
+                                                    chatAction("Review draft") { openReview(pending, messageID: line.id) }
+                                                }
+                                                if line.addEntry == true { chatAction("Add an entry") { route = .manual } }
+                                                if let kind = line.offer, line.resolved != true {
+                                                    let item = CaptureOffer(kind: kind, time: line.date)
+                                                    bubbleActions {
+                                                        chatAction(item.action) { resolve(line, item: item, accept: true) }.accessibilityIdentifier("observation-" + kind.rawValue)
+                                                        link("Not now") { resolve(line, item: item, accept: false) }
+                                                    }
                                                 }
                                             }
+                                            .padding(12).foregroundStyle(pine)
+                                            .background((line.caregiver ? leaf : Color.white).opacity(reduceTransparency ? 1 : 0.80), in: .rect(cornerRadius: 14))
+                                            .background(.ultraThinMaterial, in: .rect(cornerRadius: 14))
                                         }
-                                        .padding(12).foregroundStyle(pine)
-                                        .background((line.caregiver ? leaf : Color.white).opacity(reduceTransparency ? 1 : 0.80), in: .rect(cornerRadius: 14))
-                                        .background(.ultraThinMaterial, in: .rect(cornerRadius: 14))
+                                        .padding(line.caregiver ? .leading : .trailing, typeSize.isAccessibilitySize ? 0 : 30)
+                                        .frame(maxWidth: .infinity, alignment: line.caregiver ? .trailing : .leading)
                                     }
-                                    .padding(line.caregiver ? .leading : .trailing, typeSize.isAccessibilitySize ? 0 : 30)
-                                    .frame(maxWidth: .infinity, alignment: line.caregiver ? .trailing : .leading)
-                                }
-                                if let reviewing {
-                                    CaptureReview(offer: reviewing) { entry in
-                                        try store.save([entry])
-                                        self.reviewing = nil
-                                        feedback = "Entry saved."
-                                    } discard: { self.reviewing = nil }
-                                    .id(reviewing.id).environment(\.colorScheme, appearance)
-                                }
-                                if !drafts.isEmpty {
-                                    if collapsedReview {
-                                        action("Resume review", icon: "pencil") { collapsedReview = false }
-                                    } else {
-                                        bubble {
-                                            review
-                                            link("Close") { collapsedReview = true }
+                                    if let reviewing {
+                                        CaptureReview(offer: reviewing) { entry in
+                                            try store.save([entry])
+                                            self.reviewing = nil
+                                            feedback = "Entry saved."
+                                        } discard: { self.reviewing = nil }
+                                        .id(reviewing.id).environment(\.colorScheme, appearance)
+                                    }
+                                    if !drafts.isEmpty {
+                                        if collapsedReview {
+                                            action("Resume review", icon: "pencil") { collapsedReview = false }
+                                        } else {
+                                            bubble {
+                                                review
+                                                link("Close") { collapsedReview = true }
+                                            }
                                         }
                                     }
+                                    if let feedback, store.chat.last?.text != String(localized: feedback) { Text(feedback) }
+                                    if !store.undoIDs.isEmpty { undoAction }
+                                    if reviewing == nil && (drafts.isEmpty || collapsedReview) {
+                                        suggestions
+                                    }
+                                    Color.clear.frame(height: 1).id("bottom")
                                 }
-                                if let feedback, store.chat.last?.text != String(localized: feedback) { Text(feedback) }
-                                if !store.undoIDs.isEmpty { undoAction }
-                                if reviewing == nil && (drafts.isEmpty || collapsedReview) {
-                                    suggestions
-                                }
-                                Color.clear.frame(height: 1).id("bottom")
+                                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
+                                .frame(maxWidth: 560, alignment: .topLeading).frame(maxWidth: .infinity)
                             }
-                            .padding(.horizontal, 16).padding(.top, 76).padding(.bottom, 12)
-                            .frame(maxWidth: 560, minHeight: geometry.size.height, alignment: .topLeading).frame(maxWidth: .infinity)
+                            .onChange(of: store.chat.count + drafts.count) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
+                            .onChange(of: reviewing?.id) { _, id in if id != nil { proxy.scrollTo("bottom", anchor: .bottom) } }
+                            .scrollDismissesKeyboard(.interactively)
+                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.09), .init(color: .black, location: 0.98), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                         }
-                        .onChange(of: store.chat.count + drafts.count) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
-                        .onChange(of: reviewing?.id) { _, id in if id != nil { proxy.scrollTo("bottom", anchor: .bottom) } }
-                        .scrollDismissesKeyboard(.interactively)
-                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.09), .init(color: .black, location: 0.98), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                     }
                 }
-                .overlay(alignment: .top) { identity.background(LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)).allowsHitTesting(false) }
             }
         }
         .environment(\.colorScheme, .dark)
@@ -474,37 +485,77 @@ struct CareHome: View {
         } catch { feedback = "Couldn’t save. Your draft is still here." }
     }
 
-    @ViewBuilder private var prompt: some View {
+    private var nextPromptKey: String? {
+        guard showSuggestions else { return nil }
+        let key: String
         if let start = store.napStart {
-            let key = "nap-\(start.timeIntervalSinceReferenceDate)"
-            if showSuggestions && store.hiddenSuggestion != key {
-                card(onPreview: true) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Next up").font(.caption.weight(.semibold))
-                        Text("Nap timer running").font(.headline)
+            key = "nap-\(start.timeIntervalSinceReferenceDate)"
+        } else if let latest = store.entries.first, (0..<86_400).contains(Date.now.timeIntervalSince(latest.date)) {
+            key = latest.id.uuidString
+        } else { return nil }
+        return key == store.hiddenSuggestion ? nil : key
+    }
+
+    @ViewBuilder private func promptStrip(width: CGFloat) -> some View {
+        let next = nextPromptKey
+        let profile = !deferredProfile && store.showProfilePrompt && !store.unavailable
+        if let next, profile {
+            // Leading margin + first card + gap leaves 10 points of card two.
+            let cardWidth = max(1, width - 16 - 8 - 10)
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 8) {
+                    promptPage { nextPrompt(next) }.frame(width: cardWidth)
+                    promptPage { profilePrompt }.frame(width: cardWidth)
+                        .accessibilityElement(children: .contain).accessibilityIdentifier("profilePromptCard")
+                }
+                .scrollTargetLayout()
+            }
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.viewAligned)
+            .accessibilityIdentifier("trackPromptCarousel")
+        } else if let next {
+            promptPage { nextPrompt(next) }.padding(.horizontal, 16)
+        } else if profile {
+            promptPage { profilePrompt }.padding(.horizontal, 16)
+        }
+    }
+
+    private func promptPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ViewThatFits(in: .vertical) {
+            content().fixedSize(horizontal: false, vertical: true)
+            ScrollView { content().fixedSize(horizontal: false, vertical: true) }
+                .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private func nextPrompt(_ key: String) -> some View {
+        card(onPreview: true) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Next up").font(.caption.weight(.semibold))
+                if let start = store.napStart {
+                    Text("Nap timer running").font(.headline)
+                    HStack {
                         Text("Started at \(start, format: .dateTime.hour().minute()).")
                         Text(start, style: .timer).monospacedDigit()
-                        action("Finish nap", icon: "stop.fill") { finishNap(start) }
-                        action("Dismiss", icon: "xmark") { dismissSuggestion(key) }
                     }
+                } else if let latest = store.entries.first {
+                    Text("Catch up on care").font(.headline)
+                    Text("Your last entry was at \(latest.date, format: .dateTime.hour().minute()).")
                 }
-            }
-        } else if let latest = store.entries.first, Date.now.timeIntervalSince(latest.date) >= 0,
-                  Date.now.timeIntervalSince(latest.date) < 86_400 {
-            let key = latest.id.uuidString
-            if showSuggestions && store.hiddenSuggestion != key {
-                card(onPreview: true) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Next up").font(.caption.weight(.semibold))
-                        Text("Catch up on care").font(.headline)
-                        Text("Your last entry was at \(latest.date, format: .dateTime.hour().minute()).")
+                bubbleActions {
+                    if let start = store.napStart {
+                        action("Finish nap", icon: "stop.fill") { finishNap(start) }
+                    } else {
                         action("View history", icon: "clock") { tab = .guide; showingHistory = true }
-                        action("Dismiss", icon: "xmark") { dismissSuggestion(key) }
                     }
+                    action("Dismiss", icon: "xmark") { dismissSuggestion(key) }
                 }
             }
         }
-        if !deferredProfile && store.showProfilePrompt && !store.unavailable {
+    }
+
+    private var profilePrompt: some View {
             bubble {
                 VStack(alignment: .leading, spacing: 8) {
                     if store.profile.birthDate == nil && store.profile.weight == nil {
@@ -520,7 +571,6 @@ struct CareHome: View {
                     }
                 }
             }
-        }
     }
 
     private func bubble<Content: View>(@ViewBuilder content: () -> Content) -> some View {
