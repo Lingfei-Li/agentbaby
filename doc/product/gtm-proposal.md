@@ -1,1 +1,1 @@
-- [Open the current document](../doc/product/specs.md).
+- [Pilot recruitment, handoff measure, and expansion criteria](specs.md#first-pilot)
