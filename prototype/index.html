@@ -92,6 +92,11 @@
   color:#17382c; background:rgba(244,251,239,.84); border:1px solid #ffffff70;
   border-radius:18px; backdrop-filter:blur(12px);
 }
+.pip-avatar { display:inline-block; width:76px; height:60px; overflow:hidden; border-radius:22px; }
+.pip-avatar img { display:block; width:100%; height:100%; object-fit:cover; }
+@media (prefers-reduced-motion: reduce) {
+  .pip-avatar img { transform:scale(1.38); }
+}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -609,7 +614,7 @@ function openMultimodal(){
   const video=document.createElement("video");
   video.id="room";video.autoplay=true;video.muted=true;video.playsInline=true;
   video.setAttribute("aria-label","Live capture preview");phone.prepend(video);
-  document.querySelector("#head").innerHTML='<div class="baby-identity"><div class="studio-pip" role="img" aria-label="Pip wearing headphones at a monitor">'+pipMark()+'<i class="headphones"></i><i class="monitor"></i></div><strong class="baby-label">'+esc(db.baby?.name||"agentbaby")+'</strong></div>';
+  document.querySelector("#head").innerHTML='<div class="baby-identity">'+pipMark(true)+'<strong class="baby-label">'+esc(db.baby?.name||"agentbaby")+'</strong></div>';
   screen.innerHTML='<div class="listening-hint">Speak or show me a care item. I’ll pick out the details for you to confirm.</div><p id="scene-status" role="status">Starting camera…</p><div id="capture-drafts" aria-live="polite"></div>';
   document.querySelector("#foot").innerHTML='<div class="capture-bar" id="multi-bar">'+exitModeButton()+'<span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span></div>'+bottomTabs();
   document.querySelector("#panel").innerHTML=captureTestControls();
@@ -833,7 +838,9 @@ function cameraReview(){
       '<label>Unit<select name="unit">'+options(["mL","oz"],draft.unit)+'</select></label></div><p id="form-error" role="alert"></p>'+submit("Save feed"))+
     '<div class="actions">'+button("Say Save","camera-confirm-voice",{kind:"outline",glyph:"mic"})+button("Discard","camera-discard",{kind:"quiet"})+'</div>';
 }
-function pipMark(){return '<span class="pip" role="img" aria-label="Pip, your baby’s voice"><i class="pip-foot"></i><i class="pip-body"><b></b></i><i class="pip-leaf"></i></span>';
+function pipMark(listening=false){
+  const asset="assets/pip/"+(listening?"listening":"home");
+  return '<picture class="pip-avatar"><source media="(prefers-reduced-motion: reduce)" srcset="'+asset+'.png"><img src="'+asset+'.gif" alt="'+(listening?"Pip listening at a monitor":"Pip")+'"></picture>';
 }
 let profileDeferred=false;
 function profilePrompt(){
