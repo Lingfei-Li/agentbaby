@@ -4,6 +4,8 @@ Open directly into capture. Pip can prompt for missing baby details while the fl
 
 # agentbaby
 
+[Engineering handoff, screen references and acceptance criteria](docs/handoff/README.md)
+
 agentbaby is a persistent personal agent for first-time parents. It makes baby-duty tracking as easy as possible with computer vision first, voice second, and text last. Across visits, it uses confirmed care records, caregiver-approved routines, and active timers to offer one timely, explainable next step. The beta also supports live shared care and virtual postpartum doula guidance.
 
 - **Live shared care.** Invited caregivers see the latest shared records, running timers, and check-ins. A partner taking over can see who started a timer and finish it from their own device.
