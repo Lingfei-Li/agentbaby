@@ -1,1 +1,1 @@
-- [Open the current document](../doc/product/first-principles.md).
+- [Open the current document](../doc/product/product-vision.md).
