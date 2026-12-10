@@ -107,6 +107,7 @@ flowchart LR
 | `GET /v1/households` | List the caller's households and current role. | Implemented locally |
 | `GET {H}` | Return the household ID and caller's role. | Implemented locally |
 | `GET {H}/caregivers` | List the household's active caregivers by opaque app user ID and role. | Implemented locally |
+| `POST /v1/agent/turns` | Run one Pip turn with client-composed model input. | [Proposed](#pip-agent-turns) |
 | `PATCH / DELETE /v1/users/me` | Update permitted profile fields or request confirmed erasure. | Proposed |
 | `PATCH / DELETE {H}` | Update allowed metadata or request authorized erasure. | Proposed |
 | `GET {H}/devices/{id}` · `POST {H}/devices/{id}/approve` · `DELETE {H}/devices/{id}/grant` | Read enrollment status, approve verified keys, revoke grant. Device protocol pending review. | Proposed |
@@ -137,10 +138,46 @@ flowchart LR
 - First writes return `201`. Exact replays return `200`. Retry the same request on `503`.
 - Malformed input returns `400`. Missing or invalid authentication returns `401`. Inaccessible resources return `404`. Conflicting reuse returns `409`.
 
+### Pip agent turns
+
+- `POST /v1/agent/turns` is the proposed transport for the core Pip agent. The client composes the model input.
+- The server owns provider credentials, model selection, system settings, token limits, and deadlines.
+
+| Contract | Value |
+| --- | --- |
+| Authentication | HTTPS with `Authorization: Bearer <Cognito access token>` from the configured pool and client. Scope each turn to the verified issuer and subject. |
+| Request | `Content-Type: application/json`. Send a UTF-8 JSON object of at most 16 KiB with two fields, `turnId` and `input`. The client generates a unique `turnId` of 1–64 ASCII letters, digits, underscores, or hyphens. |
+| Model input | `input` is a client-composed JSON value. The client owns its shape and contents. The transport defines no topics, care schema, prompt fields, or history fields. |
+| Result | `200` with `{"turnId":"...","output":"..."}`. The server normalizes the model's text response to `output`. Use `Cache-Control: no-store`. |
+| In progress | `202` with `{"turnId":"..."}` and `Retry-After: 1` when an exact retry arrives during processing. |
+| Error body | `{"turnId":"...","error":{"code":"..."}}`. Set `turnId` to null when the service cannot validate it. Gateway-generated responses may contain only a status and generic message. |
+| Invalid request | `400 invalid_request` for malformed JSON or an invalid envelope. `413 request_too_large` for an oversized body. `415 unsupported_media_type` for other media types. |
+| Auth and rate limits | `401 authentication_required` for missing or invalid access credentials. `429 rate_limited` when throttled. Follow `Retry-After` when present. |
+| Turn conflict | `409 turn_conflict` when the same account reuses a turn ID with different request bytes during the retry window. |
+| Provider failure | `502 invalid_model_response` for an unusable result. `503 model_unavailable` for provider unavailability. `504 turn_timeout` after the server deadline. |
+| Example request | `{"turnId":"synthetic-turn-01","input":"Explain how a prism separates white light."}` |
+| Example result | `{"turnId":"synthetic-turn-01","output":"A prism bends each wavelength by a different amount, spreading white light into colors."}` |
+
+#### Retries and cancellation
+
+- Reserve the authenticated turn ID before calling the model. Allow one provider attempt for that ID within a ten-minute retry window starting at reservation.
+- After a dropped response or a `202`, retry the same request bytes with the same ID. During the retry window, return the recorded terminal status and body when available.
+- Close an indeterminate attempt at the server deadline with `504`. A later explicit attempt uses a new ID. Start a new ID after the retry window.
+- Cancel the HTTP request locally. A disconnect may leave the provider running. Discard any result for a cancelled or superseded turn and generate a new ID for the replacement turn.
+- Keep the five-second server deadline separate from the two-second p95 target for the first useful assisted response. Measure from text submission to the first useful response.
+
+#### Client privacy boundary
+
+- Apply the [product privacy rules](../product/specs.md) before building any network request. Keep private caregiver text, care records, attachments, and personal context on-device. Use on-device inference for personal turns.
+- Treat an accepted transport envelope as a format check. The client decides whether the data is allowed to leave the device.
+- Keep request bodies, access tokens, and model results out of logs. Encrypt the request fingerprint and transient result used for replay. Expire them at the end of the retry window and verify cleanup.
+- Gate remote verification on the privacy review and use synthetic inputs for it. The endpoint runs inference only. Care writes and reminders still use local confirmation.
+
 ## Low-level design
 
 ### Optional app-help model check
 
+- This separate dev experiment serves predefined app-help replies. The proposed [Pip agent turn contract](#pip-agent-turns) covers the core agent.
 - The dev route is deployed. Live tests passed for auth, free-text rejection, and the unavailable response. AWS Bedrock runtime returned Error 002 for this account. Successful model selection remains pending.
 
 | Contract | Value |
