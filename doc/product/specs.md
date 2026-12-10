@@ -105,6 +105,15 @@
 - Keep the family’s leave-program eligibility unknown. Expect a conditional eligibility check and no calculated leave deadline. Replace the plan source with an expired edition and expect a request to verify the current window before calculating an enrollment date. Select checklist only and confirm zero tracked deadlines and zero notifications.
 - In a separate tracking run, use a synthetic plan rule of 30 calendar days after birth. Expect no birth-based deadline from December 16 alone. Confirm a December 12 birth and expect January 11 for that plan item. Explicitly enable one reminder, correct the birth to December 13, and expect January 12 with one rescheduled reminder. Other tasks retain their own verified rules.
 
+## P2 · Postpartum care for the recovering parent
+
+| As a recovering parent, I want to… | Acceptance criteria |
+| --- | --- |
+| Keep track of how I’m doing and what I need. | I can opt into private check-ins for recovery, mood, rest, and practical support. I can skip a check-in, correct or delete a note, and pause check-ins. Pip remembers the preferences I approve across visits. |
+| Keep up with my own care plan while caring for the baby. | I can save follow-up appointments, questions for my care team, and reminders I choose. Pip can surface one timely next step and explain what prompted it. I confirm before it schedules a notification. |
+| Know where to turn when I need help. | Pip cites reviewed postpartum resources appropriate to my recovery stage and region. For an urgent concern, it surfaces the applicable human-help route. Pip does not diagnose symptoms or change my clinician’s plan. |
+| Ask for help without sharing my private notes. | Postpartum records stay on-device and outside the shared baby timeline by default. I can explicitly share a practical request, such as asking my partner to take the next shift so I can rest. The recipient sees the request alone. |
+
 ## P2 · Baby album and photo memories
 
 - **User story.** As a parent, I can turn baby photos into a private album and editable memories.
