@@ -1,0 +1,17 @@
+PRODUCT_NAME = AgentBaby
+PRODUCT_BUNDLE_IDENTIFIER = com.agentbaby.ios
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+TARGETED_DEVICE_FAMILY = 1
+SWIFT_VERSION = 5.0
+SWIFT_EMIT_LOC_STRINGS = YES
+CODE_SIGN_STYLE = Automatic
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_KEY_CFBundleDisplayName = agentbaby
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_KEY_NSCameraUsageDescription = Show a live preview and suggest a care entry for your review.
+INFOPLIST_KEY_NSMicrophoneUsageDescription = Dictate a care entry while the app is open.
+INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = Transcribe your care entry on this device.
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+SWIFT_ENABLE_BARE_SLASH_REGEX = YES
+ALWAYS_SEARCH_USER_PATHS = NO

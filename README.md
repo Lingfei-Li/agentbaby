@@ -17,7 +17,8 @@
 - Put lasting rules in `doc/<function>/first-principles.md`.
 - Put detailed behavior and acceptance checks in `doc/<function>/specs.md`.
 - Put working code and runtime assets in root folders.
-- [Prototype code](prototype/) lives in `/prototype`. Use `/app` and `/service` when those implementations exist.
+- [Prototype code](prototype/) lives in `/prototype`. Open the [native iOS project](app/AgentBaby.xcodeproj) in Xcode and run the AgentBaby scheme on an iPhone simulator.
+- [View the Today screen on the iPhone simulator](app/screenshots/today.jpg).
 - Run `python3 -m http.server 8000 --directory prototype`. Open [capture](http://localhost:8000/) or the [lock screen](http://localhost:8000/push-notifications.html).
 
 ## Writing and review
