@@ -44,7 +44,8 @@
 - Use the green background before photos are added. Hold a single photo when reduced motion is enabled.
 - Keep the camera quiet while searching for items.
 - Center Pip at the top. Show the saved baby name underneath in white text with a dark outline and a transparent background. Default to “agentbaby”.
-- Use five liquid-glass tabs in order: Track, Timeline, Memory, Guide, Settings.
+- Use five liquid-glass tabs in order: Track, Timeline, Guide, Memory, Settings.
+- Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Track conversation when switching tabs.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
 - Give Memory editable starter examples. Save them only with caregiver approval.
 - Use a vivid green gradient behind chat and frosted glass on its input bar.
@@ -83,7 +84,11 @@
 
 ## Track suggestions
 
-- Show four suggested actions below the conversation on Track.
+- Focus the Track text field to show Pip’s current recommendations.
+- Place a scrollable row of pill buttons directly above the composer and keyboard.
+- Hide the row when focus leaves the input and suggestions, or when Pip returns no actions.
+- In the prototype sidebar, choose a care context and a maximum of one to three suggestions.
+- Automatic mode uses a running timer, scheduled check-ins, or the latest recorded feed to pick the context.
 - Tap “Log a feed” or “Log a diaper” to open a draft in chat. Save confirms it.
 - Tap “What should I do now?” for a next step from Pip.
 - Tap “What’s in the next 30 minutes?” to see active check-ins due within that window.

@@ -82,16 +82,15 @@
   font-family: system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
-.home-suggestions {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
-  flex:none; margin:8px 0 0;
-}
-.home-suggestions .btn {
-  min-height:48px; padding:6px 10px; margin:0; line-height:1.2;
-  font:600 .86rem/1.2 Nunito,system-ui,sans-serif;
-  color:#17382c; background:rgba(244,251,239,.84); border:1px solid #ffffff70;
-  border-radius:18px; backdrop-filter:blur(12px);
-}
+.recommendations { display:flex; gap:6px; overflow-x:auto; pointer-events:auto; scrollbar-width:thin; padding:2px 2px 6px; }
+.recommendations[hidden] { display:none; }
+.recommendations button { flex:none; min-height:48px; padding:0 14px; border-radius:999px; border:1px solid #d4ecd655; background:#203e32f2; color:#f1f7eb; font:600 .88rem Nunito,system-ui,sans-serif; }
+.recommendations button:hover,.recommendations button:focus-visible { background:#365447; }
+.composer-wrap { display:flex; flex-direction:column; }
+.recommendations { order:-1; }
+.stage-wrap.keyboard-open #foot:has(#home-note:focus) .tabs { display:none; }
+.recommendation-controls { display:grid; gap:8px; margin:18px 0; }
+.recommendation-controls label { display:grid; gap:4px; }
 .pip-avatar { display:inline-block; width:76px; height:60px; overflow:hidden; border-radius:22px; }
 .pip-avatar img { display:block; width:100%; height:100%; object-fit:cover; }
 @media (prefers-reduced-motion: reduce) {
@@ -104,7 +103,7 @@
 <option value="max">iPhone 18 Pro Max</option><option value="pro">iPhone 18 Pro</option>
 <option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option>
 <option value="fit">Fit available space</option></select></label><div class="phone"><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
-<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
+<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
 </main>
 <dialog id="photo-picker" aria-labelledby="photo-heading"><h2 id="photo-heading">My photos</h2><p>Choose photos for our chat background. They stay on this device.</p><label class="fields">Baby photos (optional)<input type="file" accept="image/*" multiple></label><p role="status"></p><div class="actions"><button class="btn outline" data-clear hidden>Remove photos</button><button class="btn primary" data-done>Done</button></div></dialog>
 <script src="chat-photos.js"></script>
@@ -150,7 +149,8 @@ function empty(title,text){return '<div class="empty"><strong>'+esc(title)+'</st
 function title(heading,text=""){return '<h1>'+esc(heading)+'</h1>'+(text?'<p class="lead">'+esc(text)+'</p>':'');}
 function submit(text){return '<button class="btn primary full" type="submit">'+esc(text)+'</button>';}
 function form(name,body){return '<form data-form="'+name+'">'+body+'</form>';}
-const bubbleTabs=new Set(["guide","timeline","history","memory","help"]);
+const pageTabs=new Set(["timeline","help","memory","settings"]);
+const bubbleTabs=new Set(["history"]);
 const conversationViews=new Set([...bubbleTabs,"batch","batch-edit","batch-correct","event","event-type","event-details","memory-edit","reminder-edit","reminder-detail","timer-review","sleep-guide","feed-guide","urgent","help","handoff"]);
 let floatingConversation=false;
 function onCameraHome(){return view==="today" || floatingConversation;}
@@ -159,7 +159,7 @@ function go(next, focus=true){
   if(next==="guide")next="today";
 
   const wasHome=onCameraHome();
-  floatingConversation=(wasHome || bubbleTabs.has(next)) && conversationViews.has(next);
+  floatingConversation=!pageTabs.has(next) && (wasHome || bubbleTabs.has(next)) && conversationViews.has(next);
   if(wasHome && next!=="today" && !floatingConversation)stopPreview();
   if(view.startsWith("import-")&&!next.startsWith("import-")&&migration)clearMigration(); if(next!==view)stopSpeech(); if(view!==next)notice=null; view=next;render(false);if(focus)screen.focus({preventScroll:true});}
 function changed(message,undo=null){persist();notice={message,undo};render(true);clearTimeout(toastTimer);toastTimer=setTimeout(()=>{notice=null;paintToast();},6500);}
@@ -459,15 +459,19 @@ function paintShell(){
 
 }
 function paintHeader(){
-  const isMain=onCameraHome() || view==="settings";
+  const isMain=onCameraHome();
+  if(pageTabs.has(view)){
+    document.querySelector("#head").innerHTML='<strong>'+({timeline:"Timeline",help:"Guide",memory:"Memory",settings:"Settings"})[view]+'</strong>';
+    return;
+  }
   document.querySelector("#head").innerHTML=isMain?'<div class="baby-identity">'+pipMark()+'<strong class="baby-label">'+esc(db.baby?.name?.trim()||"agentbaby")+'</strong></div>':ib("Back","back","arrow_back")+'<div class="wordmark">'+esc(({"import-start":"Import history","import-file":"Import history","import-input":"Import history","import-image":"Import history","import-review":"Import history","import-done":"Import history",event:"Log","event-type":"Log","event-details":"Log",help:"Guide",handoff:"Handoff",settings:"Settings","reminder-settings":"Settings",reminders:"Check-ins","reminder-edit":"Check-ins","reminder-detail":"Check-in","memory-edit":"Memory","sleep-guide":"Guide","feed-guide":"Guide",urgent:"Guide","timer-review":"Log"})[view]||"")+'</div><span style="width:48px"></span>';
 }
 function bottomTabs(){
   const tabs=[
     ["today","Track","M20 11a8 8 0 0 1-8 8H8l-5 3 1.3-5A8 8 0 1 1 20 11z"],
     ["timeline","Timeline","M6 5v14 M10 6h9 M10 12h6 M10 18h9"],
-    ["memory","Memory","M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z M5 17h14 M9 4v7l2-1.5 2 1.5V4"],
     ["help","Guide","M8 15a6 6 0 1 1 8 0l-1 2H9z M9 20h6 M11 22h2"],
+    ["memory","Memory","M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z M5 17h14 M9 4v7l2-1.5 2 1.5V4"],
     ["settings","Settings","M10 3h4l.6 2.3 1.5.9 2.3-.6 2 3.5-1.7 1.7v2.4l1.7 1.7-2 3.5-2.3-.6-1.5.9L14 21h-4l-.6-2.3-1.5-.9-2.3.6-2-3.5 1.7-1.7v-2.4L3.6 9.1l2-3.5 2.3.6 1.5-.9z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"]
   ];
   return '<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,path])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key || (view==="guide" && key==="today")?' aria-current="page"':'')+'><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg><span>'+label+'</span></button>').join("")+'</nav>';
@@ -475,7 +479,8 @@ function bottomTabs(){
 function paintFooter(){
   const tabbar=bottomTabs();
   let out="";
-  if(view==="today" || bubbleTabs.has(view))out=sharedComposer()+tabbar;
+  if(view==="today")out=sharedComposer()+tabbar;
+  else if(pageTabs.has(view) || bubbleTabs.has(view))out=tabbar;
   else if(floatingConversation || ["settings","reminder-settings"].includes(view))out=tabbar;
   document.querySelector("#foot").innerHTML=out;
 }
@@ -484,7 +489,7 @@ function scheduleCarePrompt(){
   clearTimeout(dueTimeout);
   if(view==="timeline"){
     dueTimeout=setTimeout(()=>{
-      const body=screen.querySelector(".float-body");
+      const body=screen;
       if(view!=="timeline" || !body)return;
       for(const row of body.querySelectorAll('[data-do="reminder-detail"]')){
         const reminder=db.reminders.find(r=>r.id===row.dataset.id);
@@ -687,7 +692,7 @@ function sharedComposer(){
     button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
     '<form class="capture-bar" data-form="home-note"><button type="button" data-do="attachments" aria-label="Add attachment or action" aria-expanded="false" aria-controls="attachment-menu">'+icon("add")+'</button>'+
     '<input name="text" id="home-note" value="'+esc(homeNote)+'" enterkeyhint="send" aria-label="Type a care note" placeholder="Ask or log…" maxlength="320">'+
-    '<button type="button" data-do="multi-open" class="ai-action" aria-label="Start multimodal mode"><span class="ai-star" aria-hidden="true">✦</span></button></form></div>';
+    '<button type="button" data-do="multi-open" class="ai-action" aria-label="Start multimodal mode"><span class="ai-star" aria-hidden="true">✦</span></button></form><div class="recommendations" role="group" aria-label="Pip’s suggested actions" hidden></div></div>';
 }
 function babyName(){
   return title("What’s my name?")+form("baby-name",'<label class="fields">My name<input name="name" maxlength="80" autocomplete="off" value="'+esc(db.baby?.name||"")+'"></label>'+submit("Save name"));
@@ -854,15 +859,46 @@ function threadMessages(){
   if(due)recordCareMessage(due);
   return guide()+(!due && !itemOffers.size?nextCard():"");
 }
-const homeSuggestions=["Log a feed","Log a diaper","What should I do now?","What’s in the next 30 minutes?"];
-function suggestedActions(){
-  return '<div class="home-suggestions" role="group" aria-label="Suggested actions">'+homeSuggestions.map(label=>button(label,"home-suggestion",{id:label})).join("")+'</div>';
+const recommendationProfiles={
+  Everyday:["Log a feed","Log a diaper","What should I do now?"],
+  Feeding:["When was my last feed?","Log a feed","What’s in the next 30 minutes?"],
+  Handoff:["What’s in the next 30 minutes?","What happened last?","What do you remember?"],
+  Sleep:["When was my last nap?","Show me the safe sleep guide","What should I do now?"],
+  None:[]
+};
+function recommendedActions(){
+  let profile=document.querySelector("#recommendation-context").value;
+  if(profile==="Automatic"){
+    profile=db.timer?"Sleep":activeReminders().length?"Handoff":ordered(db.events)[0]?.category==="feed"?"Feeding":"Everyday";
+  }
+  return recommendationProfiles[profile].slice(0,Number(document.querySelector("#recommendation-count").value));
 }
+root.addEventListener("pointerdown",event=>{
+  if(event.target.closest(".recommendations button"))event.preventDefault();
+});
+root.addEventListener("focusin",event=>{
+  if(event.target.id!=="home-note")return;
+  const strip=root.querySelector(".recommendations");
+  const labels=recommendedActions();
+  strip.innerHTML=labels.map(label=>button(label,"home-suggestion",{id:label})).join("");
+  strip.hidden=!labels.length;
+});
+root.addEventListener("focusout",event=>{
+  const strip=root.querySelector(".recommendations");
+  if(strip && event.relatedTarget?.id!=="home-note" && !strip.contains(event.relatedTarget))strip.hidden=true;
+});
+root.addEventListener("keydown",event=>{
+  if(event.key==="ArrowDown" && event.target.id==="home-note"){
+    const first=root.querySelector(".recommendations:not([hidden]) button");
+    if(first){event.preventDefault();first.focus();}
+  }
+  if(event.key==="Escape" && event.target.closest(".composer-wrap"))event.target.blur();
+});
 function today(review=""){
   const prompt=profilePrompt();
   return (prompt?'<div class="pip-row"><div class="pip-messages">'+prompt+'</div></div>':"")+
     '<section class="camera-thread" tabindex="0" aria-label="Conversation with Pip"><div id="pip-prompt" aria-live="polite">'+threadMessages()+'</div>'+
-    (review?'<section class="thread-review">'+button("Back","back",{kind:"quiet"})+review+'</section>':suggestedActions())+'</section>';
+    (review?'<section class="thread-review">'+button("Back","back",{kind:"quiet"})+review+'</section>':'')+'</section>';
 }
 function countdown(at){
   const minutes=Math.ceil((at-now())/60000);
@@ -1264,7 +1300,7 @@ root.addEventListener("click",event=>{
       else draft=structuredClone(request.pending);
       editReturn="guide";go(request.view);break;
     }
-    case "home-suggestion":if(homeSuggestions.includes(id))interpret(id);break;
+    case "home-suggestion":if(recommendedActions().includes(id))interpret(id);break;
     case "manual":draftEvent("feed",{},view,true);break;
     case "event-type":captureEventBasics();categoryReturn="event";go("event-type");break;
     case "event-details":captureEventBasics();go("event-details");break;
@@ -1586,13 +1622,19 @@ function sizeDevice(){
   const [width,height]=fit?[availableWidth,availableHeight]:deviceSizes[deviceSelect.value];
   stageWrap.toggleAttribute("data-fit",fit);
   stageWrap.style.setProperty("--device-w",width+"px");
-  stageWrap.style.setProperty("--device-h",height+"px");
-  stageWrap.style.setProperty("--device-zoom",String(Math.min(1,availableWidth/width,availableHeight/height)));
+  const zoom=Math.min(1,availableWidth/width,availableHeight/height);
+  const viewport=window.visualViewport;
+  const keyboardOpen=viewport && window.innerHeight-viewport.height>100 && viewport.scale===1;
+  stageWrap.classList.toggle("keyboard-open",!!keyboardOpen);
+  const visibleHeight=keyboardOpen?(viewport.offsetTop+viewport.height-stageWrap.querySelector(".phone").getBoundingClientRect().top-4)/zoom:height;
+  stageWrap.style.setProperty("--device-h",Math.max(1,Math.min(height,visibleHeight))+"px");
+  stageWrap.style.setProperty("--device-zoom",String(zoom));
 }
 deviceSelect.addEventListener("change",()=>{
   try{localStorage.setItem("agentbaby-preview-device",deviceSelect.value);}catch{}
   sizeDevice();
 });
+window.visualViewport?.addEventListener("resize",sizeDevice);
 window.addEventListener("resize",sizeDevice);
 new ResizeObserver(sizeDevice).observe(stageWrap.parentElement);
 sizeDevice();

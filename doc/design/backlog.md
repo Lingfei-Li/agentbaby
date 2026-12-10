@@ -32,3 +32,9 @@
 - **Personal shortcuts · Proposed**
   - Let caregivers pin up to three frequent Track actions.
   - Offer customization after launch. Verify the chosen shortcuts persist on return.
+
+## Completed in the prototype
+
+- **P0 · Contextual Track suggestions and dedicated tab pages · Done**
+  - Focus Track’s input to see recommendations. Switch tabs to open a separate page.
+  - [Design spec](specs.md#track-suggestions)
