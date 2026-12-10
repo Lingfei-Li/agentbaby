@@ -30,4 +30,4 @@ With permission, Pip scans the photo library on-device, finds baby-related photo
 
 ## Success measure
 
-In the four-week pilot, look for at least 10 of 24 families to use agentbaby for a handoff on two separate days in week two. Count a handoff when the incoming caregiver uses the other person's confirmed entry, shared timer, or check-in to take over care. Ask families to report those days without collecting the contents of their care records. [Go-to-market plan](../../docs/gtm-proposal.md)
+In the four-week pilot, look for at least 10 of 24 families to use agentbaby for a handoff on two separate days in week two. Count a handoff when the incoming caregiver uses the other person's confirmed entry, shared timer, or check-in to take over care. Ask families to report those days without collecting the contents of their care records. [Go-to-market plan](gtm-proposal.md)

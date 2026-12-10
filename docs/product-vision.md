@@ -1,1 +1,0 @@
-- [Open the current document](../doc/product/product-vision.md).
