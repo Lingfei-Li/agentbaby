@@ -203,6 +203,13 @@ tbody tr:nth-child(even) { background: var(--soft); }
 </table></div>
 <p>The initial iPhone beta can begin with one reviewed language and launch region for adult caregivers. Native internationalization and regional configuration are foundations for that beta. The launch market, clinical reviewer, AI provider, minimum iOS version, and eligible on-device speech locales remain open. Dates, times, and units follow device conventions or the parent’s explicit settings.</p>
 <h2 id="design-principles">2. Design principles</h2>
+<h3>Supplementary product principles</h3>
+<ul>
+<li><strong>Start without an account.</strong> Parents can log care and get guidance from first open. Ask them to sign in only when they choose a feature that requires identity, such as live caregiver sharing.</li>
+<li><strong>Speak any language.</strong> Pip detects and adapts to the language the parent speaks, including when they switch languages. Support every language as the product goal, verify which languages work on-device, and offer text or manual entry where speech support is unavailable.</li>
+<li><strong>Ground guidance in professional caregiving books.</strong> Build Pip’s care knowledge from curated, professionally reviewed books. Use recommendations appropriate to the baby’s age and care region, and make the title, edition, and relevant section available to parents.</li>
+</ul>
+
 
 <p>The <a href="agentbaby-prototype.html">interactive prototype</a> includes a bottle-and-diaper review, typed or microphone corrections on supported browsers, shared time clarification, and group save and Undo. Use the floating bar on Today to speak or type multiple events. Guide processing, shared timers, and reminder delivery are simulated.</p>
 <p>In the walkthrough, Today shows one next step from an active sleep timer, a scheduled check-in, a saved handoff routine, or a confirmed entry from the past day, in that order. The card explains its source. Dismissing it persists across visits. With no relevant context, Today shows the camera preview and floating input bar.</p>
@@ -403,6 +410,11 @@ tbody tr:nth-child(even) { background: var(--soft); }
 <td>A parent can see why a suggestion appeared, turn it into a reminder, then snooze, complete, or turn it off from the next interaction. Test whether this reduces mental load across a week. Competitors already offer some reminders and predictive cues.</td>
 </tr>
 <tr><td><strong>P2</strong></td><td>Native voice-assistant logging</td><td>Siri and App Shortcuts first, then supported phone assistants by platform. Quick diaper, bottle, and timer actions use the local ledger.</td></tr>
+<tr>
+<td><strong>P2</strong></td>
+<td>Baby album and photo memories</td>
+<td>With the parent’s permission, scan the accessible photo library on-device. Use object detection to suggest baby-related photos. Compare existing photo geotags with places the parent selects, and group related photos by time and place. Photos without location data can still be included. Let parents review and correct matches, then create a baby album and generate editable photo memories from confirmed groups. Keep original photos intact and the album private by default.</td>
+</tr>
 <tr>
 <td><strong>Defer</strong></td>
 <td>Connectivity and scope expansion</td>

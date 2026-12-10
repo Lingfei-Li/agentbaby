@@ -12,6 +12,12 @@ Apply these principles to product decisions, design, implementation, and review 
 - **Act as a virtual postpartum doula.** Surface one practical next step with its reason, based on a stated goal, confirmed routine, or active timer. Offer a relevant timer or check-in that the caregiver can accept, manage, or dismiss. Require confirmation before scheduling a notification. Use reviewed, region-appropriate education and human-help routes. A gap in tracking alone must never trigger a health judgment or care alert.
 - **Verify changes to either flow.** Exercise a shared timer from start on one caregiver’s device to stop on another, including offline recovery and duplicate actions. For guidance, verify why the suggestion appeared, that dismissal works, and that only a confirmed check-in can notify. Report simulations separately from native release checks.
 
+## Supplementary product principles
+
+- **Start without an account.** Parents can log care and get guidance from first open. Ask them to sign in only when they choose a feature that requires identity, such as live caregiver sharing.
+- **Speak any language.** Pip detects and adapts to the language the parent speaks, including when they switch languages. Support every language as the product goal, verify which languages work on-device, and offer text or manual entry where speech support is unavailable.
+- **Ground guidance in professional caregiving books.** Build Pip’s care knowledge from curated, professionally reviewed books. Use recommendations appropriate to the baby’s age and care region, and make the title, edition, and relevant section available to parents.
+
 ## Required interaction rules
 
 Every design, implementation, and review affecting a core flow must satisfy the [seven interaction rules](docs/superpowers/specs/2026-12-09-agentbaby-design.html#core-interaction-rules). Treat a violation as a defect. Check the applicable rules before handoff and report any unverified behavior.
