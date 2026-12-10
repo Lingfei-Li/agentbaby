@@ -23,7 +23,7 @@ The RFC is a draft. The product design’s on-device privacy and encrypted shari
 
 ## Native iOS development
 
-Open [AgentBaby.xcodeproj](ios/AgentBaby.xcodeproj) in Xcode, select the **AgentBaby** scheme and an iPhone simulator, and run. The target requires iOS 17 or later and has no external dependencies. Use **Product → Test** to run the care logging and timer UI tests.
+Open [AgentBaby.xcodeproj](app/AgentBaby.xcodeproj) in Xcode, select the **AgentBaby** scheme and an iPhone simulator, and run. The target requires iOS 17 or later and has no external dependencies. Use **Product → Test** to run the care logging and timer UI tests.
 
 The app opens on Today. In a Debug build, tap **+ → Sample bottle → Log a feed**, enter **80 mL**, and tap **Save feed**. The same confirmed feed appears in Timeline and History. Undo removes it from both. **Not now** dismisses an observation, and **Later** defers the optional baby details prompt until the next launch.
 
