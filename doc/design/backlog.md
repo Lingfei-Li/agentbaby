@@ -42,3 +42,8 @@
 - **P0 · Conversational feed and diaper prompts · Done**
   - Reply in any order on Track. Sending details logs once. Later corrections update that entry.
   - [Design spec](specs.md#track-suggestions)
+
+- **P0 · Timeline calendar and handoff snapshots · Done**
+  - Open the same handoff twice. Verify one event with the original details.
+  - Switch day and week, filter events, and toggle compact rows and recommendations.
+  - [Design spec](specs.md#timeline-and-handoffs)

@@ -82,6 +82,17 @@
 - Preserve original quantities and times when a family travels or changes language.
 - Use reviewed local help routes. Keep urgent guidance available offline.
 
+## Timeline and handoffs
+
+- Open a caregiver handoff note on Timeline. Focus its saved event.
+- Open the event to read the snapshot. Keep Timeline selected.
+- Save the author, time, latest care details, timer, shared activity, routine, and scheduled check-ins.
+- Reopening the same note keeps one snapshot. Later edits leave its contents intact.
+- Show day and Monday-to-Sunday week views. Use local dates.
+- Place point events on the time axis. Span sleep bars from start to end across days.
+- Put period, category, recommendation, and compact controls above the calendar.
+- Label scheduled check-ins. Keep current suggestions separate from recorded events.
+
 ## Track suggestions
 
 - Focus the Track text field to show Pip’s current recommendations.
