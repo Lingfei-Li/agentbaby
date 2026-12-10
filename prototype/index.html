@@ -47,10 +47,10 @@
 .camera-thread .message.you{background:#d8e9b7;margin-left:auto}.camera-thread .msg-label{color:#475b50}
 .thread-review{flex:none;background:var(--paper);color:var(--ink);border-radius:14px;padding:12px;align-self:flex-start;max-width:100%;box-sizing:border-box}
 .thread-review>.quiet:first-child{float:right}.thread-review h1{font-size:1.2rem}
-.apphead:has(.baby-identity){justify-content:center;border:0;background:transparent;padding:8px 12px 4px}.baby-identity{display:grid;justify-items:center;gap:2px;min-width:0;max-width:100%}.baby-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:999px;background:#20362ee8;color:#fff;padding:3px 14px;font-size:.9rem;line-height:1.3}.pip-row .profile-prompt{max-width:none}
+.apphead:has(.baby-identity){justify-content:center;border:0;background:transparent;padding:8px 12px 4px}.baby-identity{display:grid;justify-items:center;gap:2px;min-width:0;max-width:100%}.baby-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;-webkit-text-stroke:2px #172c24;paint-order:stroke fill;text-shadow:0 1px 2px #172c24;padding:3px 2px;font-size:.9rem;line-height:1.3}.pip-row .profile-prompt{max-width:none}
 .chat-turn{margin:10px 0}.camera-thread .chat-turn .message{margin-top:3px;margin-bottom:0}.bubble-time{display:block;width:fit-content;font-size:.72rem;line-height:1.4;color:white;background:#162922c9;border-radius:8px;padding:1px 6px}.outgoing .bubble-time{margin-left:auto}#scene-status:empty{display:none}
 .ai-star{font-size:1.6rem;color:#d8e9b7}.listening-hint,.capture-offer,.capture-receipt{background:#fbfbf5f2;color:#17382c;border-radius:16px;padding:12px 16px}.listening-hint{position:sticky;top:0;align-self:stretch;font-weight:600}.multi-active #scene-status{font-size:.8rem;background:#172921cc;border-radius:12px;padding:4px 8px}.multi-active #screen{gap:6px}#capture-drafts{margin-top:auto;width:100%;display:grid;gap:8px}.capture-offer{display:grid;gap:6px}.capture-offer strong{font-size:1.25rem}.capture-receipt{display:flex;align-items:center;justify-content:space-between}.studio-pip{position:relative;padding:0 8px 6px}.headphones{position:absolute;left:10px;bottom:11px;width:48px;height:38px;border:4px solid #34445c;border-bottom:0;border-radius:22px 22px 0 0;box-sizing:border-box}.headphones:before,.headphones:after{content:"";position:absolute;bottom:-1px;width:8px;height:15px;background:#799ab4;border-radius:5px}.headphones:before{left:-5px}.headphones:after{right:-5px}.monitor{position:absolute;right:-10px;bottom:0;width:29px;height:20px;background:#a5d5cd;border:3px solid #364e4b;border-radius:4px;transform:rotate(-6deg)}.monitor:after{content:"";position:absolute;bottom:-7px;left:7px;width:12px;height:4px;background:#878e87}#multi-bar{min-height:48px;color:white;justify-content:space-between}#multi-bar button{margin:0;flex:none}.silent-wave{flex:1;height:2px;background:repeating-linear-gradient(to right,#d8e9b7 0 2px,transparent 2px 5px)}#sample-speech input{width:100%;min-height:48px}
-.manual-detail{color:white;background:#19382ee8;border-radius:16px;padding:0 12px;max-width:100%}.manual-detail summary,.manual-detail button{min-height:48px;align-content:center}.manual-detail form{display:flex;gap:6px;padding:0 0 8px}.manual-detail input{min-width:0}.multi-active #multi-bar{padding:4px 8px}.multi-active .voice-strip button{font-size:1.4rem}
+.multi-active #multi-bar{padding:0 8px 0 0}.multi-active #multi-bar .voice-strip{padding:0;background:transparent}.multi-active #multi-bar [role=status]:empty{display:none}.multi-active .voice-strip button{font-size:1.4rem}
 
 .phone:has(.camera-thread){background:linear-gradient(155deg,#12292166,#152b22a6),var(--chat-photo,none) center/cover,linear-gradient(145deg,#264038,#142b23)}
 .phone:has(.camera-thread) #screen{position:absolute;inset:0;padding:0;overflow:hidden}
@@ -175,7 +175,7 @@ async function startDictation(bar,target,onFinal,sessionMode=false){
       levels.forEach((level,i)=>{const h=Math.max(2,level*34);ctx.fillRect(i*5,(36-h)/2,3,h);});
       turn.frame=requestAnimationFrame(paint);
     }
-    paint();status.textContent="Listening";strip.querySelector("button").focus({preventScroll:true});
+    paint();status.textContent=sessionMode?"":"Listening";if(sessionMode){strip.setAttribute("role","group");strip.setAttribute("aria-label","Microphone active");}strip.querySelector("button").focus({preventScroll:true});
     const Engine=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!Engine || !("processLocally" in Engine.prototype)){status.textContent="Mic on · meter only";return;}
     const engine=new Engine();turn.engine=engine;engine.processLocally=true;engine.lang="en-US";engine.interimResults=true;engine.continuous=sessionMode;
@@ -513,7 +513,7 @@ async function startPreview(){
     cameraStatus("Live camera · starting recognition…");
     try{const model=await loadVision();if(session===cameraSession)scanPreview(model,session);}
     catch{if(session===cameraSession)cameraStatus("Live camera · recognition unavailable");}
-  }catch{if(session===cameraSession)cameraStatus("Camera unavailable · speak or type a detail");}
+  }catch{if(session===cameraSession)cameraStatus("Camera unavailable");}
   finally{if(session===cameraSession)cameraWaiting=false;}
 }
 let voiceSample="Breast milk, 30 mL, left";
@@ -534,10 +534,9 @@ function openMultimodal(){
   video.id="room";video.autoplay=true;video.muted=true;video.playsInline=true;
   video.setAttribute("aria-label","Live capture preview");phone.prepend(video);
   document.querySelector("#head").innerHTML='<div class="baby-identity"><div class="studio-pip" role="img" aria-label="Pip wearing headphones at a monitor">'+pipMark()+'<i class="headphones"></i><i class="monitor"></i></div><strong class="baby-label">'+esc(db.baby?.name||"agentbaby")+'</strong></div>';
-  screen.innerHTML='<div class="listening-hint">Speak or show me a care item. I’ll pick out the details for you to confirm.</div><p id="scene-status" role="status">Starting camera…</p><div id="capture-drafts" aria-live="polite"></div><details class="manual-detail"><summary>Type a detail</summary><form id="capture-detail"><input name="words" aria-label="Care detail" required maxlength="320" placeholder="e.g. 30 mL"><button>Apply</button></form></details>';
+  screen.innerHTML='<div class="listening-hint">Speak or show me a care item. I’ll pick out the details for you to confirm.</div><p id="scene-status" role="status">Starting camera…</p><div id="capture-drafts" aria-live="polite"></div>';
   document.querySelector("#foot").innerHTML='<div class="capture-bar" id="multi-bar">'+exitModeButton()+'<span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span></div>'+bottomTabs();
   document.querySelector("#panel").innerHTML=captureTestControls();
-  document.querySelector("#capture-detail").onsubmit=e=>{e.preventDefault();captureWords(e.target.words.value);e.target.reset();e.target.closest("details").open=false;};
   document.querySelector("#multi-bar button").focus({preventScroll:true});
   chatPhotos.schedule();
   resumeMultimodal();

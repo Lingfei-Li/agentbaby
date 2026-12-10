@@ -8,7 +8,7 @@
 - Launch in chat with the camera and microphone off.
 - Tap the star to enter multimodal mode. Hide the conversation and open the foreground camera.
 - Pin the speaking and capture prompt at the top. Show Pip wearing headphones at a monitor.
-- Replace typing with a live microphone waveform. Place a back arrow at its left edge.
+- Replace typing with a live microphone waveform. Align Back flush with the left edge. The waveform shows microphone activity.
 - Merge object detections and spoken details into a pending record. Confirm saves once and keeps capture active.
 - Back stops both sensors and returns to the previous view. Keep all five tabs visible. Selecting a tab stops capture and opens that tab. Discard unconfirmed details on exit.
 - Extend the scrollable chat behind Pip and the composer. Fade and blur its top and bottom edges.
@@ -40,7 +40,7 @@
 - Offer baby photos in the profile. Store them on-device and rotate the chat background every ten seconds.
 - Use the green background before photos are added. Hold a single photo when reduced motion is enabled.
 - Keep the camera quiet while searching for items.
-- Center Pip at the top. Show the saved baby name underneath. Default to “agentbaby”.
+- Center Pip at the top. Show the saved baby name underneath in white text with a dark outline and a transparent background. Default to “agentbaby”.
 - Use five liquid-glass tabs in order: Track, Timeline, Memory, Guide, Settings.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
 - Give Memory editable starter examples. Save them only with caregiver approval.
