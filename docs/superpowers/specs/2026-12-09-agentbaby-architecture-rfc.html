@@ -112,6 +112,15 @@
 .diagram h4 { margin: .8rem 0 0; font-size: .88rem; }
 @media print { .diagram { break-inside: avoid; } .diagram svg { min-width: 0; } .diagram-scroll { overflow: visible; } }
 
+  .mobile-paths { display: none; }
+  @media (max-width: 690px) {
+    .diagram .diagram-scroll { display: none; }
+    .mobile-paths { display: grid; gap: .5rem; list-style: none; padding: 0; }
+    .mobile-paths li { display: grid; align-items: center; grid-template-columns: 1fr 1.05fr 1fr; gap: .35rem; margin: 0; padding: .5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); line-height: 1.3; }
+    .mobile-paths strong { font-size: .83rem; }
+    .mobile-paths span { color: var(--muted); font-size: .76rem; text-align: center; }
+    .mobile-paths span::after { content: "→"; display: block; }
+  }
 </style>
 </head>
 <body>
@@ -120,563 +129,184 @@
   <aside>
     <a class="brand" href="#top"><span class="mark" aria-hidden="true">A</span> agentbaby</a>
     <div>
-      <p class="eyebrow">In this document</p>
+      <div class="eyebrow">In this document</div>
+
       <nav aria-label="Document sections">
-        <a href="#personal-agent">Persistent personal agent</a>
-        <a href="#architecture">Architecture</a>
-        <a href="#sdui">Cross-platform UI</a>
-        <a href="#memory">Data &amp; memory</a>
-        <a href="#schema">Database design</a>
-        <a href="#contract">API contract</a>
-        <a href="#safety">Safety &amp; privacy</a>
-        <a href="#principles">Design principles &amp; i18n</a>
-        <a href="#delivery">AWS execution plan</a>
+        <a href="#entities">Entities</a>
+        <a href="#schema">Databases</a>
+        <a href="#services">Services</a>
+        <a href="#architecture">Architecture diagram</a>
+        <a href="#personal-agent">Persistent personal agent core architecture</a>
+        <a href="#contract">APIs</a>
+        <a href="#low-level-design">Low-level design</a>
       </nav>
     </div>
     <button class="print" type="button">Print / save PDF</button>
   </aside>
   <main id="main">
     <header>
-      <p class="eyebrow">agentbaby · Request for comments</p>
       <h1>Technical design RFC</h1>
-      <p class="intro"><strong>Status:</strong> Draft for review · AWS backend execution plan proposed</p>
-      <p class="note"><strong>The AWS execution plan defines the backend build.</strong> Use an encrypted device ledger for all families, on-device speech, OCR and personalized inference, and immediate local actions. For explicit caregiver sharing, the service relays and stores end-to-end encrypted data. Only approved caregiver devices can decrypt. The earlier server-readable SQL, remote model, and due-task designs remain historical proposals. See <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html">the AWS execution plan</a> and <a href="./2026-12-09-agentbaby-design.html#consent-data-and-safety">the current product requirements</a>.</p>
-      <p class="note"><strong>Required beta behavior.</strong> Approved caregiver devices must automatically receive encrypted changes to shared records, timers, and check-ins. Each device displays attribution and sync freshness and reconciles duplicate actions on reconnect. The virtual postpartum doula selects an explainable action on-device from reviewed rules and confirmed context. Only a caregiver-confirmed schedule can create a notification. Evaluate the proposals below against these requirements.</p>
-      <p class="section-intro">This RFC proposes the runtime, memory model, data boundaries, and cross-platform delivery plan for the persistent baby-care agent. Review the caregiver and household ownership model, the guarantees for scheduled work, and the mobile client proposal.</p>
-      <p class="section-intro">The React Native and SDUI proposal requires a decision alongside the current SwiftUI direction. For product scope, caregiver flows, and interaction requirements, see the <a href="./2026-12-09-agentbaby-design.html">product requirements document</a>.</p>
+      <ul>
+        <li>Camera-first care tracking. Local memory. Opt-in caregiver sharing.</li>
+        <li><a href="./2026-12-09-agentbaby-design.html">Product requirements</a> · <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html">AWS execution plan</a></li>
+      </ul>
     </header>
-
-    <section class="doc-section" id="personal-agent" aria-labelledby="personal-agent-title">
-      <h2 id="personal-agent-title">Persistent personal agent</h2>
-      <p class="section-intro">A caregiver can close agentbaby during a shift and return to the same timer, pending check-in, or unfinished draft. The device reconstructs that context from encrypted local storage. It runs the agent when an input arrives, a relevant shared change is applied, or the app resumes. The design requires no continuously running model.</p>
-
-      <h3>What the agent remembers</h3>
-      <p>The ledger holds confirmed care events and their revisions, including child, effective time, units, and author. Caregiver-approved goals and preferences have their own scope. A private draft checkpoint holds the selected child, typed proposals, unresolved fields, source revisions, turn version, and operation ID. Keep only the fields needed to resume and expire abandoned clarifications after 15 minutes. Build answers and handoffs from current authorized revisions. A correction, deletion, or scope change invalidates any dependent suggestion.</p>
-
-      <h3>From a request to a durable result</h3>
-      <ol>
-        <li>On explicit voice capture or typed input, check for urgent language locally and route it to reviewed regional guidance. For routine requests, retrieve just the relevant child records and preferences. On-device inference proposes typed actions. Typed and manual entry remain available when speech or inference is unavailable.</li>
-        <li>Present all proposed events in one editable draft. Ask one clarification at a time. If the caregiver interrupts, stop superseded output, advance the turn version, discard late results, and checkpoint the corrected draft. On resume, recheck its scope, expiry, and source revisions before offering confirmation.</li>
-        <li>On explicit confirmation, validate the expected revisions and commit the group, its receipt, and any pending shared changes in one local transaction. Show success after commit. If the app exits before displaying success, retry with the same operation ID and recover the receipt. Group Undo records reversals for every event in the group so History and shared devices can apply them consistently.</li>
-      </ol>
-
-      <h3>Between visits</h3>
-      <p>Persist a timer’s start instant and any stop revision. Recompute elapsed time when the screen opens. On-device reviewed rules may offer one dismissible Next up action and explain the confirmed goal, routine, or timer behind it. A tracking gap alone cannot trigger a health alert. For an accepted check-in, persist the schedule and register a local OS notification with a stable identifier. Reconcile registrations after interruption, cancellation, or a schedule change. While the app is suspended, delivery follows OS permissions and quiet hours. On open, resolve the notification against current state before offering an action.</p>
-
-      <h3>Across caregiver devices</h3>
-      <p>Share only authorized entries, timers, and check-ins. Keep private drafts and personalized inference on the caregiver’s device. The relay authenticates grants and exchanges ciphertext. Approved devices automatically fetch changes while active and catch up from their last applied cursor on resume or reconnect. A wake signal can prompt a fetch when the OS permits it. Commit decrypted changes and the cursor together, then refresh History, handoff, and Next up from the same ledger. Display author, pending changes, and last sync. A relay receipt establishes upload, while receipt by another device requires separate evidence.</p>
-      <p>For example, one caregiver starts a nursing timer and another stops it. Both devices address the same timer ID. If both stop it while offline, reconciliation must yield one completed timer, preserve attribution, and expose conflicting end times for correction. Recheck the device grant and key epoch before exchanging new data. The proposed API Gateway and Lambda endpoints can serve this relay. Personal memory, care queries, and reminder decisions stay on approved devices.</p>
-
-      <p class="note"><strong>Acceptance scenarios.</strong> Interrupt a bottle-and-diaper draft to correct the amount. Verify zero events before confirmation, exactly two after a lost acknowledgement and retry, and neither visible after group Undo. Repeat the shared timer example across two devices with a disconnect. Dismiss a suggested check-in and verify it schedules nothing. Then confirm one, close the app, and verify delivery and stale-notification handling on hardware. These are proposed release checks.</p>
+    <section class="doc-section" id="entities" aria-labelledby="entities-title">
+      <h2 id="entities-title">Entities</h2>
+      <h3 id="schema-enrollment">Identity and enrollment · implemented</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Identity and enrollment entities"><table>
+        <thead><tr><th scope="col">Entity</th><th scope="col">Key and attributes</th><th scope="col">Lifecycle</th></tr></thead><tbody>
+          <tr><th scope="row">Cognito identity</th><td>Issuer URL + case-sensitive subject string.</td><td>Authenticates one account. Can exist before app setup.</td></tr>
+          <tr><th scope="row">App user</th><td>Opaque user ID = hex SHA-256 of issuer, zero byte, subject. Profile contains its key only.</td><td>One durable profile per identity. Required to create a household.</td></tr>
+          <tr><th scope="row">Household</th><td>Household UUIDv4, owner user ID.</td><td>Sharing boundary. Created atomically with owner membership.</td></tr>
+          <tr><th scope="row">Caregiver membership</th><td>Household ID + user ID, role.</td><td>One role per person per household. Only owner creation implemented.</td></tr>
+          <tr><th scope="row">Invite</th><td>Household ID + SHA-256 token digest, issuer and target user IDs, expiry, deletion time, optional claimed device UUID.</td><td>Owner issues one token for one identity. Single claim within 15 minutes.</td></tr>
+          <tr><th scope="row">Pending device</th><td>Household ID + device UUIDv4, target user, invite digest, 32-byte Ed25519 public key, status, deletion time.</td><td>Claim consumes invite and creates candidate atomically. Exact pending retries accepted until seven days after invite expiry. No data grant.</td></tr>
+        </tbody></table></div>
+      <h3 id="schema-relay">Shared access · proposed</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Proposed sharing entities"><table>
+        <thead><tr><th scope="col">Entity</th><th scope="col">Key and attributes</th><th scope="col">Lifecycle</th></tr></thead><tbody>
+          <tr><th scope="row">Approved device</th><td>Household + device IDs, user, verified signing and encryption public keys, approval proof, state.</td><td>Trusted device approves exact keys. Recovery requires fresh approval.</td></tr>
+          <tr><th scope="row">Device grant</th><td>Household + device + opaque scope, user, permissions, version, active/revoked state.</td><td>Check membership, current grant and fresh device proof on each shared request.</td></tr>
+          <tr><th scope="row">Key epoch / wrapped key</th><td>Scope + epoch number. Per recipient: device, grant version, wrapping format, encrypted epoch key.</td><td>Rotate after revocation. Deliver new keys only to remaining approved devices.</td></tr>
+          <tr><th scope="row">Envelope / feed</th><td>Household + sequence, scope, operation, sender, epoch, format, authenticated ciphertext.</td><td>Append in committed order. Care attributes and revisions stay encrypted.</td></tr>
+          <tr><th scope="row">Receipt / cursor</th><td>Receipt: sender + household + operation, request digest, sequence. Cursor: household, device, scope, last sequence.</td><td>Identical retries recover one receipt. Devices commit applied changes and cursor together.</td></tr>
+          <tr><th scope="row">Erasure marker</th><td>Opaque deletion ID, scope, time, cleanup state.</td><td>Deny access immediately. Reapply deletions before restored backups reopen.</td></tr>
+        </tbody></table></div>
+      <h3 id="schema-local">Device ledger · proposed native model</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Device ledger entities"><table>
+        <thead><tr><th scope="col">Entity</th><th scope="col">Key and attributes</th><th scope="col">Lifecycle</th></tr></thead><tbody>
+          <tr><th scope="row">Child</th><td>Local child ID. Optional name, birth date, weight, unit and measurement time.</td><td>Optional profile. First log works without setup.</td></tr>
+          <tr><th scope="row">Care event / revision</th><td>Stable event ID, child, type, effective instant and zone, author, typed value/unit. Revision ID, predecessor, editor, operation, change.</td><td>Confirmation creates an event. Edits and group Undo add revisions. Imported records retain original dates and units.</td></tr>
+          <tr><th scope="row">Timer / check-in</th><td>Timer ID, child, start/stop, authors. Check-in ID, source, due time, zone rule, state, revision, optional local notification ID.</td><td>Resume from saved start. Reconcile concurrent stops or completions once. Notify only after confirmation.</td></tr>
+          <tr><th scope="row">Preference / routine</th><td>ID, caregiver or child scope, typed value, source, confirmation, revision, optional expiry.</td><td>Caregiver can edit or forget. Derived observations remain separate.</td></tr>
+          <tr><th scope="row">Private draft</th><td>Draft ID, child and caregiver, proposals, missing fields, source revisions, turn version, operation ID, expiry.</td><td>Resume or interrupt locally. Abandoned clarifications expire after 15 minutes.</td></tr>
+          <tr><th scope="row">Local receipt / outbox</th><td>Operation ID, input binding, affected revisions. Queued share: upload ID, scope, state.</td><td>Commit group, receipt and eligible outbox entries together.</td></tr>
+          <tr><th scope="row">Next up / handoff</th><td>Scope, source revisions, time window, reason, action, dismissal.</td><td>Derive from confirmed context. Recompute after corrections.</td></tr>
+        </tbody></table></div>
+      <h3 id="schema-content">Public content · synthetic delivery implemented</h3>
+      <ul>
+        <li><strong>Manifest.</strong> Region, locale, schema version, status, bundle hash, signed URL, expiry. Dev serves US/en-US with a five-minute URL.</li>
+        <li><strong>Bundle.</strong> S3 object key + version ID, SHA-256, schema version, region, locale, articles. Current fixture contains zero care articles.</li>
+      </ul>
     </section>
-
+    <section class="doc-section" id="schema" aria-labelledby="schema-title">
+      <span id="memory" aria-hidden="true"></span>
+      <h2 id="schema-title">Databases</h2>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Databases and access patterns"><table>
+        <thead><tr><th scope="col">Store</th><th scope="col">Keys or access pattern</th><th scope="col">Status</th></tr></thead><tbody>
+          <tr><th scope="row">Cognito User Pool</th><td>Credentials and verified token claims.</td><td>Dev · identity</td></tr>
+          <tr><th scope="row">DynamoDB enrollment</th><td>String pk/sk. USER#{userId} → PROFILE. HOUSEHOLD#{id} → METADATA, MEMBER#{userId}, INVITE#{digest}, DEVICE#{deviceId}.</td><td>Dev · strong access reads. Epoch-second expiry checked on write. TTL cleans up later.</td></tr>
+          <tr><th scope="row">Roster and household list</th><td>Roster: query household pk and MEMBER# prefix. My households: proposed sparse membership index by user, ordered by household.</td><td>List APIs proposed. Page results. Recheck base membership before protected reads.</td></tr>
+          <tr><th scope="row">DynamoDB relay</th><td>Household feed by sequence. Atomically check grant/epoch and write envelope, sequence and receipt.</td><td>Proposed · bounded pages and offline retry window.</td></tr>
+          <tr><th scope="row">Versioned S3</th><td>Private bucket. Immutable bundles/{sha256}.json + object version.</td><td>Dev · checksum-verified public content</td></tr>
+          <tr><th scope="row">Device storage</th><td>Web prototype: browser localStorage. Swift prototype: atomic, backup-excluded JSON with iOS file protection.</td><td>Native target: encrypted SQLite ledger + OS-protected keys.</td></tr>
+        </tbody></table></div>
+    </section>
+    <section class="doc-section" id="services" aria-labelledby="services-title">
+      <h2 id="services-title">Services</h2>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Services and responsibility"><table>
+        <thead><tr><th scope="col">Service</th><th scope="col">Responsibility</th><th scope="col">Status</th></tr></thead><tbody>
+          <tr><th scope="row">Web frontend</th><td>HTML/CSS/JavaScript capture UI. Node.js serves the prototype and proxies public content. Service worker caches the shell.</td><td>Prototype · synthetic data, simulated sharing</td></tr>
+          <tr><th scope="row">iOS client</th><td>SwiftUI, AVFoundation, Vision and on-device Speech. Group draft, save, timer and Undo.</td><td>Native prototype · device release checks pending</td></tr>
+          <tr><th scope="row">Regional HTTP API</th><td>API Gateway routes public and Cognito-authorized calls to Rust Lambda.</td><td>AWS dev</td></tr>
+          <tr><th scope="row">Enrollment / content</th><td>Separate Lambda handlers for identity and household writes, health, and regional manifests.</td><td>AWS dev</td></tr>
+          <tr><th scope="row">Encrypted relay</th><td>Check grant and epoch, relay ciphertext, return receipt. Approved clients decrypt and reconcile.</td><td>Proposed</td></tr>
+        </tbody></table></div>
+    </section>
     <section class="doc-section" id="architecture" aria-labelledby="architecture-title">
-      <h2 id="architecture-title">Architecture</h2>
-      <p class="note">The diagrams, deployment topology, and capacity model in this section describe the earlier online-first proposal. Use the service inventory and load assumptions in <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html">the AWS execution plan</a> for the pilot.</p>
-      <p class="section-intro">Deploy a stateless API and a background worker from one modular Python application in one region across two availability zones. A managed PostgreSQL primary owns shared application state. The API and worker scale independently. A bounded state machine handles interactive turns and scheduled work. The language model proposes typed commands from text when needed. The backend validates commands and supplies versioned domain outcomes. A presentation layer maps eligible outcomes to reviewed screen definitions. The mobile client owns timer behavior, localization, and the bundled urgent-response view.</p>
-<figure class="diagram"><figcaption>Component boundaries and data paths</figcaption>
-<div class="diagram-scroll" role="region" aria-label="Component boundaries and data paths" tabindex="0">
-<svg viewBox="0 0 700 420" role="img" aria-labelledby="components-title components-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="components-title">Component boundaries and data paths</title><desc id="components-desc">The mobile app stores guest data locally and uses a managed identity provider for sign-in. The public edge routes calls to the application API. The API calls a model provider for bounded extraction. The API and private worker use managed PostgreSQL, private object storage, and telemetry. The database delivers scheduled work by lease.</desc>
-<defs><marker id="components-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#526e60"/></marker></defs>
-<rect class="node " x="265" y="16" width="170" height="48" rx="8"/>
-<text class="node-text" x="350" y="40" text-anchor="middle" dominant-baseline="central">iOS / Android app</text>
-<rect class="node storage" x="20" y="16" width="164" height="48" rx="8"/>
-<text class="node-text" x="102" y="31" text-anchor="middle" dominant-baseline="central">Local SQLite</text>
-<text class="node-text" x="102" y="49" text-anchor="middle" dominant-baseline="central">Guest data only</text>
-<rect class="node branch" x="515" y="16" width="165" height="48" rx="8"/>
-<text class="node-text" x="597.5" y="31" text-anchor="middle" dominant-baseline="central">Identity provider</text>
-<text class="node-text" x="597.5" y="49" text-anchor="middle" dominant-baseline="central">OIDC</text>
-<rect class="node " x="265" y="101" width="170" height="48" rx="8"/>
-<text class="node-text" x="350" y="125" text-anchor="middle" dominant-baseline="central">Public HTTPS edge</text>
-<rect class="node " x="230" y="191" width="240" height="48" rx="8"/>
-<text class="node-text" x="350" y="206" text-anchor="middle" dominant-baseline="central">Application API</text>
-<text class="node-text" x="350" y="224" text-anchor="middle" dominant-baseline="central">Auth, ledger, agent, SDUI</text>
-<rect class="node branch" x="20" y="191" width="145" height="48" rx="8"/>
-<text class="node-text" x="92.5" y="206" text-anchor="middle" dominant-baseline="central">Model provider</text>
-<text class="node-text" x="92.5" y="224" text-anchor="middle" dominant-baseline="central">Typed extraction</text>
-<rect class="node " x="525" y="191" width="155" height="48" rx="8"/>
-<text class="node-text" x="602.5" y="206" text-anchor="middle" dominant-baseline="central">Background worker</text>
-<text class="node-text" x="602.5" y="224" text-anchor="middle" dominant-baseline="central">Private</text>
-<rect class="node storage" x="22" y="346" width="169" height="48" rx="8"/>
-<text class="node-text" x="106.5" y="361" text-anchor="middle" dominant-baseline="central">Private object store</text>
-<text class="node-text" x="106.5" y="379" text-anchor="middle" dominant-baseline="central">Export artifacts</text>
-<rect class="node storage" x="235" y="346" width="230" height="48" rx="8"/>
-<text class="node-text" x="350" y="361" text-anchor="middle" dominant-baseline="central">Managed PostgreSQL</text>
-<text class="node-text" x="350" y="379" text-anchor="middle" dominant-baseline="central">Domain tables and task queue</text>
-<rect class="node branch" x="525" y="346" width="155" height="48" rx="8"/>
-<text class="node-text" x="602.5" y="361" text-anchor="middle" dominant-baseline="central">Telemetry backend</text>
-<text class="node-text" x="602.5" y="379" text-anchor="middle" dominant-baseline="central">Metrics, logs, traces</text>
-<path class="edge" d="M265 40 H184" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="224" y="32" text-anchor="middle">Guest mode</text>
-<path class="edge" d="M435 40 H515" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="476" y="32" text-anchor="middle">Sign-in</text>
-<path class="edge" d="M350 64 V101" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="373" y="86" text-anchor="middle">HTTPS</text>
-<path class="edge" d="M350 149 V191" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="401" y="173" text-anchor="middle">Route and limit</text>
-<path class="edge" d="M230 214 H165" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="198" y="205" text-anchor="middle">Extract</text>
-<path class="edge" d="M350 239 V346" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="399" y="293" text-anchor="middle">Read / commit</text>
-<path class="edge" d="M593 239 V286 H455 V346" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="520" y="279" text-anchor="middle">Lease / finalize</text>
-<path class="edge" d="M255 239 V257 H144 V346" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="149" y="251" text-anchor="middle">Authorized download</text>
-<path class="edge" d="M525 229 H497 V316 H182 V346" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="258" y="309" text-anchor="middle">Write export</text>
-<path class="edge" d="M620 239 V346" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="620" y="297" text-anchor="middle">Worker signals</text>
-<path class="edge" d="M470 203 H483 V262 H662 V346" marker-end="url(#components-arrow)"/>
-<text class="edge-text" x="533" y="255" text-anchor="middle">API signals</text>
-</svg>
-</div>
-</figure>
-
-<h3>Services and deployment</h3>
-<p>Run two API replicas behind a managed HTTPS load balancer and one private worker replica at pilot launch. Deploy the same release artifact to both. Run schema migrations as a one-off release job before compatible code rolls out. Use a managed multi-zone PostgreSQL deployment with failover. Keep the application and stores on private networking behind the edge. The API and worker have separate service identities and bounded connection pools.</p>
-<div class="table-wrap" role="region" aria-label="Service inventory" tabindex="0"><table>
-<thead><tr><th scope="col">Component</th><th scope="col">Ownership</th><th scope="col">Responsibilities</th></tr></thead><tbody>
-<tr><th scope="row">Mobile app</th><td>Build · iOS and Android</td><td>Native device permissions, guest logging, timers, bundled urgent copy, session handling, and compatible SDUI rendering. Use the OS secure store for tokens and device keys.</td></tr>
-<tr><th scope="row">Application API</th><td>Build · public entry via edge</td><td>FastAPI modules for identity and household access, care ledger and queries, memory and agent runtime, SDUI presentation, and task and inbox endpoints. Model adapter and safety policy are modules. Database remains private.</td></tr>
-<tr><th scope="row">Background worker</th><td>Build · private process</td><td>Poll and lease due work. Execute deterministic handoffs, exports, erasure, and expiry cleanup. Use handler-specific authorization and bounded concurrency. No public listener.</td></tr>
-<tr><th scope="row">Release migration job</th><td>Build · run per deployment</td><td>Apply forward-compatible schema changes with separate migration credentials. API and worker roles have application privileges only.</td></tr>
-<tr><th scope="row">HTTPS edge and identity</th><td>Managed · load balancer and OIDC provider</td><td>Terminate TLS, cap requests, and route healthy API instances. Identity provider handles sign-in and token issuance. API verifies tokens with provider keys and resolves current access in PostgreSQL.</td></tr>
-<tr><th scope="row">Model inference</th><td>Managed · called by API</td><td>Return schema-constrained extraction with an explicit deadline. Receive the minimum consented inputs. Store model routing and policy versions in run metadata.</td></tr>
-<tr><th scope="row">Secrets and operations</th><td>Managed · secret store, key management, telemetry</td><td>Inject scoped credentials and keys. Collect redacted structured logs, metrics, and traces from edge, API, worker, and database. Never attach utterances or care payloads to telemetry.</td></tr>
-</tbody></table></div>
-<h3>Databases and durable storage</h3>
-<div class="table-wrap" role="region" aria-label="Storage inventory" tabindex="0"><table>
-<thead><tr><th scope="col">Store</th><th scope="col">Contents</th><th scope="col">Consistency and lifecycle</th></tr></thead><tbody>
-<tr><th scope="row">PostgreSQL · one logical database</th><td>Households, caregivers, and children, ledger and revisions, preferences, agent runs and checkpoints, receipts, tasks and inbox, export metadata and consent.</td><td>Primary handles authorization, shared reads and writes. Multi-zone standby and managed backups provide recovery. Tables share transactions and tenant-scoped constraints.</td></tr>
-<tr><th scope="row">Encrypted SQLite · per device</th><td>Guest ledger, local timer state, guest preferences, and stable event IDs. Tokens and database key live in the OS secure store.</td><td>Authority for guest mode. Explicit opt-in import after sign-in with deduplication by stable event ID. Guest data stays local until import. Shared household data has no persistent client cache in this pilot.</td></tr>
-<tr><th scope="row">Private object storage</th><td>Short-lived export objects and a restricted, separately permissioned erasure manifest.</td><td>Encrypt artifacts, authorize every download, and expire exports automatically. Keep only opaque resource identifiers and timestamps in erasure tombstones. Use them to reapply deletions after restore.</td></tr>
-<tr><th scope="row">Managed provider stores</th><td>Identity account records and operational telemetry.</td><td>The OIDC issuer and subject identify a caregiver within the selected household. Keep telemetry off the care data path and enforce independent retention. No separate vector database or search cluster is required for the pilot.</td></tr>
-</tbody></table></div>
-<h3>Queues, streams, and caches</h3>
-<div class="table-wrap" role="region" aria-label="Queue, stream, and cache inventory" tabindex="0"><table>
-<thead><tr><th scope="col">Mechanism</th><th scope="col">Pilot design</th><th scope="col">Guarantee or evolution</th></tr></thead><tbody>
-<tr><th scope="row">Durable queue and scheduler</th><td>Use PostgreSQL <code>task</code> rows with type, due time, state, owner, lease token and attempts. Index runnable rows by due time. Workers poll at a short interval with jitter and claim using <code>SKIP LOCKED</code>.</td><td>At-least-once execution. Use fenced finalization and a unique task key per inbox result. Failed jobs become terminal after retry exhaustion and remain visible for diagnosis. No separate broker or cron service.</td></tr>
-<tr><th scope="row">Realtime streams and delivery</th><td>Use HTTPS request/response. Refresh active sessions and inbox on foreground, manual refresh, and short foreground polling on the relevant screen. Return a durable receipt for accepted work.</td><td>Authorize every refresh. No WebSockets, SSE, push provider, or event-stream service in the pilot. If near-real-time delivery becomes necessary, emit authorized revision hints. Clients refetch committed state and reauthorize on reconnect.</td></tr>
-<tr><th scope="row">Cache</th><td>Keep reviewed templates and policy in the deployed bundle. Cache OIDC signing keys in API process memory with expiry and refresh on unknown key ID. Keep screen data in app memory for the active session.</td><td>No Redis or shared payload cache. Mark household API responses private and no-store. Always read authorization and current care state from the primary. Evict client state on logout or an access denial.</td></tr>
-</tbody></table></div>
-<h3>Critical request paths</h3>
-<ol>
-  <li><strong>Care write.</strong> The client sends an idempotency key and documented version precondition. The edge enforces limits. The API verifies identity and household access and writes the event, revision, ledger version, and receipt in one PostgreSQL transaction. The client shows success only after commit. After an ambiguous network failure, retry the same key.</li>
-  <li><strong>Agent turn.</strong> Apply the safety gate first. For an eligible turn, check consent, persist a short-lived run lease, and load scoped context. Release the database connection before requesting one typed proposal from the model provider. Recheck access and the lease before executing a command. Store a receipt or clarification checkpoint. A provider timeout leaves manual care endpoints and bundled urgent responses available.</li>
-  <li><strong>Scheduled handoff.</strong> The API commits a due task. The worker claims it, evaluates the saved recipe against a consistent ledger snapshot, and finalizes the inbox item and task together after checking roster access and grant version, lease, and ledger version. The next authorized client read discovers the delivery. Corrections invalidate stale snapshots through the ledger version.</li>
-  <li><strong>Export and erasure.</strong> The API authorizes the owner and queues work. The worker writes exports under a private task-scoped object key and records metadata in PostgreSQL on authorized finalization. Downloads go through the API with an access check. Use a 24-hour export expiry and sweep orphan objects after failed or revoked runs. On confirmed erasure, make records and artifacts inaccessible, then purge active data and objects. Keep protected deletion tombstones outside the database restore boundary until all recoverable backups have expired.</li>
-</ol>
-<h3>Capacity assumptions and failure budgets</h3>
-<p>Size the pilot for 1,000 active households, 200 API requests and 20 ledger writes per household per day, and up to two scheduled jobs per household per day. That is roughly 2.3 requests per second on average, 46 at a 20× traffic peak, and 20,000 ledger writes per day. Separately test 500 jobs due in one minute because morning schedules can cluster. These are planning assumptions. Validate them with synthetic load before increasing limits.</p>
-<ul>
-  <li><strong>Targets.</strong> Use the existing 400 ms p95 manual-write and 4 s p95 text-turn targets. Target scheduled handoff commit within 60 seconds of its due time at p95 under the tested burst. Track due-task age, lease expirations, retry rate, model timeouts, connection pool wait, and export failures.</li>
-  <li><strong>Backpressure.</strong> Apply finite edge and per-actor limits and a separate concurrency budget for model calls. Return <code>429</code> with <code>Retry-After</code> on throttling. Give interactive reads and writes their own connection budget so exports or queue drains cannot consume it. Reclaim expired leases and retry transient failures with jittered backoff.</li>
-  <li><strong>Database outage and recovery.</strong> Shared operations return a retriable unavailable result. The client preserves the pending action in memory and keeps guest-local operation available. Use point-in-time recovery with a proposed 30-day window. Exercise a restore with a provisional 15-minute recovery point and 4-hour recovery time. Apply outstanding deletions before reopening traffic.</li>
-  <li><strong>When to split components.</strong> Add worker capacity first if queue age misses its target. Revisit a dedicated broker if measured queue load competes with ledger transactions after index, pool, and worker tuning. If that happens, relay from a transactional outbox and retain idempotent consumers. Consider a read replica only for proven read contention and route household access and read-after-write checks to the primary.</li>
-</ul>
-<figure class="diagram"><figcaption>Run lifecycle and safe restart points</figcaption>
-<h4>Caregiver turn</h4>
-<div class="diagram-scroll" role="region" aria-label="Caregiver turn" tabindex="0">
-<svg viewBox="0 0 700 300" role="img" aria-labelledby="turn-title turn-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="turn-title">Caregiver turn</title>
-<desc id="turn-desc">After the safety gate, urgent inputs receive an approved response. Other turns load context and validate a command. Missing fields pause at a checkpoint. A caregiver reply resumes through the safety gate. A valid command runs and returns a receipt.</desc>
-<defs><marker id="turn-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#526e60"/></marker></defs>
-<rect class="node " x="20" y="18" width="145" height="42" rx="8"/>
-<text class="node-text" x="92.5" y="39" text-anchor="middle" dominant-baseline="central">Accept turn</text>
-<rect class="node " x="277" y="18" width="146" height="42" rx="8"/>
-<text class="node-text" x="350" y="39" text-anchor="middle" dominant-baseline="central">Safety gate</text>
-<rect class="node branch" x="535" y="18" width="145" height="42" rx="8"/>
-<text class="node-text" x="607.5" y="39" text-anchor="middle" dominant-baseline="central">Urgent response</text>
-<rect class="node " x="277" y="86" width="146" height="42" rx="8"/>
-<text class="node-text" x="350" y="107" text-anchor="middle" dominant-baseline="central">Load context</text>
-<rect class="node " x="252" y="154" width="196" height="42" rx="8"/>
-<text class="node-text" x="350" y="175" text-anchor="middle" dominant-baseline="central">Select and validate</text>
-<rect class="node branch" x="20" y="154" width="165" height="42" rx="8"/>
-<text class="node-text" x="102.5" y="175" text-anchor="middle" dominant-baseline="central">Await caregiver reply</text>
-<rect class="node storage" x="246" y="237" width="208" height="42" rx="8"/>
-<text class="node-text" x="350" y="258" text-anchor="middle" dominant-baseline="central">Run command and receipt</text>
-<path class="edge" d="M165 39 H277" marker-end="url(#turn-arrow)"/>
-<path class="edge" d="M423 39 H535" marker-end="url(#turn-arrow)"/>
-<text class="edge-text" x="480" y="33" text-anchor="middle">Urgent</text>
-<path class="edge" d="M350 60 V86" marker-end="url(#turn-arrow)"/>
-<path class="edge" d="M350 128 V154" marker-end="url(#turn-arrow)"/>
-<path class="edge" d="M252 175 H185" marker-end="url(#turn-arrow)"/>
-<text class="edge-text" x="218" y="164" text-anchor="middle">Missing field</text>
-<path class="edge" d="M92 154 V100 H220 V52 H277" marker-end="url(#turn-arrow)"/>
-<text class="edge-text" x="131" y="93" text-anchor="middle">Resume checkpoint</text>
-<path class="edge" d="M350 196 V237" marker-end="url(#turn-arrow)"/>
-<text class="edge-text" x="376" y="220" text-anchor="middle">Ready</text>
-</svg>
-</div>
-<h4>Scheduled handoff</h4>
-<div class="diagram-scroll" role="region" aria-label="Scheduled handoff" tabindex="0">
-<svg viewBox="0 0 700 133" role="img" aria-labelledby="worker-title worker-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="worker-title">Scheduled handoff</title>
-<desc id="worker-desc">A worker claims a due task and checks access. If access was revoked or the task canceled, delivery stops. Otherwise it reads the ledger and atomically saves the inbox item and completes the task.</desc>
-<defs><marker id="worker-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#526e60"/></marker></defs>
-<rect class="node " x="17" y="15" width="132" height="42" rx="8"/>
-<text class="node-text" x="83" y="36" text-anchor="middle" dominant-baseline="central">Claim due task</text>
-<rect class="node " x="184" y="15" width="130" height="42" rx="8"/>
-<text class="node-text" x="249" y="36" text-anchor="middle" dominant-baseline="central">Check access</text>
-<rect class="node " x="349" y="15" width="130" height="42" rx="8"/>
-<text class="node-text" x="414" y="36" text-anchor="middle" dominant-baseline="central">Read revisions</text>
-<rect class="node storage" x="514" y="15" width="170" height="42" rx="8"/>
-<text class="node-text" x="599" y="36" text-anchor="middle" dominant-baseline="central">Save inbox and task</text>
-<rect class="node branch" x="164" y="90" width="170" height="42" rx="8"/>
-<text class="node-text" x="249" y="111" text-anchor="middle" dominant-baseline="central">Suppress delivery</text>
-<path class="edge" d="M149 36 H184" marker-end="url(#worker-arrow)"/>
-<path class="edge" d="M314 36 H349" marker-end="url(#worker-arrow)"/>
-<path class="edge" d="M479 36 H514" marker-end="url(#worker-arrow)"/>
-<path class="edge" d="M249 57 V90" marker-end="url(#worker-arrow)"/>
-<text class="edge-text" x="318" y="79" text-anchor="middle">Revoked or canceled</text>
-</svg>
-</div>
-</figure>
-<p>Persist the normalized proposal, handler version, reference time, expected record versions, and next state before suspending. A reply resumes by run ID after checking actor, child, expiry, and version. Each turn allows one model extraction and one validated action. Unsupported or multi-action requests use clarification. If a crash follows commit, recover the receipt by command key. If a policy version has been withdrawn, revalidate the pending command under the current policy.</p>      <div class="pair">
-        <article class="card"><h3>Suggested stack</h3>
-<p>Python and FastAPI with Pydantic validation, PostgreSQL migrations, and a managed OpenID Connect provider. Put the model behind a server-side adapter with a versioned schema and a strict deadline.</p></article>
-        <article class="card"><h3>Degraded operation</h3>
-<p>When model extraction is unavailable, preserve form-based care logging and direct timeline reads. In the online-first pilot, keep a failed submission on screen for retry and show it as pending until the server confirms the save.</p></article>
-      </div>
-
-      <details><summary>Tool contracts and context limits</summary>
-        <p>The server binds actor, agent, child, reference instant, and grants to an execution context. The model can propose a side, amount, time phrase, or task window. It cannot supply the execution identity or choose a recipient. A versioned registry maps a validated command to its required capability, missing-field rules, handler, and result schema.</p>
-        <pre><code>finish_session(event_id, expected_version, observed_end)
-  requires: active household roster entry + shared-timer capability
-  validates: same child, open episode, end ≥ start, version match
-  commits: new event revision + child ledger revision + receipt
-  returns: event_id, version, duration_seconds, recorded_side
-
-schedule_handoff(local_due, timezone, window_start, window_end)
-  requires: explicit user request + access to this child
-  validates: future due instant, unambiguous zone, window ending by due time
-  commits: private task + receipt
-  returns: task_id, due_at, owner, cancel action</code></pre>
-        <p>Pin the prompt, catalog, policy, and tool schema versions in run metadata. Give extraction a single attempt with a two-second deadline. Unknown fields, invalid arguments, and timeouts return a bounded clarification or a prefilled manual form. Recheck health intent on every follow-up, including replies to pending drafts. Scheduled handoffs have a fixed read-only recipe and one permitted inbox write.</p>
-      </details>
-      <details class="stack">
-        <summary>How the API processes an assistant turn</summary>
-        <ol>
-          <li>Resolve the authenticated account, child scope, locale, and caregiver timezone. Apply the safety gate before invoking extraction. Persist the reference time and timezone with the turn so a retry across midnight resolves consistently.</li>
-          <li>Parse the message into one of <code>propose_event</code>, <code>query_timeline</code>, <code>propose_preference</code>, <code>clarify</code>, <code>start_session</code>, <code>finish_session</code>, <code>schedule_handoff</code>, <code>cancel_task</code>, or <code>unsupported</code>. Give the adapter only fields it needs for this turn. Validate its response against the schema.</li>
-          <li>Resolve relative times from the server receipt timestamp and timezone. Ask on ambiguity, including ambiguous daylight-saving transitions. Only commit a clear log request with a supported event type.</li>
-          <li>Run the authorized command and format results from persisted state. On a write, take a shared row lock on the household and validate the caregiver roster entry before committing the record and receipt. A roster edit takes an exclusive row lock on the same household.</li>
-        </ol>
-      </details>
-
-      <details>
-        <summary>Retries, concurrent edits, and recovery</summary>
-        <p>Use an actor-scoped idempotency receipt unique on <code>(actor, route, key)</code>, with a hash of the child and canonical request. Mark a turn as in progress with a short lease before extraction. Finalize only with the current lease token. Matching retries return the original result or a pending response, and key reuse with a different request returns a conflict. Keep replay ownership and expiry explicit. For manual creates, a stable client-generated event ID also prevents late retries from creating a second record.</p>
-        <p>Require a version match on edits and undo. When another caregiver has changed an entry, return the latest revision so the client can show the conflict. Events, revisions, and receipts commit atomically. Use the same database for due tasks and inbox entries so the first scheduled handoff requires no external delivery transaction.</p>
-      </details>
+      <h2 id="architecture-title">Architecture diagram</h2>
+      <figure class="diagram"><figcaption>Data paths and trust boundaries</figcaption>
+        <div class="diagram-scroll" tabindex="0" role="region" aria-label="Data paths and trust boundaries"><svg viewBox="0 0 660 420" role="img" aria-label="Data paths and trust boundaries" xmlns="http://www.w3.org/2000/svg">
+          <rect class="node" x="10" y="10" width="202" height="46" rx="8"/><text class="node-text" x="111" y="38" text-anchor="middle">Camera · voice · text</text>
+          <path class="edge" d="M218 42 H439 l-7 -4 m7 4 l-7 4"/><text class="edge-text" x="329" y="32" text-anchor="middle">local review + confirmation</text>
+          <rect class="storage" x="448" y="10" width="202" height="46" rx="8"/><text class="node-text" x="549" y="38" text-anchor="middle">Device care ledger</text>
+          <rect class="node" x="10" y="80" width="202" height="46" rx="8"/><text class="node-text" x="111" y="108" text-anchor="middle">Web / iOS client</text>
+          <path class="edge" d="M218 112 H439 l-7 -4 m7 4 l-7 4"/><text class="edge-text" x="329" y="102" text-anchor="middle">public HTTPS · dev</text>
+          <rect class="storage" x="448" y="80" width="202" height="46" rx="8"/><text class="node-text" x="549" y="108" text-anchor="middle">Gateway → Rust Lambda</text>
+          <rect class="node" x="10" y="150" width="202" height="46" rx="8"/><text class="node-text" x="111" y="178" text-anchor="middle">Content Lambda</text>
+          <path class="edge" d="M218 182 H439 l-7 -4 m7 4 l-7 4"/><text class="edge-text" x="329" y="172" text-anchor="middle">versioned download URL</text>
+          <rect class="storage" x="448" y="150" width="202" height="46" rx="8"/><text class="node-text" x="549" y="178" text-anchor="middle">Private S3 bundle</text>
+          <rect class="node" x="10" y="220" width="202" height="46" rx="8"/><text class="node-text" x="111" y="248" text-anchor="middle">Signed-in client</text>
+          <path class="edge" d="M218 252 H439 l-7 -4 m7 4 l-7 4"/><text class="edge-text" x="329" y="242" text-anchor="middle">Cognito JWT → enrollment</text>
+          <rect class="storage" x="448" y="220" width="202" height="46" rx="8"/><text class="node-text" x="549" y="248" text-anchor="middle">DynamoDB metadata</text>
+          <rect class="node" x="10" y="290" width="202" height="46" rx="8"/><text class="node-text" x="111" y="318" text-anchor="middle">Approved device</text>
+          <path class="edge" d="M218 322 H439 l-7 -4 m7 4 l-7 4"/><text class="edge-text" x="329" y="312" text-anchor="middle">encrypted changes · proposed</text>
+          <rect class="storage" x="448" y="290" width="202" height="46" rx="8"/><text class="node-text" x="549" y="318" text-anchor="middle">Grant-checked relay</text>
+          <rect class="node" x="10" y="360" width="202" height="46" rx="8"/><text class="node-text" x="111" y="388" text-anchor="middle">Relay</text>
+          <path class="edge" d="M218 392 H439 l-7 -4 m7 4 l-7 4"/><text class="edge-text" x="329" y="382" text-anchor="middle">ciphertext · proposed</text>
+          <rect class="storage" x="448" y="360" width="202" height="46" rx="8"/><text class="node-text" x="549" y="388" text-anchor="middle">Other approved device</text>
+        </svg></div>
+        <ul class="mobile-paths">
+          <li><strong>Camera · voice · text</strong><span>local review + confirmation</span><strong>Device care ledger</strong></li>
+          <li><strong>Web / iOS client</strong><span>public HTTPS · dev</span><strong>Gateway → Rust Lambda</strong></li>
+          <li><strong>Content Lambda</strong><span>versioned download URL</span><strong>Private S3 bundle</strong></li>
+          <li><strong>Signed-in client</strong><span>Cognito JWT → enrollment</span><strong>DynamoDB metadata</strong></li>
+          <li><strong>Approved device</strong><span>encrypted changes · proposed</span><strong>Grant-checked relay</strong></li>
+          <li><strong>Relay</strong><span>ciphertext · proposed</span><strong>Other approved device</strong></li>
+        </ul>
+      </figure>
     </section>
-
-    <section class="doc-section" id="sdui" aria-labelledby="sdui-title">
-      <h2 id="sdui-title">Cross-platform UI</h2>
-      <p class="section-intro">Assume iOS and Android are the mobile targets. Use React Native to share the renderer and interaction code. Use server-driven UI (SDUI) where the agent chooses or assembles a care workflow. These choices solve different problems. A shared client reduces duplicate implementation. SDUI lets the service change a workflow across compatible app versions.</p>
-      <h3>One handoff, two devices</h3>
-      <p>Lin starts a feed on an iPhone. Jo opens the handoff on Android. The API authorizes Jo and reads the latest event revision. A deterministic presenter composes the handoff from supported components. The phone formats labels in Jo’s language and opens the cited entry on tap. The service can add a diaper summary to this screen as soon as both clients support the existing summary component.</p>
-      <details><summary>Example handoff screen contract</summary>
-        <pre><code>{
-  "schema_version": 1,
-  "screen": "handoff",
-  "components": [{
-    "type": "care_summary.v1",
-    "message_key": "nursing.completed",
-    "args": {"side": "left", "duration_seconds": 840},
-    "action": {"type": "open_event.v1", "event_id": "E42", "revision": 3}
-  }]
-}</code></pre>
-        <p>The app advertises supported schema, component, action, and catalog versions. The server picks a compatible template. An unknown required component, missing message, or unsupported action sends the caregiver to the bundled handoff screen backed by the same typed API. Authorize each event read when tapped. The screen payload has no executable code, arbitrary URLs, or grant of write authority.</p>
-      </details>
-      <div class="pair stack">
-        <article class="card"><h3>Server-composed workflows</h3><p>Use registered components for handoff sections, time-clarification choices, and receipts with source links. A validated agent outcome selects an approved template. The app owns accessible controls, focus order, and local date and unit formatting.</p></article>
-        <article class="card"><h3>App-owned interactions</h3><p>Bundle the one-tap nursing controls, elapsed-time display, and urgent-response screen. A running timer repaints locally from its saved start instant. Finishing still uses the authorized, version-checked command. Lock-screen integration, if added, needs platform-specific code.</p></article>
-      </div>
-      <p class="note"><strong>First release gate.</strong> Start SDUI with the read-only handoff. Render the same corrected E42 fixture on iOS and Android and check the 14-minute duration, localized copy, accessible action, and source revision. Send an unsupported component to an older client and verify that the bundled handoff still opens. Adding a new component or device capability requires a supporting app release.</p>
+    <section class="doc-section" id="personal-agent" aria-labelledby="personal-agent-title">
+      <h2 id="personal-agent-title">Persistent personal agent core architecture</h2>
+      <ul>
+        <li><strong>Capture.</strong> Camera first, voice second, text or manual fallback. Process sensitive inputs locally. Keep raw audio session-only.</li>
+        <li><strong>Draft.</strong> Parse every event in one turn. One clarification at a time. Interrupt to correct a field. Discard superseded output.</li>
+        <li><strong>Confirm.</strong> One confirmation commits the group. Retry returns its receipt. Undo reverses the group. Zero care writes before confirmation.</li>
+        <li><strong>Remember.</strong> Restore timers, drafts and check-ins on launch. Derive one dismissible next step from a confirmed goal, routine or timer. Show its reason.</li>
+        <li><strong>Share.</strong> Proposed clients seal authorized changes, retry offline uploads and refresh automatically while the shared view is active, on foreground and on reconnect. Show author, pending edits and last sync.</li>
+        <li><strong>Notify.</strong> Register an OS notification only after caregiver confirmation. Honor quiet hours. Reconcile cancellation or completion across devices.</li>
+      </ul>
     </section>
-
-    <section class="doc-section" id="memory" aria-labelledby="memory-title">
-      <h2 id="memory-title">Data &amp; memory</h2>
-      <p class="note">Use the <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html#agent-runtime">on-device agent runtime</a> and <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html#agent-memory">agent memory plan</a> for the pilot. The earlier storage model below captures care-record and provenance semantics.</p>
-      <p class="section-intro">Persistence starts with structured care records and caregiver-approved preferences. A handoff or answer is derived from current records at read time. Corrections become visible to subsequent queries immediately after commit.</p>
-
-<div class="table-wrap" tabindex="0" role="region" aria-label="Memory reference"><table>
-<thead>
-<tr><th scope="col">Memory</th><th scope="col">Representation and scope</th><th scope="col">Write, retrieval, and invalidation</th></tr></thead>
-<tbody>
-<tr><th scope="row">Operational</th>
-<td>Private agent run with typed slots, missing fields, request time, and cursor. A separate task holds durable intent.</td>
-<td>Fetch by agent and run ID on reply. Expire incomplete clarifications after 15 minutes. Keep a scheduled task until terminal. A new device can list its owner’s pending runs.</td></tr>
-<tr><th scope="row">Episodic</th>
-<td>Shared child events with effective times, revision, author, units, and entered-in-error status.</td>
-<td>Create from an explicit log action. Retrieve by child, type, and interval. Corrections append a revision. Exclude voided entries and identify sources in every aggregate.</td></tr>
-<tr><th scope="row">Semantic</th>
-<td>Typed facts such as preferred volume unit or handoff language, keyed by scope, subject, and fact key. Store origin, confirmation time, superseded version, and optional expiry.</td>
-<td>A direct preference request or confirmation activates a fact. Observations like “usually takes 90 mL” remain derived with a sample count and window. A contradiction prompts review before replacing a confirmed fact. Forgetting a fact removes it from retrieval and invalidates dependent drafts.</td></tr>
-<tr><th scope="row">Procedural</th>
-<td>Versioned recipes in source control for nursing timers, bottle intake, handoff, and urgent routing.</td>
-<td>Review and test each recipe by locale, then deploy it with a schema version. Record the version on each run. Households can configure approved parameters. Caregiver text cannot modify tool policy.</td></tr></tbody></table></div>
-<details><summary>Long-term memory after the caregiver leaves</summary>
-<p>At the end of a turn, retain the action receipt and its evidence references. Delete transient extraction text and replace conversational context with typed slots. A durable personal fact requires a registered key, an explicit confirmation, and a subject scope. For example, “use ounces for me” opens a unit clarification if the fluid-ounce system is unknown. The confirmed choice applies only to that caregiver’s display. Episodic volumes retain their original units. Provide an account view listing each learned setting, its origin, and a forget action.</p>
-<p>For a request such as “what usually happens during my shift?”, compute descriptive statistics on demand over an explicit date range and eligible entries. Return count, time window, missing observations, and revision references. An observed routine never schedules care by itself. A caregiver can expressly delegate a particular handoff time. This transition from observation to authorized task is the only way this pilot starts background work.</p></details>
-<h3>How “which side last?” assembles context</h3>
-<p>Authenticate actor and child, load the actor’s reply language, check for an open nursing interval, then read the latest non-void nursing entry ordered by start instant and event ID. If a session is open, show it separately. If the latest completed feed lacks a side, say so and label any earlier known side with its timestamp. Return side, source revision, and time to a localized renderer. This lookup takes indexed reads and zero model calls when invoked by shortcut.</p>
-<p>For text turns, send the current utterance, relevant typed slots, and only facts allowlisted for that intent. Resolve conflicting display settings by explicit turn override, then caregiver preference, then locale default. Retrieve history on demand with bounded SQL queries. Avoid copying whole family conversations into prompts. A vector index would add deletion and provenance work without improving these exact time, unit, and household access queries.</p>
-      <div class="table-wrap" role="region" aria-label="Storage model" tabindex="0">
-        <table>
-          <thead>
-<tr><th scope="col">Record</th><th scope="col">Fields and ownership</th><th scope="col">Read and write rules</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Household &amp; caregiver</th>
-<td>The household stores the access roster. The caregiver owns private preferences, runs, tasks, and inbox items.</td>
-<td>Verify the caregiver’s active roster entry and required role before accessing household data.</td></tr>
-            <tr><th scope="row">Child profile</th>
-<td>Household ID, child ID, display name, locale, timezone, and optional birth date.</td>
-<td>Only authorized caregivers see the profile. A birth date is collected only if a feature needs it.</td></tr>
-            <tr><th scope="row">Care event &amp; revision</th>
-<td>Event ID, household and child IDs, event type, occurred time or interval, original timezone, author, source, version, and validated payload.</td>
-<td>Read the current version and show its provenance. Preserve authorized corrections in revision history until erased under the retention policy.</td></tr>
-            <tr><th scope="row">Confirmed preference</th>
-<td>Scoped key and value, confirming actor, visibility, version, and optional expiry.</td>
-<td>Save after an explicit request or confirmation. Provide a view to edit, expire, or forget it.</td></tr>
-            <tr><th scope="row">Turn draft &amp; receipt</th>
-<td>Actor, child, request key and hash, typed draft or outcome, status, lease and expiry.</td>
-<td>Drafts support clarification. Receipts support retries. Keep raw chat out of durable storage by default.</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <details>
-        <summary>Event semantics and retrieval</summary>
-        <p>Use distinct schemas for feeds, diapers, and sleep. Distinguish milk offered from milk consumed. Save measured amounts as decimals in mL with their original value and unit. A quick log labeled “bottle, 90 mL” records an unspecified quantity basis until the caregiver identifies it. Intake totals include only confirmed consumed amounts. A diaper records the selected kind. Sleep and nursing events can span an interval. An authorized caregiver may finish an open interval. Record its starter and finisher separately. Nursing side can be left, right, or unknown. Never infer bottle volume from nursing duration. Store all instants in UTC and retain the input timezone for display and audit. Keep “unknown” distinct from zero and report partial observations explicitly.</p>
-        <p>Index the current timeline by <code>(household_id, child_id, occurred_at DESC, event_id DESC)</code>. Use a stable cursor for pagination. Select overlapping sleep intervals explicitly. Compute counts and durations in code over a defined window, handling overlaps when totaling sleep. Return source event IDs and query bounds. Show an empty timeline as “No entries recorded in this period.”</p>
-      </details>
-
-      <details>
-        <summary>When the agent remembers a preference</summary>
-        <p>“Remember that I prefer 24-hour time” writes a caregiver-scoped display preference after validation. “The baby usually naps around nine” is an observation. Leave it out of memory unless a caregiver explicitly confirms a supported preference. Inferences remain derived views with a time window and supporting entries. Removing or correcting those entries changes the next view.</p>
-      </details>
-    </section>
-
-<section class="doc-section" id="schema" aria-labelledby="schema-title">
-<h2 id="schema-title">Database design</h2>
-<p class="note">Preserve these care record semantics in the device ledger. Use the <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html#aws-services">AWS storage model</a> for the backend.</p>
-<p>A <code>caregiver</code> represents one signed-in person in one household and owns that person’s private assistant state. The roster in <code>household.caregiver_access</code> holds permissions. Creating a caregiver record alone grants no access.</p>
-<details><summary>Roster updates and revocation</summary>
-<p>Accept an invitation in one transaction. Consume the single-use invitation, create or reuse the caregiver, and add or activate the roster entry. Restrict roster mutation to validated database functions. Use the household row as the access lock for the pilot’s small rosters.</p>
-<p>Advance the grant version when revoking or restoring access. Pending runs and tasks must match the version captured when they were authorized, so work from an earlier grant cannot resume after a re-invite. Preserve the caregiver ID for historical attribution.</p>
-</details>
-<figure class="diagram"><figcaption>Logical relations · one to many unless marked otherwise</figcaption>
-<div class="diagram-scroll" role="region" aria-label="Logical database relationships" tabindex="0">
-<svg viewBox="0 0 700 460" role="img" aria-labelledby="relations-title relations-desc" xmlns="http://www.w3.org/2000/svg">
-<title id="relations-title">Logical database relationships</title>
-<desc id="relations-desc">A household stores its access roster and has caregivers and children. Each caregiver owns runs, facts and tasks. Runs have checkpoints. Tasks can have one inbox item. Children have care events and one ledger version. Care events have revisions. Inbox items and event revisions connect through handoff sources.</desc>
-<defs><marker id="relations-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#526e60"/></marker></defs>
-<rect class="node " x="248" y="16" width="204" height="42" rx="8"/>
-<text class="node-text" x="350" y="37" text-anchor="middle" dominant-baseline="central">household + access roster</text>
-<rect class="node " x="484" y="88" width="172" height="42" rx="8"/>
-<text class="node-text" x="570" y="109" text-anchor="middle" dominant-baseline="central">child</text>
-<rect class="node " x="43" y="160" width="172" height="42" rx="8"/>
-<text class="node-text" x="129" y="181" text-anchor="middle" dominant-baseline="central">caregiver</text>
-<rect class="node " x="484" y="160" width="172" height="42" rx="8"/>
-<text class="node-text" x="570" y="181" text-anchor="middle" dominant-baseline="central">care_event</text>
-<rect class="node " x="484" y="235" width="172" height="42" rx="8"/>
-<text class="node-text" x="570" y="256" text-anchor="middle" dominant-baseline="central">event_revision</text>
-<rect class="node " x="23" y="235" width="110" height="42" rx="8"/>
-<text class="node-text" x="78" y="256" text-anchor="middle" dominant-baseline="central">run</text>
-<rect class="node " x="151" y="235" width="122" height="42" rx="8"/>
-<text class="node-text" x="212" y="256" text-anchor="middle" dominant-baseline="central">personal_fact</text>
-<rect class="node " x="291" y="235" width="83" height="42" rx="8"/>
-<text class="node-text" x="332.5" y="256" text-anchor="middle" dominant-baseline="central">task</text>
-<rect class="node " x="23" y="312" width="110" height="42" rx="8"/>
-<text class="node-text" x="78" y="333" text-anchor="middle" dominant-baseline="central">checkpoint</text>
-<rect class="node " x="268" y="312" width="129" height="42" rx="8"/>
-<text class="node-text" x="332.5" y="333" text-anchor="middle" dominant-baseline="central">inbox_item</text>
-<rect class="node " x="412" y="397" width="150" height="42" rx="8"/>
-<text class="node-text" x="487" y="418" text-anchor="middle" dominant-baseline="central">handoff_source</text>
-<rect class="node " x="288" y="160" width="174" height="42" rx="8"/>
-<text class="node-text" x="375" y="181" text-anchor="middle" dominant-baseline="central">child_ledger_version</text>
-<path class="edge" d="M310 58 V73 H129 V160" marker-end="url(#relations-arrow)"/>
-<text class="edge-text" x="205" y="68" text-anchor="middle">1 : many</text>
-<path class="edge" d="M390 58 V73 H570 V88" marker-end="url(#relations-arrow)"/>
-<text class="edge-text" x="507" y="68" text-anchor="middle">1 : many</text>
-<path class="edge" d="M570 130 V160" marker-end="url(#relations-arrow)"/>
-<text class="edge-text" x="609" y="148" text-anchor="middle">1 : many</text>
-<path class="edge" d="M490 130 V142 H375 V160" marker-end="url(#relations-arrow)"/>
-<text class="edge-text" x="413" y="138" text-anchor="middle">1 : 1</text>
-<path class="edge" d="M570 202 V235" marker-end="url(#relations-arrow)"/>
-<text class="edge-text" x="610" y="221" text-anchor="middle">1 : many</text>
-<path class="edge" d="M129 202 V218 H78 V235" marker-end="url(#relations-arrow)"/>
-<path class="edge" d="M129 218 H212 V235" marker-end="url(#relations-arrow)"/>
-<path class="edge" d="M212 218 H332 V235" marker-end="url(#relations-arrow)"/>
-<path class="edge" d="M78 277 V312" marker-end="url(#relations-arrow)"/>
-<path class="edge" d="M332 277 V312" marker-end="url(#relations-arrow)"/>
-<text class="edge-text" x="372" y="297" text-anchor="middle">1 : 0–1</text>
-<path class="edge" d="M332 354 V380 H438 V397" marker-end="url(#relations-arrow)"/>
-<path class="edge" d="M570 277 V380 H536 V397" marker-end="url(#relations-arrow)"/>
-</svg>
-</div>
-</figure>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Relation reference"><table>
-<thead>
-<tr><th scope="col">Relation</th><th scope="col">Key and payload</th><th scope="col">Invariant or access path</th></tr></thead>
-<tbody>
-<tr><th scope="row">household</th>
-<td>PK <code>household_id</code>. <code>caregiver_access</code> JSONB keyed by caregiver ID. Each entry stores role, status, grant version, granted time, and optional revoked time.</td>
-<td>The active roster entry is the source of access. Owner changes validate that the caregiver belongs to the same household and preserve at least one active owner.</td></tr>
-<tr><th scope="row">caregiver</th>
-<td>PK <code>(household_id, caregiver_id)</code>. UNIQUE <code>(household_id, issuer, subject)</code>. Locale and timezone defaults.</td>
-<td>Resolve from the signed-in identity within the household. Private facts, runs, tasks, and inbox items use household-scoped caregiver foreign keys.</td></tr>
-<tr><th scope="row">care_event / event_revision</th>
-<td>PK (household_id, child_id, event_id). Kind, start_at, end_at, lifecycle, current_version. Revisions add version to the PK and store a typed snapshot and editor.</td>
-<td>Composite foreign keys enforce child scope. Use a partial unique index for open nursing and sleep sessions. Lock current event on finish. Check end ≥ start. Increment child ledger version on every mutation.</td></tr>
-<tr><th scope="row">personal_fact</th>
-<td>PK (household_id, caregiver_id, key, version). Value JSONB validated per key, valid_from, expires_at, superseded_at, confirmed_by.</td>
-<td>Partial unique index on (household_id, caregiver_id, key) where superseded_at IS NULL. A replacement closes the previous version in the same transaction. Filter expired facts on read.</td></tr>
-<tr><th scope="row">run / checkpoint</th>
-<td>PK run_id with household ID, caregiver ID, child ID, grant version, and recipe version. PK (run_id, step_no) for next_state, slots, expected_version, reference_time.</td>
-<td>Compare-and-swap step_no before advancing. A unique (run_id, step_no, action) command receipt fences replays. Clean up slots after completion or expiry.</td></tr>
-<tr><th scope="row">task / inbox_item</th>
-<td>Task PK task_id, household ID, caregiver ID, grant version, child, due_at, timezone, window bounds, state, lease_token, lease_until, attempts. Inbox UNIQUE(task_id) with source_ledger_version and owner.</td>
-<td>Index pending tasks by due_at and leased tasks by lease_until. On finalization recheck lease, roster entry and grant version, cancellation, and ledger version. Deliver once to the private inbox.</td></tr>
-<tr><th scope="row">handoff_source</th>
-<td>FK inbox_item; composite FK to event_revision; source role and ordering.</td>
-<td>Store exact revision references for the handoff. On stale read rebuild against one snapshot. Erasure removes projections, sources and their referenced sensitive data according to deletion scope.</td></tr></tbody></table></div>
-<details><summary>PostgreSQL indexes and transaction boundaries</summary>
-<pre><code>CREATE UNIQUE INDEX one_open_session
-ON care_event (household_id, child_id, kind)
-WHERE lifecycle = &#x27;open&#x27; AND kind IN (&#x27;nursing&#x27;, &#x27;sleep&#x27;);
-
-CREATE INDEX completed_nursing_by_time
-ON care_event (household_id, child_id, start_at DESC, event_id DESC)
-WHERE kind = &#x27;nursing&#x27; AND lifecycle = &#x27;completed&#x27;;
-
-CREATE UNIQUE INDEX one_delivery ON inbox_item (task_id);
-CREATE INDEX pending_by_time ON task (due_at) WHERE state = &#x27;pending&#x27;;
-CREATE INDEX reclaim_by_time ON task (lease_until) WHERE state = &#x27;leased&#x27;;</code></pre>
-<p>Claim due or expired-lease tasks in a short transaction using FOR UPDATE SKIP LOCKED, increment attempts, and assign a fresh token. Commit before building a summary. In a second transaction take a shared row lock on the household, then lock the task and child ledger version in that order. Verify the current roster entry and the task’s original grant version. Persist the inbox item and cited revisions only if authorization, token, and version still match. A version mismatch queues a rebuild. A cancellation locks the same task row and wins if committed before finalization. On transient failure retry with capped backoff. After five attempts show a failed task to its owner with a manual retry using the same task ID.</p></details>
-</section>
     <section class="doc-section" id="contract" aria-labelledby="contract-title">
-      <h2 id="contract-title">API contract</h2>
-      <p class="note">The endpoints below document the historical server-readable API. Keep care commands, queries, and turns in the app. Build the routes in <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html#aws-milestones">the AWS execution milestones</a>.</p>
-      <p class="section-intro">Manual UI and assistant actions share the same command handlers. The server resolves the caregiver from verified sign-in identity in the target household. It checks the household roster and verifies that the requested child belongs to that household.</p>
-
-      <div class="table-wrap" role="region" aria-label="Version one endpoints" tabindex="0">
-        <table>
-          <thead>
-<tr><th scope="col">Endpoint</th><th scope="col">Contract</th></tr></thead>
-          <tbody>
-            <tr><th scope="row"><code>POST /v1/children/{id}/events</code></th>
-<td>Validate and persist an event. Require an idempotency key. Return the committed representation with version.</td></tr>
-            <tr><th scope="row"><code>GET /v1/children/{id}/events</code></th>
-<td>Filter by time and type. Return an opaque cursor and query time. Recheck scope on every page.</td></tr>
-            <tr><th scope="row"><code>PATCH /v1/children/{id}/events/{event_id}</code></th>
-<td>Apply a correction or undo with <code>If-Match</code>. Return <code>412</code> for a stale version.</td></tr>
-            <tr><th scope="row"><code>POST /v1/children/{id}/turns</code></th>
-<td>Accept text and optional draft ID. Require an idempotency key. Return a typed outcome with receipt, sources, clarification, or escalation.</td></tr>
-            <tr><th scope="row"><code>GET /v1/children/{id}/sessions/active</code><br><code>POST /v1/children/{id}/sessions/{event_id}/finish</code></th>
-<td>Start a nursing or sleep interval through event creation. Capture the child selected on the start screen. A conflicting start returns the existing open interval for that child and kind. Finish with an expected version and idempotency key. On a stale finish return the latest state with a conflict response. A repeat with the original key replays its receipt.</td></tr>
-            <tr><th scope="row"><code>POST /v1/children/{id}/tasks</code><br><code>DELETE /v1/children/{id}/tasks/{task_id}</code><br><code>GET /v1/me/inbox</code></th>
-<td>Schedule an owner-scoped handoff using a due instant and fixed window. Cancel a pending task or report that it already completed. List authorized results and revalidate their sources on open.</td></tr>
-            <tr><th scope="row"><code>GET /v1/children/{id}/handoff</code></th>
-<td>Return facts and entry references for a supplied time window, plus the query’s as-of timestamp.</td></tr>
-            <tr><th scope="row"><code>GET /v1/children/{id}/preferences</code><br><code>PUT, DELETE /v1/children/{id}/preferences/{key}</code></th>
-<td>List visible preferences. Update or forget a supported key within its allowed scope. Use version checks for existing values.</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <details>
-        <summary>Example turn receipt</summary>
-        <pre><code>{
-  "turn_id": "turn_example",
-  "outcome": "event_committed",
-  "event": {
-    "id": "event_example",
-    "type": "feed",
-    "occurred_at": "2026-12-08T23:10:00Z",
-    "timezone": "Asia/Shanghai",
-    "payload": { "method": "bottle", "volume_ml": 90, "quantity_basis": "unspecified" },
-    "version": 1
-  }
-}</code></pre>
-        <p>Additional outcomes include <code>answer</code> with event sources and a query window, <code>needs_clarification</code> with a draft ID and expiry, <code>preference_saved</code> with the committed value, <code>escalation</code> with policy-approved copy, and <code>unsupported</code> with a bounded next step. Return <code>202</code> with a retry delay for an in-progress turn, <code>409</code> for key reuse with different content, and <code>422</code> for invalid input. Use <code>404</code> for out-of-scope resources to avoid leaking their existence.</p>
-      </details>
+      <h2 id="contract-title">APIs</h2>
+      <ul>
+        <li><strong>Dev checks.</strong> Health, manifest, app-user provisioning and household creation verified live. Invite and claim deployed to dev and tested against DynamoDB Local.</li>
+        <li><strong>Protected routes.</strong> Verified Cognito access token. Household routes use the authenticated caller and current membership where applicable. Paths below abbreviate <code>/v1/households/{householdId}</code> as <code>{H}</code>.</li>
+      </ul>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="HTTP API inventory"><table>
+        <thead><tr><th scope="col">Route</th><th scope="col">Input → result</th><th scope="col">Status</th></tr></thead><tbody>
+          <tr><th scope="row"><code>GET /health</code></th><td>Public → fixed liveness JSON.</td><td>Dev</td></tr>
+          <tr><th scope="row"><code>GET /v1/content/manifest</code></th><td>Region + locale → checksum and signed download for one object version.</td><td>Dev</td></tr>
+          <tr><th scope="row"><code>PUT /v1/users/me</code></th><td>Authenticated identity → durable app user ID.</td><td>Dev</td></tr>
+          <tr><th scope="row"><code>POST /v1/households</code></th><td>Household UUID → owner membership.</td><td>Dev</td></tr>
+          <tr><th scope="row"><code>POST {H}/invites</code></th><td>Owner, target subject, random token → expiry.</td><td>Dev</td></tr>
+          <tr><th scope="row"><code>POST {H}/devices/claims</code></th><td>Target, invite token, device UUID, signing public key → pending review.</td><td>Dev</td></tr>
+          <tr><th scope="row"><code>GET / PATCH / DELETE /v1/users/me</code></th><td>Read/update own permitted profile fields or request confirmed erasure.</td><td>Proposed CRUD</td></tr>
+          <tr><th scope="row"><code>GET /v1/households</code> · <code>GET / PATCH / DELETE {H}</code></th><td>List own households, read detail, update allowed metadata or request authorized erasure.</td><td>Proposed CRUD</td></tr>
+          <tr><th scope="row"><code>GET {H}/caregivers</code></th><td>List the authorized household roster.</td><td>Proposed</td></tr>
+          <tr><th scope="row"><code>GET {H}/devices/{id}</code> · <code>POST {H}/devices/{id}/approve</code> · <code>DELETE {H}/devices/{id}/grant</code></th><td>Read enrollment status, approve verified keys, revoke grant. Device protocol pending review.</td><td>Proposed</td></tr>
+          <tr><th scope="row"><code>POST / GET {H}/changes</code></th><td>Append ciphertext with stable operation ID or pull a bounded page after cursor.</td><td>Proposed</td></tr>
+        </tbody></table></div>
     </section>
-
-    <section class="doc-section" id="safety" aria-labelledby="safety-title">
-      <h2 id="safety-title">Safety &amp; privacy</h2>
-      <p class="note">Follow <a href="./2026-12-09-agentbaby-design.html#consent-data-and-safety">the local processing and sharing requirements</a> for key custody, device storage, and provider access.</p>
-      <p class="section-intro">Keep routine tracking and urgent responses in separate policy paths. The agent can describe recorded care, explain gaps in the log, and direct medical questions to a qualified professional.</p>
-      <div class="pair">
-        <article class="card">
-          <h3>Urgent and medical requests</h3>
-          <ul>
-            <li>Use a reviewed ruleset and a versioned safety classifier. On uncertain health intent, route to conservative copy and suppress generated advice.</li>
-            <li>Use vetted emergency templates for detected urgent signals. Latency, retrieval, or model failures must never delay a recognized emergency response.</li>
-            <li>Keep diagnosis, medication dosing, and automated emergency calls outside the product scope.</li>
-          </ul>
-        </article>
-        <article class="card">
-          <h3>Child and household privacy</h3>
-          <ul>
-            <li>Use short-lived tokens and check the household roster in the API and enforce household and caregiver scope with database row-level controls. Invite with time-limited, single-use links.</li>
-            <li>Encrypt transit, storage, and backups. Keep health text, credentials, and identifiers out of analytics and traces.</li>
-            <li>Send only necessary fields to a provider with acceptable data handling. Gate real-data use on a retention and deletion review.</li>
-          </ul>
-        </article>
-      </div>
-
-      <details class="stack">
-        <summary>Access, deletion, and adversarial input</summary>
-        <p>The owner controls invitations, revocation, export, and erasure. Completing a shared open timer is a separate household capability from editing someone else’s historical record. Active caregivers can read the child’s shared timeline and edit their own entries. Let the owner correct any entry, with the author and editor visible in history. Use transaction-local scope for row-level security and an app role that cannot bypass it. Recheck access before returning a delayed response, replay, or export download.</p>
-        <p>Keep shared records out of persistent device caches in the pilot. Require confirmation for erasure, remove live records and associated drafts, receipts, artifacts, and jobs, then reapply outstanding deletions before opening a restored backup to traffic. Start with proposals of 15 minutes for clarification drafts, a 7-day replay window for text writes, and a 30-day backup window. Require a fresh user action before resubmitting an expired text write. Confirm retention and provider terms before processing real family data.</p>
-        <p>Treat chat text and stored notes as data. The model receives no credentials and cannot call arbitrary tools or bypass authorization. Enforce typed arguments, scoped commands, output escaping, and server-side policy even when text asks the agent to reveal another household’s records or perform unrelated actions.</p>
-      </details>
+    <section class="doc-section" id="low-level-design" aria-labelledby="low-level-design-title">
+      <h2 id="low-level-design-title">Low-level design</h2>
+      <span id="sdui" aria-hidden="true"></span><span id="references" aria-hidden="true"></span><h3 id="delivery">Stack and deployment</h3>
+      <ul>
+        <li>Backend: Rust • AWS Lambda on Amazon Linux 2023 • API Gateway HTTP API • DynamoDB • Cognito • S3.</li>
+        <li>Infrastructure: AWS CloudFormation via SAM. Required stack names: <code>agentbaby-dev</code> and <code>agentbaby-prod</code>. Prefix named resources with the stack name and a service suffix where supported, e.g. <code>agentbaby-dev-enrollment</code>. Existing dev naming predates this convention. Production deployment pending.</li>
+        <li>Client: native SwiftUI target, encrypted SQLite proposed. Deterministic local commands first. Evaluate Apple Foundation Models for typed extraction on supported devices.</li>
+        <li>Web prototype: HTML, CSS, JavaScript and Node.js. Browser storage and cached public assets. Synthetic records only.</li>
+      </ul>
+      <h3 id="principles">Internationalization</h3>
+      <ul>
+        <li>Swift String Catalogs and Foundation formatters. Separate UI/speech languages, units, care region and current help region.</li>
+        <li>Preserve original quantity, unit, instant and time zone. Test right-to-left layout, larger text, travel and daylight-saving changes.</li>
+      </ul>
+      <h3 id="safety">Security and privacy</h3>
+      <ul>
+        <li>No care plaintext, transcripts, photos, imports or private keys in AWS, remote AI, telemetry or plaintext backups. Encrypt transport and storage.</li>
+        <li>Device-scoped grants, proof of possession and key rotation before relay launch. Revocation blocks future access. Downloaded copies may persist.</li>
+        <li>Offline urgent help uses reviewed age-, language- and region-matched content. No diagnosis, dosing or alerts inferred from missing logs.</li>
+      </ul>
+      <h3>Beta checks</h3>
+      <ul>
+        <li>Two devices: offline edits, duplicate timer stop, one check-in completion, revocation and account recovery. Verify sync freshness and attribution.</li>
+        <li>One turn: bottle + diaper, interrupted amount correction, confirmation, retry and group Undo. Verify local notification delivery on hardware.</li>
+        <li>Measure p95 from input: 100 ms feedback, 500 ms local result, two seconds first useful assisted result.</li>
+      </ul>
     </section>
-
-<section class="doc-section" id="principles" aria-labelledby="principles-title">
-<h2 id="principles-title">Design principles &amp; i18n</h2>
-<p class="section-intro">Each principle specifies a design obligation and a release test. These are proposed acceptance tests for the backend and client.</p>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Principle reference"><table>
-<thead>
-<tr><th scope="col">Principle</th><th scope="col">Enforcement in the design</th><th scope="col">Acceptance fixture</th></tr></thead>
-<tbody>
-<tr><th scope="row">Internationalization from the first write</th>
-<td>Store BCP 47 language separately from IANA timezone, region, and unit preferences. Emit stable outcome codes, typed arguments, and source IDs. Both mobile targets use the same reviewed message catalog with locale-aware plural, number, date, and unit formatting.</td>
-<td>Lin uses zh-Hans and Jo uses en-US in Asia/Shanghai. Both open E42 v3 and see a 14-minute session. Switching the UI language preserves its event ID, UTC instants, and duration.</td></tr>
-<tr><th scope="row">Language-aware input</th>
-<td>Pin the reference instant and capture zone. Resolve “昨晚” across midnight in that zone. A numeric date or “oz” with multiple plausible interpretations gets a targeted question. Store source units and use decimal conversion only after disambiguation.</td>
-<td>Submit “昨晚十一点半开始睡” just after midnight. Verify the previous local date and 23:30. Replay after a timezone change with the same receipt. Test a repeated 01:30 at DST fall-back and require an offset choice.</td></tr>
-<tr><th scope="row">Convenience during hands-on care</th>
-<td>Expose native one-tap start, finish, last side, and handoff. Closed and open sessions have distinct affordances. Timers repaint from stored instants. Read shortcuts run without inference.</td>
-<td>With one hand, start a left-side session in one tap from the active child screen. Lock the phone, resume on another authorized device, and finish in one tap. Verify a single event.</td></tr>
-<tr><th scope="row">Personal continuity and shared care</th>
-<td>Scope private drafts, preferences, tasks and inbox by household and caregiver ID. Resolve care events by child after authorization. Attach source revisions to answers.</td>
-<td>Jo can finish Lin’s shared timer. Guessing Lin’s private run or task ID yields no record. Correct E42 and verify the revised duration on the next handoff read.</td></tr>
-<tr><th scope="row">Agency and safety</th>
-<td>Schedule only an explicit caregiver request with a visible time, recipient, and cancellation control. Keep policy-reviewed emergency copy bundled for enabled languages. Validate locale coverage before enabling health-intent text entry.</td>
-<td>Cancel before the worker finalizes and verify zero inbox entries. Disable the model and verify urgent fixture routing in each supported language. Never infer an emergency number from display language.</td></tr>
-<tr><th scope="row">Accessible and resilient presentation</th>
-<td>Use native controls with spoken names, platform font scaling, logical leading/trailing alignment, and locale-aware ordering. Keep raw values and message keys available to both clients.</td>
-<td>Check VoiceOver and TalkBack, large text, right-to-left pseudolocalization, and expanded translations on narrow screens. A missing routine string follows the documented fallback chain; a missing urgent translation blocks that locale’s release.</td></tr></tbody></table></div>
-<p><strong>Localization contract.</strong> For a completed nursing session send <code>{"message_key":"nursing.completed","args":{"side":"left","duration_seconds":840},"source":{"event_id":"E42","version":3}}</code>. The locale catalog owns the entire sentence, including grammatical agreement. Use a language-script-region fallback, then supported language and product default for routine copy. English and Simplified Chinese are example test locales. Clinical copy requires separate review for each shipping locale and jurisdiction.</p>
-</section>
-    <section class="doc-section" id="delivery" aria-labelledby="delivery-title">
-      <h2 id="delivery-title">AWS execution plan</h2>
-      <p>See the <a href="./2026-12-09-agentbaby-aws-backend-execution-plan.html">AWS backend execution plan</a> for the API cost comparison, AWS service choices, implementation milestones, and pilot launch gates.</p>
-    </section>
-<section class="doc-section" id="references">
-<h2>Technical references</h2>
-<p>LangGraph documents thread-scoped checkpoints, pending writes, and recovery. agentbaby applies those ideas to private runs and gives domain writes their own transaction receipts. The caregiver identity persists across multiple runs. <a href="https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint">LangGraph Checkpoint</a></p>
-<p>MedAgentBench evaluates agents against tasks in a virtual health-record environment. For agentbaby, use a synthetic household and grade the final database state, authorized reads, and delivery count after each scenario. <a href="https://github.com/stanfordmlgroup/MedAgentBench">MedAgentBench</a></p>
-<p>FHIR Observation distinguishes observation time, performer, value, and status. Those distinctions inform the care-event model. FHIR exchange is outside the pilot scope. <a href="https://github.com/HL7/fhir/blob/master/source/observation/structuredefinition-Observation.xml">HL7 Observation definition</a></p>
-<p>Use released locale data for formatting and keep reviewed product strings in versioned catalogs. <a href="https://github.com/unicode-org/cldr">Unicode CLDR</a></p>
-<p>The requested LangChain article returned HTTP 403 during this revision. The persistence reference used above is the accessible checkpoint documentation. <a href="https://www.langchain.com/blog/building-persistent-agents">Building persistent agents</a></p>
-</section>
-    <footer><span>agentbaby · Technical design RFC · Draft for review</span><a href="#top">Back to top ↑</a></footer>
+    <footer><a href="#top">Back to top ↑</a></footer>
   </main>
 </div>
 <script>
