@@ -5,19 +5,32 @@ private let leaf = Color(red: 216 / 255, green: 233 / 255, blue: 183 / 255)
 
 @main
 struct AgentBabyApp: App {
-    init() { CareTypography.install() }
+    private let replies: any PipReplyProvider
+
+    init() {
+        CareTypography.install()
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-testUnavailableModel") {
+            replies = UnavailablePipModel()
+            return
+        }
+        #endif
+        replies = LocalPipModel()
+    }
 
     var body: some Scene {
-        WindowGroup { CareHomeRoot() }
+        WindowGroup { CareHomeRoot(replies: replies) }
     }
 }
 
 private struct CareHomeRoot: View {
+    let replies: any PipReplyProvider
     @State private var session = UUID()
-    var body: some View { CareHome(didReset: { session = UUID() }).id(session) }
+    var body: some View { CareHome(replies: replies, didReset: { session = UUID() }).id(session) }
 }
 
 struct CareHome: View {
+    let replies: any PipReplyProvider
     let didReset: () -> Void
     @State private var confirmingReset = false
     @Environment(\.colorScheme) private var appearance
@@ -50,6 +63,7 @@ struct CareHome: View {
     @State private var captureBatch = CaptureBatch()
     @State private var levels: [Double] = []
     @State private var responseTask: Task<Void, Never>?
+    @State private var pendingProse: UUID?
     @State private var respondingTo: UUID?
     @State private var reviewMessageID: UUID?
     @State private var collapsedReview = false
@@ -309,7 +323,8 @@ struct CareHome: View {
                                     VStack(alignment: line.caregiver ? .trailing : .leading, spacing: 4) {
                                         ChatStamp(date: line.date)
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(CareTypography.message(respondingTo == line.id ? String(localized: "Pip is replying…") : line.text))
+                                            Text(CareTypography.message(pendingProse == line.id ? String(localized: "Pip is replying…") : line.text))
+
                                             if let pending = line.pendingEntries, line.id != reviewMessageID {
                                                 chatAction("Review draft") { openReview(pending, messageID: line.id) }
                                             }
@@ -669,48 +684,20 @@ struct CareHome: View {
         voice.stop()
         let submitted = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !submitted.isEmpty else { return }
-        let note = submitted.lowercased()
-        var replacing: UUID?
-        let reply: ChatLine
-        var useModel = false
-        if note.contains("?") || note.contains(/^(what|when|how|can|should|did|is)\b/) {
-            let answer = answerCareQuestion(note)
-            useModel = answer == nil
-            reply = ChatLine(caregiver: false, text: String(localized: answer ?? "You can ask about my latest care or tell me what happened."), addEntry: store.entries.isEmpty && (note.contains("last") || note.contains("latest")))
-        } else if note.contains(/^(actually|correction|change (?:it|the amount))\b/),
-                  let previous = store.chat.last(where: { $0.pendingEntries != nil }),
-                  var entries = previous.pendingEntries,
-                  let correction = CareParser.drafts(from: note)?.first, let amount = correction.amount,
-                  entries.filter({ $0.kind == .bottle }).count == 1,
-                  let index = entries.firstIndex(where: { $0.kind == .bottle }) {
-            entries[index].amount = amount
-            entries[index].unit = correction.unit
-            replacing = previous.id
-            reply = ChatLine(caregiver: false, text: String(localized: "I updated the draft to \(amount.formatted()) \(correction.unit.rawValue)."), pendingEntries: entries)
-        } else if let entries = CareParser.drafts(from: submitted) {
-            let response: LocalizedStringResource = entries.count == 1
-                ? "I’ve drafted a \(entries[0].kind.label) entry. Review it when you’re ready to save."
-                : "I’ve drafted \(entries.count) care entries. You can review and save them together."
-            reply = ChatLine(caregiver: false, text: String(localized: response), pendingEntries: entries)
-        } else {
-            let greeting = ["hi", "hello", "hey"].contains(note)
-            useModel = !greeting
-            let response: LocalizedStringResource = greeting
-                ? "Hi! What would you like to ask or log?"
-                : "What would you like help with? You can ask about the last feed or tell me what happened."
-            reply = ChatLine(caregiver: false, text: String(localized: response))
-        }
+        let turn = PipTurn(message: submitted, store: store)
+        let reply = turn.fallback
         do {
-            try store.appendChat([ChatLine(caregiver: true, text: submitted), reply], replacingDraft: replacing)
+            try store.appendChat([ChatLine(caregiver: true, text: submitted), reply], replacingDraft: turn.replacingDraft)
             stopReply()
-            if useModel && PipConversation.canGenerate {
-                respondingTo = reply.id
-                let thread = Array(store.chat.suffix(9).dropLast())
-                responseTask = Task {
-                    defer { if respondingTo == reply.id { respondingTo = nil } }
-                    guard let response = try? await PipConversation.respond(to: thread), !response.isEmpty,
-                          !Task.isCancelled, respondingTo == reply.id else { return }
-                    do { try store.updateReply(reply.id, text: response) }
+            respondingTo = reply.id
+            pendingProse = turn.hasImmediateAnswer ? nil : reply.id
+            responseTask = Task {
+                defer { if respondingTo == reply.id { respondingTo = nil; pendingProse = nil } }
+                guard let result = try? await replies.reply(to: turn.request),
+                      !Task.isCancelled, respondingTo == reply.id else { return }
+                let answer = turn.resolve(result, store: store)
+                if answer != reply.text {
+                    do { try store.updateReply(reply.id, text: answer) }
                     catch { feedback = "Couldn’t update your care log. Try again." }
                 }
             }
@@ -719,49 +706,15 @@ struct CareHome: View {
             inputFeedback = nil
             tab = .track
             route = nil
-            if let replacing, reviewMessageID == replacing { drafts = []; reviewMessageID = nil }
+            if let replacing = turn.replacingDraft, reviewMessageID == replacing { drafts = []; reviewMessageID = nil }
         } catch { feedback = "Couldn’t send your message. Try again." }
     }
 
     private func stopReply() {
         responseTask?.cancel()
         responseTask = nil
+        pendingProse = nil
         respondingTo = nil
-    }
-
-    private func answerCareQuestion(_ note: String) -> LocalizedStringResource? {
-        if note.contains("next 30 minutes") {
-            let now = Date.now
-            let upcoming = store.checkIns.filter { (now...now.addingTimeInterval(1800)).contains($0.due) }
-            if upcoming.isEmpty { return "I have no check-ins scheduled for the next 30 minutes." }
-            let list = upcoming.map { String(localized: "\($0.title) at \($0.due, format: .dateTime.hour().minute())") }.joined(separator: " · ")
-            return "Here’s what’s coming up for me: \(list)."
-        }
-        if note.contains("what should i do now") || note.contains("what next") {
-            if store.napStart != nil { return "My nap timer is running. You can finish it when I wake up." }
-            if let routine = store.routine { return "Here’s the routine you saved for me: \(routine)" }
-            return "Would you like to check my last feed, nap, or diaper change?"
-        }
-        if note.contains("name"), let name = store.profile.name, !name.isEmpty { return "My name is \(name)." }
-        if note.contains("routine"), let routine = store.routine { return "Your saved routine is: \(routine)" }
-        if note.contains("last") || note.contains("latest") {
-            let kind = CareKind.allCases.first { note.contains($0.rawValue) }
-            let asksAboutFeed = note.contains("feed") || note.contains("milk")
-            if let entry = store.entries.first(where: { entry in
-                if let kind { return entry.kind == kind }
-                return !asksAboutFeed || entry.kind == .bottle || entry.kind == .nursing
-            }) {
-                if let amount = entry.amount {
-                    return "Last matching entry: \(entry.kind.label), \(amount.formatted()) \(entry.unit.rawValue), \(entry.date, format: .dateTime.month().day().hour().minute())."
-                } else {
-                    return "Last matching entry: \(entry.kind.label), \(entry.date, format: .dateTime.month().day().hour().minute())."
-                }
-            } else {
-                return "There’s no matching entry in History yet."
-            }
-        } else {
-            return nil
-        }
     }
 
     private var moreActions: some View {
@@ -975,7 +928,7 @@ struct CareHome: View {
                 submitNote()
             }
             if !voice.recording {
-                action("Tap to talk", icon: "mic") { voice.start() }
+                action("Tap to talk", icon: "mic") { stopReply(); voice.start() }
             }
             action("Manual entry", icon: "plus") { route = .manual }
         }
@@ -1012,6 +965,7 @@ struct CareHome: View {
             if reviewMessageID != nil, let bottle = correctionTarget {
                 action("Type a correction", icon: "keyboard") { openCorrection(for: bottle) }
                 action("Speak a correction", icon: "mic") {
+                    stopReply()
                     openCorrection(for: bottle)
                     voice.start()
                 }

@@ -17,6 +17,7 @@
 - Put lasting rules in `doc/<function>/first-principles.md`.
 - Put detailed behavior and acceptance checks in `doc/<function>/specs.md`.
 - Put working code and runtime assets in root folders.
+- Before building iOS, run `app/LocalModel/prepare.sh` once to fetch and verify llama.cpp and 271 MB of SmolLM2 model weights. Xcode bundles them with the app. Chat works offline on the simulator and iPhone.
 - [Prototype code](prototype/) lives in `/prototype`. Open the [native iOS project](app/AgentBaby.xcodeproj) in Xcode and run the AgentBaby scheme on an iPhone simulator.
 - Track opens in chat. Press Return to send a message to Pip. Choose **Review draft** in a reply when you want to check and save a care note. Tap the star to enter camera and voice capture. Confirm a pending entry to save it.
 - For live simulator capture on an Apple silicon Mac with macOS 26 or later, run the Debug app once, then run `app/SimulatorCapture/start.sh` from the repository root. Pass a simulator UDID when multiple devices are booted. Tap the star on Track and allow the helper to use the Mac camera and microphone. The helper sends preview frames and local speech results over loopback while capture is open. First use may download an Apple speech model for the simulator’s locale. Run the script again after restarting the Mac or reinstalling the app.

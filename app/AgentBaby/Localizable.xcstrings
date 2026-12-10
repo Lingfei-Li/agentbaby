@@ -198,6 +198,8 @@
     "This clears baby details, photos, conversations, care records, routines, timers, and settings.": {},
     "Timeline": {},
     "Today": {},
+    "There’s no name saved in the profile yet.": {},
+    "There’s no saved routine yet.": {},
     "Track": {},
     "Try a bottle, diaper, or nap note, or enter the details manually.": {},
     "Try a night-shift handoff routine": {},
@@ -230,6 +232,7 @@
     "You can ask about my latest care or tell me what happened.": {},
     "You can ask about your last bottle, diaper, or nap, or describe what happened to prepare a log.": {},
     "Your last entry was at %@.": {},
+    "Your care team can help with that medical question.": {},
     "Your saved routine is: %@": {},
     "agentbaby": {}
   },

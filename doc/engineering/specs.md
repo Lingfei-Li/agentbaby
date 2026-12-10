@@ -169,3 +169,10 @@ flowchart LR
 - Verify sync freshness and retries before expanding beyond the pilot.
 - [Original architecture diagram and RFC](https://github.com/Lingfei-Li/agentbaby/blob/ae98a76bddf8a618644103d2e17930db7a93cf52/docs/superpowers/specs/2026-12-09-agentbaby-architecture-rfc.html)
 - [Original AWS cost estimates, rollout plan, and launch gates](https://github.com/Lingfei-Li/agentbaby/blob/ae98a76bddf8a618644103d2e17930db7a93cf52/docs/superpowers/specs/2026-12-09-agentbaby-aws-backend-execution-plan.html)
+
+## Chat inference
+
+- Implement `PipReplyProvider.reply(to:)` and inject the adapter in `AgentBabyApp`. A `PipRequest` carries bounded conversation turns, available lookups and an optional draft summary. Return a `PipReply` containing text or a named lookup.
+- Resolve lookups against confirmed local records. Keep drafts, timer changes and writes under app control. A generated reply has no write capability.
+- Run SmolLM2-360M-Instruct Q4_K_M in the app process with llama.cpp. The build preparation script verifies the public model and runtime checksums. Bundle both for offline use. Keep the existing local reply when inference fails or the caregiver interrupts.
+- Keep the provider contract independent of SwiftUI, model tokens, storage and transport. A future service adapter needs its own privacy design before receiving care data.
