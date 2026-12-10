@@ -26,6 +26,8 @@ Every design, implementation, and review affecting a core flow must satisfy the 
 
 ## Brand and interaction
 
+Pip speaks as the baby. Use “I”, “me” and “my” in character messages. Ask the caregiver to confirm observations. For an explicitly scheduled feed, use the chosen interval (“I’ll remind you to feed me in 35 minutes”). Keep clinical guidance factual and lock-screen messages discreet. Never attribute hunger, pain or other feelings to the baby from a detection or a gap in tracking.
+
 - Use lowercase **agentbaby**. The brand accent is leaf green `#D8E9B7`, the primary action is deep pine `#17382C`, and the light surface is warm paper `#FBFBF5`. Use deep green-black `#18241E` for night surfaces. Reuse semantic color tokens and verify contrast in both appearances. Leaf green against warm paper needs a contrasting label and, where needed, a visible control boundary. The design document has the full palette.
 - Keep the listening mark compact and make active recording unmistakable through a visible label, a Stop control, and accessible state. Only show live activity after capture starts. Keep voice capture explicit and foreground-only.
 - Make every app control at least **48 × 48 pt** on iOS or **48 × 48 CSS px** in the mock, including secondary and icon-only controls. Keep each screen to **at most three editable inputs or questions**. Split optional details into a separate step and preserve the parent’s draft on return.

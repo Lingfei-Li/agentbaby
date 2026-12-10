@@ -1,6 +1,6 @@
 # agentbaby engineering handoff
 
-Start with one complete interaction. Launch into the camera, trigger a bottle detection, accept Pip’s offer, enter 80 mL, and save. Before Save there is a message and a draft. After Save there is one confirmed feed in Timeline and History. The screens below capture this flow with synthetic data from prototype revision `2757e8e`.
+Start with one complete interaction. Launch into the camera, trigger a bottle detection, accept Pip’s offer, enter 80 mL, and save. Before Save there is a message and a draft. After Save there is one confirmed feed in Timeline and History. The screens below capture this flow with synthetic data from the first-person Pip prototype.
 
 | Detection on Today | Editable feed draft | Scheduled and confirmed care | Expanded notification stack |
 | --- | --- | --- | --- |
@@ -17,6 +17,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 [Capture on localhost](http://localhost:8000/superpowers/specs/agentbaby-prototype.html) · [Lock screen on localhost](http://localhost:8000/superpowers/specs/push-notifications.html) · [Hosted prototype](https://agentbaby-care-studio.normalislet64.chatgpt.site)
 
 ## Interaction contract
+
+Pip speaks as the baby. Use “I”, “me” and “my” in character messages. Ask the caregiver to confirm observations. For an explicitly scheduled feed, use the chosen interval (“I’ll remind you to feed me in 35 minutes”). Keep clinical guidance factual and lock-screen messages discreet. Never attribute hunger, pain or other feelings to the baby from a detection or a gap in tracking.
 
 | Surface | Build and acceptance criteria |
 | --- | --- |
