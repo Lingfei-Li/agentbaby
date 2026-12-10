@@ -141,14 +141,23 @@ flowchart LR
 
 ### Optional app-help model check
 
-- `POST /v1/guide/help` requires a Cognito access token. Enable it using `EnableGuideHelp=true` on the named dev stack in `us-west-2`. It defaults to off.
-- Use an explicit generic help choice only. Keep typed messages, personal inference, reminders, and care records on the device.
-- Send only `schemaVersion: 1` and `topic`. Accepted topics are `track_overview` and `draft_confirmation`. Other values, fields, and query parameters return HTTP 400.
-- Send one fixed app-help prompt to Amazon Nova Lite in `us-west-2`. The model selects one of two reply IDs for the chosen topic. [AWS model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html)
-- Return `schemaVersion: 1`, `replyId`, and the matching prewritten English `text`.
-- Return `503 guide_unavailable` when the model times out, fails, or returns an unrecognized reply. Let the client show its local help.
-- Keep model input independent of the authenticated account. Keep request bodies and model responses out of logs.
-- Keep this check separate from care guidance, care writes, and launch. Test that it stays unavailable on non-dev stacks.
+| Contract | Value |
+| --- | --- |
+| Route | `POST /v1/guide/help`. Enable with `EnableGuideHelp=true` on `agentbaby-health-dev` or `agentbaby-dev` in `us-west-2`. The default is off. |
+| Authentication | `Authorization: Bearer <access-token>`. Use the configured Cognito pool and client. ID tokens are rejected. |
+| Request | A JSON object up to 160 bytes containing only integer `schemaVersion: 1` and `topic`. Topics are `track_overview` and `draft_confirmation`. Submit JSON as `Content-Type: application/json` with an empty query string. |
+| Success | `200` with `schemaVersion: 1`, `replyId`, and prewritten English `text`. Track IDs are `track_capture` and `track_review`. Draft IDs are `draft_review` and `draft_edit`. Responses use `Cache-Control: no-store`. |
+| Invalid request | `400` with `{"error":"invalid_request"}` for malformed JSON, an unsupported value, extra fields, duplicate fields, or query parameters. |
+| Authentication failure | `401` for missing or invalid credentials. The handler returns `{"error":"authentication_required"}`. API Gateway can supply its own error body. |
+| Unavailable | `503` with `{"error":"guide_unavailable"}` for model timeouts, failures, or unfamiliar output. API Gateway can return `429` when throttled. The route is absent when disabled. |
+| Example request | `{"schemaVersion":1,"topic":"track_overview"}` |
+| Example success | `{"schemaVersion":1,"replyId":"track_capture","text":"Open Track and use the camera, voice, or text to show Pip what happened."}` |
+
+- Use this check for explicit generic app help. Keep typed messages, personal inference, reminders, and care records on the device.
+- Send one server-written app-help prompt to Amazon Nova Lite in `us-west-2`. The model may select one of two IDs for the topic. The response uses only the matching static copy. [AWS model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html)
+- Keep account claims and request bodies out of model prompts. The handler logs neither request bodies nor model results. It stores no data, makes no care decisions, and performs no writes.
+- Allow one model attempt with a 1.6-second deadline and a 16-token output limit. The Lambda times out after four seconds. Measure end-to-end latency separately. Use local help if the check is unavailable.
+- Verify both topics, a rejected request carrying free text, and the Cognito access-token gate. Check that existing household reads and public content still work.
 
 ### Stack and deployment
 
