@@ -20,7 +20,7 @@
 | As a multilingual caregiver, I can speak in whichever language comes naturally. | Aim to support every spoken language. Verify which work on-device. Pip detects supported languages and adapts when I switch. I can type or use manual entry where speech is unavailable. |
 | As a parent asking for care guidance, I can check where the advice comes from. | Use curated, professionally reviewed caregiving books suited to my baby’s age and care region. Show the title, edition, and relevant section. |
 
-## Local newborn paperwork
+## P1 · Local newborn paperwork
 
 - **User story.** As an expectant parent, I want Pip to remember my due date and offer a local first-30-days checklist before birth, so I can prepare without having to ask.
 - When the saved due date approaches, offer the checklist as one dismissible in-app suggestion. Explain why it appeared. Confirm the country and relevant state, province, or city independently of the app language.
