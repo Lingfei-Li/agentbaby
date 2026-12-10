@@ -5,12 +5,14 @@
 - Help first-time parents who share bottle feeds take over the night shift while their partner sleeps.
 - Give the incoming caregiver a clear answer to three questions. What care was confirmed? Which timer is running? What check-in did we agree to?
 - Pip is the family’s persistent personal agent. Parents can show Pip a bottle, say what happened, or type in the same conversation.
-- Across visits, Pip remembers this baby’s confirmed care, the parents’ goals and approved routines, and active timers and check-ins.
+- **Be proactive.** When a confirmed event or approaching check-in makes a next step useful, surface it in the app before the caregiver asks.
+- **Be accurate.** Ground claims about the baby in confirmed records and guidance in reviewed sources. Say what is unknown and revise advice when its basis changes.
+- **Be personal.** Across visits, use this baby’s care history and this caregiver’s stated goals, approved routines, and active timers or check-ins. Respect what each caregiver chose to share.
 
 ## Product priorities
 
 1. **Make recording a feed easy with one hand.** Open to the camera, offer voice second, and keep text available when the room needs to stay quiet.
 2. **Make the handoff dependable.** Keep care private and give invited caregivers a shared view they can trust when they take over.
-3. **Offer one practical next step.** Explain why it fits this baby and this family’s choices. Let the caregiver decide.
+3. **Offer one practical next step.** Show the reason alongside the action. Let the caregiver accept or dismiss it.
 
 - [User stories and acceptance criteria](specs.md)

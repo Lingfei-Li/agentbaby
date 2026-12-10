@@ -44,10 +44,10 @@
 | Ask “Remind me later” and decide on the time. | Ask for the missing time. Show the reason, time, and delivery choice for confirmation. I can edit or cancel a saved check-in. Moving its time replaces the old alert. Canceling leaves the care history intact. |
 | Act on a check-in when it arrives. | Show discreet lock-screen text. Open the current check-in, snooze it 15 minutes, or skip it. Snooze replaces the old due time. Skip closes the check-in without creating care. Opening a stale alert rechecks its status. |
 | Have Pip remember what matters to our family. | Ask before saving a routine. Memory shows approved context and lets me edit, forget, or pause its use. Starter examples require approval. Editing or forgetting a routine changes future suggestions. Pausing memory leaves records and timers accessible. |
-| Know why Pip suggests something now. | Use confirmed facts, stated goals, approved routines, and active timers or check-ins. Show one reason and action. Prefer an agreed check-in over a generic suggestion. Recompute after corrections or completion. I can turn off proactive suggestions. With no relevant context, keep capture available. If I ask what to do and context is missing, ask one focused question. A gap in tracking alone never prompts a care alert. |
+| Know why Pip suggests something now. | On return, surface one timely in-app action without a question from me. Name the confirmed event, approved routine, or active timer or check-in that made it relevant. Use only context available to this caregiver. Prefer an agreed check-in over a generic suggestion. Recompute after corrections or completion. I can turn off proactive suggestions. With no relevant context, keep capture available. If I ask what to do and context is missing, ask one focused question. A gap in tracking alone never prompts a care alert. |
 | Get trustworthy postpartum guidance and reach human help. | Separate what was recorded from educational guidance. Use curated, professionally reviewed caregiving books for the baby’s age and care region. Show title, edition, and section. Ask for missing age or region before giving advice that depends on it. For an urgent concern, surface the reviewed local human-help route offline. When no local route is verified, avoid guessing a number. Keep diagnosis and dosing out of Pip’s replies. |
 
-- **Personalization check.** Maya’s parents ask to check bottle supplies 30 minutes after her first overnight feed. Sam confirms that feed at 2:10 a.m. Pip explains the routine and offers a 2:40 check-in. Dismissal schedules nothing. If Sam accepts, the incoming caregiver can complete it.
+- **Personalization check.** Maya’s parents ask to check bottle supplies 30 minutes after her first overnight feed. Sam confirms that feed at 2:10 a.m. Reopen the app without asking a question. Expect one offer for 2:40 that names the feed and routine. Correct the feed to 2:20 before accepting. Expect 2:50 and no stale offer. Repeat with a caregiver who has no access to that routine and expect no routine-based offer. Dismissal schedules nothing. An accepted shared check-in is available to the incoming caregiver.
 
 ## P0 · Share the next shift
 
@@ -77,9 +77,10 @@
 ## P1 · Local newborn paperwork
 
 - **User story.** As an expectant parent, I want Pip to remember my due date and offer a local first-30-days checklist before birth, so I can prepare without having to ask.
+- **First acceptance criterion — verify every paperwork claim.** Cite the current responsible authority for the confirmed jurisdiction or the applicable plan document, with its last-reviewed date. Before stating eligibility or a deadline, verify the qualifying facts, triggering event, and time window against that source. If any part is missing, stale, or conflicting, mark the item conditional, name what needs checking, and link to the authority or plan administrator. Never invent a requirement, eligibility decision, or date.
 - When the saved due date approaches, offer the checklist as one dismissible in-app suggestion. Explain why it appeared. Confirm the country and relevant state, province, or city independently of the app language.
-- Order tasks by urgency, including opportunities during the birth stay. Show steps, documents, and any verified time window. Link each rule to the responsible authority or the parent’s current plan documents and show the last-reviewed date.
-- Check jurisdiction, program eligibility, and plan terms separately. Mark unresolved items as conditional and give the parent a way to verify them. The first 30 days are a planning horizon. Each task has its own rules.
+- Order tasks by urgency, including opportunities during the birth stay. Show the steps, required documents, and verified time window for each task.
+- Use the first 30 days as a planning horizon. Each task keeps its own verified rules.
 - In mainland China, for example, use the relevant local authority’s requirements for registering a birth in the household register (出生登记／上户口). Keep progress in the app and direct parents to official channels to apply.
 - Offer checklist-only use or opt-in deadline tracking. Parents can mark tasks done or skip them in either mode. Calculate birth-based deadlines only after the parent confirms the actual birth date and the applicable rule. A due date never starts that clock.
 - A corrected birth date or plan updates affected deadlines. Reschedule any agreed reminders once and remove stale ones. Checklist delivery and tracking alone never authorize notifications. Ask before scheduling a reminder.
@@ -87,7 +88,7 @@
 ### Synthetic acceptance check
 
 - Save a December 16 due date, Washington state, and job-based coverage for a fictional family. On a pre-birth visit without a paperwork question, expect one in-app offer. The checklist covers the birth-hospital opportunity for Social Security’s Enumeration at Birth, the family’s plan enrollment window, and Washington Paid Family & Medical Leave if eligible. Each item cites its source and review date.
-- Keep the family’s leave-program eligibility unknown. Expect a conditional eligibility check. Select checklist only and confirm zero tracked deadlines and zero notifications.
+- Keep the family’s leave-program eligibility unknown. Expect a conditional eligibility check and no calculated leave deadline. Replace the plan source with an expired edition and expect a request to verify the current window before calculating an enrollment date. Select checklist only and confirm zero tracked deadlines and zero notifications.
 - In a separate tracking run, use a synthetic plan rule of 30 calendar days after birth. Expect no birth-based deadline from December 16 alone. Confirm a December 12 birth and expect January 11 for that plan item. Explicitly enable one reminder, correct the birth to December 13, and expect January 12 with one rescheduled reminder. Other tasks retain their own verified rules.
 
 ## P2 · Baby album and photo memories
