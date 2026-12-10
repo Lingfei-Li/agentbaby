@@ -126,6 +126,17 @@ flowchart LR
 
 ## Low-level design
 
+### Optional app-help model check
+
+- `POST /v1/guide/help` requires a Cognito access token. Enable it using `EnableGuideHelp=true` on the named dev stack in `us-west-2`. It defaults to off.
+- Use an explicit generic help choice only. Keep typed messages, personal inference, reminders, and care records on the device.
+- Send only `schemaVersion: 1` and `topic`. Accepted topics are `track_overview` and `draft_confirmation`. Other values, fields, and query parameters return HTTP 400.
+- Send one fixed app-help prompt to Amazon Nova Lite in `us-west-2`. The model selects one of two reply IDs for the chosen topic. [AWS model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html)
+- Return `schemaVersion: 1`, `replyId`, and the matching prewritten English `text`.
+- Return `503 guide_unavailable` when the model times out, fails, or returns an unrecognized reply. Let the client show its local help.
+- Keep model input independent of the authenticated account. Keep request bodies and model responses out of logs.
+- Keep this check separate from care guidance, care writes, and launch. Test that it stays unavailable on non-dev stacks.
+
 ### Stack and deployment
 
 - Backend: Rust • AWS Lambda on Amazon Linux 2023 • API Gateway HTTP API • DynamoDB • Cognito • S3.

@@ -10,6 +10,17 @@ Parameters:
     Type: String
     Default: ''
     MaxLength: 1024
+  EnableGuideHelp:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+Conditions:
+  GuideHelpEnabled: !And
+    - !Equals [!Ref EnableGuideHelp, 'true']
+    - !Equals [!Ref 'AWS::Region', us-west-2]
+    - !Or
+      - !Equals [!Ref 'AWS::StackName', agentbaby-health-dev]
+      - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
 Rules:
   ContentBundlePointer:
     Assertions:
@@ -30,6 +41,12 @@ Resources:
   HealthApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      RouteSettings: !If
+        - GuideHelpEnabled
+        - 'POST /v1/guide/help':
+            ThrottlingBurstLimit: 2
+            ThrottlingRateLimit: 1
+        - !Ref 'AWS::NoValue'
       Auth:
         Authorizers:
           EnrollmentJwt:
@@ -178,6 +195,45 @@ Resources:
     Properties:
       LogGroupName: !Sub /agentbaby/${AWS::StackName}/enrollment
       RetentionInDays: 14
+  GuideHelpLogs:
+    Condition: GuideHelpEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/guide-help
+      RetentionInDays: 14
+  GuideHelpFunction:
+    Condition: GuideHelpEnabled
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      CodeUri: guide-help/
+      MemorySize: 256
+      Timeout: 4
+      ReservedConcurrentExecutions: 2
+      LoggingConfig:
+        LogGroup: !Ref GuideHelpLogs
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
+      Environment:
+        Variables:
+          GUIDE_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
+      Events:
+        ChooseAppHelp:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: POST
+            Path: /v1/guide/help
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
   EnrollmentFunction:
     Type: AWS::Serverless::Function
     Metadata:
