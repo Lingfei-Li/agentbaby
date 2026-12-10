@@ -107,7 +107,7 @@ flowchart LR
 | `GET /v1/households` | List the caller's households and current role. | Implemented locally |
 | `GET {H}` | Return the household ID and caller's role. | Implemented locally |
 | `GET {H}/caregivers` | List the household's active caregivers by opaque app user ID and role. | Implemented locally |
-| `POST /v1/agent/turns` | Run one Pip turn with client-composed model input. | [Proposed](#pip-agent-turns) |
+| `POST /v1/agent/turns` | Run one buffered Pip turn with client-composed model input. | [Local dev implementation](#pip-agent-turns) |
 | `PATCH / DELETE /v1/users/me` | Update permitted profile fields or request confirmed erasure. | Proposed |
 | `PATCH / DELETE {H}` | Update allowed metadata or request authorized erasure. | Proposed |
 | `GET {H}/devices/{id}` · `POST {H}/devices/{id}/approve` · `DELETE {H}/devices/{id}/grant` | Read enrollment status, approve verified keys, revoke grant. Device protocol pending review. | Proposed |
@@ -140,27 +140,29 @@ flowchart LR
 
 ### Pip agent turns
 
-- `POST /v1/agent/turns` is the proposed transport for the core Pip agent. The client composes the model input.
+- `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
 - The server owns provider credentials, model selection, system settings, token limits, and deadlines.
+- The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true` and an operator-approved `PipApprovedInputSha256`.
 
 | Contract | Value |
 | --- | --- |
 | Authentication | HTTPS with `Authorization: Bearer <Cognito access token>` from the configured pool and client. Scope each turn to the verified issuer and subject. |
 | Request | `Content-Type: application/json`. Send a UTF-8 JSON object of at most 16 KiB with two fields, `turnId` and `input`. The client generates a unique `turnId` of 1–64 ASCII letters, digits, underscores, or hyphens. |
-| Model input | `input` is a client-composed JSON value. The client owns its shape and contents. The transport defines no topics, care schema, prompt fields, or history fields. |
+| Model input | `input` is a client-composed JSON value. The client owns its shape and contents. Strings pass to the model as text. Other JSON values pass as compact JSON text. |
 | Result | `200` with `{"turnId":"...","output":"..."}`. The server normalizes the model's text response to `output`. Use `Cache-Control: no-store`. |
 | In progress | `202` with `{"turnId":"..."}` and `Retry-After: 1` when an exact retry arrives during processing. |
 | Error body | `{"turnId":"...","error":{"code":"..."}}`. Set `turnId` to null when the service cannot validate it. Gateway-generated responses may contain only a status and generic message. |
 | Invalid request | `400 invalid_request` for malformed JSON or an invalid envelope. `413 request_too_large` for an oversized body. `415 unsupported_media_type` for other media types. |
 | Auth and rate limits | `401 authentication_required` for missing or invalid access credentials. `429 rate_limited` when throttled. Follow `Retry-After` when present. |
-| Turn conflict | `409 turn_conflict` when the same account reuses a turn ID with different request bytes during the retry window. |
-| Provider failure | `502 invalid_model_response` for an unusable result. `503 model_unavailable` for provider unavailability. `504 turn_timeout` after the server deadline. |
+| Dev input approval | `403 input_not_approved` when the input does not match the configured synthetic or public fixture. Approval checks the SHA-256 of the compact JSON encoding, with object keys sorted. |
+| Turn conflict | `409 turn_conflict` when the same account reuses a turn ID with different approved request bytes during the retry window. |
+| Provider or receipt failure | `502 invalid_model_response` for an unusable result. `503 model_unavailable` for provider unavailability. `503 turn_unavailable` for receipt-store failures. `504 turn_timeout` at the inference deadline. |
 | Example request | `{"turnId":"synthetic-turn-01","input":"Explain how a prism separates white light."}` |
 | Example result | `{"turnId":"synthetic-turn-01","output":"A prism bends each wavelength by a different amount, spreading white light into colors."}` |
 
 #### Retries and cancellation
 
-- Reserve the authenticated turn ID before calling the model. Allow one provider attempt for that ID within a ten-minute retry window starting at reservation.
+- Reserve the authenticated turn ID in the separate dev DynamoDB receipt table before calling the model. Allow one provider attempt for that ID within a ten-minute retry window starting at reservation.
 - After a dropped response or a `202`, retry the same request bytes with the same ID. During the retry window, return the recorded terminal status and body when available.
 - Close an indeterminate attempt at the server deadline with `504`. A later explicit attempt uses a new ID. Start a new ID after the retry window.
 - Cancel the HTTP request locally. A disconnect may leave the provider running. Discard any result for a cancelled or superseded turn and generate a new ID for the replacement turn.
@@ -169,9 +171,16 @@ flowchart LR
 #### Client privacy boundary
 
 - Apply the [product privacy rules](../product/specs.md) before building any network request. Keep private caregiver text, care records, attachments, and personal context on-device. Use on-device inference for personal turns.
-- Treat an accepted transport envelope as a format check. The client decides whether the data is allowed to leave the device.
-- Keep request bodies, access tokens, and model results out of logs. Encrypt the request fingerprint and transient result used for replay. Expire them at the end of the retry window and verify cleanup.
+- Keep the dev approval check separate from the envelope. Approve only synthetic or public input. For the example string, compute the digest with `printf '%s' '"Explain how a prism separates white light."' | sha256sum`.
+- Keep request bodies, access tokens, and model results out of logs. Store request fingerprints and transient results in the encrypted receipt table. Enforce expiry on reads and writes, and use DynamoDB TTL to remove expired items.
 - Gate remote verification on the privacy review and use synthetic inputs for it. The endpoint runs inference only. Care writes and reminders still use local confirmation.
+
+#### Provider adapter
+
+- Use Bedrock Runtime Converse with Nova Lite in Oregon. Set the default Runtime project explicitly. Scope `bedrock:InvokeModel` to the exact foundation model and project ARNs. [Converse API](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)
+- Return success only after receiving usable provider text. Keep diagnostic logs to the provider error class and AWS request ID.
+- Review a versioned Bedrock Guardrail before enabling wider dev input. A future Knowledge Base can retrieve curated, public, reviewed sources. Keep private retrieval on-device.
+- Live Bedrock invocation remains blocked by AWS Error 002 for the dev account. The local checks use a test provider.
 
 ## Low-level design
 
@@ -229,6 +238,8 @@ flowchart LR
 - Build all functions with `sam build --template-file backend/template.yaml`.
 - Start the pinned integration database with `docker run --rm -p 127.0.0.1:8440:8000 amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 -jar DynamoDBLocal.jar -inMemory -sharedDb`.
 - Run the enrollment tests with `cargo test --locked --manifest-path backend/enrollment/Cargo.toml -- --include-ignored`.
+- Run the Pip transport tests with `cargo test --locked --manifest-path backend/pip-agent/Cargo.toml`.
+- For the Pip receipt integration test, start DynamoDB Local on port `8441` and add `-- --include-ignored` to the Pip test command.
 - Verify Cognito with a dev access token against the deployed API.
 
 ## Pilot delivery

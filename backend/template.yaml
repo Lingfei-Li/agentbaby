@@ -14,9 +14,24 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
+  EnablePipAgent:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  PipApprovedInputSha256:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([0-9a-f]{64})?$'
 Conditions:
   GuideHelpEnabled: !And
     - !Equals [!Ref EnableGuideHelp, 'true']
+    - !Equals [!Ref 'AWS::Region', us-west-2]
+    - !Or
+      - !Equals [!Ref 'AWS::StackName', agentbaby-health-dev]
+      - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
+  PipAgentEnabled: !And
+    - !Equals [!Ref EnablePipAgent, 'true']
+    - !Not [!Equals [!Ref PipApprovedInputSha256, '']]
     - !Equals [!Ref 'AWS::Region', us-west-2]
     - !Or
       - !Equals [!Ref 'AWS::StackName', agentbaby-health-dev]
@@ -42,11 +57,24 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       RouteSettings: !If
-        - GuideHelpEnabled
-        - 'POST /v1/guide/help':
-            ThrottlingBurstLimit: 2
-            ThrottlingRateLimit: 1
-        - !Ref 'AWS::NoValue'
+        - PipAgentEnabled
+        - !If
+          - GuideHelpEnabled
+          - 'POST /v1/guide/help':
+              ThrottlingBurstLimit: 2
+              ThrottlingRateLimit: 1
+            'POST /v1/agent/turns':
+              ThrottlingBurstLimit: 2
+              ThrottlingRateLimit: 1
+          - 'POST /v1/agent/turns':
+              ThrottlingBurstLimit: 2
+              ThrottlingRateLimit: 1
+        - !If
+          - GuideHelpEnabled
+          - 'POST /v1/guide/help':
+              ThrottlingBurstLimit: 2
+              ThrottlingRateLimit: 1
+          - !Ref 'AWS::NoValue'
       Auth:
         Authorizers:
           EnrollmentJwt:
@@ -240,6 +268,87 @@ Resources:
             ApiId: !Ref HealthApi
             Method: POST
             Path: /v1/guide/help
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+  PipAgentLogs:
+    Condition: PipAgentEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/pip-agent
+      RetentionInDays: 14
+  PipTurnReceipts:
+    Condition: PipAgentEnabled
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: deleteAt
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+  PipAgentFunctionRole:
+    Condition: PipAgentEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PipAgentExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+                Resource: !GetAtt PipTurnReceipts.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt PipAgentLogs.Arn
+  PipAgentFunction:
+    Condition: PipAgentEnabled
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      CodeUri: pip-agent/
+      Role: !GetAtt PipAgentFunctionRole.Arn
+      MemorySize: 256
+      Timeout: 8
+      ReservedConcurrentExecutions: 2
+      LoggingConfig:
+        LogGroup: !Ref PipAgentLogs
+      Environment:
+        Variables:
+          PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
+          PIP_APPROVED_INPUT_SHA256: !Ref PipApprovedInputSha256
+          PIP_RUNTIME_PROJECT_ARN: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
+          PIP_TURNS_TABLE: !Ref PipTurnReceipts
+      Events:
+        RunPipTurn:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: POST
+            Path: /v1/agent/turns
             PayloadFormatVersion: '2.0'
             Auth:
               Authorizer: EnrollmentJwt
