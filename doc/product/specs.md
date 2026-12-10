@@ -26,6 +26,37 @@
 
 - **Batch check.** Enter “70 mL bottle and a wet diaper.” Interrupt with “Actually, 80 mL.” Inspect both drafts. Expect zero records before confirmation, exactly two after retrying confirmation, and neither after group Undo.
 
+## Baby care tracking catalog
+
+**As a caregiver, I want to record the details that matter for the next shift without filling in fields I don’t know.**
+
+### P0 · Daily care
+
+| Track | What the caregiver can record |
+| --- | --- |
+| Bottle feed | Time, milk type if known (expressed milk, formula, or mixed), and amount consumed in mL or oz if known. An amount offered can be recorded separately. |
+| Nursing | Start and end or elapsed duration, left or right side, and side switches when known. Start and finish a timer or enter a past session. |
+| Sleep | Nap or overnight sleep, start and end, and elapsed duration. Keep a running timer visible during handoff. Record a missed start or wake time later. |
+| Diaper change | Time and wet, dirty, both, or unspecified. Keep any caregiver observation as an optional note. |
+| Care notes | Optional context on a confirmed entry, such as “stopped halfway through the bottle.” Keep the caregiver’s observation distinct from a recorded amount or event. |
+| Care timers and check-ins | Running or finished state, start or due time, purpose, and completion. Show who acted in shared care. A planned check-in stays separate from a completed care event. |
+
+For a care entry, save the occurrence time separately from the time it was entered. Show caregiver attribution on shared entries. Keep unknown values blank, preserve original units, and let caregivers review, backfill, correct, and undo. Camera suggestions and running timers remain distinct from confirmed events.
+
+### Candidate tracking categories beyond P0
+
+These categories define potential records for later prioritization.
+
+| Track | What the caregiver could record |
+| --- | --- |
+| Pumping | Session time and duration, side, and expressed volume per side or total. Keep expressed volume separate from what the baby drank. |
+| Solids and allergens | Food, time, amount if known, and a caregiver-observed reaction. |
+| Growth | Weight, length, and head circumference with measurement date and original units. |
+| Health observations | Temperature with unit and measurement method, observed symptoms, and onset or observation time. Preserve uncertainty and the caregiver’s wording. |
+| Medication and supplements | Name, amount, unit, and time actually given. Keep the record distinct from a planned reminder. |
+| Appointments and immunizations | Visit or vaccine name, date, and scheduled or completed status. |
+| Activities and milestones | Tummy time, bath, or a developmental milestone, with date or time, duration where relevant, and an optional note. |
+
 ## P0 · Bring history and take it with me
 
 | As a caregiver, I want to… | Acceptance criteria |
