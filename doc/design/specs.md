@@ -12,6 +12,9 @@
 - Merge object detections and spoken details into a pending record. Confirm saves once and keeps capture active.
 - Back stops both sensors and returns to the previous view. Keep all five tabs visible. Selecting a tab stops capture and opens that tab. Discard unconfirmed details on exit.
 - Extend the scrollable chat behind Pip and the composer. Fade and blur its top and bottom edges.
+- Pin Next up and the baby-details reminder beneath Pip on Track.
+- Swipe horizontally between prompts. Show 10 CSS pixels of the second card at the right edge.
+- Keep Pip and the pinned row within the top third of the device. Allow long cards to scroll inside.
 - Use 80% opaque glass for message bubbles.
 - Place caregiver messages on the right and Pip’s replies on the left. Omit visible sender labels.
 - Place local time above each message. Add “Yesterday” or the month and day for older messages.

@@ -106,6 +106,26 @@
 .cal-track{height:9px;border-radius:4px;position:relative;background:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px 25%),var(--wash);overflow:hidden}
 .cal-track i{position:absolute;top:0;bottom:0;min-width:6px;border-radius:4px;background:#326952}.cal-track .cal-sleep{background:#796eaa}.cal-track .cal-diaper{background:#b07836}.cal-track .cal-handoff{background:#36779b}.cal-track .cal-checkin{background:#93697c}
 .compact .cal-event{min-height:48px;gap:2px}.compact .cal-event small{display:none}.compact .cal-day{margin:2px 0}.compact .cal-track{height:5px}
+#screen>.track-prompts {
+  position:absolute; inset:var(--float-top) 0 auto 16px; z-index:2;
+  display:flex; gap:8px; max-height:calc(33.333% - var(--float-top));
+  overflow:auto hidden; overscroll-behavior-x:contain; scroll-snap-type:x mandatory;
+  scrollbar-width:none;
+}
+.track-prompts::-webkit-scrollbar {display:none}
+#screen>.track-prompts:empty {display:none}
+#screen>.track-prompts>section {
+  flex:0 0 calc(100% - 18px); min-width:0; max-width:none; min-height:0;
+  box-sizing:border-box; margin:0; padding:10px 14px; overflow-y:auto;
+  scroll-snap-align:start; overflow-wrap:anywhere; border-radius:18px;
+}
+#screen>.track-prompts>section:only-child {flex-basis:calc(100% - 16px)}
+.track-prompts>.next-turn {background:#203e33f5;color:white;border:1px solid #c5e6cd47}
+.track-prompts .next-turn :is(.msg-label,h3,p) {color:inherit;margin:0}
+.track-prompts .next-turn .msg-label {font-size:.76rem}
+.track-prompts .actions,.track-prompts .bubble-links {display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0}
+.track-prompts .actions .btn {width:auto;margin:0}
+.track-prompts .next-turn .quiet {color:white}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -584,7 +604,7 @@ function measureChat(){
   const phone=document.querySelector(".phone");
   phone.style.setProperty("--float-top",document.querySelector("#head").offsetHeight+"px");
   phone.style.setProperty("--float-bottom",document.querySelector("#foot").offsetHeight+"px");
-  phone.style.setProperty("--float-prompt",(phone.querySelector(".pip-row")?.offsetHeight||0)+"px");
+  phone.style.setProperty("--float-prompt",(phone.querySelector(".track-prompts")?.offsetHeight||0)+"px");
 }
 const chromeObserver=new ResizeObserver(measureChat);
 for(const el of document.querySelectorAll("#head,#foot,.phone"))chromeObserver.observe(el);
@@ -815,7 +835,10 @@ function refreshPipPrompt(){
   if(!prompt)return;
   const thread=prompt.parentElement;
   const follow=thread.scrollHeight-thread.scrollTop-thread.clientHeight<32;
+  const rail=screen.querySelector(".track-prompts");
+  if(rail)rail.innerHTML=trackPrompts();
   prompt.innerHTML=threadMessages();
+  measureChat();
   if(follow)thread.scrollTop=thread.scrollHeight;
 }
 function respondToItem(item,accept,reply){
@@ -931,10 +954,15 @@ function profilePrompt(){
   return '<section class="guide-bubble profile-prompt" aria-label="Baby details reminder from Pip"><p>When you have a moment, could you add my '+missing.join(" and my ")+'?</p><div class="bubble-links">'+
     button("Add details","nav-welcome",{kind:"quiet"})+button("Later","profile-later",{kind:"quiet"})+'</div></section>';
 }
+function trackPrompts(){
+  const due=activeReminders().some(r=>r.at<=now() && careType(r));
+  const next=!db.conversationLog && !due && !itemOffers.size?nextCard():"";
+  return next+profilePrompt();
+}
 function threadMessages(){
   const due=activeReminders().find(r=>r.at<=now() && careType(r));
   if(due)recordCareMessage(due);
-  return guide()+(!db.conversationLog && !due && !itemOffers.size?nextCard():"");
+  return guide();
 }
 const recommendationProfiles={
   Everyday:["Log a feed","Log a diaper","What should I do now?"],
@@ -972,8 +1000,7 @@ root.addEventListener("keydown",event=>{
   if(event.key==="Escape" && event.target.closest(".composer-wrap"))event.target.blur();
 });
 function today(review=""){
-  const prompt=profilePrompt();
-  return (prompt?'<div class="pip-row"><div class="pip-messages">'+prompt+'</div></div>':"")+
+  return '<div class="track-prompts" role="region" aria-label="Care prompts" tabindex="0">'+trackPrompts()+'</div>'+
     '<section class="camera-thread" tabindex="0" aria-label="Conversation with Pip"><div id="pip-prompt" aria-live="polite">'+threadMessages()+'</div>'+
     (review?'<section class="thread-review">'+button("Back","back",{kind:"quiet"})+review+'</section>':'')+'</section>';
 }

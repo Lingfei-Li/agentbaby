@@ -47,3 +47,7 @@
   - Open the same handoff twice. Verify one event with the original details.
   - Switch day and week, filter events, and toggle compact rows and recommendations.
   - [Design spec](specs.md#timeline-and-handoffs)
+
+- **P1 · Pinned Track prompts · Done**
+  - Scroll chat and swipe between Next up and baby details. Check the one-third cap and 10 px peek.
+  - [Design spec](specs.md#p0--core-interactions)
