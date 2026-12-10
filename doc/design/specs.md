@@ -1,11 +1,14 @@
 # Design specs
 
+- [Design first principles](first-principles.md)
+- [Capture prototype](../../prototype/index.html) · [Lock-screen prototype](../../prototype/push-notifications.html)
+
 ## P0 · Core interactions
 
-- Open directly to live capture. Start local detection after permission. Skip account setup.
+- Open directly to live capture. Start local detection after permission. Keep manual entry available if permission is denied.
 - Keep chat and drafts over the camera. Use one bar for uploads (+), text, inline voice and Send (↑).
 - Speak as the baby. “I spotted a bottle. Did I just have a feed?” Ask before logging.
-- Limit each screen to three inputs or questions. Give every control a 48 × 48 pt target.
+- Limit each screen to three inputs or questions. Use touch targets of at least 48 × 48 pt on iOS and 48 × 48 CSS px in the prototype.
 - At p95, acknowledge in 100 ms. Target 500 ms for local results and 2 s for assisted replies.
 - Accept multiple events per turn. Allow spoken or typed interruptions. Preserve untouched draft fields.
 - Ask one clarification at a time. Confirm the batch once, save each event once, and offer group Undo.
@@ -15,9 +18,9 @@
 
 ## P1 · Everyday use
 
-- Pin Pip’s missing birth-date or weight prompt above new messages. “Later” lasts one launch.
+- On launch, ask only for the missing birth date or weight. Pin the prompt above new messages. “Later” lasts one launch.
 - Stack each detected item once per capture session. Append messages. Reopening a push preserves the conversation.
-- Show confirmed care and scheduled countdowns in Timeline. Keep History editable and Memory scrollable over capture.
+- Show confirmed care and scheduled countdowns in Timeline. Show editable History and scrollable Memory in overlays over capture.
 - Show live volume and Stop inside the composer. Keep typing and manual entry available.
 - Follow the caregiver’s language. Use reviewed, age- and region-appropriate care sources.
 - Review imports before saving. Preserve original times and units.
@@ -26,29 +29,36 @@
 
 - Use liquid-glass tabs with readable labels across phone sizes and folded or unfolded layouts.
 - Give Memory editable starter examples. Save them only with caregiver approval.
-- Provide sidebar detection and check-in triggers. Stack test pushes on a separate lock screen.
+- Let the sidebar replay a detection without duplicating its message or logging care.
+- Each in-app check-in trigger adds one actionable message. Stack test pushes on a separate lock screen.
 
 ## Handoff
 
 - Use lowercase **agentbaby**.
 - Use leaf green `#D8E9B7`, deep pine `#17382C`, warm paper `#FBFBF5`, and night green `#18241E`.
-- Keep all touch targets at least 48 × 48 CSS px in the prototype.
 - Check large text, visible focus, dark mode, and reduced transparency.
 - Keep the camera in the foreground. Stop capture when hidden.
-- Show a live volume trace and Stop while recording.
 - Preserve each draft when opening optional fields.
 - Label pending edits and the last sync for shared care.
 - Keep push copy discreet. Offer Snooze, Skip, and an action.
-- Keep notification opens idempotent. Preserve conversation history.
-- Use the original Pip avatar when the master PNG is available.
+- Use the original Pip avatar when `Chibi Sprout in Forest Green.png` is available.
+- Treat the avatar as decorative when a message already names Pip.
 - Keep its face, hat, and leaf visible at header size.
 
 | Capture | Review | Timeline | Lock screen |
 | --- | --- | --- | --- |
 | [Bottle observation](screens/capture.png) | [Feed draft](screens/review.png) | [Care entries](screens/timeline.png) | [Stacked pushes](screens/push.png) |
 
+## Language and regional settings
+
+- Set speech language, display units, and care region separately.
+- Ask parents to confirm the care region before giving regional guidance.
+- Preserve original quantities and times when a family travels or changes language.
+- Use reviewed local help routes. Keep urgent guidance available offline.
+
 ## Acceptance checks
 
+- Detect a bottle. Enter 80 mL. Check that only Save adds the feed to Timeline and History.
 - Log a bottle and diaper in one turn. Correct the amount while Pip replies.
 - Confirm zero records before Save. Retry Save. Expect two records. Undo both.
 - Trigger sleep, bottle, then sleep. Expect three actionable messages.

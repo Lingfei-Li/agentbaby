@@ -1,1 +1,0 @@
-- [Open the current document](../doc/design/first-principles.md).
