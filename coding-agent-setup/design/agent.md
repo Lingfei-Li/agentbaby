@@ -17,3 +17,10 @@
 - Update the design spec and backlog as work progresses. [Specs](../../doc/design/specs.md) · [Backlog](../../doc/design/backlog.md)
 - Test the combined build before publishing. Report what passed and any limits.
 - Follow the repo-wide agent rules. [AGENTS.md](../../AGENTS.md)
+
+## Keep the user posted
+
+- When the user asks for a subagent, tell them who is taking the task and what they will do.
+- Report milestones and blockers in commentary. If work is still underway without news, give a brief status about once a minute.
+- Stay with the task until every assigned subagent finishes. Verify the result and report the outcome.
+- Follow the repo-wide [delegated work rule](../../AGENTS.md#delegated-work).
