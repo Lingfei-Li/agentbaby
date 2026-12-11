@@ -144,6 +144,14 @@ These categories define potential records for later prioritization.
 
 - **User story.** I can fill in my baby’s profile a little at a time. Ask only for the missing birth date or weight. “Later” lasts one launch and leaves the composer available. If I save only the birth date, the next launch asks only for weight. I can edit either under +.
 
+## P1 · Newborn care tutorials
+
+- **User story.** I can ask Pip “Show me how to change a newborn’s diaper” or “How do I burp my baby?” and follow a demonstration during care.
+- Treat a how-to question as a request to learn. Answer it without opening a logging draft or recording a care event.
+- Choose a professionally reviewed tutorial from a credible publisher, such as a children’s hospital or public health service. Match the task and the baby’s age. Prefer the caregiver’s language or reviewed captions when available. Label the language if a match is unavailable.
+- Show the tutorial title, publisher, and a direct link to the publisher’s tutorial. Let the parent play the video in the app when available. If embedding is unavailable, open the original video at its source. If the video is missing or fails to play, show reviewed written steps or link directly to the publisher’s written guide.
+- **Acceptance check.** Ask the diaper question by voice and the burping question by text. With a matching reviewed video, expect the right demonstration, language label, publisher, and working source link. Repeat with embedding disabled, then with the video unavailable. Expect the source video in the first case and a reviewed written fallback in the second. All three paths leave History unchanged.
+
 ## P1 · Local newborn paperwork
 
 - **User story.** As an expectant parent, I want Pip to remember my due date and offer a local first-30-days checklist before birth, so I can prepare without having to ask.
