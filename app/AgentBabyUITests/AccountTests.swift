@@ -1,0 +1,24 @@
+import XCTest
+
+final class AccountTests: XCTestCase {
+    @MainActor
+    func testAccountEntryAndSignUpForm() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Track"].isSelected)
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Account"].tap()
+        XCTAssertTrue(app.secureTextFields["Password"].exists)
+        XCTAssertFalse(app.buttons["Sign in"].isEnabled)
+        app.buttons["Create an account"].tap()
+        XCTAssertTrue(app.textFields["Email"].exists)
+        XCTAssertFalse(app.buttons["Sign up"].isEnabled)
+        app.buttons["Back to sign in"].tap()
+        XCTAssertFalse(app.textFields["Email"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Account sign in"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

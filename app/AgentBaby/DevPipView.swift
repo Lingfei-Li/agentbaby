@@ -2,6 +2,7 @@
 import SwiftUI
 
 struct DevPipView: View {
+    let account: Account
     private enum Action { case health, manifest, run(SyntheticPipTurn) }
     private struct Request: Identifiable {
         let id = UUID()
@@ -24,8 +25,8 @@ struct DevPipView: View {
             }
             Section("Synthetic Pip turn") {
                 Text(SyntheticPipTurn.fixture)
-                if token.isEmpty {
-                    Text("Set AGENTBABY_DEV_ACCESS_TOKEN in the app’s launch environment to run this sample.")
+                if token.isEmpty && !account.signedIn {
+                    Text("Sign in under Settings → Account to run this sample.")
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { clock in
                     VStack(alignment: .leading, spacing: 8) {
@@ -38,7 +39,7 @@ struct DevPipView: View {
                         }
                     }
                     .buttonStyle(.borderless)
-                    .disabled(token.isEmpty || active != nil || clock.date < retryAt)
+                    .disabled((token.isEmpty && !account.signedIn) || active != nil || clock.date < retryAt)
                 }
             }
             if active != nil {
@@ -73,7 +74,8 @@ struct DevPipView: View {
                 try await api.verifyManifest()
                 message = "Verified the US English synthetic content bundle."
             case let .run(turn):
-                switch try await api.run(turn, token: token) {
+                let accessToken = account.signedIn ? try await account.accessToken() : token
+                switch try await api.run(turn, token: accessToken) {
                 case let .completed(output): message = output
                 case .pending: message = "The sample is still running. Retry the same sample to check."
                 }

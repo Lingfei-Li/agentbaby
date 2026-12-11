@@ -88,6 +88,8 @@ struct CareHome: View {
             : Color(red: 251 / 255, green: 251 / 255, blue: 245 / 255)
     }
 
+    @State private var account = Account()
+
     var body: some View {
         TabView(selection: Binding(get: { tab }, set: { destination in
             if capturing { endCapture() }
@@ -144,8 +146,9 @@ struct CareHome: View {
                     Toggle("Night appearance", isOn: $nightAppearance).frame(minHeight: 48)
                     Toggle("Proactive suggestions", isOn: $showSuggestions).frame(minHeight: 48)
                     Button("Baby details") { openProfile() }.frame(minHeight: 48)
+                    NavigationLink("Account") { AccountView(account: account) }.frame(minHeight: 48)
                     #if DEBUG
-                    NavigationLink("Dev API") { DevPipView() }.frame(minHeight: 48)
+                    NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
                     #endif
                 }
                 .navigationTitle("Settings")

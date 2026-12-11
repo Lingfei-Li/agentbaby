@@ -212,7 +212,7 @@ flowchart LR
 | Public app client ID and gateway audience | `uitiajod8jvlp1n2bm43itppd` |
 | Token issuer | `https://cognito-idp.us-west-2.amazonaws.com/us-west-2_L5vC9vKwd` |
 | API base URL | `https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com` |
-| Cognito client settings | No client secret. Username SRP sign-in. Refresh-token authentication. Token revocation enabled. |
+| Cognito client settings | No client secret. The current deployment supports SRP and token refresh. The updated template also enables direct password authentication over TLS. |
 | Gateway authentication | Send `Authorization: Bearer <access token>`. Access tokens last 15 minutes. ID tokens fail on protected routes. |
 
 #### Provision a personal dev tester
@@ -233,5 +233,14 @@ flowchart LR
 #### Current debug client
 
 - The **Dev API** screen reads `AGENTBABY_DEV_ACCESS_TOKEN` from the local debug process environment. For a one-off run, inject a short-lived access token from a private local launcher. A refresh token, ID token, or AWS access key cannot be used here.
-- Native sign-in and automatic refresh are pending. Wire an authenticated session provider into [DevPipView](../../app/AgentBaby/DevPipView.swift) and obtain a current access token before [DevPipAPI.run](../../app/AgentBaby/DevPipAPI.swift). After refreshing, a turn retry must reuse the same ID and body.
+- Use the signed-in account session for Dev API turns. Refresh before sending when the access token is close to expiry. Preserve the turn ID and body across retries.
 - Keep public health and manifest reads, first-open capture, and personal Pip interactions independent of sign-in.
+
+
+#### Native account flow
+
+- Open Account from Settings. Keep Track usable before sign-in.
+- Use username and password to sign in. Let invited users set a new password when Cognito requests it.
+- Create an account with a username, email, and password. Verify the email code before signing in.
+- Store refresh tokens in the device-only Keychain. Clear the local session on sign-out.
+- Deploy the updated Cognito settings before testing live signup or native password sign-in.

@@ -21,3 +21,5 @@
 - **P1 · Implemented · Interaction Mode Engineer setup.** Verify the routing links and Astra medium settings match the [role guide](<../../coding-agent-setup/backend/interaction mode engineer/agent.md>).
 
 - **P1 · Implemented · iOS dev API client.** Live public calls and simulator checks passed. Stubbed tests cover retries and cancellation. Authenticated live verification needs a dev Cognito access token. See the [native dev API checks](specs.md#ios-dev-api-verification).
+
+- **P1 · Implemented · Native account flow.** Verify the Settings entry point and form. Live sign-up and sign-in require the Cognito template rollout. [Account checks](specs.md#native-account-flow)
