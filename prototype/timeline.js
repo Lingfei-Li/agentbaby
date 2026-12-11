@@ -4,10 +4,10 @@ const timeline = (() => {
   const memory = new Map();
   let lastTime = 0;
   const samples = {
-    bottle: ["Bottle feed", "It’s time for my check-in."],
-    sleep: ["Sleep check-in", "It’s time for my check-in."],
+    bottle: ["Bottle feed", "It’s time for my reminder."],
+    sleep: ["Sleep reminder", "It’s time for my reminder."],
     handoff: ["Caregiver handoff", "My handoff is ready to review."],
-    timer: ["Timer check-in", "It’s time to check my timer."],
+    timer: ["Timer reminder", "It’s time to check my timer."],
     reminder: ["Routine reminder", "It’s time for my reminder."]
   };
   function append(message, key = globalThis.crypto?.randomUUID?.() || Date.now()+"-"+Math.random().toString(36).slice(2)) {
