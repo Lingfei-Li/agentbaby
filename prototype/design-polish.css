@@ -200,7 +200,12 @@
   backdrop-filter:blur(24px) saturate(170%);
 }
 .phone #foot #home-note:placeholder-shown { text-align:center }
-.phone #foot #home-note::placeholder { color:#e8f3eb;opacity:1 }
+.phone #foot #home-note::placeholder {
+  font-family:Nunito,DM,system-ui,sans-serif;
+  font-weight:500;
+  color:rgb(226 233 229 / .82);
+  opacity:1;
+}
 .phone #foot .tabs {
   box-shadow:inset 0 1px 2px #fffffff0,inset 0 -1px 2px #42675b52,0 6px 19px #09281c38;
   -webkit-backdrop-filter:blur(22px) saturate(160%);

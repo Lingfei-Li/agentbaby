@@ -56,7 +56,7 @@
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
 - Give Memory editable starter examples. Save them only with caregiver approval.
 - Use a vivid green gradient behind chat. Use liquid glass with a visible rim on the composer and tabs.
-- Center the composer placeholder “ask or log anything”. Align typed text at the start.
+- Center the composer placeholder “ask or log anything”. Use Nunito Medium and a soft translucent gray. Align typed text at the start.
 - Provide Reset everything in the sidebar. Confirm before clearing the baby profile and all local prototype data.
 - Put the device selector in the left sidebar. Keep it reachable on small screens.
 - Show a Dynamic Island on the iPhone 18 Pro and Pro Max previews. Keep app headers below it.
