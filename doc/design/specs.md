@@ -60,6 +60,8 @@
 
 ## Handoff
 
+- Get shared artwork and typography from the [asset index](../../assets/README.md).
+
 - Use lowercase **agentbaby**.
 - Use leaf green `#D8E9B7`, deep pine `#17382C`, warm paper `#FBFBF5`, and night green `#18241E`.
 - Check large text, visible focus, dark mode, and reduced transparency.
@@ -67,10 +69,10 @@
 - Preserve each draft when opening optional fields.
 - Label pending edits and the last sync for shared care.
 - Keep push copy discreet. Offer Snooze, Skip, and an action.
-- Show [standing Pip](../../prototype/assets/pip/home-clear.gif) on Track.
+- Show [standing Pip](../../assets/pip/home-clear.gif) on Track.
 - Keep the area around Pip transparent on both the home and camera backgrounds.
-- Switch to [headphones Pip](../../prototype/assets/pip/listening-clear.gif) during multimodal capture. Restore standing Pip on exit.
-- Use the matching [standing still](../../prototype/assets/pip/home.png) or [listening still](../../prototype/assets/pip/listening.png) when Reduce Motion is on.
+- Switch to [headphones Pip](../../assets/pip/listening-clear.gif) during multimodal capture. Restore standing Pip on exit.
+- Use the matching [standing still](../../assets/pip/home.png) or [listening still](../../assets/pip/listening.png) when Reduce Motion is on.
 - Treat the avatar as decorative when a message already names Pip.
 - Keep its face, hat, and leaf visible at header size.
 
