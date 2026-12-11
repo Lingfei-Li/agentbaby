@@ -962,7 +962,7 @@ function pipMark(listening=false){
 }
 let profileDeferred=false;
 function profilePrompt(){
-  const missing=[!db.baby?.birth && "birth date",!db.baby?.weight && "current weight"].filter(Boolean);
+  const missing=[!db.baby?.name?.trim() && "name",!db.baby?.birth && "birth date"].filter(Boolean);
   if(profileDeferred || !missing.length)return "";
   return '<section class="guide-bubble profile-prompt" aria-label="Baby details reminder from Pip"><p>When you have a moment, could you add my '+missing.join(" and my ")+'?</p><div class="bubble-links">'+
     button("Add details","nav-welcome",{kind:"quiet"})+button("Later","profile-later",{kind:"quiet"})+'</div></section>';

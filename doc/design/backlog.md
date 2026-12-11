@@ -92,3 +92,7 @@
   - Verified Track’s 16 px leading inset and 10 px next-card peek.
   - Checked capture offers, calendar headings, and time-axis marks.
   - Reran the nine-state review. Impeccable reported zero warnings.
+
+- **P1 · Track profile reminder · Done in prototype**
+  - Ask for missing name and birth date only. Keep weight available in the profile.
+  - [Design spec](specs.md#p1--everyday-use)

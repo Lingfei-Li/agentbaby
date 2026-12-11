@@ -30,7 +30,7 @@
 
 ## P1 · Everyday use
 
-- On launch, ask only for the missing birth date or weight. Pin the prompt above new messages. “Later” lasts one launch.
+- On launch, ask only for the missing name or birth date. Pin the prompt above new messages. “Later” lasts one launch.
 - Stack each detected item once per capture session. Append messages. Reopening a push preserves the conversation.
 - Show confirmed care and scheduled countdowns in Timeline. Keep History editable and Memory scrollable.
 - Show live volume and Back inside the composer. Keep typing and manual entry available.
@@ -144,7 +144,9 @@
 - Confirm zero records before Save. Retry Save. Expect two records. Undo both.
 - Trigger sleep, bottle, then sleep. Expect three actionable messages.
 - Reopen a push twice. Clear the tray. Keep one message per delivery.
-- Save only a birth date. Relaunch. Ask only for the missing weight.
+- Launch without a profile. Ask for name and birth date.
+- Save either field on its own. Relaunch. Ask only for the other field.
+- Save both fields. Relaunch. Hide the reminder even if weight is missing.
 - Verify quiet hours, denied permissions, text expansion, and right-to-left layouts.
 - Preserve imported dates and units. Importing must never start timers or reminders.
 - Test real microphones, camera recognition, notifications, and shared care on hardware.
