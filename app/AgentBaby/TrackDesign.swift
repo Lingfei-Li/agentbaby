@@ -19,27 +19,50 @@ struct PipIdentity: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            ZStack {
-                Capsule().fill(.green.opacity(0.85)).frame(width: 16, height: 8)
-                    .rotationEffect(.degrees(-38)).offset(x: 7, y: -16)
-                RoundedRectangle(cornerRadius: 14).fill(Color(red: 1, green: 0.88, blue: 0.65))
-                    .frame(width: 33, height: 28)
-                HStack(spacing: 9) {
-                    Circle().frame(width: 3, height: 4)
-                    Circle().frame(width: 3, height: 4)
-                }.foregroundStyle(.black)
-                Capsule().fill(.brown).frame(width: 6, height: 2).offset(y: 6)
-                if listening {
-                    Image(systemName: "headphones").font(.system(size: 40)).foregroundStyle(.gray)
-                    Image(systemName: "desktopcomputer").font(.caption.bold()).foregroundStyle(.white)
-                        .padding(2).background(.teal, in: .rect(cornerRadius: 2)).offset(x: 13, y: 12)
-                }
-            }
-            .frame(height: 40).accessibilityHidden(true)
+            PipArtwork(listening: listening)
+                .frame(width: 70, height: 56)
+                .accessibilityHidden(true)
             Text(name).font(.custom(CareTypography.bold, size: 15, relativeTo: .subheadline)).foregroundStyle(.white)
                 .shadow(color: .black, radius: 1, x: 1, y: 1).shadow(color: .black, radius: 1, x: -1, y: -1)
                 .lineLimit(2)
         }.accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct PipArtwork: UIViewRepresentable {
+    let listening: Bool
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.scenePhase) var phase
+
+    func makeUIView(context: Context) -> UIImageView {
+        let view = UIImageView()
+        view.contentMode = .scaleAspectFit
+        return view
+    }
+
+    func updateUIView(_ view: UIImageView, context: Context) {
+        let image = listening ? Self.listeningImage : Self.homeImage
+        view.image = reduceMotion || phase != .active ? image?.images?.first : image
+    }
+
+    private static let homeImage = load("home-clear")
+    private static let listeningImage = load("listening-clear")
+
+    private static func load(_ name: String) -> UIImage? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "gif"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        var frames: [UIImage] = []
+        var duration = 0.0
+        for index in 0..<CGImageSourceGetCount(source) {
+            let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                            kCGImageSourceThumbnailMaxPixelSize: 210]
+            guard let frame = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else { continue }
+            frames.append(UIImage(cgImage: frame))
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+            let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+            duration += gif?[kCGImagePropertyGIFDelayTime] as? Double ?? 0.1
+        }
+        return UIImage.animatedImage(with: frames, duration: duration)
     }
 }
 

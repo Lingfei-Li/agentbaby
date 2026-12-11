@@ -15,6 +15,13 @@
     </Testables>
   </TestAction>
   <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0">
+    <PreActions>
+      <ExecutionAction ActionType="Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+        <ActionContent title="Prepare simulator capture" scriptText="if [ &quot;$PLATFORM_NAME&quot; = iphonesimulator ] &amp;&amp; [ &quot;$CONFIGURATION&quot; = Debug ] &amp;&amp; [ -n &quot;$TARGET_DEVICE_IDENTIFIER&quot; ]; then&#10;  nohup &quot;$SRCROOT/SimulatorCapture/prepare-run.sh&quot; &quot;$TARGET_DEVICE_IDENTIFIER&quot; &gt;/tmp/agentbaby-simulator-setup.log 2&gt;&amp;1 &lt;/dev/null &amp;&#10;fi">
+          <EnvironmentBuildable><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="A00000000000000000000005" BuildableName="AgentBaby.app" BlueprintName="AgentBaby" ReferencedContainer="container:AgentBaby.xcodeproj"/></EnvironmentBuildable>
+        </ActionContent>
+      </ExecutionAction>
+    </PreActions>
     <BuildableProductRunnable runnableDebuggingMode="0">
       <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="A00000000000000000000005" BuildableName="AgentBaby.app" BlueprintName="AgentBaby" ReferencedContainer="container:AgentBaby.xcodeproj"/>
     </BuildableProductRunnable>

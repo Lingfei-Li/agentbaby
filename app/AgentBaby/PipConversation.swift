@@ -30,6 +30,16 @@ struct PipTurn {
             pending = entries
             replacing = previous.id
             text = String(localized: "I updated the draft to \(amount.formatted()) \(correction.unit.rawValue).")
+        } else if note.contains(/^(actually|correction|make that|change (?:it|the amount))\b/),
+                  var entry = store.lastChatEntry, !store.chat.contains(where: { $0.pendingEntries != nil }),
+                  let detail = CareParser.drafts(from: entry.kind.rawValue + " " + note)?.first,
+                  detail.amount != nil || detail.diaper != .unspecified || detail.milk != nil || detail.side != nil {
+            if let amount = detail.amount { entry.amount = amount; entry.unit = detail.unit }
+            if let milk = detail.milk { entry.milk = milk }
+            if let side = detail.side { entry.side = side }
+            if detail.diaper != .unspecified { entry.diaper = detail.diaper }
+            pending = [entry]
+            text = String(localized: "Review the correction to your saved entry.")
         } else if let entries = CareParser.drafts(from: message) {
             pending = entries
             let summary: LocalizedStringResource = entries.count == 1
@@ -67,7 +77,7 @@ struct PipTurn {
         if note.contains("next 30 minutes") { return .upcomingCheckIns }
         if note.contains("what should i do now") || note.contains("what next") { return .nextStep }
         if note.contains(/\bname\b/), !note.contains("nickname") { return .babyName }
-        if note.contains("routine") { return .routine }
+        if note.contains("routine") || note.contains("remember") { return .routine }
         guard note.contains("last") || note.contains("latest") else { return nil }
         if note.contains("bottle") { return .latestBottle }
         if note.contains("nursing") { return .latestNursing }

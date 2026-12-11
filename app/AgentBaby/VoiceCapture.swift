@@ -36,7 +36,15 @@ final class VoiceCapture {
             self.level = update.level
             self.transcript = update.transcript
             if update.final { self.completedTurn += 1 }
-            if !update.recording { self.finish(id, message: update.failed ? "Check microphone access and the local speech model on your Mac." : nil) }
+            if !update.recording {
+                let reason: LocalizedStringResource = switch update.failure {
+                case .permission: "Allow SimulatorCapture in Mac Settings → Privacy & Security → Microphone."
+                case .language: "Local speech recognition on this Mac doesn’t support the selected language."
+                case .input: "Choose an available microphone in Mac Settings → Sound → Input."
+                default: "Local transcription stopped. Check the Mac input and try again."
+                }
+                self.finish(id, message: update.failed ? reason : nil)
+            }
         }, ended: { [weak self] in
             self?.finish(id, message: "Simulator capture disconnected. Restart the Mac bridge.")
         })

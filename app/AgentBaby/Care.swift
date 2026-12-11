@@ -44,7 +44,7 @@ struct CareEntry: Codable, Identifiable {
     var end: Date?
 
     enum Diaper: String, CaseIterable, Codable, Identifiable {
-        case unspecified, wet, dirty, both
+        case unspecified, wet, dirty, both, dryCheck
         var id: Self { self }
         var label: LocalizedStringResource {
             switch self {
@@ -52,6 +52,7 @@ struct CareEntry: Codable, Identifiable {
             case .wet: "Wet"
             case .dirty: "Dirty"
             case .both: "Both"
+            case .dryCheck: "Dry check"
             }
         }
     }
@@ -74,6 +75,15 @@ enum CareParser {
                 let secondsPerUnit = relative.2.hasPrefix("hour") ? 3600.0 : 60.0
                 entry.date = now.addingTimeInterval(-amount * secondsPerUnit)
             }
+            if let time = clause.firstMatch(of: /\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap]m)\b/),
+               let hour = Int(time.1), (1...12).contains(hour) {
+                let minute = time.2.flatMap { Int($0) } ?? 0
+                if minute < 60 {
+                    let calendar = Calendar.current
+                    let day = clause.contains("yesterday") ? calendar.date(byAdding: .day, value: -1, to: now) ?? now : now
+                    entry.date = calendar.date(bySettingHour: hour % 12 + (time.3 == "pm" ? 12 : 0), minute: minute, second: 0, of: day) ?? now
+                }
+            }
             return entry
         }
         return entries.count == clauses.count ? entries : nil
@@ -82,7 +92,9 @@ enum CareParser {
     private static func draft(from text: String) -> CareEntry? {
         if text.contains(/\b(diaper|nappy)\b/) {
             var entry = CareEntry(kind: .diaper)
-            if text.contains(/\bboth\b/) || (text.contains("wet") && text.contains("dirty")) {
+            if text.contains(/\b(dry|clean)\b/) {
+                entry.diaper = .dryCheck
+            } else if text.contains(/\b(both|mixed)\b/) || (text.contains("wet") && text.contains("dirty")) {
                 entry.diaper = .both
             } else if text.contains(/\bwet\b/) {
                 entry.diaper = .wet
@@ -91,7 +103,7 @@ enum CareParser {
             }
             return entry
         }
-        if text.contains(/\b(nursing|nursed|breastfeed|breastfeeding|breastfed)\b/) {
+        if text.contains(/\b(nursing|nursed|breastfeed|breastfeeding|breastfed|breast(?! milk))\b/) {
             var entry = CareEntry(kind: .nursing)
             entry.side = text.firstMatch(of: /\b(left|right)\b/).map { String($0.1) }
             entry.nursingMinutes = text.firstMatch(of: /\b(\d+)\s*(?:minutes?|mins?)\b(?!\s+ago)/).flatMap { Int($0.1) }
@@ -125,6 +137,16 @@ struct BabyProfile: Codable {
     var unit = Unit.kg
 }
 
+struct HandoffSnapshot: Codable, Identifiable {
+    let id: String
+    let date: Date
+    let author: String
+    let entries: [CareEntry]
+    let napStart: Date?
+    let routine: String?
+    let checkIns: [AgreedCheckIn]
+}
+
 struct AgreedCheckIn: Codable, Identifiable {
     let id: UUID
     var title: String
@@ -142,6 +164,11 @@ final class CareStore {
         var chat: [ChatLine]?
         var photoFile: UUID?
         var hiddenSuggestion: String?
+        var handoffs: [HandoffSnapshot]?
+        var shortcut: CareKind?
+        var savedBottleAmount: String?
+        var shortcutDetails: String?
+        var lastChatEntry: UUID?
     }
 
     private let file: URL
@@ -170,11 +197,53 @@ final class CareStore {
     var chat: [ChatLine] { state.chat ?? [] }
     private(set) var photos: [Data] = []
 
-    func appendChat(_ lines: [ChatLine], replacingDraft id: UUID? = nil) throws {
+    func appendChat(_ lines: [ChatLine], replacingDraft id: UUID? = nil, endsShortcut: Bool = false) throws {
         var next = state
+        if endsShortcut { next.shortcut = nil; next.shortcutDetails = nil }
         var thread = chat
         if let id, let index = thread.firstIndex(where: { $0.id == id }) { thread[index].pendingEntries = nil }
         next.chat = thread + lines
+        try persist(next)
+    }
+
+    var handoffs: [HandoffSnapshot] { state.handoffs ?? [] }
+    var shortcut: CareKind? { state.shortcut }
+    var shortcutDetails: String? { state.shortcutDetails }
+    var savedBottleAmount: String? { state.savedBottleAmount }
+
+    func saveAmountTemplate(_ label: String) throws {
+        var next = state
+        next.savedBottleAmount = label
+        try persist(next)
+    }
+
+    func clarifyShortcut(_ message: String, accumulated: String, reply: String) throws {
+        var next = state
+        next.shortcutDetails = accumulated
+        next.chat = chat + [ChatLine(caregiver: true, text: message), ChatLine(caregiver: false, text: reply)]
+        try persist(next)
+    }
+    var lastChatEntry: CareEntry? { entries.first { $0.id == state.lastChatEntry } }
+    private var undoOriginals: [CareEntry] = []
+
+    func openHandoff(source: String) throws -> HandoffSnapshot {
+        if let saved = handoffs.first(where: { $0.id == source }) { return saved }
+        let latest = CareKind.allCases.compactMap { kind in entries.first { $0.kind == kind } }
+        let snapshot = HandoffSnapshot(id: source, date: .now, author: "You", entries: latest,
+                                       napStart: napStart, routine: routine, checkIns: checkIns)
+        var next = state
+        next.handoffs = handoffs + [snapshot]
+        try persist(next)
+        return snapshot
+    }
+
+    func beginShortcut(_ kind: CareKind, message: String) throws {
+        var next = state
+        next.shortcut = kind
+        next.shortcutDetails = nil
+        let question = kind == .diaper ? "How was my diaper?" : "How did my feed go?"
+        next.chat = chat + [ChatLine(caregiver: true, text: message),
+                            ChatLine(caregiver: false, text: question + " Tell me in your own words, in any order.")]
         try persist(next)
     }
 
@@ -285,17 +354,31 @@ final class CareStore {
 
     func save(_ entries: [CareEntry], finishingNap: Bool = false, fromMessage id: UUID? = nil) throws {
         var next = state
+        // A consumed chat proposal cannot be replayed after editing or Undo.
+        if let id, chat.first(where: { $0.id == id })?.pendingEntries == nil { return }
         let existing = Set(next.entries.map(\.id))
-        next.entries.append(contentsOf: entries.filter { !existing.contains($0.id) })
         let saved = entries.filter { !existing.contains($0.id) }
-        if !saved.isEmpty {
-            let receipt: LocalizedStringResource = saved.count == 1 ? "Entry saved." : "\(saved.count) entries saved."
+        var originals: [CareEntry] = []
+        if id != nil, let target = state.lastChatEntry,
+           let replacement = entries.first(where: { $0.id == target }),
+           let index = next.entries.firstIndex(where: { $0.id == target }) {
+            originals.append(next.entries[index])
+            next.entries[index] = replacement
+        }
+        next.entries.append(contentsOf: saved)
+        if !saved.isEmpty || !originals.isEmpty {
+            let receipt: LocalizedStringResource = !originals.isEmpty ? "Entry updated." :
+                (saved.count == 1 ? "Entry saved." : "\(saved.count) entries saved.")
             next.chat = chat + [ChatLine(caregiver: false, text: String(localized: receipt))]
         }
-        if let id, let index = next.chat?.firstIndex(where: { $0.id == id }) { next.chat?[index].pendingEntries = nil }
+        if let id, let index = next.chat?.firstIndex(where: { $0.id == id }) {
+            next.chat?[index].pendingEntries = nil
+            next.lastChatEntry = entries.count == 1 ? entries.first?.id : nil
+        }
         if finishingNap { next.napStart = nil }
         try persist(next)
-        undoIDs = Set(entries.map(\.id))
+        undoOriginals = originals
+        undoIDs = Set((saved + originals).map(\.id))
     }
 
     func startNap() throws {
@@ -308,9 +391,11 @@ final class CareStore {
     func undo() throws {
         var next = state
         next.entries.removeAll { undoIDs.contains($0.id) }
-        next.chat = chat + [ChatLine(caregiver: false, text: String(localized: "Last log removed."))]
+        next.entries.append(contentsOf: undoOriginals)
+        next.chat = chat + [ChatLine(caregiver: false, text: String(localized: undoOriginals.isEmpty ? "Last log removed." : "Correction undone."))]
         try persist(next)
         undoIDs = []
+        undoOriginals = []
     }
 
     #if DEBUG && targetEnvironment(simulator)

@@ -98,6 +98,26 @@ struct CareHome: View {
                 .tag(Tab.track)
             tabPanel("Timeline") { ledger(timeline: true) }
                 .tabItem { Label("Timeline", systemImage: "list.bullet") }.tag(Tab.timeline)
+            tabPanel("Guide") {
+                NavigationStack {
+                    List {
+                        Section("What would help right now?") {
+                            Button { showingHistory = true } label: {
+                                Label("See what happened last", systemImage: "clock.arrow.circlepath").frame(minHeight: 48)
+                            }
+                            Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/A-Parents-Guide-to-Safe-Sleep.aspx")!) {
+                                Label("Check the sleep space", systemImage: "moon").frame(minHeight: 48)
+                            }
+                            Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/feeding-nutrition/Pages/how-often-and-how-much-should-your-baby-eat.aspx")!) {
+                                Label("Notice feeding cues", systemImage: "drop").frame(minHeight: 48)
+                            }
+                        }
+                    }
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationDestination(isPresented: $showingHistory) { ledger(timeline: false) }
+                }
+            }
+            .tabItem { Label("Guide", systemImage: "lightbulb") }.tag(Tab.guide)
             tabPanel("Memory") {
                 Form {
                     Section("Approved routine") {
@@ -119,26 +139,6 @@ struct CareHome: View {
                 }.onAppear { routine = store.routine ?? "" }
             }
                 .tabItem { Label("Memory", systemImage: "book.closed") }.tag(Tab.memory)
-            tabPanel("Guide") {
-                NavigationStack {
-                    List {
-                        Section("What would help right now?") {
-                            Button { showingHistory = true } label: {
-                                Label("See what happened last", systemImage: "clock.arrow.circlepath").frame(minHeight: 48)
-                            }
-                            Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/A-Parents-Guide-to-Safe-Sleep.aspx")!) {
-                                Label("Check the sleep space", systemImage: "moon").frame(minHeight: 48)
-                            }
-                            Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/feeding-nutrition/Pages/how-often-and-how-much-should-your-baby-eat.aspx")!) {
-                                Label("Notice feeding cues", systemImage: "drop").frame(minHeight: 48)
-                            }
-                        }
-                    }
-                    .navigationBarTitleDisplayMode(.inline)
-                    .navigationDestination(isPresented: $showingHistory) { ledger(timeline: false) }
-                }
-            }
-            .tabItem { Label("Guide", systemImage: "lightbulb") }.tag(Tab.guide)
             NavigationStack {
                 Form {
                     Toggle("Night appearance", isOn: $nightAppearance).frame(minHeight: 48)
@@ -157,6 +157,29 @@ struct CareHome: View {
                 sheetContent(route)
             }
         }
+        .sheet(isPresented: $enteringAmount) {
+            NavigationStack {
+                Form {
+                    TextField("Amount consumed", text: $amountText).keyboardType(.decimalPad)
+                    Picker("Unit", selection: $amountUnit) {
+                        ForEach(BottleUnit.allCases) { unit in Text(unit.rawValue).tag(unit) }
+                    }
+                    Toggle("Save as a template", isOn: $rememberAmount)
+                    Button("Use amount") {
+                        guard let amount = Decimal(string: amountText, locale: .current), amount > 0 else { return }
+                        let label = amount.formatted() + " " + amountUnit.rawValue
+                        if rememberAmount {
+                            do { try store.saveAmountTemplate(label) }
+                            catch { feedback = "Couldn’t save the amount template." }
+                        }
+                        if capturing { chooseVoiceChip(label) }
+                        else { text = applying(label, to: text); composing = true }
+                        enteringAmount = false
+                    }.disabled((Decimal(string: amountText, locale: .current) ?? 0) <= 0)
+                }.navigationTitle("Bottle amount")
+                .toolbar { Button("Cancel") { enteringAmount = false } }
+            }.presentationDetents([.medium])
+        }
         .task(id: shouldPreview) {
             await camera.setVisible(shouldPreview)
         }
@@ -174,7 +197,11 @@ struct CareHome: View {
         }
         .onChange(of: scene) { _, phase in
             if phase == .background { endCapture(); stopReply() }
-            else if phase == .inactive && voice.recording { voice.stop() }
+            else if phase == .inactive && voice.recording {
+                if capturing && !voice.transcript.isEmpty { captureBatch.hear(voice.transcript) }
+                voice.stop()
+            }
+            else if phase == .active && capturing && !voice.recording && voice.message == nil { voice.start() }
         }
         .onChange(of: route) { _, current in
             if current != .manual { activityQuery = "" }
@@ -182,12 +209,15 @@ struct CareHome: View {
         }
         .onChange(of: voice.transcript) { _, transcript in
             guard !transcript.isEmpty else { return }
+            if capturing, let chosenAmount,
+               let heard = FeedAmount(CareParser.drafts(from: transcript)?.first(where: { $0.kind == .bottle })),
+               heard != chosenAmount { disputedAmount = heard }
             if route == .type { text = transcript }
             if route == .correction { correction = transcript }
         }
         .onChange(of: voice.completedTurn) { _, _ in
-            guard capturing, scene == .active, !voice.transcript.isEmpty else { return }
-            captureBatch.hear(voice.transcript)
+            guard capturing, scene == .active else { return }
+            if !voice.transcript.isEmpty { captureBatch.hear(voice.transcript) }
             voice.start()
         }
         .onChange(of: voice.level) { _, level in
@@ -196,34 +226,12 @@ struct CareHome: View {
     }
 
     @ViewBuilder private func tabPanel<Content: View>(_ title: LocalizedStringResource, @ViewBuilder content: @escaping () -> Content) -> some View {
-        if capturing {
-            captureHome
-        } else {
-            GeometryReader { geometry in
-                ZStack {
-                    ChatBackdrop(photos: store.photos)
-                    VStack(spacing: 4) {
-                        identity
-                        Spacer(minLength: 0)
-                        VStack(spacing: 0) {
-                            HStack {
-                                Text(title).font(.headline)
-                                Spacer()
-                                Button("Minimize") { tab = .track }.frame(minHeight: 48)
-                            }.padding(.horizontal)
-                            Divider()
-                            content()
-                                .scrollContentBackground(.hidden)
-                        }
-                        .frame(maxWidth: 560, maxHeight: geometry.size.height * (typeSize.isAccessibilitySize ? 0.84 : 0.65))
-                        .background(background, in: .rect(cornerRadius: 22))
-                        .clipShape(.rect(cornerRadius: 22))
-                        .padding(.horizontal, 12)
-                    }
-                }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.largeTitle.bold()).padding(.horizontal, 20).padding(.vertical, 8)
+            content().scrollContentBackground(.hidden)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(background)
     }
 
     private func sheetContent(_ current: Route) -> some View {
@@ -375,9 +383,6 @@ struct CareHome: View {
                                     }
                                     if let feedback, store.chat.last?.text != String(localized: feedback) { Text(feedback) }
                                     if !store.undoIDs.isEmpty { undoAction }
-                                    if reviewing == nil && (drafts.isEmpty || collapsedReview) {
-                                        suggestions
-                                    }
                                     Color.clear.frame(height: 1).id("bottom")
                                 }
                                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
@@ -395,8 +400,27 @@ struct CareHome: View {
         .environment(\.colorScheme, .dark)
         .foregroundStyle(.white)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if capturing { captureControls }
-            else if reviewing == nil && (drafts.isEmpty || collapsedReview) { composer }
+            if capturing {
+                VStack(spacing: 0) {
+                    let words = voice.transcript.isEmpty ? voiceCue : voice.transcript
+                    let labels = completionLabels(words, fallback: pendingCapture.entries.last?.kind)
+                    if let chosenAmount, let disputedAmount {
+                        Text("Which amount should I keep?").font(.caption.bold())
+                        chips([chosenAmount.label, disputedAmount.label]) { chooseVoiceChip($0) }
+                    } else if !labels.isEmpty {
+                        chips(labels) { label in
+                            if label == "Enter amount" { openAmountInput() } else { chooseVoiceChip(label) }
+                        }
+                    }
+                    captureControls
+                }
+            }
+            else if reviewing == nil && (drafts.isEmpty || collapsedReview) {
+                VStack(spacing: 0) {
+                    if composing && showSuggestions { suggestions }
+                    composer
+                }
+            }
         }
     }
 
@@ -405,9 +429,46 @@ struct CareHome: View {
             .frame(maxWidth: .infinity).padding(.vertical, 4)
     }
 
+    private struct FeedAmount: Equatable {
+        let amount: Decimal
+        let unit: BottleUnit
+        var label: String { amount.formatted() + " " + unit.rawValue }
+        init?(_ entry: CareEntry?) {
+            guard let entry, let amount = entry.amount, amount > 0 else { return nil }
+            self.amount = amount
+            self.unit = entry.unit
+        }
+    }
+
+    @State private var voiceCue = ""
+    @State private var chosenAmount: FeedAmount?
+    @State private var disputedAmount: FeedAmount?
+    @State private var enteringAmount = false
+    @State private var amountText = ""
+    @State private var amountUnit = BottleUnit.ml
+    @State private var rememberAmount = false
+
+    private func chooseVoiceChip(_ label: String) {
+        let words = voice.transcript.isEmpty ? voiceCue : voice.transcript
+        let context = words.isEmpty ? captureBatch.entries.last?.kind.rawValue ?? "" : words
+        let updated = applying(label, to: context)
+        voiceCue = updated
+        captureBatch.hear(updated)
+        if let amount = FeedAmount(CareParser.drafts(from: label.replacingOccurrences(of: "Last recorded · ", with: ""))?.first) {
+            chosenAmount = amount
+            disputedAmount = nil
+        }
+        voice.stop()
+        voice.start()
+    }
+
     private var pendingCapture: CaptureBatch {
         var batch = captureBatch
         if !voice.transcript.isEmpty { batch.hear(voice.transcript) }
+        if let chosenAmount, let index = batch.entries.firstIndex(where: { $0.kind == .bottle }) {
+            batch.entries[index].amount = chosenAmount.amount
+            batch.entries[index].unit = chosenAmount.unit
+        }
         return batch
     }
 
@@ -427,7 +488,7 @@ struct CareHome: View {
                                 entryDetail(entry)
                             }
                         }
-                        action("Confirm", icon: "checkmark", primary: true, action: saveCapture)
+                        action("Confirm", icon: "checkmark", primary: true, action: saveCapture).disabled(disputedAmount != nil)
                     }
                 }
                 if let feedback { Text(feedback) }
@@ -449,8 +510,14 @@ struct CareHome: View {
                 Text("Listening").font(.caption)
                 MicWave(levels: levels)
             } else {
-                Text(voice.starting ? "Starting microphone…" : "Mic unavailable").font(.caption)
-                Spacer()
+                if voice.starting {
+                    ProgressView()
+                    Text("Starting microphone…").font(.caption)
+                } else {
+                    Text(voice.message ?? "Microphone paused.").font(.caption)
+                    Button("Retry") { voice.start() }.frame(minHeight: 44)
+                }
+                Spacer(minLength: 0)
             }
         }
         .padding(.trailing, 14).foregroundStyle(.white)
@@ -470,16 +537,22 @@ struct CareHome: View {
         voice.stop()
         capturing = false
         captureBatch = CaptureBatch()
+        voiceCue = ""
+        chosenAmount = nil
+        disputedAmount = nil
         levels.removeAll()
     }
 
     private func saveCapture() {
         let pending = pendingCapture.entries
-        guard !pending.isEmpty else { return }
+        guard !pending.isEmpty, disputedAmount == nil else { return }
         do {
             try store.save(pending)
             voice.stop()
             captureBatch = CaptureBatch()
+            voiceCue = ""
+            chosenAmount = nil
+            disputedAmount = nil
             voice.start()
             feedback = "Entry saved."
         } catch { feedback = "Couldn’t save. Your draft is still here." }
@@ -547,7 +620,7 @@ struct CareHome: View {
                     if let start = store.napStart {
                         action("Finish nap", icon: "stop.fill") { finishNap(start) }
                     } else {
-                        action("View history", icon: "clock") { tab = .guide; showingHistory = true }
+                        action("View handoff", icon: "clock") { openHandoff(key) }
                     }
                     action("Dismiss", icon: "xmark") { dismissSuggestion(key) }
                 }
@@ -680,6 +753,7 @@ struct CareHome: View {
             .accessibilityIdentifier("homeNote")
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 48)
             .padding(.horizontal, 6)
+            .autocorrectionDisabled()
             .focused($composing)
             .submitLabel(.send)
             .onSubmit(submitNote)
@@ -703,26 +777,76 @@ struct CareHome: View {
         route = .more
     }
 
-    private var suggestions: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2)) {
-            suggestion("Log a feed", kind: .bottle)
-            suggestion("Log a diaper", kind: .diaper)
-            suggestion("What should I do now?")
-            suggestion("What’s in the next 30 minutes?")
+    private func completionLabels(_ input: String, fallback: CareKind? = nil) -> [String] {
+        let words = input.lowercased()
+        let cue = words.matches(of: /\b(diaper|nappy|feed|feeding|breed|bottle|breast|nursing|formula)\b/).last.map { String($0.1) }
+        switch cue ?? fallback?.rawValue {
+        case "breed": return ["Did you mean feed?"]
+        case "diaper", "nappy":
+            return words.contains(/\b(wet|dirty|both|mixed|dry)\b/) ? [] : ["Wet", "Dirty", "Both", "Dry check"]
+        case "feed", "feeding": return ["Breast", "Bottle"]
+        case "breast", "nursing": return words.contains(/\b(left|right)\b/) ? [] : ["Left", "Right"]
+        case "formula", "bottle":
+            guard !words.contains(/\d\s*(ml|oz)/) else { return [] }
+            var options = ["Enter amount"]
+            if let template = store.savedBottleAmount { options.append(template) }
+            if let last = store.entries.first(where: { $0.kind == .bottle && $0.amount != nil }), let amount = last.amount {
+                options.append("Last recorded · " + amount.formatted() + " " + last.unit.rawValue)
+            }
+            return options
+        default: return []
         }
     }
 
-    private func suggestion(_ label: LocalizedStringResource, kind: CareKind? = nil) -> some View {
-        chatAction(label) {
-            let message = String(localized: label)
-            if let kind {
-                stopReply()
-                do {
-                    try store.appendChat([ChatLine(caregiver: true, text: message)])
-                    openReview([CareEntry(kind: kind)])
-                } catch { feedback = "Couldn’t send your message. Try again." }
-            } else { sendMessage(message) }
-        }.foregroundStyle(pine).accessibilityIdentifier("suggest-" + String(localized: label))
+    private func applying(_ chip: String, to words: String) -> String {
+        if chip == "Did you mean feed?" {
+            return words.replacingOccurrences(of: #"(?i)\bbreed\b"#, with: "feed", options: .regularExpression)
+        }
+        let value = chip.replacingOccurrences(of: "Last recorded · ", with: "")
+        return [words, value].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    private func chips(_ labels: [String], choose: @escaping (String) -> Void) -> some View {
+        ScrollView(.horizontal) {
+            HStack {
+                ForEach(labels, id: \.self) { label in
+                    Button(label) {
+                        choose(label)
+                    }
+                    .padding(.horizontal, 13).frame(minHeight: 44)
+                    .background(.regularMaterial, in: .capsule)
+                    .accessibilityIdentifier("suggest-" + label)
+                }
+            }.padding(.horizontal, 12)
+        }.scrollIndicators(.hidden)
+    }
+
+    @ViewBuilder private var suggestions: some View {
+        let isDetail = !text.isEmpty || store.shortcut != nil
+        let labels = isDetail ? completionLabels(text, fallback: store.shortcut) : recommendations
+        if !labels.isEmpty {
+            chips(labels) { label in
+                if label == "Enter amount" { openAmountInput() }
+                else if isDetail { text = applying(label, to: text) }
+                else { text = label }
+            }
+        }
+    }
+
+    private func openAmountInput() {
+        amountText = ""
+        amountUnit = .ml
+        rememberAmount = false
+        enteringAmount = true
+    }
+
+    private var recommendations: [String] {
+        if store.napStart != nil { return ["When was my last nap?", "Show me the safe sleep guide", "What should I do now?"] }
+        if !store.checkIns.isEmpty { return ["What’s in the next 30 minutes?", "What happened last?", "What do you remember?"] }
+        if let kind = store.entries.first?.kind, [.nursing, .bottle].contains(kind) {
+            return ["When was my last feed?", "Log a feed", "What’s in the next 30 minutes?"]
+        }
+        return ["Log a feed", "Log a diaper", "What should I do now?"]
     }
 
     private func submitNote() {
@@ -734,10 +858,48 @@ struct CareHome: View {
         voice.stop()
         let submitted = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !submitted.isEmpty else { return }
-        let turn = PipTurn(message: submitted, store: store)
+        let command = submitted.lowercased()
+        if command == "show me the safe sleep guide" {
+            do {
+                try store.appendChat([ChatLine(caregiver: true, text: submitted), ChatLine(caregiver: false, text: "You can find the safe sleep guide under Check the sleep space.")])
+                if clearComposer { text = "" }
+                tab = .guide
+            } catch { feedback = "Couldn’t send your message. Try again." }
+            return
+        }
+        if ["log a feed", "log a diaper"].contains(command) {
+            do {
+                stopReply()
+                try store.beginShortcut(command == "log a diaper" ? .diaper : .bottle, message: submitted)
+                if clearComposer { text = "" }
+                tab = .track
+                route = nil
+            } catch { feedback = "Couldn’t send your message. Try again." }
+            return
+        }
+        let detail = store.shortcut != nil && !submitted.contains("?") && !command.contains(/^(what|when|how|why|show|remind)\b/)
+        let note: String
+        if detail, let kind = store.shortcut {
+            let accumulated = [store.shortcutDetails, submitted].compactMap { $0 }.joined(separator: " ")
+            let unclearTime = accumulated.lowercased().contains(/\b(yesterday|last night|earlier|this morning)\b/)
+                && !accumulated.lowercased().contains(/\d\s*[ap]m\b|\bago\b|\bjust now\b/)
+            if ["cancel", "discard", "never mind"].contains(command) || unclearTime {
+                do {
+                    if unclearTime && !["cancel", "discard", "never mind"].contains(command) {
+                        try store.clarifyShortcut(submitted, accumulated: accumulated, reply: "What time was that? You can say 8:15 pm or 10 minutes ago.")
+                    } else {
+                        try store.appendChat([ChatLine(caregiver: true, text: submitted), ChatLine(caregiver: false, text: "I discarded the draft.")], endsShortcut: true)
+                    }
+                    text = ""
+                } catch { feedback = "Couldn’t send your message. Try again." }
+                return
+            }
+            note = CareParser.drafts(from: accumulated) == nil ? kind.rawValue + " " + accumulated : accumulated
+        } else { note = submitted }
+        let turn = PipTurn(message: note, store: store)
         let reply = turn.fallback
         do {
-            try store.appendChat([ChatLine(caregiver: true, text: submitted), reply], replacingDraft: turn.replacingDraft)
+            try store.appendChat([ChatLine(caregiver: true, text: submitted), reply], replacingDraft: turn.replacingDraft, endsShortcut: detail && reply.pendingEntries != nil)
             stopReply()
             respondingTo = reply.id
             pendingProse = turn.hasImmediateAnswer ? nil : reply.id
@@ -882,11 +1044,51 @@ struct CareHome: View {
         }
     }
 
+    @State private var period = CalendarPeriod.day
+    @State private var calendarDate = Date.now
+    @State private var compact = false
+    @State private var calendarSuggestions = true
+    @State private var selectedSnapshot: HandoffSnapshot?
+
+    private func openHandoff(_ key: String) {
+        do {
+            let snapshot = try store.openHandoff(source: key)
+            calendarDate = snapshot.date
+            timelineCategory = nil
+            tab = .timeline
+            selectedSnapshot = snapshot
+        } catch { feedback = "Couldn’t update your care log. Try again." }
+    }
+
     private func ledger(timeline: Bool) -> some View {
         let category = timeline ? $timelineCategory : $historyCategory
-        let entries = store.entries.filter { category.wrappedValue == nil || $0.kind == category.wrappedValue }
+        let interval = period.interval(containing: calendarDate)
+        let entries = store.entries.filter {
+            (category.wrappedValue == nil || $0.kind == category.wrappedValue)
+                && (!timeline || ($0.date < interval.end && ($0.end ?? $0.date) >= interval.start))
+        }
         return ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if timeline {
+                    Picker("Period", selection: $period) {
+                        Text("Day").tag(CalendarPeriod.day)
+                        Text("Week").tag(CalendarPeriod.week)
+                    }.pickerStyle(.segmented)
+                    HStack {
+                        Button { calendarDate = period.shift(calendarDate, by: -1) } label: { Image(systemName: "chevron.left") }
+                            .accessibilityLabel("Previous period")
+                        Spacer()
+                        DatePicker("Date", selection: $calendarDate, displayedComponents: .date).labelsHidden()
+                        Spacer()
+                        Button { calendarDate = period.shift(calendarDate, by: 1) } label: { Image(systemName: "chevron.right") }
+                            .accessibilityLabel("Next period")
+                    }
+                    HStack {
+                        Toggle("Recommendations", isOn: $calendarSuggestions)
+                        Toggle("Compact", isOn: $compact)
+                    }.font(.caption)
+
+                }
                 if !timeline { Text("History").font(.title.bold()).accessibilityAddTraits(.isHeader) }
                 if timeline, let start = store.napStart {
                     card {
@@ -898,7 +1100,7 @@ struct CareHome: View {
                     }
                 }
                 if timeline {
-                    ForEach(store.checkIns) { check in
+                    ForEach(store.checkIns.filter { category.wrappedValue == nil && interval.contains($0.due) }) { check in
                         card {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(check.title).font(.headline)
@@ -915,6 +1117,16 @@ struct CareHome: View {
                         Text("All activities").tag(nil as CareKind?)
                         ForEach(CareKind.allCases) { Text($0.label).tag($0 as CareKind?) }
                     }.pickerStyle(.menu).frame(minHeight: 48).accessibilityIdentifier("careCategory")
+                }
+                if timeline {
+                    CareCalendar(period: period, date: calendarDate, entries: entries, compact: compact,
+                                 checkIns: timelineCategory == nil ? store.checkIns : [], handoffs: timelineCategory == nil ? store.handoffs : [],
+                                 openHandoff: { selectedSnapshot = $0 })
+                    ForEach(store.handoffs.filter { timelineCategory == nil && interval.contains($0.date) }) { snapshot in
+                        Button { selectedSnapshot = snapshot } label: {
+                            Label("Caregiver handoff · \(snapshot.date, format: .dateTime.hour().minute())", systemImage: "person.2")
+                        }
+                    }
                 }
                 if timeline && !entries.isEmpty { Text("Confirmed").font(.headline) }
                 if store.unavailable { Text("Care history is unavailable on this device.").foregroundStyle(.secondary) }
@@ -948,12 +1160,34 @@ struct CareHome: View {
                         .accessibilityIdentifier("careRecord-\(entry.kind.rawValue)")
                     }
                 }
+                if timeline && calendarSuggestions && timelineCategory == nil && interval.contains(.now),
+                   let key = nextPromptKey, store.napStart == nil {
+                    nextPrompt(key)
+                }
             }
             .padding(20)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
         .background(background)
+        .sheet(item: Binding(get: { timeline ? selectedSnapshot : nil }, set: { selectedSnapshot = $0 })) { snapshot in
+            NavigationStack {
+                List {
+                    Text(snapshot.author + " · " + snapshot.date.formatted())
+                    ForEach(snapshot.entries) { entry in
+                        VStack(alignment: .leading) { Text(entry.kind.label).bold(); entryDetail(entry); Text(entry.date.formatted()) }
+                    }
+                    if let start = snapshot.napStart { Text("Nap started \(start.formatted())") }
+                    if let routine = snapshot.routine { Text(routine) }
+                    Section("Scheduled check-ins") {
+                        if snapshot.checkIns.isEmpty { Text("None scheduled") }
+                        ForEach(snapshot.checkIns) { check in Text(check.title + " · " + check.due.formatted()) }
+                    }
+                }.accessibilityIdentifier("handoffSnapshotDetails")
+                .navigationTitle("Caregiver handoff")
+                .toolbar { Button("Done") { selectedSnapshot = nil } }
+            }
+        }
     }
 
     private var typeEntry: some View {
