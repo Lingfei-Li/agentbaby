@@ -9,6 +9,7 @@ struct ChatLine: Identifiable, Codable {
     var offer: CareKind?
     var resolved: Bool?
     var addEntry: Bool?
+    var suggestionID: UUID?
     var pendingEntries: [CareEntry]?
 }
 
@@ -182,6 +183,16 @@ struct AgreedCheckIn: Codable, Identifiable {
     }
 }
 
+struct CareReminderSuggestion: Codable, Identifiable {
+    enum Decision: String, Codable { case accepted, declined }
+
+    let id: UUID
+    let title: String
+    let due: Date
+    let source: String
+    var decision: Decision?
+}
+
 struct AgentAction: Codable, Identifiable {
     enum Trigger: String, Codable { case reactive, proactive }
     enum Outcome: String, Codable { case completed, failed }
@@ -202,6 +213,7 @@ final class CareStore {
     private struct State: Codable {
         var entries: [CareEntry] = []
         var checkIns: [AgreedCheckIn]?
+        var reminderSuggestions: [CareReminderSuggestion]?
         var napStart: Date?
         var profile: BabyProfile?
         var routine: String?
@@ -229,6 +241,7 @@ final class CareStore {
     private var state = State()
     private(set) var unavailable = false
     private(set) var undoIDs: Set<UUID> = []
+    private(set) var undoReceiptID: UUID?
 
     var entries: [CareEntry] { state.entries.sorted { $0.date > $1.date } }
     var napStart: Date? { state.napStart }
@@ -242,6 +255,7 @@ final class CareStore {
         var next = state
         next.entries = []
         next.checkIns = []
+        next.reminderSuggestions = nil
         next.handoffs = []
         next.napStart = nil
         next.lastChatEntry = nil
@@ -253,10 +267,42 @@ final class CareStore {
         next.sampleWeek = week
         try persist(next)
         undoIDs = []
+        undoReceiptID = nil
         undoOriginals = []
     }
 
     var checkIns: [AgreedCheckIn] { (state.checkIns ?? []).sorted { $0.due < $1.due } }
+
+    var pendingReminderSuggestions: [CareReminderSuggestion] {
+        (state.reminderSuggestions ?? []).filter { $0.decision == nil }.sorted { $0.due < $1.due }
+    }
+
+    func proposeReminderSuggestion(title: String, due: Date, source: String) throws -> CareReminderSuggestion? {
+        let suggestions = state.reminderSuggestions ?? []
+        if let previous = suggestions.first(where: { $0.source == source }) {
+            return previous.decision == nil ? previous : nil
+        }
+        let proposal = CareReminderSuggestion(id: UUID(), title: title, due: due, source: source)
+        var next = state
+        next.reminderSuggestions = suggestions + [proposal]
+        try persist(next)
+        return proposal
+    }
+
+    func resolveReminderSuggestion(_ id: UUID, decision: CareReminderSuggestion.Decision, now: Date = .now) throws -> Bool {
+        guard var suggestions = state.reminderSuggestions,
+              let index = suggestions.firstIndex(where: { $0.id == id && $0.decision == nil }),
+              decision == .declined || suggestions[index].due > now else { return false }
+        suggestions[index].decision = decision
+        var next = state
+        next.reminderSuggestions = suggestions
+        if decision == .accepted, !checkIns.contains(where: { $0.id == id }) {
+            let proposal = suggestions[index]
+            next.checkIns = checkIns + [AgreedCheckIn(id: id, title: proposal.title, due: proposal.due)]
+        }
+        try persist(next)
+        return true
+    }
 
     func schedule(_ checkIn: AgreedCheckIn) throws {
         var next = state
@@ -494,6 +540,7 @@ final class CareStore {
         }
         if finishingNap { next.napStart = nil }
         try persist(next)
+        undoReceiptID = replacingReply ?? next.chat?.last?.id
         undoOriginals = originals
         undoIDs = Set((saved + originals).map(\.id))
     }
@@ -505,14 +552,43 @@ final class CareStore {
         try persist(next)
     }
 
-    func undo() throws {
+    private func messageAction(for receipt: UUID) -> (key: UUID, value: MessageAction)? {
+        state.messageActions?.first { $0.value.replyID == receipt }
+    }
+
+    func canUndo(receipt: UUID) -> Bool {
+        if let action = messageAction(for: receipt)?.value {
+            return action.undone != true && !action.changes.isEmpty && action.changes.allSatisfy { change in
+                state.entries.contains(change.after)
+            }
+        }
+        return receipt == undoReceiptID && !undoIDs.isEmpty
+    }
+
+    func undo(receipt: UUID? = nil) throws {
+        guard let receipt = receipt ?? undoReceiptID, canUndo(receipt: receipt) else { return }
         var next = state
-        next.entries.removeAll { undoIDs.contains($0.id) }
-        next.entries.append(contentsOf: undoOriginals)
-        next.chat = chat + [ChatLine(caregiver: false, text: String(localized: undoOriginals.isEmpty ? "Last log removed." : "Correction undone."))]
+        var restored = undoOriginals
+        var removed = undoIDs
+        if let (owner, action) = messageAction(for: receipt) {
+            restored = action.changes.compactMap(\.before)
+            removed = Set(action.changes.map { $0.after.id })
+            next.messageActions?[owner]?.undone = true
+            if next.lastChatWriter == owner {
+                next.lastChatWriter = action.priorWriter
+                next.lastChatEntry = action.prior?.id
+            }
+        }
+        next.entries.removeAll { removed.contains($0.id) }
+        next.entries.append(contentsOf: restored)
+        next.chat = chat + [ChatLine(caregiver: true, text: String(localized: "Undo that.")),
+                            ChatLine(caregiver: false, text: String(localized: restored.isEmpty ? "Last log removed." : "Correction undone."))]
         try persist(next)
-        undoIDs = []
-        undoOriginals = []
+        if receipt == undoReceiptID {
+            undoIDs = []
+            undoReceiptID = nil
+            undoOriginals = []
+        }
     }
 
     #if DEBUG && targetEnvironment(simulator)
@@ -536,6 +612,7 @@ final class CareStore {
         let priorWriter: UUID?
         var changes: [EntryChange] = []
         var finished = false
+        var undone: Bool?
         var revision = 0
     }
 
@@ -573,11 +650,11 @@ final class CareStore {
         try persist(next)
     }
 
-    func canEditMessage(_ id: UUID) -> Bool { state.messageActions?[id] != nil }
+    func canEditMessage(_ id: UUID) -> Bool { state.messageActions?[id].map { $0.undone != true } ?? false }
     func wasMessageEdited(_ id: UUID) -> Bool { (state.messageActions?[id]?.revision ?? 0) > 0 }
 
     func prepareEdit(_ id: UUID) throws -> MessageEdit {
-        guard let action = state.messageActions?[id], let line = chat.first(where: { $0.id == id && $0.caregiver })
+        guard let action = state.messageActions?[id], action.undone != true, let line = chat.first(where: { $0.id == id && $0.caregiver })
         else { throw EditFailure.changed }
         var restored = state.entries
         for change in action.changes {
@@ -644,6 +721,7 @@ final class CareStore {
         }
         try persist(next)
         if !changes.isEmpty || !undoIDs.isDisjoint(with: oldIDs) {
+            undoReceiptID = edit.replyID
             undoIDs = Set(changes.map { $0.after.id })
             undoOriginals = changes.compactMap(\.before)
         }
@@ -729,7 +807,10 @@ extension CareStore {
                 [InspectorRecord("Bottle amount", value: $0)]
             } ?? []),
             InspectorCollection("Sample week", records: samples),
-            InspectorCollection("Record links and state", records: links)
+            InspectorCollection("Record links and state", records: links),
+            InspectorCollection("Reminder suggestions", records: (saved.reminderSuggestions ?? []).map {
+                InspectorRecord("Reminder suggestion", subtitle: $0.title, date: $0.due, value: $0)
+            })
         ]
     }
 

@@ -5,5 +5,5 @@ enum AppPreference: String, CaseIterable {
     case nightAppearance
     case showSuggestions
 
-    var defaultValue: Bool { self == .showSuggestions }
+    var defaultValue: Bool { self == .showSuggestions || self == .nightAppearance }
 }

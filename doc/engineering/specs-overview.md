@@ -355,12 +355,14 @@ flowchart LR
 - Keep the next-morning sample reminder visible after the original date passes.
 - Check all 80 fixture rows with `node app/CalendarTests/check-fixture.mjs`.
 - Keep samples out of caregiver history, Pip lookups, and notification scheduling.
+- Show the five sample chat exchanges with yesterday’s local times while the sample calendar is active.
 - Replace care records, timers, handoffs, reminders, and chat in one local write after confirmation in Settings.
 - Verify that canceling preserves records and that relaunching preserves the stored dates.
 
 ## Native message edits
 
 - Save the records changed by each new Track message alongside its reply.
+- Offer Undo on a message receipt while its affected records still match the saved changes. Undo restores just that group and appends the caregiver request and Pip receipt together.
 - Replay edited text at the original message time.
 - Replace the message, reply, and care changes in one write after local inference succeeds.
 - Keep the original records when inference fails or a later change conflicts.
@@ -372,11 +374,20 @@ flowchart LR
 - List the local care records under Database and the app files under File storage.
 - In File storage, show on-device care files and pre-installed app resources with relative names and sizes.
 - Show profile photo previews when the caregiver opens a stored photo archive.
-- Show effective App preferences in the inspector with read-only On or Off values.
+- List local reminder proposals and their decisions under Database.
+- Show effective App preferences inline and read-only. Display the theme by name and toggles as On or Off.
 - Keep inspection inside the care storage directory and the app’s bundled resources. Skip symbolic links, app packaging, and simulator connection credentials.
 - Show the records and their fields in pages. Display empty and unreadable stores clearly.
 - Read stores on-device. Keep inspection read-only and exclude Keychain and session credentials.
 - Verify that a recorded care entry is visible through the inspector on the simulator.
+
+## Timeline reminder suggestions
+
+- Save real proposals with their source so a replay finds the pending proposal or its decision.
+- Accept a future proposal by saving its decision and one in-app reminder in the same write.
+- Save a decline without creating a reminder.
+- Leave expired suggestions available to decline. Disable acceptance once their due time passes.
+- Keep sample decisions in the preview session. Clear real proposals when the caregiver confirms a reset to sample data.
 
 ## Native Pip persona
 

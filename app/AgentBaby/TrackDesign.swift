@@ -5,15 +5,15 @@ import ImageIO
 struct PipIdentity: View {
     let name: String
     let listening: Bool
+    var tight = false
 
     var body: some View {
-        let artworkSize = listening ? CGSize(width: 70, height: 56) : CGSize(width: 48, height: 48)
+        let artworkSize = listening ? CGSize(width: 70, height: 56) : CGSize(width: tight ? 48 : 58, height: tight ? 48 : 58)
         VStack(spacing: 2) {
             PipArtwork(listening: listening)
                 .frame(width: artworkSize.width, height: artworkSize.height)
                 .accessibilityHidden(true)
-            Text(name).font(CareTypography.subheadlineBold).foregroundStyle(.white)
-                .shadow(color: .black, radius: 1, x: 1, y: 1).shadow(color: .black, radius: 1, x: -1, y: -1)
+            Text(name).font(.custom(CareTypography.bold, size: 18, relativeTo: .headline)).foregroundStyle(.primary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
         }
@@ -124,24 +124,20 @@ struct ChatStamp: View {
             } else if Calendar.current.isDateInYesterday(date) {
                 Text("Yesterday, \(date, format: .dateTime.hour().minute())")
             } else { Text(date, format: .dateTime.month().day().hour().minute()) }
-        }.font(CareTypography.caption2).foregroundStyle(.white)
+        }.font(CareTypography.caption2).foregroundStyle(.primary.opacity(0.76))
     }
 }
 
 struct ChatBackdrop: View {
     let photos: [Data]
+    let forest: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scene
     @State private var index = 0
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.13, green: 0.33, blue: 0.25), Color(red: 0.06, green: 0.16, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            RadialGradient(colors: [Color(red: 0.32, green: 0.59, blue: 0.43).opacity(0.78), .clear],
-                           center: UnitPoint(x: 0.10, y: 0.16), startRadius: 0, endRadius: 400)
-            RadialGradient(colors: [Color(red: 0.09, green: 0.45, blue: 0.37).opacity(0.75), .clear],
-                           center: UnitPoint(x: 0.94, y: 0.60), startRadius: 0, endRadius: 340)
-            LinearGradient(colors: [.black.opacity(0.13), .black.opacity(0.32)], startPoint: .top, endPoint: .bottom)
+            ThemeBackdrop(forest: forest)
             if !photos.isEmpty {
                 GeometryReader { bounds in
                     if let image = UIImage(data: photos[index % photos.count]) {

@@ -37,6 +37,10 @@ final class DataInspectorTests: XCTestCase {
         openFileStorage(in: app)
         XCTAssertTrue(app.staticTexts["On this device"].exists)
         XCTAssertTrue(app.staticTexts["Pre-installed"].exists)
+        let files = XCTAttachment(screenshot: app.screenshot())
+        files.name = "Data Inspector file storage"
+        files.lifetime = .keepAlways
+        add(files)
 
         let archive = app.buttons["inspectorPhotoArchive"]
         XCTAssertTrue(archive.exists)
@@ -102,6 +106,9 @@ final class DataInspectorTests: XCTestCase {
         XCTAssertEqual(preference.value as? String, expected)
         XCTAssertFalse(app.buttons["inspectorPreference-showSuggestions"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["inspectorPreference-cameraPaused"].exists)
+        let theme = app.descendants(matching: .any)["inspectorPreference-nightAppearance"]
+        XCTAssertEqual(theme.label, "Theme")
+        XCTAssertTrue(["Forest", "Dusk"].contains(theme.value as? String ?? ""))
 
         app.navigationBars.buttons["Debug"].tap()
         app.navigationBars.buttons["Settings"].tap()

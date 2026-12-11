@@ -42,7 +42,7 @@ final class DebugCenterTests: XCTestCase {
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Debug"].tap()
         app.buttons["Data Inspector"].tap()
-        app.buttons.containing(.staticText, identifier: "Care ledger").firstMatch.tap()
+        app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
         app.buttons.containing(.staticText, identifier: "Agent actions").firstMatch.tap()
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Agent actions journal"

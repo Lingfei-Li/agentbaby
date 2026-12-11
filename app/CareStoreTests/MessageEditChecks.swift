@@ -93,6 +93,15 @@ struct MessageEditChecks {
         try expect(reopened.wasMessageEdited(feed.id) && reopened.canEditMessage(lateChange.id), "journal survives relaunch")
         try expect(!reopened.canEditMessage(historical.id), "relaunch preserves legacy state")
 
+        try expect(reopened.canUndo(receipt: lateReply.id) && !reopened.canUndo(receipt: napReply.id), "show only applicable receipt actions")
+        try reopened.undo(receipt: lateReply.id)
+        try reopened.undo(receipt: lateReply.id)
+        try expect(reopened.entries.contains(napEntry) && reopened.chat.suffix(2).map(\.caregiver) == [true, false], "undo restores old entry and records both turns")
+        let afterUndo = CareStore(storageDirectory: directory)
+        try expect(!afterUndo.canUndo(receipt: lateReply.id) && afterUndo.canUndo(receipt: feedReply.id), "independent receipts survive restart")
+        try afterUndo.undo(receipt: feedReply.id)
+        try expect(afterUndo.entries == [napEntry], "historical group undo preserves newer care")
+
         print("Passed legacy loading, group replay, stable IDs, relative time, repeated replies, conflict rollback, and journal persistence.")
     }
 }

@@ -320,7 +320,7 @@ final class CareFlowTests: XCTestCase {
         openHistory(in: app)
         XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
         tabs["Settings"].tap()
-        XCTAssertTrue(app.switches["Night appearance"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["themePicker"].firstMatch.exists)
         tabs["Track"].tap()
         XCTAssertTrue(app.textFields["homeNote"].exists)
         XCTAssertFalse(app.buttons["Save feed"].exists)
@@ -501,6 +501,26 @@ final class CareFlowTests: XCTestCase {
         app.buttons["Baby details"].tap()
         XCTAssertTrue(weight.waitForExistence(timeout: 5))
         XCTAssertEqual(weight.value as? String, "4")
+    }
+
+    @MainActor
+    func testYesterdayExamplesHaveOneTimestampPerExchange() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launchEnvironment["USE_SAMPLE_WEEK"] = "1"
+        app.launch()
+        continueAfterFailure = false
+
+        let thread = app.scrollViews["trackConversation"]
+        XCTAssertTrue(thread.staticTexts["70 mL expressed milk just now."].waitForExistence(timeout: 5))
+        let stamps = thread.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Yesterday"))
+        XCTAssertEqual(stamps.count, 5)
+        XCTAssertFalse(thread.staticTexts["Sample"].exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Forest Track sample conversation"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 
     @MainActor

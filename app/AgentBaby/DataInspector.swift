@@ -78,7 +78,7 @@ struct DataInspector: View {
                 ForEach(AppPreference.allCases, id: \.self) { preference in
                     let enabled = UserDefaults.standard.object(forKey: preference.rawValue) as? Bool
                         ?? preference.defaultValue
-                    let value: LocalizedStringResource = enabled ? "On" : "Off"
+                    let value = preference.inspectorValue(enabled: enabled)
                     LabeledContent {
                         Text(value).foregroundStyle(.secondary)
                     } label: {
@@ -110,9 +110,14 @@ private extension AppPreference {
     var inspectorLabel: LocalizedStringResource {
         switch self {
         case .cameraPaused: "Camera paused"
-        case .nightAppearance: "Night appearance"
+        case .nightAppearance: "Theme"
         case .showSuggestions: "Proactive suggestions"
         }
+    }
+
+    func inspectorValue(enabled: Bool) -> LocalizedStringResource {
+        if self == .nightAppearance { return enabled ? "Forest" : "Dusk" }
+        return enabled ? "On" : "Off"
     }
 }
 

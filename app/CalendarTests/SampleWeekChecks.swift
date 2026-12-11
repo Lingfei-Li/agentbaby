@@ -45,6 +45,34 @@ struct SampleWeekChecks {
         try check(store.calendarSample?.entries.count == 72 && store.entries.isEmpty && store.chat.isEmpty &&
                   store.napStart == nil && store.undoIDs.isEmpty, "replace local care")
         try check(store.profile.name == "Synthetic profile" && store.routine == "Synthetic routine", "preserve profile and routine")
-        print("Passed local sample dates, DST, overnight intervals, persistence, separation and reset.")
+        try checkReminderDecisions(in: directory, now: finalDay)
+        print("Passed local sample dates, DST, overnight intervals, persistence, reminder decisions, separation and reset.")
+    }
+
+    @MainActor private static func checkReminderDecisions(in directory: URL, now: Date) throws {
+        let store = CareStore(storageDirectory: directory)
+        let due = now.addingTimeInterval(1_800)
+        guard let accepted = try store.proposeReminderSuggestion(title: "Pack a bottle", due: due, source: "feed"),
+              let declined = try store.proposeReminderSuggestion(title: "Review my nap", due: due, source: "nap"),
+              let expired = try store.proposeReminderSuggestion(title: "Review my diaper", due: now, source: "diaper") else {
+            throw Failure(message: "missing suggestions")
+        }
+        let repeated = try store.proposeReminderSuggestion(title: "Pack a bottle", due: due, source: "feed")
+        try check(repeated?.id == accepted.id && store.checkIns.isEmpty, "deduplication and no reminder before acceptance")
+        let reopened = CareStore(storageDirectory: directory)
+        try check(reopened.pendingReminderSuggestions.count == 3, "pending suggestions survive reopening")
+        let didAccept = try reopened.resolveReminderSuggestion(accepted.id, decision: .accepted, now: now)
+        let didDecline = try reopened.resolveReminderSuggestion(declined.id, decision: .declined, now: now)
+        let didAcceptExpired = try reopened.resolveReminderSuggestion(expired.id, decision: .accepted, now: now)
+        let didRepeat = try reopened.resolveReminderSuggestion(accepted.id, decision: .accepted, now: now)
+        try check(didAccept && didDecline && !didAcceptExpired && !didRepeat, "resolve only pending, future suggestions")
+        let resolved = CareStore(storageDirectory: directory)
+        try check(resolved.checkIns.map(\.id) == [accepted.id] && resolved.checkIns.first?.due == due &&
+                  resolved.pendingReminderSuggestions.map(\.id) == [expired.id], "persist the reminder and its decision together")
+        let declinedAgain = try resolved.proposeReminderSuggestion(title: "Review my nap", due: due, source: "nap")
+        try check(declinedAgain == nil, "do not recreate a decided suggestion")
+        try resolved.resetToSampleWeek()
+        let reset = CareStore(storageDirectory: directory)
+        try check(reset.checkIns.isEmpty && reset.pendingReminderSuggestions.isEmpty, "reset clears real suggestions and reminders")
     }
 }

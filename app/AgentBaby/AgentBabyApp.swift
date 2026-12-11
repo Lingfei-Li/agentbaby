@@ -30,21 +30,22 @@ private struct CareHomeRoot: View {
 }
 
 private struct ComposerShell: ViewModifier {
-    let opaque: Bool
+    @Environment(\.colorScheme) private var appearance
 
     func body(content: Content) -> some View {
+        let dark = appearance == .dark
         content.frame(maxWidth: 550)
             .background {
-                Capsule().fill(.ultraThinMaterial)
-                    .overlay {
-                        Capsule().fill(opaque ? AnyShapeStyle(pine) : AnyShapeStyle(LinearGradient(
-                            colors: [leaf.opacity(0.18), pine.opacity(0.78), pine.opacity(0.55)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing)))
-                    }
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.55)))
+                Color.clear
+                    .modifier(CareGlassSurface(
+                        outline: Capsule(),
+                        tint: dark ? Color(white: 0.38).opacity(0.20) : .white.opacity(0.20),
+                        solidFill: Color(white: dark ? 0.16 : 0.93),
+                        rim: .white.opacity(dark ? 0.47 : 0.72)
+                    ))
                     .padding(.vertical, 2)
+                    .allowsHitTesting(false)
             }
-            .environment(\.colorScheme, .dark)
             .padding(.horizontal, 10).padding(.vertical, 4)
     }
 }
@@ -54,6 +55,8 @@ struct CareHome: View {
     let didReset: () -> Void
     @State private var confirmingReset = false
     @State private var confirmingSampleReset = false
+    @State private var reviewingSuggestion: CareReminderSuggestion?
+    @State private var sampleSuggestion = CareReminderSuggestion(id: UUID(), title: "Pack my changing bag", due: Date.now.addingTimeInterval(45 * 60), source: "sample")
     @State private var sampleResetMessage: String?
     @State private var profileName = ""
     @Environment(\.colorScheme) private var appearance
@@ -111,11 +114,7 @@ struct CareHome: View {
         case checkIn, type, manual, editDraft, correction, more, profile, personalization, sampleVoice
     }
 
-    private var background: Color {
-        appearance == .dark
-            ? Color(red: 24 / 255, green: 36 / 255, blue: 30 / 255)
-            : Color(red: 251 / 255, green: 251 / 255, blue: 245 / 255)
-    }
+    private var background: some View { ThemeBackdrop(forest: nightAppearance) }
 
     @State private var account = Account()
 
@@ -145,6 +144,7 @@ struct CareHome: View {
                             }
                         }
                     }
+                    .scrollContentBackground(.hidden).background(background)
                     .navigationBarTitleDisplayMode(.inline)
                     .navigationDestination(isPresented: $showingHistory) { historyPage }
                 }
@@ -175,7 +175,10 @@ struct CareHome: View {
                 .tabItem { Label("Memory", systemImage: "book.closed") }.tag(Tab.memory)
             NavigationStack {
                 Form {
-                    Toggle("Night appearance", isOn: $nightAppearance).frame(minHeight: 48)
+                    Picker("Theme", selection: $nightAppearance) {
+                        Text("Forest").tag(true)
+                        Text("Dusk").tag(false)
+                    }.accessibilityIdentifier("themePicker").frame(minHeight: 48)
                     Toggle("Proactive suggestions", isOn: $showSuggestions).frame(minHeight: 48)
                     Button("Baby details") { openProfile() }.frame(minHeight: 48)
                     Button("Reset to sample data", role: .destructive) { confirmingSampleReset = true }
@@ -200,6 +203,7 @@ struct CareHome: View {
                     NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
                     #endif
                 }
+                .scrollContentBackground(.hidden).background(background)
                 .navigationTitle("Settings")
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
@@ -211,12 +215,26 @@ struct CareHome: View {
         .onChange(of: showSuggestions) { _, value in logPreference("showSuggestions", value) }
         #endif
         .onDisappear { stopReply() }
-        .preferredColorScheme(nightAppearance ? .dark : nil)
-        .tint(appearance == .dark ? leaf : pine)
+        .preferredColorScheme(nightAppearance ? .dark : .light)
+        .tint(nightAppearance ? leaf : pine)
         .sheet(isPresented: Binding(get: { route != nil }, set: { if !$0 { route = nil } })) {
             if let route {
                 sheetContent(route)
             }
+        }
+        .sheet(item: $reviewingSuggestion) { suggestion in
+            NavigationStack {
+                List {
+                    Text("Suggested by Pip")
+                    TimelineView(.everyMinute) { clock in
+                        Text(suggestion.due.formatted() + " · " + CalendarTiming.relative(suggestion.due, to: clock.date))
+                        Button("Accept") { resolveSuggestion(suggestion, decision: .accepted) }
+                            .disabled(suggestion.due <= clock.date)
+                    }
+                    Button("Decline") { resolveSuggestion(suggestion, decision: .declined) }
+                }.navigationTitle(suggestion.title)
+                    .toolbar { Button("Done") { reviewingSuggestion = nil } }
+            }.presentationDetents([.medium, .large])
         }
         .sheet(item: $editLine) { line in
             NavigationStack {
@@ -388,7 +406,7 @@ struct CareHome: View {
 
     private var captureHome: some View {
         ZStack {
-            ChatBackdrop(photos: capturing ? [] : store.photos)
+            ChatBackdrop(photos: capturing ? [] : store.photos, forest: nightAppearance)
             if camera.status == .live && shouldPreview {
                 Group {
                     #if DEBUG && targetEnvironment(simulator)
@@ -417,47 +435,7 @@ struct CareHome: View {
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 10) {
                                     Spacer(minLength: store.chat.isEmpty ? 0 : 12)
-                                    ForEach(store.chat.filter { !$0.text.isEmpty || $0.id == pendingProse }) { line in
-                                        VStack(alignment: line.caregiver ? .trailing : .leading, spacing: 4) {
-                                            ChatStamp(date: line.date)
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(pendingProse == line.id ? String(localized: "Pip is replying…") : line.text)
-
-                                                if let pending = line.pendingEntries, line.id != reviewMessageID {
-                                                    chatAction("Review draft") { openReview(pending, messageID: line.id) }
-                                                }
-                                                if line.addEntry == true { chatAction("Add an entry") { route = .manual } }
-                                                if let kind = line.offer, line.resolved != true {
-                                                    let item = CaptureOffer(kind: kind, time: line.date)
-                                                    bubbleActions {
-                                                        chatAction(item.action) { resolve(line, item: item, accept: true) }.accessibilityIdentifier("observation-" + kind.rawValue)
-                                                        link("Not now") { resolve(line, item: item, accept: false) }
-                                                    }
-                                                }
-                                            }
-                                            .padding(12).foregroundStyle(pine)
-                                            .background((line.caregiver ? leaf : Color.white).opacity(reduceTransparency ? 1 : 0.80), in: .rect(cornerRadius: 14))
-                                            .background(.ultraThinMaterial, in: .rect(cornerRadius: 14))
-                                            .contextMenu {
-                                                if line.caregiver {
-                                                    Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = line.text }
-                                                    if store.canEditMessage(line.id) {
-                                                        Button("Edit", systemImage: "pencil") {
-                                                            revision = line.text
-                                                            editError = nil
-                                                            savingRevision = false
-                                                            editLine = line
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            if line.caregiver && store.wasMessageEdited(line.id) {
-                                                Text("Edited").font(CareTypography.caption2)
-                                            }
-                                        }
-                                        .padding(line.caregiver ? .leading : .trailing, typeSize.isAccessibilitySize ? 0 : 30)
-                                        .frame(maxWidth: .infinity, alignment: line.caregiver ? .trailing : .leading)
-                                    }
+                                    chatTurns
                                     if let reviewing {
                                         CaptureReview(offer: reviewing) { entry in
                                             try store.save([entry])
@@ -476,8 +454,9 @@ struct CareHome: View {
                                             }
                                         }
                                     }
-                                    if let feedback, store.chat.last?.text != String(localized: feedback) { Text(feedback) }
-                                    if !store.undoIDs.isEmpty { undoAction }
+                                    if let feedback, store.chat.last?.text != String(localized: feedback) {
+                                        TrackTurnRow(caregiver: false, timestamp: nil, forest: nightAppearance) { Text(feedback) }
+                                    }
                                     Color.clear.frame(height: 1).id("bottom")
                                 }
                                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
@@ -499,8 +478,8 @@ struct CareHome: View {
                 }
             }
         }
-        .environment(\.colorScheme, .dark)
-        .foregroundStyle(.white)
+        .environment(\.colorScheme, nightAppearance || capturing || !store.photos.isEmpty ? .dark : .light)
+        .foregroundStyle(Color.primary)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if capturing {
                 VStack(spacing: 0) {
@@ -519,6 +498,62 @@ struct CareHome: View {
             }
             else if reviewing == nil && (drafts.isEmpty || collapsedReview) {
                 sharedComposer
+            }
+        }
+    }
+
+    @ViewBuilder private var chatTurns: some View {
+        if store.calendarSample != nil {
+            VStack(spacing: 10) {
+                ForEach(SampleChatTurn.yesterday()) { turn in
+                    TrackTurnRow(caregiver: turn.caregiver, timestamp: turn.caregiver ? nil : turn.date, forest: nightAppearance) {
+                        TrackMessageText(text: turn.text)
+                    }
+                }
+            }.accessibilityElement(children: .contain).accessibilityLabel("Sample conversation")
+        }
+        let lines = store.chat.filter { !$0.text.isEmpty || $0.id == pendingProse }
+        ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+            let next = lines.indices.contains(index + 1) ? lines[index + 1].date : nil
+            let sharedTime = next.map { Calendar.current.isDate(line.date, equalTo: $0, toGranularity: .minute) } ?? false
+            chatRow(line, timestamp: sharedTime ? nil : line.date)
+        }
+    }
+
+    private func chatRow(_ line: ChatLine, timestamp: Date?) -> some View {
+        TrackTurnRow(caregiver: line.caregiver, timestamp: timestamp, forest: nightAppearance) {
+            TrackMessageText(text: pendingProse == line.id ? String(localized: "Pip is replying…") : line.text)
+            if let pending = line.pendingEntries, line.id != reviewMessageID {
+                chatAction("Review draft") { openReview(pending, messageID: line.id) }
+            }
+            if line.addEntry == true { chatAction("Add an entry") { route = .manual } }
+            if let id = line.suggestionID, let suggestion = store.pendingReminderSuggestions.first(where: { $0.id == id }) {
+                chatAction("Review suggestion") { reviewingSuggestion = suggestion }
+            }
+            if let kind = line.offer, line.resolved != true {
+                let item = CaptureOffer(kind: kind, time: line.date)
+                bubbleActions {
+                    chatAction(item.action) { resolve(line, item: item, accept: true) }
+                        .accessibilityIdentifier("observation-" + kind.rawValue)
+                    chatAction("Not now", primary: false) { resolve(line, item: item, accept: false) }
+                }
+            }
+            if line.caregiver && store.wasMessageEdited(line.id) { Text("Edited").font(CareTypography.caption2) }
+            if !line.caregiver && store.canUndo(receipt: line.id) {
+                chatAction("Undo") { undoReceipt(line.id) }
+                    .accessibilityIdentifier("Undo last log")
+            }
+        }.contextMenu {
+            if line.caregiver {
+                Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = line.text }
+                if store.canEditMessage(line.id) {
+                    Button("Edit", systemImage: "pencil") {
+                        revision = line.text
+                        editError = nil
+                        savingRevision = false
+                        editLine = line
+                    }
+                }
             }
         }
     }
@@ -548,7 +583,7 @@ struct CareHome: View {
     }
 
     private func pipIdentity() -> some View {
-        PipIdentity(name: store.profile.name.flatMap { $0.isEmpty ? nil : $0 } ?? "agentbaby", listening: capturing)
+        PipIdentity(name: store.profile.name.flatMap { $0.isEmpty ? nil : $0 } ?? "agentbaby", listening: capturing, tight: nextPromptKey != nil && showsProfilePrompt)
             .frame(maxWidth: .infinity).padding(.vertical, capturing ? 4 : 2)
     }
 
@@ -622,7 +657,7 @@ struct CareHome: View {
 
     private var undoAction: some View {
         action("Undo last log", icon: "arrow.uturn.backward") {
-            perform("Last log removed.") { try store.undo() }
+            undoReceipt()
         }
     }
 
@@ -644,7 +679,8 @@ struct CareHome: View {
             }
         }
         .padding(.trailing, 14).foregroundStyle(.white)
-        .modifier(ComposerShell(opaque: reduceTransparency))
+        .modifier(ComposerShell())
+        .environment(\.colorScheme, .dark)
     }
 
     private func beginCapture() {
@@ -738,11 +774,11 @@ struct CareHome: View {
                 }
                 bubbleActions {
                     if let start = store.napStart {
-                        action("Finish nap", icon: "stop.fill") { finishNap(start) }
+                        chatAction("Finish nap") { finishNap(start) }
                     } else {
-                        action("View handoff", icon: "clock") { openHandoff(key) }
+                        chatAction("View handoff") { openHandoff(key) }
                     }
-                    action("Dismiss", icon: "xmark") { dismissSuggestion(key) }
+                    chatAction("Dismiss", primary: false) { dismissSuggestion(key) }
                 }
             }
         }
@@ -760,7 +796,7 @@ struct CareHome: View {
                     }
                     bubbleActions {
                         link("Add details") { openProfile(missingOnly: true) }
-                        link("Later") { deferredProfile = true }
+                        chatAction("Later", primary: false) { deferredProfile = true }
                     }
                 }
             }
@@ -782,10 +818,10 @@ struct CareHome: View {
         return layout { content() }
     }
 
-    private func chatAction(_ title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
+    private func chatAction(_ title: LocalizedStringResource, primary: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(CareTypography.subheadlineBold).frame(minWidth: 48, maxWidth: .infinity, minHeight: 48)
-                .background(Color.white.opacity(0.66), in: .rect(cornerRadius: 10))
+            Text(title).font(CareTypography.subheadlineBold).underline(primary).frame(minWidth: 48, minHeight: 48, alignment: .leading)
+                .contentShape(.rect)
         }.buttonStyle(.plain)
     }
 
@@ -854,7 +890,7 @@ struct CareHome: View {
                 }
             }
         }
-        .modifier(ComposerShell(opaque: reduceTransparency))
+        .modifier(ComposerShell())
     }
 
     private var composerActions: some View {
@@ -864,7 +900,7 @@ struct CareHome: View {
     private var composerField: some View {
         TextField("ask or log anything", text: Binding(get: { text }, set: { voice.stop(); stopReply(); text = $0 }), prompt: Text("ask or log anything")
             .font(CareTypography.body)
-            .foregroundStyle(Color(red: 0.78, green: 0.82, blue: 0.79)))
+            .foregroundStyle(appearance == .dark ? Color(white: 0.81) : Color(red: 0.36, green: 0.30, blue: 0.43)))
             .font(CareTypography.body)
             .multilineTextAlignment(text.isEmpty ? .center : .leading)
             .accessibilityLabel("Type a care note")
@@ -878,12 +914,14 @@ struct CareHome: View {
     }
 
     private func composerButton(_ title: LocalizedStringResource, icon: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        let ink = nightAppearance ? pine : Color(red: 0.21, green: 0.14, blue: 0.28)
+        let accent = nightAppearance ? leaf : Color(red: 0.85, green: 0.77, blue: 0.95)
+        return Button(action: action) {
             Image(systemName: icon)
                 .font(CareTypography.headline)
                 .frame(width: 40, height: 40)
-                .foregroundStyle(primary ? pine : Color.primary)
-                .background(primary ? leaf : .white.opacity(0.14), in: .circle)
+                .foregroundStyle(primary ? ink : Color.primary)
+                .background(primary ? accent : .clear, in: .circle)
                 .frame(width: 48, height: 48)
                 .contentShape(.rect)
         }
@@ -1083,6 +1121,7 @@ struct CareHome: View {
             action("Sample diaper", icon: "square.stack") { tab = .track; route = nil; offer(.diaper) }
             #endif
             action("Manual entry", icon: "plus") { route = .manual }
+            action("Suggest a reminder", icon: "calendar.badge.clock") { proposeReminder() }
             action("Schedule check-in", icon: "calendar.badge.plus") {
                 checkIn = AgreedCheckIn(id: UUID(), title: "", due: Date.now.addingTimeInterval(1800))
                 inputFeedback = nil
@@ -1109,7 +1148,7 @@ struct CareHome: View {
                         do {
                             try store.resetSimulatorData()
                             cameraPaused = false
-                            nightAppearance = false
+                            nightAppearance = AppPreference.nightAppearance.defaultValue
                             showSuggestions = true
                             didReset()
                         } catch { inputFeedback = "Couldn’t reset this simulator. Try again." }
@@ -1205,6 +1244,7 @@ struct CareHome: View {
     private func resetSampleWeek() {
         do {
             try store.resetToSampleWeek()
+            sampleSuggestion = CareReminderSuggestion(id: UUID(), title: "Pack my changing bag", due: .now.addingTimeInterval(45 * 60), source: "sample")
             stopReply()
             endCapture()
             reviewing = nil
@@ -1220,8 +1260,43 @@ struct CareHome: View {
         } catch { sampleResetMessage = "Couldn’t replace the care data. Try again." }
     }
 
+    private func proposeReminder() {
+        let latest = store.entries.first { $0.isSample != true }
+        let title: String = switch latest?.kind {
+        case .bottle, .nursing: "Review my last feed"
+        case .nap: "Review my last nap"
+        case .diaper: "Restock my changing bag"
+        case nil: "Review my care log"
+        }
+        tab = .track
+        route = nil
+        let source = String(Int(Calendar.current.startOfDay(for: .now).timeIntervalSince1970)) + "/" + (latest?.id.uuidString ?? "care")
+        do {
+            guard let proposal = try store.proposeReminderSuggestion(title: title, due: .now.addingTimeInterval(1800), source: source) else {
+                feedback = "We already decided about that suggestion."
+                return
+            }
+            let time = proposal.due.formatted(date: .omitted, time: .shortened)
+            try store.appendChat([ChatLine(caregiver: false, text: "I can put “" + title + "” on my timeline for " + time + ". It’s a suggestion until you accept it.", suggestionID: proposal.id)])
+        } catch { feedback = "Couldn’t update your care log. Try again." }
+    }
+
+    private func resolveSuggestion(_ proposal: CareReminderSuggestion, decision: CareReminderSuggestion.Decision) {
+        if proposal.id == sampleSuggestion.id {
+            guard sampleSuggestion.decision == nil, decision == .declined || proposal.due > .now else { return }
+            sampleSuggestion.decision = decision
+        } else {
+            do { _ = try store.resolveReminderSuggestion(proposal.id, decision: decision) }
+            catch { feedback = "Couldn’t update your care log. Try again." }
+        }
+        reviewingSuggestion = nil
+    }
+
     private var timelinePage: some View {
         let sample = store.calendarSample
+        let sampleCheck = sample != nil && sampleSuggestion.decision == .accepted
+            ? [AgreedCheckIn(id: sampleSuggestion.id, title: sampleSuggestion.title, due: sampleSuggestion.due, isSample: true)] : []
+        let proposals = store.pendingReminderSuggestions + (sample != nil && sampleSuggestion.decision == nil ? [sampleSuggestion] : [])
         return VStack(spacing: 0) {
             if store.unavailable { Text("Care history is unavailable on this device.") }
             if let start = store.napStart {
@@ -1233,7 +1308,8 @@ struct CareHome: View {
                 }.padding(.horizontal)
             }
             CareCalendar(date: $calendarDate, entries: sample?.entries ?? store.entries, recentlySaved: store.undoIDs,
-                         checkIns: sample?.checkIns ?? store.checkIns, handoffs: sample?.handoffs ?? store.handoffs,
+                         checkIns: (sample?.checkIns ?? store.checkIns) + sampleCheck, handoffs: sample?.handoffs ?? store.handoffs,
+                         suggestions: proposals, sampleSuggestionID: sampleSuggestion.id, resolveSuggestion: resolveSuggestion,
                          openHandoff: { selectedSnapshot = $0 },
                          completeCheckIn: { check in perform("Check-in completed.") { try store.completeCheckIn(check.id) } })
                 .id(calendarSession)
@@ -1276,7 +1352,7 @@ struct CareHome: View {
                 if let feedback { Text(feedback).accessibilityAddTraits(.updatesFrequently) }
                 if !store.undoIDs.isEmpty {
                     action("Undo last log", icon: "arrow.uturn.backward") {
-                        perform("Last log removed.") { try store.undo() }
+                        undoReceipt()
                     }
                 }
                 if store.entries.isEmpty {
@@ -1590,9 +1666,19 @@ struct CareHome: View {
         collapsedReview = false
     }
 
+    private func undoReceipt(_ id: UUID? = nil) {
+        do {
+            try store.undo(receipt: id)
+            feedback = nil
+        } catch { feedback = "Couldn’t update your care log. Try again." }
+    }
+
     private func perform(_ success: LocalizedStringResource, operation: () throws -> Void) {
         do {
             try operation()
+            if store.chat.last?.text != String(localized: success) {
+                try? store.appendChat([ChatLine(caregiver: false, text: String(localized: success))])
+            }
             feedback = success
         } catch {
             feedback = "Couldn’t update your care log. Try again."
@@ -1600,10 +1686,11 @@ struct CareHome: View {
     }
 
     private func card<Content: View>(onPreview: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
-        let surface = onPreview ? Color(red: 0.15, green: 0.23, blue: 0.20)
+        let surface = onPreview ? (nightAppearance || !store.photos.isEmpty ? Color(red: 0.15, green: 0.23, blue: 0.20) : Color(white: 0.98))
             : (appearance == .dark ? Color.white.opacity(0.07) : .white)
         return content()
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.vertical, onPreview ? 12 : 16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(surface, in: .rect(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.primary.opacity(0.12)))

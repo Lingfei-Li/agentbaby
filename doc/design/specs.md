@@ -21,8 +21,9 @@
 - Let oversized prompts scroll between Pip and the composer.
 - Use 80% opaque glass for message bubbles.
 - Place caregiver messages on the right and Pip’s replies on the left. Omit visible sender labels.
-- Place local time above each message. Use readable text without a filled background.
+- Place one local timestamp beside each consecutive group of messages within the same minute. Keep the text readable without a filled background.
 - Use fully rounded message bubbles and larger conversation text.
+- Bold stated amounts, units, and durations in conversation.
 - Use bold text for bubble actions. Underline the primary action. Add “Yesterday” or the month and day for older messages.
 - Press Enter to send a message and show Pip’s reply in the conversation. Keep the composer available across tabs and detail pages. Preserve draft text when switching. Route a sent message to Track. Let the model interpret sent messages and choose an action. Save valid logging actions without a review step. Show a receipt and offer Undo. Ask a focused question when details are unclear. Keep uploads (+), typing, and the AI star in one bar.
 - Speak as the baby. “I spotted a bottle. Did I just have a feed?” Ask before logging.
@@ -57,7 +58,7 @@
 - Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Track conversation when switching tabs.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
 - Give Memory editable starter examples. Save them only with caregiver approval.
-- Use a vivid green gradient behind chat. Give the composer a translucent glass surface with a visible rim.
+- Use the selected Forest or Dusk gradient behind chat. Give the composer a neutral, translucent glass surface with a visible rim.
 - Use the same 42–44 px glass shell for text and the waveform. Match the rim, translucency, and edge alignment.
 - Draw the plus, AI, and capture Back controls as 40 px circles. Align them to the bar edges and preserve 48 px touch areas.
 - Center the composer placeholder “ask or log anything”. Use Nunito Medium and a soft translucent gray. Align typed text at the start.
@@ -132,7 +133,7 @@
 - Show Next up on Track.
 - Float up to three upcoming reminder cards above the Timeline composer. Swipe sideways to browse.
 - In Mock data, include a future sample when there are no upcoming saved reminders. Identify samples in event details.
-- Use one tinted glass surface for the entire reminder card. Make the whole card a button.
+- Use one tinted, translucent glass surface for the entire reminder card. Let the calendar show through and make the whole card a button.
 - Put the bell before Next up and the countdown beside it. Show the reminder title and scheduled time below.
 - Mark reminder events with a bell in Day and Week.
 - Show Pip’s tentative suggestions with a dashed outline in Day, Week, and Compact Week.
@@ -140,7 +141,7 @@
 - Include a sample suggestion in Mock data. Its acceptance and decline affect the preview only. Offer Replay a suggestion in prototype controls.
 - Format durations of an hour or more in hours and minutes.
 - Use Nunito Medium for Track’s Next up description.
-- Place each chat timestamp beside its bubble. Use subtle medium-weight text. Wrap long dates on narrow screens.
+- Use subtle medium-weight text for grouped chat timestamps. Wrap long dates on narrow screens.
 - Left-align chat and prompt actions. Use compact bold text and underline the primary action.
 - Open the reminder from its card. Hide the row when there are no upcoming reminders or the preview shows No data.
 - Scroll Timeline behind the top controls and bottom composer. Soften overlap with gradient blur and keep the first and last events reachable.
