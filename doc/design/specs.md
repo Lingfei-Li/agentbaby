@@ -12,11 +12,13 @@
 - Merge object detections and spoken details into a pending record. Confirm saves once and keeps capture active.
 - Back stops both sensors and returns to the previous view. Keep all five tabs visible. Selecting a tab stops capture and opens that tab. Discard unconfirmed details on exit.
 - Extend the scrollable chat behind Pip and the composer. Fade and blur its top and bottom edges.
+- On iOS 26 and later, blur scrolling content behind the Chat header. Reduce the blur radius from the status area to zero below the Pip title. Keep the bubbles visible through the blur.
 - Open Chat at the newest message. Reveal older messages in pages as the caregiver scrolls up and keep the message they were reading in place.
 - Pin Next up and the baby-details reminder beneath Pip on Track.
 - Swipe horizontally between prompts. Show 10 points of the second card at the trailing edge on iOS and 10 CSS pixels in the prototype.
 - Fit Pip and the pinned row within the top third when space permits.
 - Keep the animated character centered above the name, including when the keyboard is open or text is enlarged.
+- On every native screen and sheet, tap outside the active text input to dismiss the keyboard and keep the draft. Let the same tap activate its control. Tapping another text input moves focus. Composer suggestions keep the composer focused.
 - Match the character’s visible size to the Track prototype.
 - Give each card enough height for its full border, text, and actions, including at large text sizes.
 - Let oversized prompts scroll between Pip and the composer.
@@ -88,6 +90,7 @@
 - Get shared artwork and typography from the [asset index](../../assets/README.md).
 
 - Use **AgentBaby** as the iOS launcher name.
+- Keep all native screens and sheets in upright portrait when the device rotates.
 - Use lowercase **agentbaby** in the interface.
 - Use leaf green `#D8E9B7`, deep pine `#17382C`, warm paper `#FBFBF5`, and night green `#18241E`.
 - Check large text, visible focus, dark mode, and reduced transparency.

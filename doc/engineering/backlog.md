@@ -2,6 +2,14 @@
 
 - **P1 · Verified locally, awaiting dev rollout · Accept synthetic or public Pip prompts without a fixed fixture.** Local checks cover ordinary text, structured inputs, prompt screening, and exact replay. Repeat these checks with authenticated requests in AWS dev. [Pip turns contract](specs-overview.md#pip-agent-turns)
 
+- **P1 · Verified locally · Lock the iOS app to portrait.** Chat and a sheet stayed upright as the simulator rotated left and right. [Presentation spec](../design/specs.md#p2--presentation-and-prototyping)
+
+- **P1 · Verified locally · Dismiss the keyboard on outside taps.** Checked Chat, a modal form, and Account. Drafts, field switching, button actions, and composer suggestions passed. [Native checks](specs-overview.md#native-prototype-checks)
+
+- **P1 · Verified locally · Match the Chat header blur to the prototype.** Checked the variable blur at standard and accessibility text sizes. Chat history, pinned prompts, and both large-text UI checks passed. [Chat design](../design/specs.md#p0--core-interactions)
+
+- **P1 · Verified locally · Set up the Backend Identity Engineer.** Checked the dedicated worktree, backend routing, and links to the current identity and inference contracts. [Identity role guide](../../coding-agent-setup/backend/identity/agent.md)
+
 - **P1 · Verified locally, awaiting dev rollout · Select a Fireworks model for Pip turns.** Local checks cover the existing default, both model mappings, invalid selectors, and byte-identical replay. Verify both models with an approved synthetic request in AWS dev. [Pip turns contract](specs-overview.md#pip-agent-turns)
 
 - **P1 · Verified locally · Set up the Backend API Engineer.** Checked the dedicated worktree, role routing, and links to the current API contract. [API role guide](../../coding-agent-setup/backend/api/agent.md)

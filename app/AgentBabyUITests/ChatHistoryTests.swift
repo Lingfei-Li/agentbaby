@@ -27,7 +27,10 @@ final class ChatHistoryTests: XCTestCase {
         let middle = conversation.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.48))
         let lower = conversation.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
         let loadOlder = conversation.buttons["Load older messages"]
-        let headerBottom = app.descendants(matching: .any)["trackHeader"].firstMatch.frame.maxY
+        let identity = app.descendants(matching: .any)["pipIdentity"].firstMatch
+        let prompts = app.descendants(matching: .any)["trackPromptCarousel"].firstMatch
+        let profile = app.descendants(matching: .any)["profilePromptCard"].firstMatch
+        let headerBottom = [identity, prompts, profile].filter { $0.exists }.map { $0.frame.maxY }.max() ?? 0
         for _ in 0..<15 {
             if oldest.exists && oldest.isHittable && oldest.frame.midY > headerBottom { break }
             if loadOlder.exists && loadOlder.isHittable && loadOlder.frame.midY > headerBottom {

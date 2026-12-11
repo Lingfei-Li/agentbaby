@@ -19,7 +19,11 @@ struct AgentBabyApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { CareHomeRoot(replies: replies).font(CareTypography.body) }
+        WindowGroup {
+            CareHomeRoot(replies: replies)
+                .font(CareTypography.body)
+                .modifier(KeyboardDismissal())
+        }
     }
 }
 
@@ -483,12 +487,28 @@ struct CareHome: View {
                 captureSession
             } else {
                 GeometryReader { geometry in
-                    ZStack(alignment: .top) {
-                        conversationScroll(top: geometry.safeAreaInsets.top + trackHeaderHeight, bottom: geometry.safeAreaInsets.bottom)
+                    if #available(iOS 26, *) {
+                        conversationScroll(top: trackPromptHeight, bottom: geometry.safeAreaInsets.bottom)
+                            .ignoresSafeArea(.container, edges: .bottom)
+                            .safeAreaBar(edge: .top, spacing: 0) {
+                                trackIdentity
+                            }
+                            .overlay(alignment: .top) {
+                                trackPrompts(in: geometry)
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { trackPromptHeight = $0 }
+                                    .padding(.top, trackIdentityHeight)
+                            }
+                    } else {
+                        ZStack(alignment: .top) {
+                            conversationScroll(
+                                top: geometry.safeAreaInsets.top + trackHeaderHeight,
+                                bottom: geometry.safeAreaInsets.bottom,
+                                topFadeHeight: geometry.safeAreaInsets.top + trackIdentityHeight
+                            )
                             .ignoresSafeArea(.container, edges: .vertical)
 
-                        trackHeader(in: geometry)
-
+                            trackHeader(in: geometry)
+                        }
                     }
                 }
             }
@@ -517,7 +537,7 @@ struct CareHome: View {
         }
     }
 
-    @ViewBuilder private func conversationScroll(top: CGFloat, bottom: CGFloat) -> some View {
+    @ViewBuilder private func conversationScroll(top: CGFloat, bottom: CGFloat, topFadeHeight: CGFloat = 0) -> some View {
         let scroll = ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
                 Color.clear.frame(height: top).accessibilityHidden(true)
@@ -565,17 +585,38 @@ struct CareHome: View {
             if id != nil { chatScrollTarget = .bottom }
         }
         .scrollDismissesKeyboard(.interactively)
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.09), .init(color: .black, location: 0.98), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
         if #available(iOS 18, *) {
-            scroll.defaultScrollAnchor(.bottom, for: .initialOffset)
+            let anchored = scroll.defaultScrollAnchor(.bottom, for: .initialOffset)
                 .defaultScrollAnchor(.bottom, for: .alignment)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
                     geometry.contentOffset.y + geometry.contentInsets.top <= 72
                 } action: { _, nearStart in
                     if nearStart { loadOlderChat() }
                 }
+            if #available(iOS 26, *) {
+                anchored.scrollEdgeEffectStyle(.soft, for: .top)
+            } else {
+                anchored.mask { conversationFade(top: topFadeHeight) }
+            }
         } else {
             scroll.defaultScrollAnchor(.bottom)
+                .mask { conversationFade(top: topFadeHeight) }
+        }
+    }
+
+    private func conversationFade(top: CGFloat) -> some View {
+        GeometryReader { viewport in
+            let endOfFade = min(top / max(1, viewport.size.height), 0.98)
+            LinearGradient(
+                stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: endOfFade),
+                    .init(color: .black, location: 0.98),
+                    .init(color: .clear, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
         }
     }
 
@@ -652,27 +693,38 @@ struct CareHome: View {
     }
 
     @State private var trackHeaderHeight: CGFloat = 0
+    @State private var trackIdentityHeight: CGFloat = 0
+    @State private var trackPromptHeight: CGFloat = 0
+
+    private var trackIdentity: some View {
+        pipIdentity()
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { trackIdentityHeight = $0 }
+    }
 
     private func trackHeader(in geometry: GeometryProxy) -> some View {
-        let prompts = promptStrip(width: geometry.size.width)
-            .fixedSize(horizontal: false, vertical: true)
-        return VStack(spacing: 0) {
-            pipIdentity().fixedSize(horizontal: false, vertical: true)
-            if typeSize.isAccessibilitySize && (nextPromptKey != nil || showsProfilePrompt) {
-                ViewThatFits(in: .vertical) {
-                    prompts
-                    ScrollView { prompts }
-                        .accessibilityIdentifier("trackPromptOverflow")
-                }
-            } else {
-                prompts
-            }
+        VStack(spacing: 0) {
+            trackIdentity
+            trackPrompts(in: geometry)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { trackHeaderHeight = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("trackHeader")
-        // Give the conversation some room when large-text prompts need to scroll.
-        .frame(maxHeight: typeSize.isAccessibilitySize ? max(0, geometry.size.height - 48) : nil, alignment: .top)
+    }
+
+    @ViewBuilder private func trackPrompts(in geometry: GeometryProxy) -> some View {
+        let prompts = promptStrip(width: geometry.size.width)
+            .fixedSize(horizontal: false, vertical: true)
+        if typeSize.isAccessibilitySize && (nextPromptKey != nil || showsProfilePrompt) {
+            ViewThatFits(in: .vertical) {
+                prompts
+                ScrollView { prompts }
+                    .accessibilityIdentifier("trackPromptOverflow")
+            }
+            .frame(maxHeight: max(0, geometry.size.height - trackIdentityHeight - 24), alignment: .top)
+        } else {
+            prompts
+        }
     }
 
     private func pipIdentity() -> some View {
@@ -959,7 +1011,9 @@ struct CareHome: View {
 
     private var sharedComposer: some View {
         VStack(spacing: 0) {
-            if composing && showSuggestions { suggestions }
+            if composing && showSuggestions {
+                suggestions.background { KeyboardDismissalExclusion() }
+            }
             composer
         }
     }

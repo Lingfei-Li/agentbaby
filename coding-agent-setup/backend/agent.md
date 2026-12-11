@@ -11,6 +11,7 @@
 | --- | --- | --- |
 | Architecture, API contracts, data models, privacy boundaries, or infrastructure design | [Tech lead](<tech lead/agent.md>) · `architect_review` | Decision, tradeoffs, and verification plan |
 | Rust HTTP API implementation and contract verification | [API engineer](api/agent.md) | Tested API behavior and live dev evidence for runtime changes |
+| Guest identity, account lifecycle, or social sign-in | [Identity engineer](identity/agent.md) | Verified sign-in, session, and account-linking behavior for affected flows |
 | Database changes, CloudFormation, and other backend implementation | [Junior engineer](<junior engineer/agent.md>) · `backend_implementation` for backend work | Tested implementation and live release evidence |
 | Pip's voice, model selection, prompts, tuning, or inference quality | [ML engineer](<ml engineer/agent.md>) · `ml_engineering` | Synthetic evaluations, baseline comparison, and recommended change |
 | Web or iOS changes needed to use a backend contract | [Junior engineer](<junior engineer/agent.md>) · `web_frontend` for client work | Verified client flow, including failure and offline behavior |
