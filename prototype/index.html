@@ -1539,6 +1539,11 @@ root.addEventListener("click",event=>{
       const e=sampleCalendarEvents().find(item=>item.id===id);
       if(e){const d=eventDisplay(e);const dialog=document.querySelector("#sample-event");dialog.querySelector("h2").textContent=d.name;dialog.querySelector("p").textContent=[day(e.at),clock(e.at)+(e.end?" – "+(calendarDate(e.end)!==calendarDate(e.at)?day(e.end)+" ":"")+clock(e.end):""),d.detail,e.note].filter(Boolean).join(" · ");dialog.showModal();}break;
     }
+    case "cal-quick-filter":
+      calendarView.category=calendarView.category===id?"All":id;
+      render(true);
+      screen.querySelector('[data-do="cal-quick-filter"][data-id="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
+      break;
     case "cal-open-day":
       calendarView.span="Day";calendarView.anchor=Number(id);render();
       screen.querySelector(".day-scroll")?.focus({preventScroll:true});break;
@@ -1588,7 +1593,7 @@ root.addEventListener("change",event=>{
     else render();
     return;
   }
-  if(control.id==="cal-filter")calendarView.category=control.value;
+  if(control.id==="cal-more-filter")calendarView.category=control.value;
   else if(control.id==="cal-compact")calendarView.compact=control.checked;
   else return;
   render(true);document.getElementById(control.id)?.focus();

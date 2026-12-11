@@ -112,8 +112,10 @@
 - Omit the reminder creation button below the Timeline calendar.
 - Show seven days of sample care ending today. Include overnight sleep and varied short and long naps. Include bottle and nursing feeds, diaper changes, shift handoffs, and reminders.
 - Place point events on the time axis. Span sleep bars from start to end across days.
-- Group Day and Week beside the event filter. Use a labeled Compact switch.
+- Put Day, Week, and Compact above the event filters.
+- Toggle Feeds, Sleep, or Diapers. Choose Handoffs, Reminders, or All events in More. Keep one filter active.
 - In Compact Week, fill the calendar area with seven day bars. Plot events on a shared time axis.
+- Shade 6 PM to 6 AM on the Week time bars. Keep grid lines and event colors visible.
 - Keep sample selection in the prototype sidebar. Label sample event details when opened.
 - Show Next up on Track. Keep Timeline focused on scheduled and recorded events.
 - Scroll Timeline behind the top controls and bottom composer. Soften overlap with gradient blur and keep the first and last events reachable.
