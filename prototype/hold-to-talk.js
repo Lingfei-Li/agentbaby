@@ -108,8 +108,7 @@ function cancelHold(){
   turn.button.removeAttribute("data-active");
   turn.button.removeAttribute("aria-pressed");
   turn.label.textContent="Hold to talk";
-  const chips=turn.button.closest(".composer-wrap")?.querySelector(".recommendations");
-  if(chips)chips.hidden=true;
+  showCompletions(homeNote);
 }
 function completeHold(turn){
   if(heldUtterance!==turn || !turn.released)return;

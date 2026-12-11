@@ -621,6 +621,7 @@ function bottomTabs(){
 function paintFooter(){
   const hasTabs=view==="today" || pageTabs.has(view) || bubbleTabs.has(view) || floatingConversation || ["reminder-settings","handoff-detail"].includes(view);
   document.querySelector("#foot").innerHTML=sharedComposer()+(hasTabs?bottomTabs():"");
+  showCompletions(homeNote);
 }
 let dueTimeout;
 function scheduleCarePrompt(){
@@ -1044,7 +1045,7 @@ function showCompletions(text,voice=false){
     if(!/\d\s*(ml|oz|milliliters?|ounces?)\b/i.test(text))offered.push(feedAmountCompletion());
     if(!/\b(breast|nursing|bottle)\b/i.test(text))offered.push("Breast","Bottle");
   }
-  if(!voice && !text.trim() && !category){offered=recommendedActions();action="home-suggestion";}
+  if(!voice && !offered.length){offered=recommendedActions();action="home-suggestion";}
   if(document.querySelector("#recommendation-context").value==="None")offered=[];
   const markup=offered.slice(0,Number(document.querySelector("#recommendation-count").value)).map(label=>button(label,action,{id:label})).join("");
   if(strip.innerHTML!==markup)strip.innerHTML=markup;
@@ -1054,12 +1055,8 @@ function showCompletions(text,voice=false){
 root.addEventListener("pointerdown",event=>{
   if(event.target.closest(".recommendations button"))event.preventDefault();
 });
-root.addEventListener("focusin",event=>{
-  if(event.target.id==="home-note")showCompletions(event.target.value);
-});
-root.addEventListener("focusout",event=>{
-  const strip=root.querySelector(".composer-wrap .recommendations");
-  if(strip && event.relatedTarget?.id!=="home-note" && !strip.contains(event.relatedTarget))strip.hidden=true;
+root.addEventListener("change",event=>{
+  if(event.target.matches("#recommendation-context,#recommendation-count") && !multimodal)showCompletions(homeNote);
 });
 root.addEventListener("keydown",event=>{
   if(event.key==="ArrowDown" && event.target.id==="home-note"){

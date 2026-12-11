@@ -184,9 +184,9 @@
 
 ## Track suggestions
 
-- Focus the Track text field to show Pip’s current recommendations.
+- Show Pip’s recommendations above the shared composer in Hold to talk and Type, including when idle.
 - Place a scrollable row of pill buttons directly above the composer and keyboard.
-- Hide the row when focus leaves the input and suggestions, or when Pip returns no actions.
+- Keep the row visible when focus leaves the input. Hide it when Pip returns no actions.
 - In the prototype sidebar, choose a care context and a maximum of one to four suggestions.
 - Automatic mode uses a running timer, scheduled reminders, or the latest recorded feed to pick the context.
 - Tap a suggested action to fill the focused composer. Keep the conversation and scroll position intact.
