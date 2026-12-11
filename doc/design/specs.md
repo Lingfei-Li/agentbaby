@@ -60,7 +60,7 @@
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
 - Give Memory editable starter examples. Save them only with caregiver approval.
 - Use the selected Forest or Dusk gradient behind chat. Give the composer a neutral, translucent glass surface with a visible rim.
-- Use the same 42–44 px glass shell for text and the waveform. Match the rim, translucency, and edge alignment.
+- Use the same 42–44 px glass shell for Hold to talk, typing, and the waveform. Keep its edges and distance from the tab bar fixed across modes.
 - Draw the plus, AI, and capture Back controls as 40 px circles. Align them to the bar edges and preserve 48 px touch areas.
 - Open the shared composer on “Hold to talk”. Hold it to start on-device speech.
 - Center Hold to talk and Listening… between the composer controls.

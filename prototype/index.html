@@ -757,7 +757,7 @@ function openMultimodal(){
   video.setAttribute("aria-label","Live capture preview");phone.prepend(video);
   document.querySelector("#head").innerHTML='<div class="baby-identity">'+pipMark(true)+'<strong class="baby-label">'+esc(db.baby?.name||"agentbaby")+'</strong></div>';
   screen.innerHTML='<div class="listening-hint">Speak or show me a care item. I’ll pick out the details for you to confirm.</div><p id="scene-status" role="status">Starting camera…</p><div id="capture-drafts" aria-live="polite"></div>';
-  document.querySelector("#foot").innerHTML='<div class="recommendations" id="voice-completions" role="group" aria-label="Spoken care details" hidden></div><div class="capture-bar" id="multi-bar">'+exitModeButton()+'<span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span></div>'+bottomTabs();
+  document.querySelector("#foot").innerHTML='<div class="composer-wrap"><div class="recommendations" id="voice-completions" role="group" aria-label="Spoken care details" hidden></div><div class="capture-bar" id="multi-bar">'+exitModeButton()+'<span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span></div></div>'+bottomTabs();
   document.querySelector("#panel").innerHTML=captureTestControls();
   document.querySelector("#multi-bar button").focus({preventScroll:true});
   chatPhotos.schedule();
@@ -828,7 +828,7 @@ function sharedComposer(){
     '<label class="attach-choice">Upload file or image<input type="file" id="composer-file" accept=".csv,text/csv,image/png,image/jpeg,image/webp"></label>'+
     button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
     '<form class="capture-bar" data-form="home-note" autocomplete="off"><button type="button" data-do="attachments" aria-label="Add attachment or action" aria-expanded="false" aria-controls="attachment-menu">'+icon("add")+'</button>'+
-    '<button type="button" class="hold-target" aria-label="Hold to talk"'+(composerTyping?' hidden':'')+'>Hold to talk</button>'+
+    '<button type="button" class="hold-target" aria-label="Hold to talk"'+(composerTyping?' hidden':'')+ '><span class="hold-label">Hold to talk</span></button>'+
     '<input name="text" id="home-note" '+(composerTyping?'':'hidden ')+'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="'+esc(homeNote)+'" enterkeyhint="send" aria-label="Type a care note" placeholder="ask or log anything" maxlength="320">'+
     '<button type="button" data-do="composer-mode" aria-label="'+(composerTyping?'Switch to hold to talk':'Type a message')+'">'+composerSwitchIcon(composerTyping)+'</button>'+
     '<button type="button" data-do="multi-open" class="ai-action" aria-label="Start multimodal mode"><span class="ai-star" aria-hidden="true">✦</span></button></form><div class="voice-hint" role="status"></div><div class="recommendations" role="group" aria-label="Pip’s suggested actions" hidden></div></div>';

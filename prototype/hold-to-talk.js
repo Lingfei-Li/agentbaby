@@ -107,7 +107,7 @@ function cancelHold(){
   try{turn.engine?.abort();}catch{}
   turn.button.removeAttribute("data-active");
   turn.button.removeAttribute("aria-pressed");
-  turn.button.textContent="Hold to talk";
+  turn.label.textContent="Hold to talk";
   const chips=turn.button.closest(".composer-wrap")?.querySelector(".recommendations");
   if(chips)chips.hidden=true;
 }
@@ -120,7 +120,7 @@ function completeHold(turn){
 function beginHold(button,control){
   if(heldUtterance || composerTyping)return;
   const hint=button.closest(".composer-wrap").querySelector(".voice-hint");
-  const turn={button,control,hint,final:"",released:false,started:false,ended:false};
+  const turn={button,label:button.querySelector(".hold-label"),control,hint,final:"",released:false,started:false,ended:false};
   heldUtterance=turn;
   hint.textContent="";
   turn.timer=setTimeout(()=>{
@@ -140,7 +140,7 @@ function beginHold(button,control){
       engine.onstart=()=>{
         if(heldUtterance!==turn){try{engine.abort();}catch{}return;}
         turn.started=true;
-        button.textContent="Listening…";
+        turn.label.textContent="Listening…";
         button.dataset.active="true";
         button.setAttribute("aria-pressed","true");
         showVoicePreview(turn);
@@ -163,9 +163,9 @@ function beginHold(button,control){
         turn.ended=true;
         stopHoldMeter(turn);
         if(turn.released)completeHold(turn);
-        else button.textContent=turn.final?"Release to send":"Release to finish";
+        else turn.label.textContent=turn.final?"Release to send":"Release to finish";
       };
-      button.textContent="Starting microphone…";engine.start();
+      turn.label.textContent="Starting microphone…";engine.start();
     }catch{setComposerMode(true,"On-device dictation is unavailable. Type your message.");}
   },160);
 }
@@ -191,9 +191,9 @@ document.addEventListener("pointerdown",event=>{
 document.addEventListener("pointerup",event=>{
   const turn=heldUtterance;
   if(!turn || turn.control!==event.pointerId)return;
-  const r=turn.button.getBoundingClientRect();
-  if(event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom)cancelHold();
-  else releaseHold();
+  const target=document.elementFromPoint(event.clientX,event.clientY)?.closest(".hold-target");
+  if(target===turn.button)releaseHold();
+  else cancelHold();
 });
 document.addEventListener("pointercancel",event=>{if(heldUtterance?.control===event.pointerId)cancelHold();});
 document.addEventListener("lostpointercapture",event=>{if(heldUtterance?.control===event.pointerId && !heldUtterance.released)cancelHold();});
