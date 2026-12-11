@@ -181,6 +181,35 @@
     background:var(--paper);mask-image:none;-webkit-backdrop-filter:none;backdrop-filter:none;
   }
 }
+/* Each compact row shares one midnight-to-midnight scale. */
+.phone .day-scroll { user-select:none;-webkit-user-select:none }
+.phone #screen > .week-scroll.compact {
+  display:grid;grid-template-rows:auto repeat(7,minmax(40px,1fr)) auto;
+  grid-template-columns:minmax(0,1fr);
+}
+.week-scroll.compact .cal-axis { margin-inline-start:56px;font-variant-numeric:tabular-nums }
+.week-lane { display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;align-items:center;border-block-start:1px solid var(--line) }
+.phone .week-day { display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;
+  border:0;border-radius:8px;background:transparent;padding:2px 4px;color:var(--ink);line-height:1.1 }
+.week-day strong { font:750 .93rem Nunito,system-ui }
+.week-day span { font:500 .78rem DM,system-ui;color:var(--muted) }
+.week-bar { position:relative;height:clamp(32px,6vh,54px);min-width:0;max-height:85%;border-radius:7px;
+  background-color:var(--wash);background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:25% 100% }
+.phone .week-mark {
+  position:absolute;left:min(var(--position),calc(100% - 7px));min-width:7px;width:var(--length);min-height:0;
+  height:44%;top:29%;border:0;border-radius:4px;background:transparent;padding:0;outline-offset:1px;
+}
+.week-mark::after { content:"";position:absolute;inset:1px 0;border:1px solid var(--stripe);border-radius:4px;background:var(--stripe) }
+.week-mark.interval { top:40%;height:22% }
+.week-mark.point.block-feed,.week-mark.point.block-checkin { top:0 }
+.week-mark.point.block-diaper,.week-mark.point.block-handoff { top:56% }
+.week-mark.point::after { inset-inline:1px;min-width:5px }
+.week-mark:focus-visible { z-index:2 }
+.week-key { display:flex;flex-wrap:wrap;justify-content:center;gap:3px 10px;margin:0;padding:5px 0 0;
+  list-style:none;color:var(--muted);font:600 .72rem/1.4 DM,system-ui }
+.week-key li { display:inline-flex;align-items:center;gap:4px }
+.week-key li::before { content:"";width:7px;height:7px;border-radius:2px;background:var(--stripe) }
+
 /* Show the next prompt at the edge while keeping the active prompt fully inset. */
 .phone #screen > .track-prompts {
   inset-inline:0;
@@ -270,5 +299,21 @@
   }
 }
 
-/* Keep the composer compact without shrinking its controls. */
-.phone #foot .composer-wrap .capture-bar { padding-block:0 }
+/* Keep the glass shell compact while preserving the end buttons' touch area. */
+.phone #foot .composer-wrap .capture-bar:not(.dictating) { padding:0 }
+.phone #foot #home-note { min-height:40px }
+.phone #foot .composer-wrap .capture-bar > button {
+  position:relative;
+  height:40px;
+  min-height:40px;
+  width:48px;
+  border-radius:999px;
+}
+.phone #foot .composer-wrap .capture-bar > button::before {
+  position:absolute;
+  inset:-4px 0;
+  content:"";
+}
+.phone #foot .composer-wrap .capture-bar > [data-do=attachments] {
+  background:color-mix(in srgb,var(--composer-ink) 8%,transparent);
+}

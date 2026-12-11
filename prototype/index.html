@@ -1249,24 +1249,45 @@ function goBack(){
   if(["sleep-guide","feed-guide","urgent"].includes(view)){route("help");return;}
   route("today");
 }
+function moveCalendarDay(next){
+  calendarView.anchor=calendarDate(calendarView.anchor??now(),next?1:-1);
+  render();
+  screen.querySelector(".day-scroll")?.focus({preventScroll:true});
+}
 let daySwipe=null;
-screen.addEventListener("touchstart",event=>{
-  if(event.touches.length!==1 || !event.target.closest(".day-scroll")){daySwipe=null;return;}
-  const touch=event.touches[0];
-  daySwipe={id:touch.identifier,x:touch.clientX,y:touch.clientY};
-}, {passive:true});
-screen.addEventListener("touchcancel",()=>{daySwipe=null;}, {passive:true});
-screen.addEventListener("touchend",event=>{
+screen.addEventListener("pointerdown",event=>{
+  if(!event.isPrimary || event.button!==0 || !event.target.closest(".day-scroll")){daySwipe=null;return;}
+  daySwipe={id:event.pointerId,x:event.clientX,y:event.clientY};
+});
+window.addEventListener("pointercancel",()=>{daySwipe=null});
+window.addEventListener("pointerup",event=>{
   const start=daySwipe;
   daySwipe=null;
-  if(!start || event.touches.length || view!=="timeline" || calendarView.span!=="Day")return;
-  const touch=Array.from(event.changedTouches).find(point=>point.identifier===start.id);
-  if(!touch)return;
-  const horizontal=touch.clientX-start.x, vertical=touch.clientY-start.y;
-  if(Math.abs(horizontal)<48 || Math.abs(horizontal)<1.5*Math.abs(vertical))return;
-  if(event.cancelable)event.preventDefault();
-  screen.querySelector('[data-do="'+(horizontal<0?"cal-next":"cal-prev")+'"]')?.click();
-}, {passive:false});
+  if(!start || start.id!==event.pointerId || !screen.querySelector(".day-scroll"))return;
+  const dx=event.clientX-start.x,dy=event.clientY-start.y;
+  if(Math.abs(dx)<36 || Math.abs(dx)<1.5*Math.abs(dy))return;
+  moveCalendarDay(dx<0);
+});
+screen.addEventListener("keydown",event=>{
+  if(!event.target.closest(".day-scroll") || event.altKey || event.metaKey || event.ctrlKey)return;
+  if(event.key==="ArrowLeft" || event.key==="ArrowRight"){
+    event.preventDefault();
+    moveCalendarDay(event.key==="ArrowRight");
+  }
+});
+let wheelDay={last:0,distance:0,moved:false};
+screen.addEventListener("wheel",event=>{
+  if(!event.target.closest(".day-scroll") || event.ctrlKey || Math.abs(event.deltaX)<=1.5*Math.abs(event.deltaY))return;
+  event.preventDefault();
+  const time=performance.now();
+  if(time-wheelDay.last>180)wheelDay={last:time,distance:0,moved:false};
+  wheelDay.last=time;
+  wheelDay.distance+=event.deltaX*(event.deltaMode===1?16:event.deltaMode===2?screen.clientWidth:1);
+  if(!wheelDay.moved && Math.abs(wheelDay.distance)>=45){
+    wheelDay.moved=true;
+    moveCalendarDay(wheelDay.distance>0);
+  }
+},{passive:false});
 root.addEventListener("submit",event=>{
   if(event.target.id==="sample-speech"){
     event.preventDefault();
@@ -1518,6 +1539,9 @@ root.addEventListener("click",event=>{
       const e=sampleCalendarEvents().find(item=>item.id===id);
       if(e){const d=eventDisplay(e);const dialog=document.querySelector("#sample-event");dialog.querySelector("h2").textContent=d.name;dialog.querySelector("p").textContent=[day(e.at),clock(e.at)+(e.end?" – "+(calendarDate(e.end)!==calendarDate(e.at)?day(e.end)+" ":"")+clock(e.end):""),d.detail,e.note].filter(Boolean).join(" · ");dialog.showModal();}break;
     }
+    case "cal-open-day":
+      calendarView.span="Day";calendarView.anchor=Number(id);render();
+      screen.querySelector(".day-scroll")?.focus({preventScroll:true});break;
     case "cal-span":case "cal-prev":case "cal-next":case "cal-today":{
       if(action==="cal-span")calendarView.span=id;
       else if(action==="cal-today")calendarView.anchor=null;

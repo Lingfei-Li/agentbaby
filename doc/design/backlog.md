@@ -106,3 +106,7 @@
   - Browse both calendar views behind the controls. Check the first and last events.
   - Verify the compact composer in light and night themes.
   - [Design spec](specs.md#timeline-and-handoffs)
+
+- **P1 · Shorter composer and seven-day compact calendar · Done in prototype**
+  - Check button alignment and touch targets. Swipe Day both ways and open an event in Compact Week.
+  - [Design spec](specs.md#timeline-and-handoffs)

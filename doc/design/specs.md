@@ -56,7 +56,7 @@
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
 - Give Memory editable starter examples. Save them only with caregiver approval.
 - Use a vivid green gradient behind chat. Give the composer a translucent glass surface with a visible rim.
-- Keep the composer compact and give its controls 48 px touch targets.
+- Use a 42–44 px glass bar. Align the round buttons to its ends and preserve 48 px touch targets.
 - Center the composer placeholder “ask or log anything”. Use Nunito Medium and a soft translucent gray. Align typed text at the start.
 - Provide Reset everything in the sidebar. Confirm before clearing the baby profile and all local prototype data.
 - Put the device selector in the left sidebar. Keep it reachable on small screens.
@@ -113,6 +113,8 @@
 - Show seven days of sample care ending today. Include overnight sleep and varied short and long naps. Include bottle and nursing feeds, diaper changes, shift handoffs, and reminders.
 - Place point events on the time axis. Span sleep bars from start to end across days.
 - Group Day and Week beside the event filter. Use a labeled Compact switch.
+- In Compact Week, fill the calendar area with seven day bars. Plot events on a shared time axis.
+- Keep sample selection in the prototype sidebar. Label sample event details when opened.
 - Show Next up on Track. Keep Timeline focused on scheduled and recorded events.
 - Scroll Timeline behind the top controls and bottom composer. Soften overlap with gradient blur and keep the first and last events reachable.
 - Show the selected date or week range beside the navigation arrows. Offer Today when browsing another period.

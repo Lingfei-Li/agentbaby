@@ -58,6 +58,24 @@ function calendarDay(date,events){
   }).join("");
   return '<section class="cal-day"><h2>'+esc(new Date(date).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+'</h2>'+(rows||'<p class="micro">No events</p>')+'</section>';
 }
+function compactCalendarDay(date,events){
+  const end=calendarDate(date,1);
+  const visible=events.filter(e=>e.at<end && (e.at>=date || e.end>date));
+  const markers=visible.map(e=>{
+    const from=Math.max(date,e.at);
+    const to=Math.min(end,e.end||e.at);
+    const position=(from-date)/(end-date)*100;
+    const duration=(to-from)/(end-date)*100;
+    const {name,action,detail}=eventDisplay(e);
+    const label=[name,day(e.at)+" "+clock(e.at),e.end?"until "+day(e.end)+" "+clock(e.end):"",detail].filter(Boolean).join(" · ");
+    const style="--position:"+position+"%;--length:"+duration+"%";
+    return '<button type="button" class="week-mark block-'+esc(e.category)+(duration?" interval":" point")+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="'+style+'" aria-label="'+esc(label)+'" title="'+esc(label)+'"></button>';
+  }).join("");
+  const d=new Date(date);
+  const label=d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
+  return '<div class="week-lane"><button class="week-day" data-do="cal-open-day" data-id="'+date+'" aria-label="'+esc("Open "+label)+'"><strong>'+esc(d.toLocaleDateString(undefined,{weekday:"short"}))+'</strong><span>'+d.getDate()+'</span></button>'+
+    '<div class="week-bar" role="group" aria-label="'+esc(label)+'">'+markers+'</div></div>';
+}
 function sampleCalendarEvents(){
   const events=[];
   const milk=(amount,detail)=>({category:"feed",kind:"Bottle",amount,unit:"mL",detail});
@@ -173,15 +191,20 @@ function careTimeline(){
     '<select aria-label="Show event category" id="cal-filter">'+categories+'</select>'+
     '<div class="cal-options">'+displaySwitch("cal-compact","Compact",c.compact)+'</div></div>';
   const period='<div class="cal-period"><div class="cal-date"><h1>'+esc(dateText)+'</h1>'+
-    (mock?'<p class="sample-label">Sample calendar</p>':'')+'</div><div class="cal-navigation">'+
+    '</div><div class="cal-navigation">'+
     (!isCurrent?button("Today","cal-today",{kind:"quiet"}):'')+
     ib("Previous "+c.span,"cal-prev","arrow_back")+ib("Next "+c.span,"cal-next","arrow_forward")+'</div></div>';
   const dayGrid=dayMode?verticalDay(date,events,c.compact):null;
+  const weekRow=c.compact?compactCalendarDay:calendarDay;
   const content=dayMode?dayGrid.html:
     '<div class="cal-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>'+
-    Array.from({length:days},(_,i)=>calendarDay(calendarDate(start,i),events)).join("");
+    Array.from({length:days},(_,i)=>weekRow(calendarDate(start,i),events)).join("");
+  const key=c.compact && !dayMode && events.some(e=>e.at<end && (e.end||e.at)>=start)?
+    '<ul class="week-key" aria-label="Event colors">'+Object.entries(calendarLabels)
+      .filter(([category])=>category!=="All" && (c.category==="All" || c.category===category))
+      .map(([category,label])=>'<li class="block-'+category+'">'+label+'</li>').join("")+'</ul>':"";
   const calendarClass=["calendar",dayMode?"day-scroll":"week-scroll",c.compact?"compact":""].join(" ");
   return '<div class="timeline-toolbar">'+toolbar+period+(dayGrid?.emptyMessage||"")+'</div>'+
     '<section class="'+calendarClass+'" tabindex="0" aria-label="'+(dayMode?"Hourly":"Weekly")+' calendar"'+
-    (dayMode?' data-start="'+dayGrid.start+'"':"")+'>'+content+'</section>';
+    (dayMode?' data-start="'+dayGrid.start+'"':"")+'>'+content+key+'</section>';
 }
