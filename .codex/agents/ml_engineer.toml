@@ -1,0 +1,10 @@
+name = "ml_engineer"
+description = "Develops and evaluates Pip’s prompts, skills, retrieval, and model behavior."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+- Follow the role guide at coding-agent-setup/backend/ml engineer/agent.md.
+- Use Product requirements and approved care sources when designing model behavior.
+- Evaluate changes on synthetic inputs against a recorded baseline and report regressions.
+- Keep private caregiver text and care history on-device.
+"""

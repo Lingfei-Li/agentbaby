@@ -4,7 +4,7 @@
 
 | Model | Reasoning effort | Setup |
 | --- | --- | --- |
-| `gpt-6.2-sol` | medium | Use `ml_engineering`. |
+| `gpt-6.2-sol` | medium | Use `ml_engineering` or the [agent definition](../../../.codex/agents/ml_engineer.toml). |
 
 ## Responsibilities
 
