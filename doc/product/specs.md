@@ -23,6 +23,16 @@
 - Tapping a prompt fills only the chosen detail in the pending input or draft. Preserve other events and fields. If a later transcript conflicts with an explicit choice, ask which value to keep. Ignore stale suggestions and late transcript updates after leaving the turn. Sending chat still opens the conversation. Saving care requires separate confirmation.
 - **Acceptance check.** Type “diaper,” select Dry check, and confirm a check without a change. Expect zero diaper changes. In a fresh live transcript, revise “diaper” to “feed,” select Bottle, and choose a saved 30 mL template. A late “60 mL” transcript must ask which amount to keep. Choose 30 mL. Expect zero feeds before confirmation and one 30 mL feed after retrying confirmation.
 
+### What we learned from the tracking screenshots
+
+- Source: 58 screens in `baby tracking app screenshots.zip`. The screens show choices in forms and menus. Updating those choices above the composer during typing or live transcription is agentbaby’s proposal.
+
+| Screenshot evidence | Decision for agentbaby |
+| --- | --- |
+| `IMG_1683.PNG` offers Wet, Dirty, Mixed, and Dry. `IMG_1724.PNG` calls the last option Clean. | Offer Wet, Dirty, Both, and Dry check when a caregiver mentions a diaper. A dry check counts as a change only if the caregiver confirms they changed the diaper. |
+| Nara opens a feed menu with Breastfeed and Bottle Feed among its choices (`IMG_1699.PNG`). Its bottle form then asks for milk type and leaves the amount unset (`IMG_1700.PNG`). | Ask how the baby fed before surfacing details. For nursing, offer side. For a bottle, ask how much the baby drank and keep the amount blank until supplied or selected. |
+| My Baby puts Sleep, Nursing, and Diaper shortcuts on its home screen (`IMG_1717.PNG`). Add Event opens a larger catalog grouped by activity (`IMG_1718.PNG`). | Keep frequent capture paths within reach. Put the full list of supported activities in searchable manual entry so occasional tasks stay discoverable. |
+
 ## P0 · Record, correct, and recall care
 
 | As a caregiver, I want to… | Acceptance criteria |
