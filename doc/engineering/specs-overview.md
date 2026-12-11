@@ -282,6 +282,7 @@ flowchart LR
 - Resolve lookups against confirmed local records. Let the provider select typed actions and extract their arguments. Validate arguments before the app writes care data.
 - Bundle the [ML-owned skill library](../../mle/llm/skills/README.md) with the iOS app. Use its examples to guide on-device model selection and extraction for feeds, diaper observations, and recent confirmed care. Follow the [Product care requirements](../product/specs.md).
 - Check bottle amounts and units, nursing side when supplied, dry checks, mixed diaper changes, and recall from confirmed records. Verify a care question can leave history untouched.
+- Require the Pip model and Track write-safety suites to pass in the iOS build. Reuse a pass only for identical build inputs. [Evaluation framework](../../mle/evals/pip-regression-framework.md)
 - Run SmolLM2-360M-Instruct Q4_K_M in the app process with llama.cpp. The build preparation script verifies the public model and runtime checksums. Bundle both for offline use. Show an error if inference fails. Discard late results when the caregiver interrupts.
 - Pass selected composer chips to the provider as context. Clear selections when the caregiver edits the text directly.
 - Keep the provider contract independent of SwiftUI, model tokens, storage and transport. A future service adapter needs its own privacy design before receiving care data.

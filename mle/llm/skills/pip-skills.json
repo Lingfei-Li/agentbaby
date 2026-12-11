@@ -1,5 +1,14 @@
 [
-  {"id":"message","name":"Conversation","description":"Generate a short response in Pip’s voice."},
+  {
+    "id": "message",
+    "name": "Conversation",
+    "description": "Generate a short response in Pip’s voice.",
+    "examples": [
+      {"message":"What can you do?","action":"message"},
+      {"message":"What can I ask you to do","action":"message"},
+      {"message":"What can you help me with","action":"message"}
+    ]
+  },
   {"id":"clarify","name":"Clarification","description":"Ask for missing care details."},
   {"id":"careExtraction","name":"Care detail extraction","description":"Turn stated care details into typed arguments for a model-selected action."},
   {

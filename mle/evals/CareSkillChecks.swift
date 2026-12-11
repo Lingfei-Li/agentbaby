@@ -66,6 +66,12 @@ struct CareSkillChecks {
             }
         }
         print("\(passed)/\(fixtures.count) synthetic care turns passed.")
-        if passed != fixtures.count { exit(1) }
+        let capabilitiesPassed = await checkCapabilities(model)
+        do { try await TrackSafetyChecks.run() }
+        catch {
+            print("FAIL Track safety: \(error.localizedDescription)")
+            exit(1)
+        }
+        if passed != fixtures.count || !capabilitiesPassed { exit(1) }
     }
 }

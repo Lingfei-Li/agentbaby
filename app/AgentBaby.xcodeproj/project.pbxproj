@@ -3,6 +3,23 @@
  archiveVersion = 1;
  objectVersion = 77;
  objects = {
+        B0000000000000000000000A /* Pip Regression Gate */ = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = (
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/SmolLM2-360M-Instruct-Q4_K_M.gguf",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/pip-skills.json",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/pip-tools.json",
+                "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/sample-care-week.json",
+            );
+            name = "Pip Regression Gate";
+            outputPaths = ("$(TARGET_TEMP_DIR)/pip-eval.passed");
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/bash;
+            shellScript = "bash \"$SRCROOT/../mle/evals/build-gate.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\" \"$TARGET_TEMP_DIR/pip-eval.passed\"";
+        };
         B00000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LocalModel/Artifacts/llama.xcframework; sourceTree = "<group>"; };
         B00000000000000000000002 = {isa = PBXBuildFile; fileRef = B00000000000000000000001; };
         B00000000000000000000003 = {isa = PBXBuildFile; fileRef = B00000000000000000000001; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy); }; };
@@ -17,7 +34,7 @@
   A00000000000000000000002 = {isa = PBXGroup; children = (B00000000000000000000001, B00000000000000000000006, B00000000000000000000008, A00000000000000000000004, A00000000000000000000010, A00000000000000000000003); sourceTree = "<group>"; };
   A00000000000000000000003 = {isa = PBXGroup; name = Products; children = (A00000000000000000000006, A00000000000000000000011); sourceTree = "<group>"; };
   A00000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = AgentBaby; sourceTree = "<group>"; };
-  A00000000000000000000005 = {isa = PBXNativeTarget; name = AgentBaby; productName = AgentBaby; productType = "com.apple.product-type.application"; productReference = A00000000000000000000006; buildConfigurationList = A0000000000000000000000A; buildPhases = (B00000000000000000000004, B00000000000000000000005, A00000000000000000000007, A00000000000000000000008); fileSystemSynchronizedGroups = (A00000000000000000000004); };
+  A00000000000000000000005 = {isa = PBXNativeTarget; name = AgentBaby; productName = AgentBaby; productType = "com.apple.product-type.application"; productReference = A00000000000000000000006; buildConfigurationList = A0000000000000000000000A; buildPhases = (B00000000000000000000004, B00000000000000000000005, A00000000000000000000007, A00000000000000000000008, B0000000000000000000000A); fileSystemSynchronizedGroups = (A00000000000000000000004); };
   A00000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = AgentBaby.app; sourceTree = BUILT_PRODUCTS_DIR; };
   A00000000000000000000007 = {isa = PBXSourcesBuildPhase; files = (); };
   A00000000000000000000008 = {isa = PBXResourcesBuildPhase; files = (B00000000000000000000007, B00000000000000000000009, ); };

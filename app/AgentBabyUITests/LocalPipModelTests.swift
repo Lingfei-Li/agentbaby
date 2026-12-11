@@ -2,6 +2,28 @@ import XCTest
 
 final class LocalPipModelTests: XCTestCase {
     @MainActor
+    func testCapabilityQuestionAfterCareLookupDoesNotLogCare() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+
+        let composer = app.textFields["homeNote"]
+        composer.tap()
+        composer.typeText("When was the last feed?\n")
+        XCTAssertTrue(app.staticTexts["There’s no matching entry in History yet."].waitForExistence(timeout: 40))
+        composer.tap()
+        composer.typeText("What can you do\n")
+        let capability = "(?s).*(I can|I help|I’m here to).*(feed|diaper|nap|care).*"
+        let answer = app.staticTexts.matching(NSPredicate(format: "label MATCHES[c] %@", capability)).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 40))
+        XCTAssertFalse(app.staticTexts["I couldn’t complete that request. Try again or use Manual entry."].exists)
+        app.tabBars.buttons["Timeline"].tap()
+        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
+    }
+
+    @MainActor
     func testBundledModelRepliesAndRetrievesCareFacts() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting"]

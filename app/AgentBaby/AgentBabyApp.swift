@@ -1045,35 +1045,12 @@ struct CareHome: View {
             do {
                 let result = try await replies.reply(to: request)
                 guard !Task.isCancelled, respondingTo == placeholder.id else { return }
-                let outcome = try interpret(result, request: request, submitted: submitted, previous: store.lastChatEntry, now: line.date)
-                if let message = outcome.message {
-                    try store.updateReply(placeholder.id, text: message, agentAction: result.actionName)
-                } else { try store.save(outcome.entries, replacingReply: placeholder.id, agentAction: result.actionName) }
+                try PipConversation.finish(result, in: store, line: line, replyID: placeholder.id)
             } catch {
                 guard !Task.isCancelled, respondingTo == placeholder.id else { return }
-                do { try store.updateReply(placeholder.id, text: String(localized: "I couldn’t complete that request. Try again or use Manual entry."), agentAction: "turn", outcome: .failed) }
+                do { try PipConversation.fail(in: store, replyID: placeholder.id) }
                 catch { feedback = "Couldn’t send your message. Try again." }
             }
-        }
-    }
-
-    private func interpret(_ result: PipReply, request: PipRequest, submitted: String, previous: CareEntry?,
-                           now: Date, lookupEntries: [CareEntry]? = nil) throws -> (entries: [CareEntry], message: String?) {
-        switch result {
-        case .message(let text), .clarification(let text):
-            return ([], text)
-        case .lookup(let topic):
-            return ([], PipConversation.answer(topic, store: store, entries: lookupEntries, now: now))
-        case .log(let details):
-            let supported = details.count == 1 ? details : details.filter { $0.hasEvidence(in: submitted) }
-            let entries = supported.compactMap { $0.validatedEntry(in: request.conversation, now: now) }
-            guard !entries.isEmpty, entries.count == supported.count else { throw CocoaError(.validationMissingMandatoryProperty) }
-            return (entries, nil)
-        case .correct(let detail):
-            guard let previous, let entry = detail.validatedEntry(in: request.conversation, correcting: previous, now: now) else {
-                throw CocoaError(.validationMissingMandatoryProperty)
-            }
-            return ([entry], nil)
         }
     }
 
@@ -1090,7 +1067,7 @@ struct CareHome: View {
                                      lastEntryKind: edit.previousEntry?.kind)
             let result = try await replies.reply(to: request)
             guard !Task.isCancelled, editLine?.id == line.id else { return }
-            let outcome = try interpret(result, request: request, submitted: revised, previous: edit.previousEntry,
+            let outcome = try PipConversation.interpret(result, store: store, submitted: revised, previous: edit.previousEntry,
                                         now: edit.submittedAt, lookupEntries: edit.entries)
             try store.commitEdit(edit, text: revised, entries: outcome.entries, reply: outcome.message, agentAction: result.actionName)
             editLine = nil

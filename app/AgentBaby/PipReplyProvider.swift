@@ -56,11 +56,10 @@ struct PipCareDetails: Decodable, Sendable {
         return values.contains(where: { words.contains(Substring($0)) })
     }
 
-    func validatedEntry(in conversation: [PipRequest.Turn], correcting prior: CareEntry? = nil,
+    func validatedEntry(in submitted: String, correcting prior: CareEntry? = nil,
                         now: Date = .now) -> CareEntry? {
-        let caregiverWords = conversation.filter { $0.role == .caregiver }.suffix(4).map(\.text).joined(separator: " ")
-        let words = caregiverWords.lowercased().split { !$0.isLetter }
-        let explicitNumbers = Set(caregiverWords.matches(of: #/[-−]?\d+(?:[.,]\d+)?/#).compactMap { match in
+        let words = submitted.lowercased().split { !$0.isLetter }
+        let explicitNumbers = Set(submitted.matches(of: #/[-−]?\d+(?:[.,]\d+)?/#).compactMap { match in
             Decimal(string: String(match.0).replacingOccurrences(of: ",", with: "."),
                     locale: Locale(identifier: "en_US_POSIX"))
         })

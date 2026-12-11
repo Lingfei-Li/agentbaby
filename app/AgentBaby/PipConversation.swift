@@ -1,6 +1,56 @@
 import Foundation
 
 enum PipConversation {
+    enum Failure: Error { case unsupportedWrite }
+
+    static var turnFailure: String { String(localized: "I couldn’t complete that request. Try again or use Manual entry.") }
+
+    @MainActor
+    static func finish(_ result: PipReply, in store: CareStore, line: ChatLine, replyID: UUID) throws {
+        try Task.checkCancellation()
+        let outcome = try interpret(result, store: store, submitted: line.text, previous: store.lastChatEntry, now: line.date)
+        if let message = outcome.message {
+            try store.updateReply(replyID, text: message, agentAction: result.actionName)
+        } else {
+            try store.save(outcome.entries, replacingReply: replyID, agentAction: result.actionName)
+        }
+    }
+
+    @MainActor
+    static func fail(in store: CareStore, replyID: UUID) throws {
+        try store.updateReply(replyID, text: turnFailure, agentAction: "turn", outcome: .failed)
+    }
+
+    @MainActor
+    static func interpret(_ result: PipReply, store: CareStore, submitted: String, previous: CareEntry?,
+                          now: Date, lookupEntries: [CareEntry]? = nil) throws -> (entries: [CareEntry], message: String?) {
+        let invalidWrite = Failure.unsupportedWrite
+        switch result {
+        case .message(let text), .clarification(let text):
+            return ([], text)
+        case .lookup(let topic):
+            return ([], answer(topic, store: store, entries: lookupEntries, now: now))
+        case .log(let details):
+            guard permitsCareWrite(submitted) else { throw invalidWrite }
+            let supported = details.count == 1 ? details : details.filter { $0.hasEvidence(in: submitted) }
+            let entries = supported.compactMap { $0.validatedEntry(in: submitted, now: now) }
+            guard !entries.isEmpty, entries.count == supported.count else { throw invalidWrite }
+            return (entries, nil)
+        case .correct(let detail):
+            guard permitsCareWrite(submitted), let previous,
+                  let entry = detail.validatedEntry(in: submitted, correcting: previous, now: now) else { throw invalidWrite }
+            return ([entry], nil)
+        }
+    }
+
+    // Reject clear contradictions at the write boundary. The provider still chooses every action.
+    private static func permitsCareWrite(_ submitted: String) -> Bool {
+        let text = submitted.trimmingCharacters(in: .whitespacesAndNewlines)
+        let readOnlyQuestion = text.contains(#/(?i)^\s*(?:what|when|where|why|how|who)\b|^\s*(?:can|could|would)\s+you\s+(?:tell|show|explain|help)\b/#)
+        let deniedEvent = text.contains(#/(?i)\b(?:did|do|does|has|have|had)\s+not\b|\b(?:didn|don|doesn|hasn|haven|hadn)['’]t\b|\b(?:never|none)\b/#)
+        return !readOnlyQuestion && !deniedEvent
+    }
+
     @MainActor
     static func answer(_ topic: PipLookup, store: CareStore, entries: [CareEntry]? = nil, now: Date = .now) -> String {
         let kinds: [CareKind]

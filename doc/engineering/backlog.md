@@ -61,4 +61,6 @@
 
 - **P1 · Proposed · Expand care skill coverage.** Check offered versus consumed amounts, diaper changes with an unspecified condition, narrower history questions, and future care plans on held-out wording. [Product requirements](../product/specs.md)
 
+- **P1 · Implemented · Gate native Pip builds on multi-turn regression checks.** Xcode requires the bundled model and Track write-safety suites to pass for the input fingerprint. Keep held-out and device coverage as follow-ups. [Evaluation framework](../../mle/evals/pip-regression-framework.md)
+
 - **P1 · Implemented · ML-owned Pip skill library.** Verified that iOS bundles the ML-owned definitions and that the local evaluator uses them. [Skill guide](../../mle/llm/skills/README.md) · [Chat inference spec](specs-overview.md#chat-inference)
