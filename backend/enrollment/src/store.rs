@@ -1,16 +1,25 @@
+pub(crate) mod erasure;
+pub(crate) mod preferences;
+pub(crate) mod protocol;
+
 use std::collections::HashMap;
 
 use aws_sdk_dynamodb::{
     Client,
-    types::{AttributeValue, ConditionCheck, Put, TransactWriteItem, Update},
+    types::{AttributeValue, ConditionCheck, Get, Put, TransactGetItem, TransactWriteItem, Update},
 };
+use serde::Serialize;
 
-use crate::Failure;
+use crate::{Failure, canonical_uuid, opaque_user_id};
 
 const INVITE_LIFETIME: u64 = 15 * 60;
 const RECEIPT_LIFETIME: u64 = 7 * 24 * 60 * 60;
 const METADATA: &str = "METADATA";
 const OWNER: &str = "owner";
+const CAREGIVER: &str = "caregiver";
+const HOUSEHOLD_PREFIX: &str = "HOUSEHOLD#";
+const MEMBER_PREFIX: &str = "MEMBER#";
+const MEMBERSHIP_INDEX: &str = "MembershipByUser";
 pub const PENDING: &str = "pending_owner_review";
 
 type Item = HashMap<String, AttributeValue>;
@@ -19,6 +28,7 @@ type Result<T> = std::result::Result<T, Failure>;
 pub struct Store {
     client: Client,
     table: String,
+    erasure_ledger: Option<String>,
 }
 
 pub struct Proposal<'a> {
@@ -30,49 +40,267 @@ pub struct Proposal<'a> {
     pub now: u64,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HouseholdView {
+    household_id: String,
+    role: &'static str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaregiverView {
+    user_id: String,
+    role: &'static str,
+}
+
+pub struct Page<T> {
+    pub items: Vec<T>,
+    pub after: Option<String>,
+}
+
 impl Store {
     pub fn new(client: Client, table: String) -> Self {
-        Self { client, table }
-    }
-
-    pub async fn provision_user(&self, user_id: &str) -> Result<bool> {
-        match self
-            .client
-            .put_item()
-            .table_name(&self.table)
-            .set_item(Some(profile_key(user_id)))
-            .condition_expression("attribute_not_exists(pk)")
-            .send()
-            .await
-        {
-            Ok(_) => Ok(true),
-            Err(error)
-                if error
-                    .as_service_error()
-                    .is_some_and(|error| error.is_conditional_check_failed_exception()) =>
-            {
-                Ok(false)
-            }
-            Err(_) => Err(Failure::Unavailable),
+        Self {
+            client,
+            table,
+            erasure_ledger: None,
         }
     }
 
-    pub async fn create_household(&self, household: &str, user_id: &str) -> Result<bool> {
-        let profile = ConditionCheck::builder()
+    pub(crate) fn with_erasure_ledger(mut self, ledger: Option<String>) -> Self {
+        self.erasure_ledger = ledger.filter(|name| name != &self.table);
+        self
+    }
+
+    pub async fn has_profile(&self, user_id: &str) -> Result<bool> {
+        if self
+            .restore_denied(&erasure::profile_marker(user_id))
+            .await?
+        {
+            return Ok(false);
+        }
+        Ok(self
+            .read_item(profile_key(user_id))
+            .await?
+            .is_some_and(|row| !row.contains_key("erasureJob")))
+    }
+
+    pub async fn get_household(&self, household: &str, user_id: &str) -> Result<HouseholdView> {
+        if self
+            .restore_denied(&erasure::household_marker(household))
+            .await?
+        {
+            return Err(Failure::HouseholdUnavailable);
+        }
+        self.household_views(&[household.to_owned()], user_id)
+            .await?
+            .pop()
+            .ok_or(Failure::HouseholdUnavailable)
+    }
+
+    pub async fn list_households(
+        &self,
+        user_id: &str,
+        limit: i32,
+        after: Option<&str>,
+    ) -> Result<Page<HouseholdView>> {
+        let result = self
+            .client
+            .query()
             .table_name(&self.table)
-            .set_key(Some(profile_key(user_id)))
-            .condition_expression("attribute_exists(pk)")
-            .build()
+            .index_name(MEMBERSHIP_INDEX)
+            .key_condition_expression("sk = :member AND begins_with(pk, :households)")
+            .expression_attribute_values(":member", s(&format!("{MEMBER_PREFIX}{user_id}")))
+            .expression_attribute_values(":households", s(HOUSEHOLD_PREFIX))
+            .set_exclusive_start_key(after.map(|household| membership_key(household, user_id)))
+            .limit(limit)
+            .send()
+            .await
             .map_err(|_| Failure::Unavailable)?;
+        let household_position =
+            |item: &Item| index_position(item, "pk", HOUSEHOLD_PREFIX, canonical_uuid);
+        let households = result
+            .items()
+            .iter()
+            .map(household_position)
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Page {
+            items: self.household_views(&households, user_id).await?,
+            after: result
+                .last_evaluated_key
+                .as_ref()
+                .filter(|key| !key.is_empty())
+                .map(household_position)
+                .transpose()?,
+        })
+    }
+
+    pub async fn list_caregivers(
+        &self,
+        household: &str,
+        user_id: &str,
+        limit: i32,
+        after: Option<&str>,
+    ) -> Result<Page<CaregiverView>> {
+        self.get_household(household, user_id).await?;
+        let result = self
+            .client
+            .query()
+            .table_name(&self.table)
+            .key_condition_expression("pk = :household AND begins_with(sk, :members)")
+            .expression_attribute_values(":household", s(&format!("{HOUSEHOLD_PREFIX}{household}")))
+            .expression_attribute_values(":members", s(MEMBER_PREFIX))
+            .set_exclusive_start_key(after.map(|member_id| membership_key(household, member_id)))
+            .consistent_read(true)
+            .limit(limit)
+            .send()
+            .await
+            .map_err(|_| Failure::Unavailable)?;
+        let member_position =
+            |item: &Item| index_position(item, "sk", MEMBER_PREFIX, opaque_user_id);
+        let items = result
+            .items()
+            .iter()
+            .filter_map(|item| {
+                let role = active_role(item)?;
+                Some(member_position(item).map(|user_id| CaregiverView { user_id, role }))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        self.get_household(household, user_id).await?;
+        Ok(Page {
+            items,
+            after: result
+                .last_evaluated_key
+                .as_ref()
+                .filter(|key| !key.is_empty())
+                .map(member_position)
+                .transpose()?,
+        })
+    }
+
+    async fn household_views(
+        &self,
+        households: &[String],
+        user_id: &str,
+    ) -> Result<Vec<HouseholdView>> {
+        if households.is_empty() {
+            return Ok(Vec::new());
+        }
+        let reads = households
+            .iter()
+            .flat_map(|household| [key(household, METADATA), membership_key(household, user_id)])
+            .map(|key| {
+                let get = Get::builder()
+                    .table_name(&self.table)
+                    .set_key(Some(key))
+                    .build()
+                    .map_err(|_| Failure::Unavailable)?;
+                Ok(TransactGetItem::builder().get(get).build())
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let result = self
+            .client
+            .transact_get_items()
+            .set_transact_items(Some(reads))
+            .send()
+            .await
+            .map_err(|_| Failure::Unavailable)?;
+        let rows = result.responses();
+        if rows.len() != households.len() * 2 {
+            return Err(Failure::Unavailable);
+        }
+        let candidates = households
+            .iter()
+            .zip(rows.chunks_exact(2))
+            .filter_map(|(id, fields)| {
+                let metadata = fields[0].item()?;
+                if metadata.contains_key("erasureJob") {
+                    return None;
+                }
+                let role = active_role(fields[1].item()?)?;
+                let owner = string(metadata, "ownerUserId")?;
+                if (role == OWNER) != (owner == user_id) {
+                    return None;
+                }
+                Some(HouseholdView {
+                    household_id: id.clone(),
+                    role,
+                })
+            })
+            .collect::<Vec<_>>();
+        if self.erasure_ledger.is_none() {
+            return Ok(candidates);
+        }
+        let mut allowed = Vec::with_capacity(candidates.len());
+        for candidate in candidates {
+            if !self
+                .restore_denied(&erasure::household_marker(&candidate.household_id))
+                .await?
+            {
+                allowed.push(candidate);
+            }
+        }
+        Ok(allowed)
+    }
+
+    pub async fn provision_user(&self, user_id: &str) -> Result<bool> {
+        if self
+            .restore_denied(&erasure::profile_marker(user_id))
+            .await?
+        {
+            return Err(Failure::UserProfileUnavailable);
+        }
+        let mut profile = profile_key(user_id);
+        profile.insert("ownedHouseholds".into(), n(0));
+        let marker = self.protocol_check(&erasure::profile_marker(user_id), None)?;
+        if self.transact([marker, self.put_new(profile)?]).await? {
+            return Ok(true);
+        }
+        if self.erasure_blocked(user_id).await? {
+            return Err(Failure::UserProfileUnavailable);
+        }
+        if self.has_profile(user_id).await? {
+            return Ok(false);
+        }
+        Err(Failure::Unavailable)
+    }
+
+    pub async fn create_household(&self, household: &str, user_id: &str) -> Result<bool> {
+        if self
+            .restore_denied(&erasure::household_marker(household))
+            .await?
+        {
+            return Err(Failure::HouseholdConflict);
+        }
+        let profile = self
+            .read_item(profile_key(user_id))
+            .await?
+            .filter(|row| !row.contains_key("erasureJob"))
+            .ok_or(Failure::UserProfileRequired)?;
+        let owner_checkpoint = if profile.contains_key("ownedHouseholds") {
+            let update = Update::builder()
+                .table_name(&self.table)
+                .set_key(Some(profile_key(user_id)))
+                .update_expression("ADD ownedHouseholds :one")
+                .condition_expression(
+                    "attribute_exists(ownedHouseholds) AND attribute_not_exists(erasureJob)",
+                )
+                .expression_attribute_values(":one", n(1))
+                .build()
+                .map_err(|_| Failure::Unavailable)?;
+            TransactWriteItem::builder().update(update).build()
+        } else {
+            self.protocol_profile_check(user_id)?
+        };
         let mut metadata = key(household, METADATA);
         metadata.insert("ownerUserId".into(), s(user_id));
         let mut member = membership_key(household, user_id);
         member.insert("memberRole".into(), s(OWNER));
         if self
             .transact([
-                TransactWriteItem::builder()
-                    .condition_check(profile)
-                    .build(),
+                owner_checkpoint,
+                self.protocol_check(&erasure::household_marker(household), None)?,
                 self.put_new(metadata)?,
                 self.put_new(member)?,
             ])
@@ -81,13 +309,21 @@ impl Store {
             return Ok(true);
         }
 
-        if self.read_item(profile_key(user_id)).await?.is_none() {
+        if !self.has_profile(user_id).await? {
             return Err(Failure::UserProfileRequired);
         }
         let Some(metadata) = self.read(household, METADATA).await? else {
+            if self
+                .protocol_get::<bool>(&erasure::household_marker(household))
+                .await?
+                .is_some()
+            {
+                return Err(Failure::HouseholdConflict);
+            }
             return Err(Failure::Unavailable);
         };
-        if string(&metadata, "ownerUserId") != Some(user_id) {
+        if metadata.contains_key("erasureJob") || string(&metadata, "ownerUserId") != Some(user_id)
+        {
             return Err(Failure::HouseholdConflict);
         }
         if self.is_member_owner(household, user_id).await? {
@@ -118,6 +354,9 @@ impl Store {
             .transact([
                 self.owner_check(household, issuer)?,
                 self.membership_check(household, issuer)?,
+                self.protocol_profile_check(issuer)?,
+                self.protocol_check(&erasure::profile_marker(target), None)?,
+                self.record_erasure_reference(target, household, &sort_key)?,
                 self.put_new(item)?,
             ])
             .await?
@@ -189,6 +428,8 @@ impl Store {
                 self.owner_check(household, issuer)?,
                 self.membership_check(household, issuer)?,
                 TransactWriteItem::builder().update(update).build(),
+                self.protocol_check(&erasure::profile_marker(user_id), None)?,
+                self.record_erasure_reference(user_id, household, &device_key)?,
                 self.put_new(item)?,
             ])
             .await?
@@ -277,9 +518,16 @@ impl Store {
 
     async fn is_owner(&self, household: &str, user_id: &str) -> Result<bool> {
         if self
+            .restore_denied(&erasure::household_marker(household))
+            .await?
+        {
+            return Ok(false);
+        }
+        if self
             .read(household, METADATA)
             .await?
             .as_ref()
+            .filter(|item| !item.contains_key("erasureJob"))
             .and_then(|item| string(item, "ownerUserId"))
             != Some(user_id)
         {
@@ -301,7 +549,7 @@ impl Store {
         let check = ConditionCheck::builder()
             .table_name(&self.table)
             .set_key(Some(key(household, METADATA)))
-            .condition_expression("ownerUserId = :owner")
+            .condition_expression("ownerUserId = :owner AND attribute_not_exists(erasureJob)")
             .expression_attribute_values(":owner", s(user_id))
             .build()
             .map_err(|_| Failure::Unavailable)?;
@@ -351,7 +599,7 @@ impl Store {
 }
 
 fn key(household: &str, sort_key: &str) -> Item {
-    partition_key(&format!("HOUSEHOLD#{household}"), sort_key)
+    partition_key(&format!("{HOUSEHOLD_PREFIX}{household}"), sort_key)
 }
 
 fn profile_key(user_id: &str) -> Item {
@@ -359,7 +607,7 @@ fn profile_key(user_id: &str) -> Item {
 }
 
 fn membership_key(household: &str, user_id: &str) -> Item {
-    key(household, &format!("MEMBER#{user_id}"))
+    key(household, &format!("{MEMBER_PREFIX}{user_id}"))
 }
 
 fn partition_key(partition: &str, sort_key: &str) -> Item {
@@ -382,5 +630,21 @@ fn number(item: &Item, attribute: &str) -> Result<u64> {
     item.get(attribute)
         .and_then(|value| value.as_n().ok())
         .and_then(|value| value.parse().ok())
+        .ok_or(Failure::Unavailable)
+}
+
+fn active_role(member: &Item) -> Option<&'static str> {
+    match string(member, "memberRole")? {
+        OWNER => Some(OWNER),
+        CAREGIVER => Some(CAREGIVER),
+        _ => None,
+    }
+}
+
+fn index_position(item: &Item, key: &str, prefix: &str, valid: fn(&str) -> bool) -> Result<String> {
+    string(item, key)
+        .and_then(|key| key.strip_prefix(prefix))
+        .filter(|position| valid(position))
+        .map(str::to_owned)
         .ok_or(Failure::Unavailable)
 }

@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P0 · Synthetic dev verified · Lifecycle and sync APIs.** Keep real-data access gated while testing client interoperability, abandoned staging cleanup and AWS backup restore. [Proposed OpenAPI](openapi-proposed.yaml) · [Acceptance checks](api-protocol.md#contract-checks-before-enabling-routes)
+
 - **P0 · Planned · Pip memory storage.** Verify local history and caregiver edits first, then one-way cloud sync opt-in and recurring encrypted sync after reconnect. [Memory implementation plan](specs-memory.md)
 
 - **P1 · Proposed · Evaluate Pip’s conversation voice.** Score baseline and candidate replies on the twelve synthetic fixtures. Record warmth, baby point of view, clarity, faithfulness, side effects, and latency. [Evaluation plan](../../mle/pip-ml-evaluation.md) · [Voice guide](../../mle/pip-voice.md)
@@ -8,7 +10,13 @@
 
 - **P0 · Implemented · Local chat inference.** Simulator checks cover a generated reply, a confirmed-record lookup, grouped draft confirmation and Undo, and model unavailability. Physical-device performance is pending. [Chat inference spec](specs-overview.md#chat-inference)
 
+- **P0 · Verified in dev · Pip on DeepSeek V4.1 Flash.** A real approved turn through Fireworks returned `200`. Exact replay returned the same result. Live auth, input rejection, and conflict checks passed. [Spec](specs-overview.md#pip-agent-turns)
+
+- **P0 · Verified in dev · HTTP request limits and Pip model quotas.** Live guest and account caps returned `429` with retry timing. Exact Pip replay worked at the model cap. A synthetic elevated tier required service assignment. [Spec](specs-overview.md#http-rate-limits)
+
 - **P1 · Implemented · Pinned Track prompts.** Verify horizontal paging, the 10-point preview, the one-third height limit, and dismissal at larger text sizes. [Track design](../design/specs.md)
+
+- **P2 · Deployed to dev · App-help model check.** Input rejection, auth, and fallback passed. Direct Converse returned Error 002. Verify both topics after AWS grants runtime access. [Spec](specs-overview.md#optional-app-help-model-check)
 
 - **P0 · Implemented · Simulator capture and native prototype update.** Live Mac audio produced a bottle and diaper draft. Simulator checks cover contextual chips, dedicated tabs, a saved correction, and its dated handoff. Physical iPhone verification is pending. [Native checks](specs-overview.md#native-prototype-checks)
 

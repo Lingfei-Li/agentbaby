@@ -1,3 +1,6 @@
+mod lifecycle;
+mod preferences;
+mod reads;
 mod store;
 
 use std::{
@@ -30,28 +33,70 @@ enum Failure {
     Unauthenticated,
     InvalidRequest,
     UserProfileRequired,
+    UserProfileUnavailable,
     HouseholdUnavailable,
     HouseholdConflict,
     InviteUnavailable,
     InviteConflict,
     ClaimConflict,
+    IdempotencyConflict,
+    PreconditionFailed,
+    PreconditionRequired,
+    UnsupportedMediaType,
+    RequestTooLarge,
+    NotFound,
+    ProofRequired,
+    InvalidProof,
+    StateConflict,
+    RotationRequired,
+    RecipientSetChanged,
+    ResyncRequired,
+    ReauthenticationRequired,
     Unavailable,
 }
 
 impl Failure {
     fn response(self) -> Value {
-        let (status, error) = match self {
+        let (status, code) = self.status_code();
+        response(status, json!({"error": code}))
+    }
+
+    fn protocol_response(self) -> Value {
+        let (status, code) = self.status_code();
+        let code = if self == Self::Unavailable {
+            "temporarily_unavailable"
+        } else {
+            code
+        };
+        response(status, json!({"error": {"code": code}}))
+    }
+
+    fn status_code(self) -> (u16, &'static str) {
+        match self {
             Self::Unauthenticated => (401, "authentication_required"),
             Self::InvalidRequest => (400, "invalid_request"),
             Self::UserProfileRequired => (409, "user_profile_required"),
+            Self::UserProfileUnavailable => (404, "user_profile_unavailable"),
             Self::HouseholdUnavailable => (404, "household_unavailable"),
             Self::HouseholdConflict => (409, "household_conflict"),
             Self::InviteUnavailable => (404, "invite_unavailable"),
             Self::InviteConflict => (409, "invite_conflict"),
             Self::ClaimConflict => (409, "claim_conflict"),
+            Self::IdempotencyConflict => (409, "idempotency_conflict"),
+            Self::PreconditionFailed => (412, "revision_mismatch"),
+            Self::PreconditionRequired => (428, "precondition_required"),
+            Self::UnsupportedMediaType => (415, "unsupported_media_type"),
+            Self::RequestTooLarge => (413, "request_too_large"),
+            Self::NotFound => (404, "not_found"),
+            Self::ProofRequired => (403, "device_not_trusted"),
+            Self::InvalidProof => (403, "device_not_trusted"),
+            Self::StateConflict => (409, "state_conflict"),
+            Self::RotationRequired => (409, "rotation_required"),
+            Self::RecipientSetChanged => (409, "recipient_set_changed"),
+            Self::ResyncRequired => (410, "resync_required"),
+            Self::ReauthenticationRequired => (403, "recent_auth_required"),
             Self::Unavailable => (503, "enrollment_unavailable"),
-        };
-        response(status, json!({"error": error}))
+        }
     }
 }
 
@@ -95,6 +140,21 @@ async fn dispatch(event: &Value, store: &Store, issuer: &str, now: u64) -> Resul
     if event["isBase64Encoded"] != false {
         return Err(Failure::InvalidRequest);
     }
+    if lifecycle::is_request(event) {
+        return lifecycle::dispatch(event, store, &principal, now).await;
+    }
+    if preferences::is_request(event) {
+        if store.erasure_blocked(&principal).await? {
+            return Err(Failure::NotFound);
+        }
+        return preferences::dispatch(event, store, &principal, now).await;
+    }
+    if let Some(route) = route.and_then(reads::Route::from_route_key) {
+        if store.erasure_blocked(&principal).await? {
+            return Err(Failure::NotFound);
+        }
+        return reads::dispatch(route, event, store, &principal).await;
+    }
     if route == Some(PROVISION) {
         match &event["body"] {
             Value::Null => {}
@@ -112,13 +172,6 @@ async fn dispatch(event: &Value, store: &Store, issuer: &str, now: u64) -> Resul
         .as_str()
         .filter(|body| body.len() <= MAX_BODY_BYTES)
         .ok_or(Failure::InvalidRequest)?;
-    let household = || {
-        event["pathParameters"]["householdId"]
-            .as_str()
-            .filter(|value| canonical_uuid(value))
-            .ok_or(Failure::InvalidRequest)
-    };
-
     match route {
         Some(CREATE) => {
             let input: NewHousehold = decode(body)?;
@@ -134,7 +187,7 @@ async fn dispatch(event: &Value, store: &Store, issuer: &str, now: u64) -> Resul
             ))
         }
         Some(ISSUE) => {
-            let household = household()?;
+            let household = household_id(event)?;
             let input: NewInvite = decode(body)?;
             if !valid_subject(&input.target_subject) {
                 return Err(Failure::InvalidRequest);
@@ -150,13 +203,16 @@ async fn dispatch(event: &Value, store: &Store, issuer: &str, now: u64) -> Resul
             ))
         }
         Some(CLAIM) => {
-            let household = household()?;
+            let household = household_id(event)?;
             let input: DeviceClaim = decode(body)?;
             if !canonical_uuid(&input.device_id) {
                 return Err(Failure::InvalidRequest);
             }
             decode_32(&input.signing_public_key)?;
             let digest = digest(&input.invite_token)?;
+            if store.erasure_blocked(&principal).await? {
+                return Err(Failure::NotFound);
+            }
             let created = store
                 .claim_device(Proposal {
                     household,
@@ -187,8 +243,18 @@ fn canonical_uuid(value: &str) -> bool {
     if value.len() != 36 {
         return false;
     }
-    Uuid::parse_str(value)
-        .is_ok_and(|uuid| uuid.get_version_num() == 4 && uuid.to_string() == value)
+    Uuid::parse_str(value).is_ok_and(|uuid| {
+        uuid.get_version_num() == 4
+            && uuid.get_variant() == uuid::Variant::RFC4122
+            && uuid.to_string() == value
+    })
+}
+
+fn household_id(event: &Value) -> Result<&str, Failure> {
+    event["pathParameters"]["householdId"]
+        .as_str()
+        .filter(|value| canonical_uuid(value))
+        .ok_or(Failure::InvalidRequest)
 }
 
 fn valid_subject(subject: &str) -> bool {
@@ -220,6 +286,13 @@ fn user_id(issuer: &str, subject: &str) -> String {
     hex::encode(hash.finalize())
 }
 
+fn opaque_user_id(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
 fn status(created: bool) -> u16 {
     if created { 201 } else { 200 }
 }
@@ -246,15 +319,64 @@ async fn main() -> Result<(), Error> {
         .region(Region::new(env::var("AWS_REGION")?))
         .credentials_provider(credentials)
         .build();
-    let store = Store::new(Client::from_conf(config), env::var("ENROLLMENT_TABLE")?);
+    let store = Store::new(Client::from_conf(config), env::var("ENROLLMENT_TABLE")?)
+        .with_erasure_ledger(env::var("LIFECYCLE_ERASURE_LEDGER").ok());
+    if env::var("LIFECYCLE_ERASURE_WORKER").as_deref() == Ok("1") {
+        return run(service_fn(|_event: LambdaEvent<Value>| {
+            let store = &store;
+            async move {
+                lifecycle::erasure::worker(store)
+                    .await
+                    .map_err(|_| std::io::Error::other("Erasure worker unavailable"))
+            }
+        }))
+        .await;
+    }
     let issuer = env::var("ENROLLMENT_ISSUER")?;
+    let limiter = agentbaby_rate_limit::Limiter::configured()?;
     run(service_fn(|event: LambdaEvent<Value>| {
         let store = &store;
-        let issuer = &issuer;
+        let (issuer, limiter) = (&issuer, &limiter);
         async move {
+            let protocol =
+                preferences::is_request(&event.payload) || lifecycle::is_request(&event.payload);
+            let erase_status =
+                event.payload["routeKey"].as_str() == Some(lifecycle::erasure::STATUS);
+            let admission = if erase_status {
+                let pepper = env::var("RATE_GUEST_PEPPER")?;
+                limiter
+                    .admit_public(&event.payload, pepper.as_bytes())
+                    .await
+            } else {
+                limiter.admit_verified(&event.payload, issuer).await
+            };
+            if let Err(error) = admission {
+                return Ok::<_, Error>(if protocol {
+                    error.respond(|code| {
+                        let code = if code == "rate_limiter_unavailable" {
+                            "temporarily_unavailable"
+                        } else {
+                            code
+                        };
+                        json!({"error":{"code":code}})
+                    })
+                } else {
+                    error.reply()
+                });
+            }
             let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-            let result = dispatch(&event.payload, store, issuer, now).await;
-            Ok::<_, Error>(result.unwrap_or_else(Failure::response))
+            let result = if erase_status {
+                lifecycle::erasure::poll(store, &event.payload, now).await
+            } else {
+                dispatch(&event.payload, store, issuer, now).await
+            };
+            Ok::<_, Error>(result.unwrap_or_else(|failure| {
+                if protocol {
+                    failure.protocol_response()
+                } else {
+                    failure.response()
+                }
+            }))
         }
     }))
     .await

@@ -2,8 +2,9 @@ openapi: 3.1.0
 info:
   title: agentbaby dev HTTP API
   version: 1.0.0
-  description: Client contract for the deployed Oregon dev gateway. Responses are JSON. Use synthetic data
-    in dev. Private care stays on-device.
+  description: Client contract for the deployed Oregon dev gateway. Responses are JSON. Use synthetic data in dev.
+    Protected lifecycle routes require an expiring synthetic account allowlist, and some require fresh device proof.
+    Private care stays on-device.
 servers:
 - url: https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com
   description: Oregon dev ($default stage)
@@ -72,7 +73,7 @@ paths:
         '429':
           $ref: '#/components/responses/Throttle'
         '503':
-          description: content_unavailable. Use the local bundle.
+          description: content_unavailable or rate_limiter_unavailable. Use the local bundle.
           content:
             application/json:
               schema:
@@ -118,25 +119,176 @@ paths:
       summary: Read the signed-in app user
       responses:
         '200':
-          description: Success.
+          description: Success. The metadata view returns locale and revision.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Profile'
+                oneOf:
+                - $ref: '#/components/schemas/Profile'
+                - $ref: '#/components/schemas/Metadata'
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
         '400':
           $ref: '#/components/responses/Invalid'
         '401':
-          $ref: '#/components/responses/Auth'
+          description: Missing or invalid access token. The handler returns authentication_required. API Gateway
+            can return a message.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/AppError'
+                - $ref: '#/components/schemas/GatewayError'
+                - $ref: '#/components/schemas/Error'
         '404':
           description: user_profile_unavailable.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AppError'
+                oneOf:
+                - $ref: '#/components/schemas/AppError'
+                - $ref: '#/components/schemas/Error'
         '429':
-          $ref: '#/components/responses/Throttle'
+          description: Request quota reached. Application limits return rate_limited and Retry-After. Gateway
+            throttles may omit the header.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/AppError'
+                - $ref: '#/components/schemas/GatewayError'
+                - $ref: '#/components/schemas/Error'
         '503':
-          $ref: '#/components/responses/EnrollmentDown'
+          description: enrollment_unavailable or rate_limiter_unavailable. Retry writes with the original input.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/AppError'
+                - $ref: '#/components/schemas/Error'
+      parameters:
+      - name: view
+        in: query
+        description: Choose metadata to read locale and the strong revision ETag. Omit for the original response.
+        schema:
+          type: string
+          enum:
+          - metadata
+    patch:
+      operationId: patchProfile
+      tags:
+      - Metadata
+      summary: Update profile UI locale
+      description: Send only the bounded, case-sensitive locale tag. Read GET ?view=metadata for the current
+        ETag. Signed-in app user only.
+      parameters:
+      - $ref: '#/components/parameters/Op'
+      - $ref: '#/components/parameters/CAS'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchLocale'
+      responses:
+        '200':
+          description: Update profile UI locale.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Metadata'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '413':
+          $ref: '#/components/responses/E413'
+        '415':
+          $ref: '#/components/responses/E415'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    delete:
+      operationId: eraseProfile
+      tags:
+      - Synthetic erasure
+      summary: Request profile erasure
+      description: The development erasure flow accepts only allowlisted synthetic fixtures. Recent authentication and
+        exact confirmation required. For an account without protected data, proof may be omitted. For households require
+        owner; require device proof if keys have been initialized. Separate owner action required when account owns
+        live households. Account/household ETag from metadata view.
+      parameters:
+      - $ref: '#/components/parameters/Op'
+      - $ref: '#/components/parameters/CAS'
+      - $ref: '#/components/parameters/Erase'
+      - name: X-Erasure-Receipt
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/SecretReceipt'
+        description: Client-generated cryptographic random value. Save before DELETE together with the operation ID.
+      - name: DPoP
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 1
+        description: Required when protected data or initialized keys exist.
+      responses:
+        '202':
+          description: Request profile erasure.
+          headers:
+            Location:
+              description: Erasure status resource.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifecycleEraseJob'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
   /v1/households:
     post:
       operationId: createHousehold
@@ -209,28 +361,179 @@ paths:
       operationId: getHousehold
       tags:
       - Enrollment
-      summary: Read the household and the caller’s role
+      summary: "Read the household and the caller\u2019s role"
       responses:
         '200':
-          description: Success.
+          description: Success. The metadata view returns locale and revision.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Household'
+                oneOf:
+                - $ref: '#/components/schemas/Household'
+                - $ref: '#/components/schemas/Metadata'
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
         '400':
           $ref: '#/components/responses/Invalid'
         '401':
-          $ref: '#/components/responses/Auth'
+          description: Missing or invalid access token. The handler returns authentication_required. API Gateway
+            can return a message.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/AppError'
+                - $ref: '#/components/schemas/GatewayError'
+                - $ref: '#/components/schemas/Error'
         '404':
           description: household_unavailable.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AppError'
+                oneOf:
+                - $ref: '#/components/schemas/AppError'
+                - $ref: '#/components/schemas/Error'
         '429':
-          $ref: '#/components/responses/Throttle'
+          description: Request quota reached. Application limits return rate_limited and Retry-After. Gateway
+            throttles may omit the header.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/AppError'
+                - $ref: '#/components/schemas/GatewayError'
+                - $ref: '#/components/schemas/Error'
         '503':
-          $ref: '#/components/responses/EnrollmentDown'
+          description: enrollment_unavailable or rate_limiter_unavailable. Retry writes with the original input.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/AppError'
+                - $ref: '#/components/schemas/Error'
+      parameters:
+      - name: view
+        in: query
+        description: Choose metadata to read locale and the strong revision ETag. Omit for the original response.
+        schema:
+          type: string
+          enum:
+          - metadata
+    patch:
+      operationId: patchHousehold
+      tags:
+      - Metadata
+      summary: Update household UI locale
+      description: Send only the bounded, case-sensitive locale tag. Read GET ?view=metadata for the current
+        ETag. Current household owner only.
+      parameters:
+      - $ref: '#/components/parameters/Op'
+      - $ref: '#/components/parameters/CAS'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchLocale'
+      responses:
+        '200':
+          description: Update household UI locale.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Metadata'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '413':
+          $ref: '#/components/responses/E413'
+        '415':
+          $ref: '#/components/responses/E415'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    delete:
+      operationId: eraseHousehold
+      tags:
+      - Synthetic erasure
+      summary: Request household erasure
+      description: The development erasure flow accepts only allowlisted synthetic fixtures. Recent authentication and
+        exact confirmation required. For an account without protected data, proof may be omitted. For households require
+        owner; require device proof if keys have been initialized. Separate owner action required when account owns
+        live households. Account/household ETag from metadata view.
+      parameters:
+      - $ref: '#/components/parameters/Op'
+      - $ref: '#/components/parameters/CAS'
+      - $ref: '#/components/parameters/Erase'
+      - name: X-Erasure-Receipt
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/SecretReceipt'
+        description: Client-generated cryptographic random value. Save before DELETE together with the operation ID.
+      - name: DPoP
+        in: header
+        required: false
+        schema:
+          type: string
+          minLength: 1
+        description: Required when protected data or initialized keys exist.
+      responses:
+        '202':
+          description: Request household erasure.
+          headers:
+            Location:
+              description: Erasure status resource.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EraseJob'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
   /v1/households/{householdId}/caregivers:
     parameters:
     - $ref: '#/components/parameters/HouseholdId'
@@ -390,7 +693,7 @@ paths:
         '429':
           $ref: '#/components/responses/Throttle'
         '503':
-          description: guide_unavailable. Use local help.
+          description: guide_unavailable or rate_limiter_unavailable. Use local help.
           content:
             application/json:
               schema:
@@ -471,7 +774,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TurnError'
         '429':
-          $ref: '#/components/responses/Throttle'
+          $ref: '#/components/responses/TurnThrottle'
         '502':
           description: invalid_model_response.
           content:
@@ -479,7 +782,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TurnError'
         '503':
-          description: model_unavailable or turn_unavailable.
+          description: model_unavailable, turn_unavailable, or rate_limiter_unavailable.
           content:
             application/json:
               schema:
@@ -490,6 +793,986 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TurnError'
+  /v1/households/{householdId}/devices/{id}:
+    parameters:
+    - $ref: '#/components/parameters/householdId'
+    - $ref: '#/components/parameters/id'
+    get:
+      operationId: getHouseholdDevice
+      tags:
+      - Synthetic lifecycle
+      summary: Read device enrollment status
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Owner or the
+        candidate’s own identity. Scope to the household. Pending status can be read before device approval. For pending
+        devices return revision zero, signing key and target identity only.
+      responses:
+        '200':
+          description: Read device enrollment status.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/households/{householdId}/devices/{id}/approve:
+    parameters:
+    - $ref: '#/components/parameters/householdId'
+    - $ref: '#/components/parameters/id'
+    post:
+      operationId: approveHouseholdDevice
+      tags:
+      - Synthetic lifecycle
+      summary: Approve one device and scoped grant
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Owner proof;
+        self-bootstrap requires virgin household, existing trusted personal device and revision zero. For other admissions
+        atomically consume the unexpired claimed candidate and bind exact signing and wrapping keys. Mark scope rotation
+        required for initial keys or changed recipients.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      - $ref: '#/components/parameters/CAS'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveDevice'
+      responses:
+        '200':
+          description: Approve one device and scoped grant.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '413':
+          $ref: '#/components/responses/E413'
+        '415':
+          $ref: '#/components/responses/E415'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/households/{householdId}/devices/{id}/grant:
+    parameters:
+    - $ref: '#/components/parameters/householdId'
+    - $ref: '#/components/parameters/id'
+    delete:
+      operationId: revokeHouseholdDevice
+      tags:
+      - Synthetic lifecycle
+      summary: Revoke a household device grant
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Owner device
+        only. Revoke immediately, invalidate affected key recipient versions, freeze writes pending rotation. Preserve
+        revoked tombstones.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      - $ref: '#/components/parameters/CAS'
+      responses:
+        '200':
+          description: Revoke a household device grant.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Revocation'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/households/{householdId}/changes:
+    parameters:
+    - $ref: '#/components/parameters/householdId'
+    post:
+      operationId: householdAppendChange
+      tags:
+      - Synthetic lifecycle
+      summary: Append an encrypted change
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Require write
+        grant and current epoch. operationId must equal Idempotency-Key. Validate decoded envelope size ≤16 KiB. One
+        transaction assigns sequence and receipt.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Change'
+      responses:
+        '201':
+          description: Append an encrypted change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeReceipt'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '410':
+          $ref: '#/components/responses/E410'
+        '413':
+          $ref: '#/components/responses/E413'
+        '415':
+          $ref: '#/components/responses/E415'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    get:
+      operationId: householdReadChanges
+      tags:
+      - Synthetic lifecycle
+      summary: Pull encrypted changes
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Require read
+        grant. Cursor is scoped to device, grant and feed. No cursor starts at first retained change; 410 requires
+        authorized resync. Up to 100 changes or 256 KiB per page. Return a resumable cursor even when caught up.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/FeedScope'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/LifecycleLimit'
+      responses:
+        '200':
+          description: Pull encrypted changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '410':
+          $ref: '#/components/responses/E410'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/memory/sync-sessions/{syncId}:
+    parameters:
+    - $ref: '#/components/parameters/syncId'
+    put:
+      operationId: startMemorySync
+      tags:
+      - Synthetic lifecycle
+      summary: Start an encrypted initial sync
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Private account
+        scope only. Sign device proof with the already enrolled account key. Bind new scope to caller and reserve
+        baseGeneration=0 without enabling cloud mode. First stage uses epoch initialization endpoint. Reuse original
+        request to resume.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionInput'
+      responses:
+        '201':
+          description: Start an encrypted initial sync.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '415':
+          $ref: '#/components/responses/E415'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    get:
+      operationId: getMemorySync
+      tags:
+      - Synthetic lifecycle
+      summary: Inspect initial sync state
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Originating
+        account’s trusted device. Resolve ambiguous commit or abort through this read.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      responses:
+        '200':
+          description: Inspect initial sync state.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    delete:
+      operationId: abortMemorySync
+      tags:
+      - Synthetic lifecycle
+      summary: Abort staged initial sync
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Allowed only
+        in staging. Commit/abort race has one winner. Committed state cannot be reverted.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      - $ref: '#/components/parameters/CAS'
+      responses:
+        '200':
+          description: Abort staged initial sync.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/memory/sync-sessions/{syncId}/chunks/{chunkId}:
+    parameters:
+    - $ref: '#/components/parameters/syncId'
+    - $ref: '#/components/parameters/chunkId'
+    put:
+      operationId: putMemoryChunk
+      tags:
+      - Synthetic lifecycle
+      summary: Stage an immutable encrypted snapshot chunk
+      description: Available during an expiring backend allowlist window for synthetic test accounts. 1 MiB maximum
+        decoded ciphertext including AEAD tag, 1024 chunks and 256 MiB total staging per session. Matching immutable
+        chunk returns the original reference. Reject changed bytes for the same chunkId.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Cipher'
+      responses:
+        '201':
+          description: Stage an immutable encrypted snapshot chunk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChunkRef'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '415':
+          $ref: '#/components/responses/E415'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    get:
+      operationId: readMemoryChunk
+      tags:
+      - Synthetic lifecycle
+      summary: Read exact authorized encrypted chunk
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Verify grant
+        on every download; only this session owner can verify staged chunks. After commit allow approved private devices
+        to restore only referenced versions. Return encrypted bytes (JSON base64url); never mint a reusable public
+        link.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - name: version
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        description: Exact immutable version from the upload receipt or committed manifest.
+      responses:
+        '200':
+          description: Read exact authorized encrypted chunk.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cipher'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/memory/sync-sessions/{syncId}/commit:
+    parameters:
+    - $ref: '#/components/parameters/syncId'
+    post:
+      operationId: commitMemorySync
+      tags:
+      - Synthetic lifecycle
+      summary: Commit the verified generation
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Accept only
+        staged exact chunk IDs/versions/digests in this session. Verify scope, grant, epoch and base generation. Encrypted
+        manifest ≤64 KiB decoded. Client must decrypt/verify the staged snapshot and fence its outbox before commit.
+        Publish one generation and feed baseline.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      - $ref: '#/components/parameters/CAS'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LifecycleManifest'
+      responses:
+        '200':
+          description: Commit the verified generation.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '413':
+          $ref: '#/components/responses/E413'
+        '415':
+          $ref: '#/components/responses/E415'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/memory/scopes/{scopeId}/changes:
+    parameters:
+    - $ref: '#/components/parameters/scopeId'
+    post:
+      operationId: memoryAppendChange
+      tags:
+      - Synthetic lifecycle
+      summary: Append an encrypted change
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Require write
+        grant and current epoch. operationId must equal Idempotency-Key. Validate decoded envelope size ≤16 KiB. One
+        transaction assigns sequence and receipt.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Change'
+      responses:
+        '201':
+          description: Append an encrypted change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeReceipt'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '410':
+          $ref: '#/components/responses/E410'
+        '413':
+          $ref: '#/components/responses/E413'
+        '415':
+          $ref: '#/components/responses/E415'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    get:
+      operationId: memoryReadChanges
+      tags:
+      - Synthetic lifecycle
+      summary: Pull encrypted changes
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Require read
+        grant. Cursor is scoped to device, grant and feed. No cursor starts at first retained change; 410 requires
+        authorized resync. Up to 100 changes or 256 KiB per page. Return a resumable cursor even when caught up.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/LifecycleLimit'
+      responses:
+        '200':
+          description: Pull encrypted changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '410':
+          $ref: '#/components/responses/E410'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/memory/scopes/{scopeId}:
+    parameters:
+    - $ref: '#/components/parameters/scopeId'
+    get:
+      operationId: getMemoryScope
+      tags:
+      - Synthetic lifecycle
+      summary: Read cloud mode and current scope revision
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Return opaque
+        metadata or 404. Consent is not implied by login. Read ETag before erasure.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      responses:
+        '200':
+          description: Read cloud mode and current scope revision.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScopeInfo'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    delete:
+      operationId: eraseMemoryScope
+      tags:
+      - Synthetic erasure
+      summary: Request memory scope erasure
+      description: The development erasure flow accepts only allowlisted synthetic fixtures. Owner, device proof, recent
+        authentication and explicit scope confirmation. Revision from scope metadata. Immediately deny access and enqueue
+        durable cleanup.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      - $ref: '#/components/parameters/CAS'
+      - $ref: '#/components/parameters/Erase'
+      - name: X-Erasure-Receipt
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/SecretReceipt'
+        description: Client-generated cryptographic random value. Save before DELETE together with the operation ID.
+      responses:
+        '202':
+          description: Request memory scope erasure.
+          headers:
+            Location:
+              description: Erasure status resource.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifecycleEraseJob'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/users/me/devices/{id}:
+    parameters:
+    - $ref: '#/components/parameters/id'
+    put:
+      operationId: enrollPersonalDevice
+      tags:
+      - Synthetic lifecycle
+      summary: Bootstrap, pair or recover a private device
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Account-only.
+        Bootstrap/recover require recent authentication. Bootstrap signed by new device while virgin, pair by existing
+        trusted device, recover by registered recovery signing key. Verify candidate self-signature and bind caller,
+        key and target device ID. Recovery kit registration only on bootstrap.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountEnrollment'
+      responses:
+        '201':
+          description: Bootstrap, pair or recover a private device.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '415':
+          $ref: '#/components/responses/E415'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    delete:
+      operationId: revokePersonalDevice
+      tags:
+      - Synthetic lifecycle
+      summary: Revoke personal device access
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Current trusted
+        personal device or authorized recovery proof. Revoke this account device across all grants; freeze affected
+        scopes. Recovery proof requires recent sign-in.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      - $ref: '#/components/parameters/CAS'
+      responses:
+        '200':
+          description: Revoke personal device access.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Revocation'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/crypto/scopes/{scopeId}/keys:
+    parameters:
+    - $ref: '#/components/parameters/scopeId'
+    get:
+      operationId: readScopeKeys
+      tags:
+      - Synthetic lifecycle
+      summary: Read current key state and own wrapped key
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Authorized recipient
+        only. Scope manager also receives the full current recipient ID/public-key set and revision for CAS. A newly
+        approved personal device requires trusted rewrap. Prior epochs accessible only if explicitly granted.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/KeyEpoch'
+      responses:
+        '200':
+          description: Read current key state and own wrapped key.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeyDelivery'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/crypto/scopes/{scopeId}/epochs/{epoch}:
+    parameters:
+    - $ref: '#/components/parameters/scopeId'
+    - $ref: '#/components/parameters/Epoch'
+    put:
+      operationId: writeKeyEpoch
+      tags:
+      - Synthetic lifecycle
+      summary: Publish an epoch and wrapped key set
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Authorized scope
+        manager. Require exact recipientSetRevision and active recipients. Epoch 1 initializes; next integer rotates.
+        A same-epoch extension may add wraps for approved history access but cannot replace an existing wrap or reverse
+        revocation. Accept no plaintext keys.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Op'
+      - $ref: '#/components/parameters/CAS'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EpochWrite'
+      responses:
+        '200':
+          description: Publish an epoch and wrapped key set.
+          headers:
+            ETag:
+              description: Resource revision for the next conditional write.
+              schema:
+                type: string
+                pattern: ^"(0|[1-9][0-9]*)"$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeyDelivery'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '413':
+          $ref: '#/components/responses/E413'
+        '415':
+          $ref: '#/components/responses/E415'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/memory/scopes:
+    get:
+      operationId: listMemoryScopes
+      tags:
+      - Synthetic lifecycle
+      summary: Discover restorable private scopes
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Trusted account
+        devices list only that caregiver’s scopes. An empty list never starts sync. Each entry includes scopeId and
+        the active generation.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/LifecycleLimit'
+      responses:
+        '200':
+          description: Discover restorable private scopes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScopeList'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/users/me/devices:
+    get:
+      operationId: listPersonalDevices
+      tags:
+      - Synthetic lifecycle
+      summary: Discover devices and current grant revisions
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Trusted account
+        devices enumerate the account’s own devices for pairing and revocation. Never include private keys or recovery
+        kit secrets. For each device, revision supplies its strong revocation ETag.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/LifecycleLimit'
+      responses:
+        '200':
+          description: Discover devices and current grant revisions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceList'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/memory/scopes/{scopeId}/snapshot:
+    parameters:
+    - $ref: '#/components/parameters/scopeId'
+    get:
+      operationId: getMemorySnapshot
+      tags:
+      - Synthetic lifecycle
+      summary: Discover committed snapshot manifest
+      description: Available during an expiring backend allowlist window for synthetic test accounts. Return only
+        active generation for current approved device, with manifest bound to exact chunk versions and baseline cursor.
+      parameters:
+      - $ref: '#/components/parameters/Proof'
+      responses:
+        '200':
+          description: Discover committed snapshot manifest.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snapshot'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/erasures/{erasureId}:
+    parameters:
+    - $ref: '#/components/parameters/erasureId'
+    get:
+      operationId: getErasureStatus
+      tags:
+      - Synthetic erasure
+      summary: Poll one erasure job
+      description: The development erasure flow accepts only allowlisted synthetic fixtures. Receipt authorizes only
+        this job. Expire polling access after 30 days. Guest network rate budget applies. No affected entity IDs in
+        response.
+      responses:
+        '200':
+          description: Poll one erasure job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifecycleEraseJob'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '410':
+          $ref: '#/components/responses/E410'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+      security:
+      - ErasureReceipt: []
 components:
   securitySchemes:
     CognitoAccessToken:
@@ -497,6 +1780,10 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Cognito access token for the dev pool and app client. ID tokens are rejected.
+    ErasureReceipt:
+      type: apiKey
+      in: header
+      name: X-Erasure-Receipt
   parameters:
     HouseholdId:
       name: householdId
@@ -523,6 +1810,109 @@ components:
       schema:
         type: string
         maxLength: 172
+    CAS:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: ^"(0|[1-9][0-9]*)"$
+      description: Current strong revision ETag.
+    Op:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+      description: Fresh UUID per logical mutation. Exact retries reuse it.
+    householdId:
+      name: householdId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/LifecycleId'
+    id:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/LifecycleId'
+    Proof:
+      name: DPoP
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      description: Signed fresh device request proof as defined in api-protocol.md.
+    FeedScope:
+      name: scopeId
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/LifecycleId'
+      description: Choose one authorized household sharing scope.
+    Page:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/LifecycleCursor'
+    LifecycleLimit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    syncId:
+      name: syncId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/LifecycleId'
+    chunkId:
+      name: chunkId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/LifecycleId'
+    scopeId:
+      name: scopeId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/LifecycleId'
+    KeyEpoch:
+      name: epoch
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Epoch'
+      description: Fetch a prior epoch for a currently approved recipient; default is current.
+    Epoch:
+      name: epoch
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Epoch'
+    Erase:
+      name: X-Confirm-Erasure
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      description: Exact account userId, householdId or scopeId from explicit user confirmation.
+    erasureId:
+      name: erasureId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/LifecycleId'
   responses:
     Auth:
       description: Missing or invalid access token. The handler returns authentication_required. API Gateway
@@ -534,13 +1924,29 @@ components:
             - $ref: '#/components/schemas/AppError'
             - $ref: '#/components/schemas/GatewayError'
     Throttle:
-      description: API Gateway rate limit. Honor Retry-After when supplied.
+      description: Request quota reached. Application limits return rate_limited and Retry-After. Gateway throttles may omit the header.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/GatewayError'
+            oneOf:
+            - $ref: '#/components/schemas/AppError'
+            - $ref: '#/components/schemas/GatewayError'
+    TurnThrottle:
+      description: Request or model attempt quota reached. Turn ID is null if the request quota is checked before parsing the envelope.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - $ref: '#/components/schemas/TurnError'
+            - $ref: '#/components/schemas/GatewayError'
     EnrollmentDown:
-      description: enrollment_unavailable. Retry writes with the original input.
+      description: enrollment_unavailable or rate_limiter_unavailable. Retry writes with the original input.
       content:
         application/json:
           schema:
@@ -551,6 +1957,98 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/AppError'
+    E400:
+      description: invalid_request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E401:
+      description: authentication_required or invalid_device_proof
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - $ref: '#/components/schemas/Error'
+            - $ref: '#/components/schemas/GatewayError'
+    E403:
+      description: device_not_trusted, insufficient_grant or recent_auth_required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E404:
+      description: not_found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E409:
+      description: idempotency_conflict, state_conflict, rotation_required, recipient_set_changed or owner_action_required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E412:
+      description: revision_mismatch
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E413:
+      description: request_too_large
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - $ref: '#/components/schemas/Error'
+            - $ref: '#/components/schemas/GatewayError'
+    E415:
+      description: unsupported_media_type
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E428:
+      description: precondition_required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E429:
+      description: rate_limited
+      headers:
+        Retry-After:
+          description: Whole seconds for application throttles. Gateway can omit it.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - $ref: '#/components/schemas/Error'
+            - $ref: '#/components/schemas/GatewayError'
+    E503:
+      description: temporarily_unavailable
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - $ref: '#/components/schemas/Error'
+            - $ref: '#/components/schemas/GatewayError'
+    E410:
+      description: resync_required or receipt_expired
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  headers:
+    RetryAfter:
+      description: Whole seconds until the limiting window resets. Only the application guarantees this header.
+      schema:
+        type: integer
+        minimum: 1
   schemas:
     Id:
       type: string
@@ -917,8 +2415,593 @@ components:
               - invalid_model_response
               - model_unavailable
               - turn_unavailable
+              - rate_limited
+              - rate_limiter_unavailable
               - turn_timeout
       examples:
       - turnId: synthetic-turn-01
         error:
           code: model_unavailable
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          properties:
+            code:
+              type: string
+              minLength: 1
+    Locale:
+      type: string
+      pattern: ^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$
+      examples:
+      - en-US
+      - zh-Hant-TW
+    Metadata:
+      type: object
+      additionalProperties: false
+      required:
+      - locale
+      - revision
+      properties:
+        locale:
+          oneOf:
+          - $ref: '#/components/schemas/Locale'
+          - type: 'null'
+        revision:
+          $ref: '#/components/schemas/Revision'
+    PatchLocale:
+      type: object
+      additionalProperties: false
+      required:
+      - locale
+      properties:
+        locale:
+          $ref: '#/components/schemas/Locale'
+    Revision:
+      type: integer
+      minimum: 0
+    LifecycleId:
+      type: string
+      format: uuid
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+    LifecycleUserId:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+    Key:
+      type: string
+      pattern: ^[A-Za-z0-9_-]+$
+      minLength: 43
+      maxLength: 43
+      description: 32 decoded bytes, unpadded base64url.
+    Device:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - userId
+      - status
+      - revision
+      - signingKey
+      properties:
+        id:
+          $ref: '#/components/schemas/LifecycleId'
+        userId:
+          $ref: '#/components/schemas/LifecycleUserId'
+        status:
+          type: string
+          enum:
+          - pending_owner_review
+          - approved
+          - revoked
+        revision:
+          $ref: '#/components/schemas/Revision'
+        signingKey:
+          $ref: '#/components/schemas/Key'
+        wrappingKey:
+          $ref: '#/components/schemas/Key'
+        scopeId:
+          $ref: '#/components/schemas/LifecycleId'
+        grantVersion:
+          type: integer
+          minimum: 1
+    Binding:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - userId
+      - deviceId
+      - signingKey
+      - wrappingKey
+      - purpose
+      - scopeId
+      - expiresAt
+      properties:
+        version:
+          const: 1
+        userId:
+          $ref: '#/components/schemas/LifecycleUserId'
+        deviceId:
+          $ref: '#/components/schemas/LifecycleId'
+        signingKey:
+          $ref: '#/components/schemas/Key'
+        wrappingKey:
+          $ref: '#/components/schemas/Key'
+        purpose:
+          type: string
+          enum:
+          - account
+          - household
+        scopeId:
+          oneOf:
+          - $ref: '#/components/schemas/LifecycleId'
+          - type: 'null'
+        expiresAt:
+          type: integer
+          minimum: 1
+          description: Unix seconds.
+    Signature:
+      type: string
+      pattern: ^[A-Za-z0-9_-]+$
+      minLength: 86
+      maxLength: 86
+    SignedBinding:
+      type: object
+      additionalProperties: false
+      required:
+      - binding
+      - signature
+      properties:
+        binding:
+          $ref: '#/components/schemas/Binding'
+        signature:
+          $ref: '#/components/schemas/Signature'
+    ApproveDevice:
+      type: object
+      additionalProperties: false
+      required:
+      - mode
+      - candidate
+      - scopeId
+      properties:
+        mode:
+          type: string
+          enum:
+          - owner_bootstrap
+          - approve_claim
+        candidate:
+          $ref: '#/components/schemas/SignedBinding'
+        scopeId:
+          $ref: '#/components/schemas/LifecycleId'
+    Revocation:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - status
+      - revision
+      - rotationRequired
+      properties:
+        id:
+          $ref: '#/components/schemas/LifecycleId'
+        status:
+          type: string
+          enum:
+          - revoked
+        revision:
+          $ref: '#/components/schemas/Revision'
+        rotationRequired:
+          type: boolean
+    Epoch:
+      type: integer
+      minimum: 1
+    Digest:
+      type: string
+      pattern: ^[a-f0-9]{64}$
+    Cipher:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - epoch
+      - nonce
+      - ciphertext
+      - digest
+      properties:
+        version:
+          const: 1
+        epoch:
+          $ref: '#/components/schemas/Epoch'
+        nonce:
+          type: string
+          pattern: ^[A-Za-z0-9_-]+$
+          minLength: 16
+          maxLength: 16
+          description: 12 decoded bytes.
+        ciphertext:
+          type: string
+          minLength: 22
+          maxLength: 1398102
+          pattern: ^[A-Za-z0-9_-]+$
+        digest:
+          $ref: '#/components/schemas/Digest'
+    Change:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - scopeId
+      - envelope
+      properties:
+        operationId:
+          $ref: '#/components/schemas/LifecycleId'
+        scopeId:
+          $ref: '#/components/schemas/LifecycleId'
+        envelope:
+          $ref: '#/components/schemas/Cipher'
+    ChangeReceipt:
+      type: object
+      additionalProperties: false
+      required:
+      - operationId
+      - scopeId
+      - sequence
+      properties:
+        operationId:
+          $ref: '#/components/schemas/LifecycleId'
+        scopeId:
+          $ref: '#/components/schemas/LifecycleId'
+        sequence:
+          type: integer
+          minimum: 1
+    LifecycleCursor:
+      type: string
+      minLength: 1
+      maxLength: 1024
+    FeedItem:
+      type: object
+      additionalProperties: false
+      required:
+      - sequence
+      - senderDeviceId
+      - change
+      properties:
+        sequence:
+          type: integer
+          minimum: 1
+        senderDeviceId:
+          $ref: '#/components/schemas/LifecycleId'
+        change:
+          $ref: '#/components/schemas/Change'
+    Page:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - nextCursor
+      - hasMore
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/FeedItem'
+        nextCursor:
+          $ref: '#/components/schemas/LifecycleCursor'
+        hasMore:
+          type: boolean
+    SessionInput:
+      type: object
+      additionalProperties: false
+      required:
+      - scopeId
+      - baseGeneration
+      - consentVersion
+      properties:
+        scopeId:
+          $ref: '#/components/schemas/LifecycleId'
+        baseGeneration:
+          type: integer
+          minimum: 0
+        consentVersion:
+          const: 1
+    Session:
+      type: object
+      additionalProperties: false
+      required:
+      - syncId
+      - scopeId
+      - state
+      - baseGeneration
+      - revision
+      properties:
+        syncId:
+          $ref: '#/components/schemas/LifecycleId'
+        scopeId:
+          $ref: '#/components/schemas/LifecycleId'
+        state:
+          type: string
+          enum:
+          - staging
+          - committed
+          - aborted
+        baseGeneration:
+          type: integer
+          minimum: 0
+        generation:
+          type: integer
+          minimum: 0
+        revision:
+          $ref: '#/components/schemas/Revision'
+        baselineCursor:
+          $ref: '#/components/schemas/LifecycleCursor'
+    ChunkRef:
+      type: object
+      additionalProperties: false
+      required:
+      - chunkId
+      - version
+      - digest
+      properties:
+        chunkId:
+          $ref: '#/components/schemas/LifecycleId'
+        version:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        digest:
+          $ref: '#/components/schemas/Digest'
+    LifecycleManifest:
+      type: object
+      additionalProperties: false
+      required:
+      - envelope
+      - chunks
+      properties:
+        envelope:
+          $ref: '#/components/schemas/Cipher'
+        chunks:
+          type: array
+          maxItems: 1024
+          items:
+            $ref: '#/components/schemas/ChunkRef'
+    ScopeInfo:
+      type: object
+      additionalProperties: false
+      required:
+      - scopeId
+      - revision
+      - generation
+      - epoch
+      - state
+      properties:
+        scopeId:
+          $ref: '#/components/schemas/LifecycleId'
+        revision:
+          $ref: '#/components/schemas/Revision'
+        generation:
+          type: integer
+          minimum: 0
+        epoch:
+          type: integer
+          minimum: 0
+        state:
+          type: string
+          enum:
+          - staging
+          - active
+          - rotation_required
+    RecoveryKeys:
+      type: object
+      additionalProperties: false
+      required:
+      - recipientId
+      - signingKey
+      - wrappingKey
+      properties:
+        recipientId:
+          $ref: '#/components/schemas/LifecycleId'
+        signingKey:
+          $ref: '#/components/schemas/Key'
+        wrappingKey:
+          $ref: '#/components/schemas/Key'
+    AccountEnrollment:
+      type: object
+      additionalProperties: false
+      required:
+      - mode
+      - candidate
+      properties:
+        mode:
+          type: string
+          enum:
+          - bootstrap
+          - pair
+          - recover
+        candidate:
+          $ref: '#/components/schemas/SignedBinding'
+        recoveryKit:
+          $ref: '#/components/schemas/RecoveryKeys'
+    KeyRecipient:
+      type: object
+      additionalProperties: false
+      required:
+      - recipientId
+      - wrappingKey
+      properties:
+        recipientId:
+          $ref: '#/components/schemas/LifecycleId'
+        wrappingKey:
+          $ref: '#/components/schemas/Key'
+    Wrap:
+      type: object
+      additionalProperties: false
+      required:
+      - recipientId
+      - enc
+      - wrappedKey
+      properties:
+        recipientId:
+          $ref: '#/components/schemas/LifecycleId'
+        enc:
+          $ref: '#/components/schemas/Key'
+        wrappedKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]+$
+          minLength: 64
+          maxLength: 64
+          description: 48 decoded bytes for a wrapped 32-byte secret and 16-byte AEAD tag.
+    KeyDelivery:
+      type: object
+      additionalProperties: false
+      required:
+      - scopeId
+      - epoch
+      - revision
+      - recipientSetRevision
+      - rotationRequired
+      properties:
+        scopeId:
+          $ref: '#/components/schemas/LifecycleId'
+        epoch:
+          type: integer
+          minimum: 0
+        revision:
+          $ref: '#/components/schemas/Revision'
+        recipientSetRevision:
+          $ref: '#/components/schemas/Revision'
+        rotationRequired:
+          type: boolean
+        recipients:
+          type: array
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/KeyRecipient'
+        ownWrap:
+          $ref: '#/components/schemas/Wrap'
+    EpochWrite:
+      type: object
+      additionalProperties: false
+      required:
+      - recipientSetRevision
+      - wraps
+      properties:
+        recipientSetRevision:
+          $ref: '#/components/schemas/Revision'
+        wraps:
+          type: array
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/Wrap'
+          minItems: 1
+    ScopeList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ScopeInfo'
+        nextCursor:
+          oneOf:
+          - $ref: '#/components/schemas/LifecycleCursor'
+          - type: 'null'
+    DeviceList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Device'
+        nextCursor:
+          oneOf:
+          - $ref: '#/components/schemas/LifecycleCursor'
+          - type: 'null'
+    Snapshot:
+      type: object
+      additionalProperties: false
+      required:
+      - scopeId
+      - syncId
+      - generation
+      - baselineCursor
+      - manifest
+      properties:
+        scopeId:
+          $ref: '#/components/schemas/LifecycleId'
+        syncId:
+          $ref: '#/components/schemas/LifecycleId'
+        generation:
+          type: integer
+          minimum: 1
+        baselineCursor:
+          $ref: '#/components/schemas/LifecycleCursor'
+        manifest:
+          $ref: '#/components/schemas/LifecycleManifest'
+    SecretReceipt:
+      type: string
+      pattern: ^[A-Za-z0-9_-]+$
+      minLength: 43
+      maxLength: 43
+    Time:
+      type: string
+      format: date-time
+    EraseJob:
+      type: object
+      additionalProperties: false
+      required:
+      - erasureId
+      - state
+      - acceptedAt
+      properties:
+        erasureId:
+          $ref: '#/components/schemas/LifecycleId'
+        state:
+          type: string
+          enum:
+          - pending
+          - running
+          - completed
+          - needs_attention
+        acceptedAt:
+          $ref: '#/components/schemas/Time'
+    LifecycleEraseJob:
+      type: object
+      additionalProperties: false
+      required:
+      - erasureId
+      - state
+      - acceptedAt
+      properties:
+        erasureId:
+          $ref: '#/components/schemas/LifecycleId'
+        state:
+          type: string
+          enum:
+          - pending
+          - running
+          - completed
+          - needs_attention
+        acceptedAt:
+          $ref: '#/components/schemas/Time'
+tags:
+- name: Synthetic lifecycle
+  description: Time-limited synthetic device trust, encrypted relay and restore acceptance.
+- name: Synthetic erasure
+  description: Time-limited synthetic erasure and asynchronous deletion verification.

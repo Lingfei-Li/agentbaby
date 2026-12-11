@@ -1,0 +1,49 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Retained state for isolated agentbaby development erasure exercises
+Resources:
+  LifecycleErasureLedger:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: agentbaby-health-dev-ErasureRestoreLedger
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+  LifecycleErasureWorkerLogs:
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /agentbaby/agentbaby-health-dev/lifecycle-erasure-worker
+      RetentionInDays: 14
+Outputs:
+  LedgerName:
+    Value: !Ref LifecycleErasureLedger
+    Export:
+      Name: AgentBabyDevErasureLedgerName
+  LedgerArn:
+    Value: !GetAtt LifecycleErasureLedger.Arn
+    Export:
+      Name: AgentBabyDevErasureLedgerArn
+  WorkerLogName:
+    Value: !Ref LifecycleErasureWorkerLogs
+    Export:
+      Name: AgentBabyDevErasureWorkerLogName
+  WorkerLogArn:
+    Value: !GetAtt LifecycleErasureWorkerLogs.Arn
+    Export:
+      Name: AgentBabyDevErasureWorkerLogArn

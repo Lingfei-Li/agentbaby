@@ -64,6 +64,8 @@
 
 ## Proposed AWS transport
 
+- [Machine-readable proposed API](openapi-proposed.yaml) · [Key handling, initial sync, restore and erasure](api-protocol.md)
+
 | Routes | Server responsibility |
 | --- | --- |
 | `PUT /v1/memory/sync-sessions/{syncId}` · `GET` on the same path | Start idempotently or read state. Bind the initial sync session to its authorized private scope and base generation. |

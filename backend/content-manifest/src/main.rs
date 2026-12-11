@@ -1,5 +1,6 @@
 use std::{env, time::Duration};
 
+use agentbaby_rate_limit::{Limiter, guest_pepper};
 use aws_sdk_s3::{
     Client,
     config::{Credentials, Region, ResponseChecksumValidation, retry::RetryConfig},
@@ -124,7 +125,18 @@ fn response(status: u16, body: Value) -> Value {
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Error> {
     let bundle = Bundle::configured()?;
-    run(service_fn(|event| manifest(event, bundle.as_ref()))).await
+    let limiter = Limiter::configured()?;
+    let pepper = guest_pepper()?;
+    run(service_fn(|event: LambdaEvent<Value>| {
+        let (limiter, pepper, bundle) = (&limiter, &pepper, bundle.as_ref());
+        async move {
+            if let Err(error) = limiter.admit_public(&event.payload, pepper).await {
+                return Ok(error.reply());
+            }
+            manifest(event, bundle).await
+        }
+    }))
+    .await
 }
 
 #[cfg(test)]
