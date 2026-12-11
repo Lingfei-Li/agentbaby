@@ -12,11 +12,11 @@ final class DebugCenterTests: XCTestCase {
         app.buttons["Bottle"].tap()
         app.buttons["Confirm entry"].tap()
         app.tabBars.buttons["Settings"].tap()
+        app.buttons["Developer"].tap()
         app.buttons["Dev API"].tap()
         app.buttons["Check dev gateway"].tap()
         XCTAssertTrue(app.staticTexts["Dev gateway is healthy."].waitForExistence(timeout: 20))
-        app.navigationBars.buttons["Settings"].tap()
-        app.buttons["Debug"].tap()
+        app.navigationBars.buttons["Developer"].tap()
         app.buttons["Activity Log"].tap()
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Debug Activity Log"
@@ -40,7 +40,7 @@ final class DebugCenterTests: XCTestCase {
         composer.typeText("When was my last bottle?\n")
         XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 45))
         app.tabBars.buttons["Settings"].tap()
-        app.buttons["Debug"].tap()
+        app.buttons["Developer"].tap()
         app.buttons["Data Inspector"].tap()
         app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
         app.buttons.containing(.staticText, identifier: "Agent actions").firstMatch.tap()
@@ -60,9 +60,23 @@ final class DebugCenterTests: XCTestCase {
         app.launchArguments = ["-uiTesting"]
         app.launch()
         app.tabBars.buttons["Settings"].tap()
-        app.buttons["Debug"].tap()
-        app.buttons["Pip Tools & Skills"].tap()
+        app.buttons["Developer"].tap()
+        let menu = XCTAttachment(screenshot: app.screenshot())
+        menu.name = "Developer menu"
+        menu.lifetime = .keepAlways
+        add(menu)
+        app.buttons["LLM"].tap()
+        XCTAssertTrue(app.buttons["Traces"].exists)
+        let llmMenu = XCTAttachment(screenshot: app.screenshot())
+        llmMenu.name = "Developer LLM menu"
+        llmMenu.lifetime = .keepAlways
+        add(llmMenu)
+        app.buttons["Tools"].tap()
         XCTAssertTrue(app.staticTexts["latestFeed"].exists)
+        XCTAssertFalse(app.staticTexts["careExtraction"].exists)
+        app.navigationBars.buttons["LLM"].tap()
+        app.buttons["Skills"].tap()
+        XCTAssertFalse(app.staticTexts["latestFeed"].exists)
         let skills = app.staticTexts["careExtraction"]
         for _ in 0..<8 where !skills.isHittable { app.swipeUp() }
         XCTAssertTrue(skills.isHittable)

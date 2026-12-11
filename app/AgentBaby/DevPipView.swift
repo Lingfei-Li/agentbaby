@@ -75,7 +75,7 @@ struct DevPipView: View {
                 message = "Verified the US English synthetic content bundle."
             case let .run(turn):
                 let accessToken = account.signedIn ? try await account.accessToken() : token
-                switch try await api.run(turn, token: accessToken) {
+                switch try await PipTraceLog.shared.runSynthetic(turn, using: api, token: accessToken) {
                 case let .completed(output): message = output
                 case .pending: message = "The sample is still running. Retry the same sample to check."
                 }

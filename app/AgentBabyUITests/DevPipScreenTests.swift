@@ -8,6 +8,7 @@ final class DevPipScreenTests: XCTestCase {
         app.launchEnvironment["AGENTBABY_DEV_ACCESS_TOKEN"] = ""
         app.launch()
         app.tabBars.buttons["Settings"].tap()
+        app.buttons["Developer"].tap()
         app.buttons["Dev API"].tap()
         XCTAssertTrue(app.staticTexts["Explain how a prism separates white light."].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Check dev gateway"].isEnabled)

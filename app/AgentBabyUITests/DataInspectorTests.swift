@@ -58,12 +58,15 @@ final class DataInspectorTests: XCTestCase {
     }
 
     @MainActor func testPagesEverySampleRecord() {
-        let app = launchInspectorApp(sampleWeek: true)
+        let app = launchInspectorApp()
         openInspector(in: app)
         app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
-        let sampleWeek = app.buttons.containing(.staticText, identifier: "Sample week").firstMatch
-        app.swipeUp()
-        sampleWeek.tap()
+        XCTAssertFalse(app.staticTexts["Sample week"].exists)
+        app.navigationBars.buttons["Data Inspector"].tap()
+        openFileStorage(in: app)
+        let sample = app.buttons["inspectorBundleFile-sample-care-week.json"]
+        for _ in 0..<4 where !sample.isHittable { app.swipeUp() }
+        sample.tap()
         let page = app.staticTexts["inspectorPageNumber"]
         XCTAssertEqual(page.label, "Page 1 of 4")
         XCTAssertFalse(app.buttons["Previous"].isEnabled)
@@ -71,7 +74,7 @@ final class DataInspectorTests: XCTestCase {
         let newestPayload = app.staticTexts["inspectorRecordData"].label
         let newestDate = newestPayload.range(of: #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"#, options: .regularExpression)
         let newest = newestDate.map { String(newestPayload[$0]) }
-        app.navigationBars.buttons["Sample week"].tap()
+        app.navigationBars.buttons["Sample data"].tap()
         for number in 2...4 {
             app.buttons["Next"].tap()
             XCTAssertEqual(page.label, "Page \(number) of 4")
@@ -102,6 +105,8 @@ final class DataInspectorTests: XCTestCase {
 
         openInspector(in: app)
         let preference = app.descendants(matching: .any)["inspectorPreference-showSuggestions"]
+        XCTAssertFalse(preference.exists)
+        app.buttons["App Preferences"].tap()
         XCTAssertEqual(preference.label, "Proactive suggestions")
         XCTAssertEqual(preference.value as? String, expected)
         XCTAssertFalse(app.buttons["inspectorPreference-showSuggestions"].exists)
@@ -110,18 +115,45 @@ final class DataInspectorTests: XCTestCase {
         XCTAssertEqual(theme.label, "Theme")
         XCTAssertTrue(["Forest", "Dusk"].contains(theme.value as? String ?? ""))
 
-        app.navigationBars.buttons["Debug"].tap()
+        app.navigationBars.buttons["Data Inspector"].tap()
+        app.navigationBars.buttons["Developer"].tap()
         app.navigationBars.buttons["Settings"].tap()
         toggle.tap()
         XCTAssertEqual(toggle.value as? String, original)
     }
 
-    @MainActor private func launchInspectorApp(sampleWeek: Bool = false, profilePhoto: Bool = false) -> XCUIApplication {
+    @MainActor func testDatabaseResetRequiresConfirmationAndRestoresSampleWeek() {
+        let app = launchInspectorApp(profilePhoto: true)
+        app.buttons["More actions"].tap()
+        app.buttons["Manual entry"].tap()
+        app.buttons["Bottle"].tap()
+        app.buttons["Confirm entry"].tap()
+        openInspector(in: app)
+        app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
+
+        let reset = app.buttons["Reset to sample data"]
+        for _ in 0..<8 where !reset.isHittable { app.swipeUp() }
+        reset.tap()
+        app.alerts.buttons["Cancel"].tap()
+        app.tabBars.buttons["Timeline"].tap()
+        XCTAssertTrue(app.buttons["careRecord-bottle"].exists)
+        app.tabBars.buttons["Settings"].tap()
+        reset.tap()
+        app.alerts.buttons["Replace care data"].tap()
+        XCTAssertTrue(app.staticTexts["Sample week restored."].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Timeline"].tap()
+        XCTAssertTrue(app.staticTexts["Sample calendar"].exists)
+        app.tabBars.buttons["Settings"].tap()
+        app.navigationBars.buttons["Data Inspector"].tap()
+        openFileStorage(in: app)
+        XCTAssertTrue(app.buttons["inspectorPhotoArchive"].exists)
+    }
+
+    @MainActor private func launchInspectorApp(profilePhoto: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
-        if sampleWeek { app.launchEnvironment["USE_SAMPLE_WEEK"] = "1" }
         if profilePhoto { app.launchEnvironment["USE_INSPECTOR_TEST_PHOTO"] = "1" }
         app.launch()
         return app
@@ -134,7 +166,7 @@ final class DataInspectorTests: XCTestCase {
 
     @MainActor private func openInspector(in app: XCUIApplication) {
         app.tabBars.buttons["Settings"].tap()
-        app.buttons["Debug"].tap()
+        app.buttons["Developer"].tap()
         app.buttons["Data Inspector"].tap()
         XCTAssertTrue(app.navigationBars["Data Inspector"].exists)
     }

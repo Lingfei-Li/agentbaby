@@ -59,12 +59,13 @@ struct InspectorRecord {
 
 struct DataInspector: View {
     let store: CareStore
+    let reset: () throws -> Void
 
     var body: some View {
         List {
             Section {
                 NavigationLink {
-                    CareLedgerInspector(store: store)
+                    CareLedgerInspector(store: store, reset: reset)
                 } label: {
                     storeLabel("Database", file: "records.json")
                 }
@@ -73,26 +74,11 @@ struct DataInspector: View {
                 } label: {
                     storeLabel("File storage", file: "On-device and pre-installed files")
                 }
-            }
-            Section {
-                ForEach(AppPreference.allCases, id: \.self) { preference in
-                    let enabled = UserDefaults.standard.object(forKey: preference.rawValue) as? Bool
-                        ?? preference.defaultValue
-                    let value = preference.inspectorValue(enabled: enabled)
-                    LabeledContent {
-                        Text(value).foregroundStyle(.secondary)
-                    } label: {
-                        Text(preference.inspectorLabel)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(preference.inspectorLabel))
-                    .accessibilityValue(Text(value))
-                    .accessibilityIdentifier("inspectorPreference-\(preference.rawValue)")
+                NavigationLink("App Preferences") {
+                    List(AppPreference.allCases, id: \.self) { InspectorPreferenceRow(preference: $0) }
+                        .navigationTitle("App Preferences")
                 }
-            } header: {
-                Text("App preferences")
-            } footer: {
-                Text("Read-only data stored on this device.")
+                .frame(minHeight: 48)
             }
         }
         .navigationTitle("Data Inspector")
@@ -103,6 +89,29 @@ struct DataInspector: View {
             Text(title).font(CareTypography.headline)
             Text(file).font(CareTypography.footnote).foregroundStyle(.secondary)
         }.frame(minHeight: 48)
+    }
+}
+
+private struct InspectorPreferenceRow: View {
+    let preference: AppPreference
+    @AppStorage private var enabled: Bool
+
+    init(preference: AppPreference) {
+        self.preference = preference
+        _enabled = AppStorage(wrappedValue: preference.defaultValue, preference.rawValue)
+    }
+
+    var body: some View {
+        let value = preference.inspectorValue(enabled: enabled)
+        LabeledContent {
+            Text(value).foregroundStyle(.secondary)
+        } label: {
+            Text(preference.inspectorLabel)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(preference.inspectorLabel))
+        .accessibilityValue(Text(value))
+        .accessibilityIdentifier("inspectorPreference-\(preference.rawValue)")
     }
 }
 
@@ -198,7 +207,16 @@ private struct FileStorageInspector: View {
                 }
                 Section("Pre-installed") {
                     ForEach(files.1) { file in
-                        fileLabel(file).accessibilityIdentifier("inspectorBundleFile-\(file.id)")
+                        if file.path == "sample-care-week.json" {
+                            NavigationLink {
+                                InspectorCollectionReader(title: "Sample data", load: store.inspectSampleFile)
+                            } label: {
+                                fileLabel(file)
+                            }
+                            .accessibilityIdentifier("inspectorBundleFile-\(file.id)")
+                        } else {
+                            fileLabel(file).accessibilityIdentifier("inspectorBundleFile-\(file.id)")
+                        }
                     }
                 }
             }
@@ -223,19 +241,29 @@ private struct FileStorageInspector: View {
 
 private struct CareLedgerInspector: View {
     let store: CareStore
+    let reset: () throws -> Void
+    @State private var reload = UUID()
 
     var body: some View {
-        InspectorReader(load: store.inspectLedger) { collections in
-            List(collections.indices, id: \.self) { index in
-                let collection = collections[index]
-                NavigationLink {
-                    InspectorPage(collection: collection)
-                } label: {
-                    LabeledContent {
-                        Text(collection.records.count.formatted())
+        InspectorReader(load: store.inspectLedger, reload: reload) { collections in
+            List {
+                ForEach(collections.indices, id: \.self) { index in
+                    let collection = collections[index]
+                    NavigationLink {
+                        InspectorPage(collection: collection)
                     } label: {
-                        Text(collection.title)
-                    }.frame(minHeight: 48)
+                        LabeledContent {
+                            Text(collection.records.count.formatted())
+                        } label: {
+                            Text(collection.title)
+                        }.frame(minHeight: 48)
+                    }
+                }
+                Section {
+                    SampleDataResetButton {
+                        try reset()
+                        reload = UUID()
+                    }
                 }
             }
         }.navigationTitle("Database")
@@ -254,6 +282,7 @@ private struct InspectorCollectionReader: View {
 
 private struct InspectorReader<Value, Content: View>: View {
     let load: () throws -> Value
+    var reload: UUID? = nil
     @ViewBuilder let content: (Value) -> Content
     @State private var result: Result<Value, Error>?
 
@@ -273,7 +302,7 @@ private struct InspectorReader<Value, Content: View>: View {
             case nil:
                 ProgressView()
             }
-        }.task { if result == nil { read() } }
+        }.task(id: reload) { read() }
     }
 
     private func read() {

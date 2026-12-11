@@ -5,9 +5,9 @@ protocol PipReplyProvider: Sendable {
     func reply(to request: PipRequest) async throws -> PipReply
 }
 
-struct PipRequest: Sendable {
-    struct Turn: Sendable {
-        enum Role: Sendable { case caregiver, pip }
+struct PipRequest: Encodable, Sendable {
+    struct Turn: Encodable, Sendable {
+        enum Role: String, Encodable, Sendable { case caregiver, pip }
         let role: Role
         let text: String
     }
@@ -16,12 +16,12 @@ struct PipRequest: Sendable {
     var composerSelections: [String] = []
 }
 
-enum PipLookup: String, CaseIterable, Sendable {
+enum PipLookup: String, CaseIterable, Encodable, Sendable {
     case latestFeed, latestBottle, latestNursing, latestDiaper, latestNap, latestEvent
     case upcomingCheckIns, nextStep, babyName, routine, careTeam
 }
 
-enum PipReply: Sendable {
+enum PipReply: Encodable, Sendable {
     case lookup(PipLookup)
     case message(String)
     case clarification(String)
@@ -40,7 +40,7 @@ enum PipReply: Sendable {
     }
 }
 
-struct PipCareDetails: Decodable, Sendable {
+struct PipCareDetails: Codable, Sendable {
     let kind: CareKind
     let amount: Decimal?
     let unit: BottleUnit?

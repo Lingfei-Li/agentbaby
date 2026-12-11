@@ -29,6 +29,29 @@ private struct CareHomeRoot: View {
     var body: some View { CareHome(replies: replies, didReset: { session = UUID() }).id(session) }
 }
 
+struct SampleDataResetButton: View {
+    let reset: () throws -> Void
+    @State private var confirming = false
+    @State private var status: LocalizedStringResource?
+
+    var body: some View {
+        Button("Reset to sample data", role: .destructive) { confirming = true }
+            .frame(minHeight: 48)
+            .alert("Replace local care with sample data?", isPresented: $confirming) {
+                Button("Cancel", role: .cancel) {}
+                Button("Replace care data", role: .destructive) {
+                    do {
+                        try reset()
+                        status = "Sample week restored."
+                    } catch { status = "Couldn’t replace the care data. Try again." }
+                }
+            } message: {
+                Text("This replaces care records, reminders, handoffs, active timers and chat on this device with a sample week. Your profile and account are kept.")
+            }
+        if let status { Text(status) }
+    }
+}
+
 private struct ComposerShell: ViewModifier {
     @Environment(\.colorScheme) private var appearance
 
@@ -54,15 +77,27 @@ struct CareHome: View {
     let replies: any PipReplyProvider
     let didReset: () -> Void
     @State private var confirmingReset = false
-    @State private var confirmingSampleReset = false
     @State private var reviewingSuggestion: CareReminderSuggestion?
     @State private var sampleSuggestion = CareReminderSuggestion(id: UUID(), title: "Pack my changing bag", due: Date.now.addingTimeInterval(45 * 60), source: "sample")
-    @State private var sampleResetMessage: String?
     @State private var profileName = ""
     @Environment(\.colorScheme) private var appearance
     @Environment(\.scenePhase) private var scene
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var store = CareStore()
+    @State private var store: CareStore = {
+        let store = CareStore()
+        #if DEBUG
+        let process = ProcessInfo.processInfo
+        if process.arguments.contains("-uiTesting"), process.arguments.contains("-testChatHistory"),
+           process.environment["RESET_CARE_TEST_DATA"] == "1", store.chat.isEmpty {
+            try? store.save([CareEntry(kind: .diaper)])
+            try? store.appendChat((1...60).map { index in
+                ChatLine(date: .now.addingTimeInterval(Double(index - 60) * 60), caregiver: index.isMultiple(of: 2),
+                         text: "Saved conversation message \(index)")
+            })
+        }
+        #endif
+        return store
+    }()
     @State private var voice = VoiceCapture()
     @State private var route: Route?
     @State private var tab = Tab.track
@@ -97,6 +132,8 @@ struct CareHome: View {
     @State private var editError: String?
     @State private var pendingProse: UUID?
     @State private var respondingTo: UUID?
+    @State private var firstLoadedChatIndex: Int?
+    @State private var chatScrollTarget: ChatScrollTarget?
     @State private var reviewMessageID: UUID?
     @State private var collapsedReview = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -110,6 +147,8 @@ struct CareHome: View {
         "We sing the same lullaby before naps."
     ]
     private enum Tab: Hashable { case track, timeline, memory, guide, settings }
+    private enum ChatScrollTarget: Hashable { case message(UUID), bottom }
+    private static let chatPageSize = 20
     private enum Route {
         case checkIn, type, manual, editDraft, correction, more, profile, personalization, sampleVoice
     }
@@ -181,26 +220,26 @@ struct CareHome: View {
                     }.accessibilityIdentifier("themePicker").frame(minHeight: 48)
                     Toggle("Proactive suggestions", isOn: $showSuggestions).frame(minHeight: 48)
                     Button("Baby details") { openProfile() }.frame(minHeight: 48)
-                    Button("Reset to sample data", role: .destructive) { confirmingSampleReset = true }
-                        .frame(minHeight: 48)
-                        .alert("Replace local care with sample data?", isPresented: $confirmingSampleReset) {
-                            Button("Cancel", role: .cancel) {}
-                            Button("Replace care data", role: .destructive) { resetSampleWeek() }
-                        } message: {
-                            Text("This replaces care records, reminders, handoffs, active timers and chat on this device with a sample week. Your profile and account are kept.")
-                        }
-                    if let sampleResetMessage { Text(sampleResetMessage) }
+                    SampleDataResetButton(reset: resetSampleWeek)
                     NavigationLink("Account") { AccountView(account: account) }.frame(minHeight: 48)
                     #if DEBUG
-                    NavigationLink("Debug") {
+                    NavigationLink("Developer") {
                         List {
-                            NavigationLink("Pip Tools & Skills") { PipCapabilityCatalogView() }.frame(minHeight: 48)
+                            NavigationLink("LLM") {
+                                List {
+                                    NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
+                                    NavigationLink("Skills") { PipCapabilityCatalogView(kind: .skills) }.frame(minHeight: 48)
+                                    NavigationLink("Traces") { PipTraceView() }.frame(minHeight: 48)
+                                }
+                                .navigationTitle("LLM")
+                            }.frame(minHeight: 48)
                             NavigationLink("Activity Log") { DebugActivityView() }.frame(minHeight: 48)
-                            NavigationLink("Data Inspector") { DataInspector(store: store) }.frame(minHeight: 48)
+                            NavigationLink("Data Inspector") { DataInspector(store: store, reset: resetSampleWeek) }
+                                .frame(minHeight: 48)
+                            NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
                         }
-                        .navigationTitle("Debug")
+                        .navigationTitle("Developer")
                     }.frame(minHeight: 48)
-                    NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
                     #endif
                 }
                 .scrollContentBackground(.hidden).background(background)
@@ -431,46 +470,8 @@ struct CareHome: View {
             } else {
                 GeometryReader { geometry in
                     ZStack(alignment: .top) {
-                        ScrollViewReader { proxy in
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Spacer(minLength: store.chat.isEmpty ? 0 : 12)
-                                    chatTurns
-                                    if let reviewing {
-                                        CaptureReview(offer: reviewing) { entry in
-                                            try store.save([entry])
-                                            self.reviewing = nil
-                                            feedback = "Entry saved."
-                                        } discard: { self.reviewing = nil }
-                                        .id(reviewing.id).environment(\.colorScheme, appearance)
-                                    }
-                                    if !drafts.isEmpty {
-                                        if collapsedReview {
-                                            action("Resume review", icon: "pencil") { collapsedReview = false }
-                                        } else {
-                                            bubble {
-                                                review
-                                                link("Close") { collapsedReview = true }
-                                            }
-                                        }
-                                    }
-                                    if let feedback, store.chat.last?.text != String(localized: feedback) {
-                                        TrackTurnRow(caregiver: false, timestamp: nil, forest: nightAppearance) { Text(feedback) }
-                                    }
-                                    Color.clear.frame(height: 1).id("bottom")
-                                }
-                                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
-                                .frame(maxWidth: 560, alignment: .topLeading).frame(maxWidth: .infinity)
-                            }
-                            .contentMargins(.top, geometry.safeAreaInsets.top + trackHeaderHeight, for: .scrollContent)
-                            .contentMargins(.bottom, geometry.safeAreaInsets.bottom, for: .scrollContent)
-                            .accessibilityIdentifier("trackConversation")
-                            .onChange(of: store.chat.count + drafts.count) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
-                            .onChange(of: reviewing?.id) { _, id in if id != nil { proxy.scrollTo("bottom", anchor: .bottom) } }
-                            .scrollDismissesKeyboard(.interactively)
-                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.09), .init(color: .black, location: 0.98), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-                        }
-                        .ignoresSafeArea(.container, edges: .vertical)
+                        conversationScroll(top: geometry.safeAreaInsets.top + trackHeaderHeight, bottom: geometry.safeAreaInsets.bottom)
+                            .ignoresSafeArea(.container, edges: .vertical)
 
                         trackHeader(in: geometry)
 
@@ -502,8 +503,98 @@ struct CareHome: View {
         }
     }
 
+    @ViewBuilder private func conversationScroll(top: CGFloat, bottom: CGFloat) -> some View {
+        let scroll = ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                Color.clear.frame(height: top).accessibilityHidden(true)
+                Spacer(minLength: store.chat.isEmpty ? 0 : 12)
+                chatTurns
+                if let reviewing {
+                    CaptureReview(offer: reviewing) { entry in
+                        try store.save([entry])
+                        self.reviewing = nil
+                        feedback = "Entry saved."
+                    } discard: { self.reviewing = nil }
+                    .environment(\.colorScheme, appearance)
+                }
+                if !drafts.isEmpty {
+                    if collapsedReview {
+                        action("Resume review", icon: "pencil") { collapsedReview = false }
+                    } else {
+                        bubble {
+                            review
+                            link("Close") { collapsedReview = true }
+                        }
+                    }
+                }
+                if let feedback, store.chat.last?.text != String(localized: feedback) {
+                    TrackTurnRow(caregiver: false, timestamp: nil, forest: nightAppearance) { Text(feedback) }
+                }
+                Color.clear.frame(height: 1).id(ChatScrollTarget.bottom)
+            }
+            .scrollTargetLayout()
+            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
+            .frame(maxWidth: 560, alignment: .topLeading).frame(maxWidth: .infinity)
+            .onGeometryChange(for: Bool.self) { geometry in
+                geometry.frame(in: .named("trackHistory")).minY >= -72
+            } action: { nearStart in
+                if #unavailable(iOS 18), nearStart { loadOlderChat() }
+            }
+        }
+        .coordinateSpace(name: "trackHistory")
+        .contentMargins(.bottom, bottom, for: .scrollContent)
+        .scrollPosition(id: $chatScrollTarget, anchor: .bottom)
+        .accessibilityIdentifier("trackConversation")
+        .onChange(of: store.chat.count) { _, _ in chatScrollTarget = .bottom }
+        .onChange(of: drafts.count) { _, _ in chatScrollTarget = .bottom }
+        .onChange(of: reviewing?.id) { _, id in
+            if id != nil { chatScrollTarget = .bottom }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.09), .init(color: .black, location: 0.98), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+        if #available(iOS 18, *) {
+            scroll.defaultScrollAnchor(.bottom, for: .initialOffset)
+                .defaultScrollAnchor(.bottom, for: .alignment)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top <= 72
+                } action: { _, nearStart in
+                    if nearStart { loadOlderChat() }
+                }
+        } else {
+            scroll.defaultScrollAnchor(.bottom)
+        }
+    }
+
+    private func chatPageStart(before end: Int, in history: [ChatLine]) -> Int {
+        let page = history[..<end].indices.reversed().lazy.filter { isVisibleChatLine(history[$0]) }
+        return page.prefix(Self.chatPageSize).last ?? 0
+    }
+
+    private func isVisibleChatLine(_ line: ChatLine) -> Bool {
+        !line.text.isEmpty || line.id == pendingProse
+    }
+
+    private func chatHistoryStart(in history: [ChatLine]) -> Int {
+        min(firstLoadedChatIndex ?? chatPageStart(before: history.endIndex, in: history), history.endIndex)
+    }
+
+    private func loadOlderChat() {
+        guard tab == .track else { return }
+        let history = store.chat
+        let start = chatHistoryStart(in: history)
+        guard start > 0 else { return }
+        firstLoadedChatIndex = chatPageStart(before: start, in: history)
+    }
+
     @ViewBuilder private var chatTurns: some View {
-        if store.calendarSample != nil {
+        let history = store.chat
+        let start = chatHistoryStart(in: history)
+        if start > 0 {
+            Button("Load older messages") { loadOlderChat() }
+                .font(CareTypography.footnote)
+                .frame(maxWidth: .infinity, minHeight: 48)
+        }
+        if start == 0, store.calendarSample != nil {
             VStack(spacing: 10) {
                 ForEach(SampleChatTurn.yesterday()) { turn in
                     TrackTurnRow(caregiver: turn.caregiver, timestamp: turn.caregiver ? nil : turn.date, forest: nightAppearance) {
@@ -512,11 +603,12 @@ struct CareHome: View {
                 }
             }.accessibilityElement(children: .contain).accessibilityLabel("Sample conversation")
         }
-        let lines = store.chat.filter { !$0.text.isEmpty || $0.id == pendingProse }
+        let lines = history.dropFirst(start).filter(isVisibleChatLine)
         ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
             let next = lines.indices.contains(index + 1) ? lines[index + 1].date : nil
             let sharedTime = next.map { Calendar.current.isDate(line.date, equalTo: $0, toGranularity: .minute) } ?? false
             chatRow(line, timestamp: sharedTime ? nil : line.date)
+                .id(ChatScrollTarget.message(line.id))
         }
     }
 
@@ -1025,7 +1117,7 @@ struct CareHome: View {
         stopReply()
         let line = ChatLine(caregiver: true, text: submitted)
         let placeholder = ChatLine(caregiver: false, text: "")
-        let prior = store.chat.filter { !$0.text.isEmpty }.suffix(6).map {
+        let prior = Array(store.chat.reversed().lazy.filter { !$0.text.isEmpty }.prefix(6)).reversed().map {
             PipRequest.Turn(role: $0.caregiver ? .caregiver : .pip, text: String($0.text.prefix(240)))
         }
         let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(submitted.prefix(1200)))],
@@ -1043,13 +1135,21 @@ struct CareHome: View {
         responseTask = Task {
             defer { if respondingTo == placeholder.id { respondingTo = nil; pendingProse = nil } }
             do {
-                let result = try await replies.reply(to: request)
-                guard !Task.isCancelled, respondingTo == placeholder.id else { return }
+                let result = try await replies.tracedReply(to: request, id: placeholder.id, source: "Chat")
+                guard !Task.isCancelled, respondingTo == placeholder.id else {
+                    finishTrace(placeholder.id, outcome: "Discarded")
+                    return
+                }
                 try PipConversation.finish(result, in: store, line: line, replyID: placeholder.id)
+                finishTrace(placeholder.id, outcome: "Completed", replyID: placeholder.id)
             } catch {
-                guard !Task.isCancelled, respondingTo == placeholder.id else { return }
+                guard !Task.isCancelled, respondingTo == placeholder.id else {
+                    finishTrace(placeholder.id, outcome: "Discarded", error: error)
+                    return
+                }
                 do { try PipConversation.fail(in: store, replyID: placeholder.id) }
                 catch { feedback = "Couldn’t send your message. Try again." }
+                finishTrace(placeholder.id, outcome: "Failed", replyID: placeholder.id, error: error)
             }
         }
     }
@@ -1058,23 +1158,41 @@ struct CareHome: View {
         let revised = revision.trimmingCharacters(in: .whitespacesAndNewlines)
         guard revised != line.text else { editLine = nil; return }
         defer { if editLine?.id == line.id { savingRevision = false } }
+        let traceID = UUID()
         do {
             let edit = try store.prepareEdit(line.id)
-            let prior = store.chat.prefix { $0.id != line.id }.filter { !$0.text.isEmpty }.suffix(6).map {
+            let history = store.chat
+            let end = history.firstIndex { $0.id == line.id } ?? history.endIndex
+            let prior = Array(history[..<end].reversed().lazy.filter { !$0.text.isEmpty }.prefix(6)).reversed().map {
                 PipRequest.Turn(role: $0.caregiver ? .caregiver : .pip, text: String($0.text.prefix(240)))
             }
             let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(revised.prefix(1200)))],
                                      lastEntryKind: edit.previousEntry?.kind)
-            let result = try await replies.reply(to: request)
-            guard !Task.isCancelled, editLine?.id == line.id else { return }
+            let result = try await replies.tracedReply(to: request, id: traceID, source: "Message edit")
+            guard !Task.isCancelled, editLine?.id == line.id else {
+                finishTrace(traceID, outcome: "Discarded")
+                return
+            }
             let outcome = try PipConversation.interpret(result, store: store, submitted: revised, previous: edit.previousEntry,
                                         now: edit.submittedAt, lookupEntries: edit.entries)
             try store.commitEdit(edit, text: revised, entries: outcome.entries, reply: outcome.message, agentAction: result.actionName)
+            finishTrace(traceID, outcome: "Completed", replyID: edit.replyID)
             editLine = nil
         } catch {
-            guard !Task.isCancelled, editLine?.id == line.id else { return }
+            guard !Task.isCancelled, editLine?.id == line.id else {
+                finishTrace(traceID, outcome: "Discarded", error: error)
+                return
+            }
+            finishTrace(traceID, outcome: "Failed", error: error)
             editError = (error as? LocalizedError)?.errorDescription ?? "Couldn’t apply the edit. Your original message and records are still here."
         }
+    }
+
+    private func finishTrace(_ id: UUID, outcome: String, replyID: UUID? = nil, error: Error? = nil) {
+        #if DEBUG
+        let reply = replyID.flatMap { id in store.chat.last(where: { $0.id == id })?.text }
+        PipTraceLog.shared.finish(id, outcome: outcome, visibleReply: reply, error: error)
+        #endif
     }
 
     private func stopReply() {
@@ -1124,6 +1242,7 @@ struct CareHome: View {
                     Button("Clear simulator data", role: .destructive) {
                         do {
                             try store.resetSimulatorData()
+                            PipTraceLog.shared.clear()
                             cameraPaused = false
                             nightAppearance = AppPreference.nightAppearance.defaultValue
                             showSuggestions = true
@@ -1218,23 +1337,25 @@ struct CareHome: View {
         } catch { feedback = "Couldn’t update your care log. Try again." }
     }
 
-    private func resetSampleWeek() {
-        do {
-            try store.resetToSampleWeek()
-            sampleSuggestion = CareReminderSuggestion(id: UUID(), title: "Pack my changing bag", due: .now.addingTimeInterval(45 * 60), source: "sample")
-            stopReply()
-            endCapture()
-            reviewing = nil
-            reviewMessageID = nil
-            drafts = []
-            text = ""
-            composerSelections = []
-            feedback = nil
-            selectedSnapshot = nil
-            calendarSession = UUID()
-            calendarDate = .now
-            sampleResetMessage = "Sample week restored."
-        } catch { sampleResetMessage = "Couldn’t replace the care data. Try again." }
+    private func resetSampleWeek() throws {
+        try store.resetToSampleWeek()
+        #if DEBUG
+        PipTraceLog.shared.clear()
+        #endif
+        firstLoadedChatIndex = nil
+        chatScrollTarget = nil
+        sampleSuggestion = CareReminderSuggestion(id: UUID(), title: "Pack my changing bag", due: .now.addingTimeInterval(45 * 60), source: "sample")
+        stopReply()
+        endCapture()
+        reviewing = nil
+        reviewMessageID = nil
+        drafts = []
+        text = ""
+        composerSelections = []
+        feedback = nil
+        selectedSnapshot = nil
+        calendarSession = UUID()
+        calendarDate = .now
     }
 
     private func proposeReminder() {

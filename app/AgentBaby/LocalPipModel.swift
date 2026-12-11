@@ -4,6 +4,7 @@ import llama
 /// The actor owns the weights. Each generation gets a fresh KV cache and sampler.
 actor LocalPipModel: PipReplyProvider {
     private enum Failure: Error { case unavailable, context, invalidOutput }
+    private static let modelResourceName = "SmolLM2-360M-Instruct-Q4_K_M"
     private var weights: OpaquePointer?
     private static let initializeBackend: Void = {
         // Runtime diagnostics can include token text. Keep inference silent.
@@ -46,7 +47,7 @@ actor LocalPipModel: PipReplyProvider {
             [PipRequest.Turn(role: .caregiver, text: question), .init(role: .pip, text: action)]
         }
         func selectAction() throws -> String {
-            try generate(system: """
+            try generate(stage: "Route", system: """
             Classify the last caregiver message. Choose exactly one label: \(choices.joined(separator: ", ")).
             logBottle, logDiaper, logNursing, logNap = one actual completed care event. logMultiple = two or more actual events.
             correct = explicit change to the previous saved record. \(context)
@@ -71,7 +72,7 @@ actor LocalPipModel: PipReplyProvider {
                 [PipRequest.Turn(role: .caregiver, text: text), .init(role: .pip, text: action)]
             }
             if let latest = request.conversation.last {
-                routing = try generate(system: """
+                routing = try generate(stage: "Composer route", system: """
                 Choose one action for the caregiver's final message: \(feedActions.joined(separator: ", ")).
                 The caregiver actively chose the listed composer chips. Breast with a side describes completed nursing.
                 A bottle without an amount needs clarification. Questions do not save care records.
@@ -93,7 +94,7 @@ actor LocalPipModel: PipReplyProvider {
                 let turns = examples.flatMap { text, result in
                     [PipRequest.Turn(role: .caregiver, text: text), .init(role: .pip, text: result)]
                 }
-                correction = try generate(system: "Classify the last message. correctPrevious only if the caregiver explicitly revises a previous value. newEntry for a new or additional care event.",
+                correction = try generate(stage: "Correction check", system: "Classify the last message. correctPrevious only if the caregiver explicitly revises a previous value. newEntry for a new or additional care event.",
                                           turns: turns + request.conversation.suffix(1), limit: 8, choices: ["newEntry", "correctPrevious"]) == "correctPrevious"
             } else { correction = false }
             var grammar = #"""
@@ -119,7 +120,7 @@ actor LocalPipModel: PipReplyProvider {
                 guard let result = example.result, !correction else { return [] }
                 return [.init(role: .caregiver, text: example.message), .init(role: .pip, text: result)]
             }
-            let value = try generate(system: """
+            let value = try generate(stage: "Care extraction", system: """
             Extract only care details stated by the caregiver. Return a JSON array with one object per event and no prose.
             Fields: kind (bottle, nursing, diaper, nap), amount (number), unit ("mL" or "fl oz"), diaper ("wet", "dirty", "both", "dryCheck"),
             minutesAgo (integer), milk ("Formula" or "Breast milk"), side ("left" or "right"), nursingMinutes (integer).
@@ -169,7 +170,7 @@ actor LocalPipModel: PipReplyProvider {
         func proseReply(_ text: String) -> PipReply {
             routing == "clarify" ? .clarification(text) : .message(text)
         }
-        let reply = try generate(system: instructions, turns: turns + request.conversation, limit: 96)
+        let reply = try generate(stage: "Reply wording", system: instructions, turns: turns + request.conversation, limit: 96)
         // Only app actions have receipts. Redirect completion wording to the local Timeline.
         if reply.contains(/(?i)\b(saved|logged|recorded|scheduled|(?:in|into|to|on) (?:my|your|the) (?:log|history|timeline))\b/) {
             return proseReply(String(localized: "You can check my Timeline for that entry."))
@@ -179,7 +180,7 @@ actor LocalPipModel: PipReplyProvider {
 
     private func loadWeights() throws -> OpaquePointer {
         if let weights { return weights }
-        guard let url = Bundle.main.url(forResource: "SmolLM2-360M-Instruct-Q4_K_M", withExtension: "gguf") else { throw Failure.unavailable }
+        guard let url = Bundle.main.url(forResource: Self.modelResourceName, withExtension: "gguf") else { throw Failure.unavailable }
         _ = Self.initializeBackend
         var params = llama_model_default_params()
         #if targetEnvironment(simulator)
@@ -190,12 +191,28 @@ actor LocalPipModel: PipReplyProvider {
         return model
     }
 
-    private func generate(system: String, turns: [PipRequest.Turn], limit: Int, choices: [String]? = nil, grammar: String? = nil) throws -> String {
+    private func generate(stage: String, system: String, turns: [PipRequest.Turn], limit: Int,
+                          choices: [String]? = nil, grammar: String? = nil) throws -> String {
+        let contextWindow = 2048
+        var output: [UInt8] = []
+        #if DEBUG
+        let recorder = PipGenerationRecorder.current
+        let started = ContinuousClock.now
+        var includedMessages: Int?
+        var promptTokens: Int?
+        defer {
+            recorder?.append(PipGenerationTrace(stage: stage, model: Self.modelResourceName, systemPrompt: system, messages: turns, choices: choices,
+                                                 grammar: grammar, generationLimit: limit, contextWindow: contextWindow,
+                                                 elapsedMilliseconds: PipTraceLog.milliseconds(since: started),
+                                                 includedMessages: includedMessages, promptTokens: promptTokens,
+                                                 output: output.isEmpty ? nil : String(decoding: output, as: UTF8.self)))
+        }
+        #endif
         try Task.checkCancellation()
         let model = try loadWeights()
         guard let vocab = llama_model_get_vocab(model) else { throw Failure.unavailable }
         var config = llama_context_default_params()
-        config.n_ctx = 2048
+        config.n_ctx = UInt32(contextWindow)
         config.n_batch = 128
         config.n_threads = Int32(min(6, max(1, ProcessInfo.processInfo.activeProcessorCount - 2)))
         config.n_threads_batch = config.n_threads
@@ -228,6 +245,10 @@ actor LocalPipModel: PipReplyProvider {
             budget -= segment.count
         }
         var prompt = prefix + history.reversed().flatMap { $0 } + suffix
+        #if DEBUG
+        includedMessages = history.count
+        promptTokens = prompt.count
+        #endif
         try prompt.withUnsafeMutableBufferPointer { buffer in
             for start in stride(from: 0, to: buffer.count, by: Int(config.n_batch)) {
                 try Task.checkCancellation()
@@ -245,7 +266,6 @@ actor LocalPipModel: PipReplyProvider {
             llama_sampler_chain_add(sampler, constraint)
         }
         llama_sampler_chain_add(sampler, llama_sampler_init_greedy())
-        var output: [UInt8] = []
         for _ in 0..<limit {
             try Task.checkCancellation()
             var token = llama_sampler_sample(sampler, context, -1)

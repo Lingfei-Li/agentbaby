@@ -1,0 +1,175 @@
+import Foundation
+#if DEBUG
+import Observation
+import SwiftUI
+
+struct PipGenerationTrace: Encodable, Sendable {
+    let stage: String
+    let model: String
+    let systemPrompt: String
+    let messages: [PipRequest.Turn]
+    let choices: [String]?
+    let grammar: String?
+    let generationLimit: Int
+    let contextWindow: Int
+    let elapsedMilliseconds: Double
+    let includedMessages: Int?
+    let promptTokens: Int?
+    let output: String?
+}
+
+final class PipGenerationRecorder: @unchecked Sendable {
+    @TaskLocal static var current: PipGenerationRecorder?
+    private let lock = NSLock()
+    private var values: [PipGenerationTrace] = []
+
+    func append(_ value: PipGenerationTrace) { lock.withLock { values.append(value) } }
+    func snapshot() -> [PipGenerationTrace] { lock.withLock { values } }
+}
+
+@MainActor @Observable
+final class PipTraceLog {
+    struct Entry: Encodable, Identifiable {
+        let id: UUID
+        let date: Date
+        let source: String
+        let provider: String
+        let request: PipRequest?
+        let syntheticInput: String?
+        let syntheticTurnID: String?
+        let elapsedMilliseconds: Double
+        let generations: [PipGenerationTrace]
+        let result: PipReply?
+        let remoteOutput: String?
+        var outcome: String
+        var visibleReply: String?
+        var error: String?
+
+        var json: String {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            guard let data = try? encoder.encode(self) else { return "Trace unavailable." }
+            return String(decoding: data, as: UTF8.self)
+        }
+    }
+
+    static let shared = PipTraceLog()
+    private(set) var entries: [Entry] = []
+    private var session = UUID()
+
+    func clear() {
+        session = UUID()
+        entries.removeAll()
+    }
+
+    private func append(_ entry: Entry, from session: UUID) {
+        guard session == self.session else { return }
+        entries.insert(entry, at: 0)
+        if entries.count > 50 { entries.removeLast() }
+    }
+
+    func reply(using provider: any PipReplyProvider, to request: PipRequest, id: UUID, source: String) async throws -> PipReply {
+        let session = self.session
+        let date = Date()
+        let start = ContinuousClock.now
+        let recorder = PipGenerationRecorder()
+        var result: PipReply?
+        var failure: String?
+        defer {
+            append(Entry(id: id, date: date, source: source, provider: String(describing: type(of: provider)),
+                         request: request, syntheticInput: nil, syntheticTurnID: nil,
+                         elapsedMilliseconds: Self.milliseconds(since: start), generations: recorder.snapshot(), result: result,
+                         remoteOutput: nil, outcome: failure == nil ? "Provider returned" : "Provider failed", error: failure), from: session)
+        }
+        do {
+            let reply = try await PipGenerationRecorder.$current.withValue(recorder) { try await provider.reply(to: request) }
+            result = reply
+            return reply
+        } catch {
+            failure = String(describing: error)
+            throw error
+        }
+    }
+
+    func finish(_ id: UUID, outcome: String, visibleReply: String? = nil, error: Error? = nil) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        entries[index].outcome = outcome
+        entries[index].visibleReply = visibleReply
+        if let error, entries[index].error == nil { entries[index].error = String(describing: error) }
+    }
+
+    func runSynthetic(_ turn: SyntheticPipTurn, using api: DevPipAPI, token: String) async throws -> DevPipAPI.Result {
+        let session = self.session
+        let date = Date()
+        let start = ContinuousClock.now
+        var output: String?
+        var failure: String?
+        var outcome = "Pending"
+        defer {
+            append(Entry(id: UUID(), date: date, source: "Dev API", provider: "Dev Pip gateway", request: nil,
+                         syntheticInput: SyntheticPipTurn.fixture, syntheticTurnID: turn.id,
+                         elapsedMilliseconds: Self.milliseconds(since: start), generations: [], result: nil,
+                         remoteOutput: output, outcome: outcome, error: failure), from: session)
+        }
+        do {
+            let result = try await api.run(turn, token: token)
+            if case .completed(let text) = result { output = text; outcome = "Completed" }
+            return result
+        } catch {
+            failure = String(describing: error)
+            outcome = Task.isCancelled ? "Cancelled" : "Request failed"
+            throw error
+        }
+    }
+
+    nonisolated static func milliseconds(since start: ContinuousClock.Instant) -> Double {
+        let duration = start.duration(to: .now).components
+        return Double(duration.seconds) * 1_000 + Double(duration.attoseconds) / 1e15
+    }
+}
+
+struct PipTraceView: View {
+    @State private var log = PipTraceLog.shared
+
+    var body: some View {
+        List {
+            if log.entries.isEmpty {
+                ContentUnavailableView("No traces yet", systemImage: "list.bullet.rectangle")
+            }
+            ForEach(log.entries) { entry in
+                NavigationLink {
+                    ScrollView {
+                        Text(verbatim: entry.json)
+                            .font(CareTypography.footnote.monospaced())
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
+                            .accessibilityIdentifier("pipTracePayload")
+                    }.navigationTitle("Trace")
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: entry.source).font(CareTypography.headline)
+                        Text(verbatim: entry.outcome).foregroundStyle(.secondary)
+                        Text(entry.date, format: .dateTime.hour().minute().second()).font(CareTypography.footnote)
+                    }.frame(minHeight: 48, alignment: .leading)
+                }.accessibilityIdentifier("pipTraceEntry")
+            }
+            if !log.entries.isEmpty {
+                Button("Clear traces", role: .destructive) { log.clear() }
+            }
+        }
+        .navigationTitle("Traces")
+    }
+}
+#endif
+
+extension PipReplyProvider {
+    @MainActor
+    func tracedReply(to request: PipRequest, id: UUID, source: String) async throws -> PipReply {
+        #if DEBUG
+        return try await PipTraceLog.shared.reply(using: self, to: request, id: id, source: source)
+        #else
+        return try await reply(to: request)
+        #endif
+    }
+}

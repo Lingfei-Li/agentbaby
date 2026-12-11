@@ -222,7 +222,9 @@ final class CareStore {
         var hiddenSuggestion: String?
         var handoffs: [HandoffSnapshot]?
         var savedBottleAmount: String?
-        var sampleWeek: SampleCareWeek?
+        var sampleAnchor: Date?
+        var sampleTimeZone: String?
+        var sampleWeek: SampleCareWeek? // Read the previously embedded fixture once during migration.
         var lastChatEntry: UUID?
         var lastChatWriter: UUID?
         var messageActions: [UUID: MessageAction]?
@@ -239,6 +241,7 @@ final class CareStore {
 
     private let file: URL
     private var state = State()
+    private var samplePreview: SampleCareWeek?
     private(set) var unavailable = false
     private(set) var undoIDs: Set<UUID> = []
     private(set) var undoReceiptID: UUID?
@@ -247,11 +250,13 @@ final class CareStore {
     var napStart: Date? { state.napStart }
     var calendarSample: SampleCareWeek? {
         guard state.entries.isEmpty, checkIns.isEmpty, handoffs.isEmpty, napStart == nil else { return nil }
-        return state.sampleWeek
+        return samplePreview
     }
 
     func resetToSampleWeek() throws {
-        let week = try SampleCareWeek.load()
+        let calendar = Calendar.current
+        let anchor = calendar.startOfDay(for: .now)
+        let week = try SampleCareWeek.load(ending: anchor, calendar: calendar)
         var next = state
         next.entries = []
         next.checkIns = []
@@ -264,8 +269,11 @@ final class CareStore {
         next.agentActions = nil
         next.lastChatWriter = nil
         next.hiddenSuggestion = nil
-        next.sampleWeek = week
+        next.sampleAnchor = anchor
+        next.sampleTimeZone = calendar.timeZone.identifier
+        next.sampleWeek = nil
         try persist(next)
+        samplePreview = week
         undoIDs = []
         undoReceiptID = nil
         undoOriginals = []
@@ -477,15 +485,23 @@ final class CareStore {
                 try setAppearance(name: profile.name ?? "", photos: [Data(contentsOf: fixture)])
             }
             #endif
-            if state.sampleWeek == nil {
-                // UI tests can explicitly request a blank care store.
-                let env = ProcessInfo.processInfo.environment
-                let blankFixture = directoryName == "LocalCareTests" && env["RESET_CARE_TEST_DATA"] == "1" && env["USE_SAMPLE_WEEK"] != "1"
-                if !blankFixture, let samples = try? SampleCareWeek.load() {
+            // UI tests can explicitly request a blank care store.
+            let env = ProcessInfo.processInfo.environment
+            let blankFixture = directoryName == "LocalCareTests" && env["RESET_CARE_TEST_DATA"] == "1" && env["USE_SAMPLE_WEEK"] != "1"
+            var calendar = Calendar.current
+            if let identifier = state.sampleTimeZone, let zone = TimeZone(identifier: identifier) { calendar.timeZone = zone }
+            let legacyDate = state.sampleWeek?.entries.map(\.date).max()
+            let anchor = state.sampleAnchor ?? calendar.startOfDay(for: legacyDate ?? .now)
+            if state.sampleAnchor != nil || state.sampleWeek != nil || !blankFixture,
+               let samples = try? SampleCareWeek.load(ending: anchor, calendar: calendar) {
+                if state.sampleAnchor == nil || state.sampleWeek != nil {
                     var next = state
-                    next.sampleWeek = samples
+                    next.sampleAnchor = anchor
+                    next.sampleTimeZone = calendar.timeZone.identifier
+                    next.sampleWeek = nil
                     try persist(next)
                 }
+                samplePreview = samples
             }
         } catch {
             unavailable = true
@@ -778,9 +794,6 @@ extension CareStore {
         } + legacy
         let reminders = (saved.checkIns ?? []).map(InspectorRecord.init(reminder:))
         let handoffs = (saved.handoffs ?? []).map(InspectorRecord.init(handoff:))
-        let samples = (saved.sampleWeek?.entries ?? []).map(InspectorRecord.init(care:))
-            + (saved.sampleWeek?.checkIns ?? []).map(InspectorRecord.init(reminder:))
-            + (saved.sampleWeek?.handoffs ?? []).map(InspectorRecord.init(handoff:))
         let links = [
             saved.lastChatEntry.map { InspectorRecord("Last chat entry", value: $0) },
             saved.lastChatWriter.map { InspectorRecord("Last chat writer", value: $0) },
@@ -806,7 +819,6 @@ extension CareStore {
             InspectorCollection("Saved bottle amount", records: saved.savedBottleAmount.map {
                 [InspectorRecord("Bottle amount", value: $0)]
             } ?? []),
-            InspectorCollection("Sample week", records: samples),
             InspectorCollection("Record links and state", records: links),
             InspectorCollection("Reminder suggestions", records: (saved.reminderSuggestions ?? []).map {
                 InspectorRecord("Reminder suggestion", subtitle: $0.title, date: $0.due, value: $0)
@@ -816,6 +828,14 @@ extension CareStore {
 
     func inspectStoredFiles() throws -> [InspectorFile] {
         try InspectorFile.list(in: file.deletingLastPathComponent())
+    }
+
+    func inspectSampleFile() throws -> InspectorCollection {
+        let week = try samplePreview ?? SampleCareWeek.load()
+        let records = week.entries.map(InspectorRecord.init(care:))
+            + week.checkIns.map(InspectorRecord.init(reminder:))
+            + week.handoffs.map(InspectorRecord.init(handoff:))
+        return InspectorCollection("Sample data", records: records)
     }
 
     func inspectPhotos(_ archive: InspectorFile) throws -> InspectorCollection {

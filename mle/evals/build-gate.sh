@@ -9,7 +9,7 @@ fingerprint() {
     {
         printf '%s\n' "$(uname -m)" "$(xcodebuild -version)" "${TOOLCHAINS:-default}"
         shasum -a 256 app/AgentBaby.xcodeproj/project.pbxproj app/LocalModel/prepare.sh \
-            app/AgentBaby/{AgentBabyApp,Care,SampleCareWeek}.swift app/AgentBaby/Pip*.swift \
+            app/AgentBaby/{AgentBabyApp,Care,SampleCareWeek}.swift app/AgentBaby/Pip*.swift app/AgentBaby/DevPip*.swift \
             mle/evals/*.swift mle/evals/*.sh \
             "$resources"/{SmolLM2-360M-Instruct-Q4_K_M.gguf,pip-tools.json,pip-skills.json,sample-care-week.json}
         find app/LocalModel/Artifacts/llama.xcframework -type f -print | sort | while IFS= read -r file; do

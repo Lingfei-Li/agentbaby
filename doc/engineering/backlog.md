@@ -63,4 +63,12 @@
 
 - **P1 · Implemented · Gate native Pip builds on multi-turn regression checks.** Xcode requires the bundled model and Track write-safety suites to pass for the input fingerprint. Keep held-out and device coverage as follow-ups. [Evaluation framework](../../mle/evals/pip-regression-framework.md)
 
+- **P1 · Implemented · Use Pip’s voice for care recall.** The simulator confirmed the latest-feed reply uses first person. Fixed-time checks preserve the feeding method, time, and any recorded quantity. [Pip’s voice](../../mle/pip-voice.md)
+
+- **P1 · Implemented · Page chat history from the latest message.** The simulator opened at the newest message, reached the oldest page, and returned to the newest message after Send. Disk reads still use the atomic JSON store. [Chat design](../design/specs.md#p0--core-interactions)
+
+- **P1 · Implemented · Reorganize the Developer menu and sample data.** The simulator checked Tools, Skills, App Preferences, Dev API navigation, sample file browsing, and canceling and confirming Database reset. [Data inspection](specs-overview.md#on-device-data-inspection)
+
+- **P1 · Implemented · Inspect LLM turns locally.** Simulator traces showed the model prompt and output for a completed turn and the input and error for a failed turn. [LLM traces](specs-overview.md#llm-traces)
+
 - **P1 · Implemented · ML-owned Pip skill library.** Verified that iOS bundles the ML-owned definitions and that the local evaluator uses them. [Skill guide](../../mle/llm/skills/README.md) · [Chat inference spec](specs-overview.md#chat-inference)

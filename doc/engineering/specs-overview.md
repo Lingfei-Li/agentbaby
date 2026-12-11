@@ -352,13 +352,13 @@ flowchart LR
 
 ## Native sample calendar
 
-- Store the prototype’s seven local dates as a separate sample week on the device.
-- Anchor the week to the installation or confirmed reset date.
+- Bundle the prototype’s seven-day sample in `sample-care-week.json`. Materialize it for preview and store only the date and time zone needed to recreate it.
+- Anchor the week to the installation or confirmed reset date. Migrate older embedded fixture data without changing confirmed care.
 - Keep the next-morning sample reminder visible after the original date passes.
 - Check all 80 fixture rows with `node app/CalendarTests/check-fixture.mjs`.
 - Keep samples out of caregiver history, Pip lookups, and notification scheduling.
 - Show the five sample chat exchanges with yesterday’s local times while the sample calendar is active.
-- Replace care records, timers, handoffs, reminders, and chat in one local write after confirmation in Settings.
+- After confirmation in Settings or Developer → Data Inspector → Database, clear care records, timers, handoffs, reminders, and chat in one local write. Keep the profile, account, photos, preferences, and routine. Reload the bundled sample preview.
 - Verify that canceling preserves records and that relaunching preserves the stored dates.
 
 ## Native message edits
@@ -372,16 +372,24 @@ flowchart LR
 
 ## On-device data inspection
 
-- Open Settings → Debug → Data Inspector in debug builds.
+- In debug builds, open Settings → Developer for Dev API, Activity Log, Data Inspector, and LLM.
+- Open Developer → LLM for separate Tools, Skills, and Traces screens.
 - List the local care records under Database and the app files under File storage.
 - In File storage, show on-device care files and pre-installed app resources with relative names and sizes.
 - Show profile photo previews when the caregiver opens a stored photo archive.
 - List local reminder proposals and their decisions under Database.
-- Show effective App preferences inline and read-only. Display the theme by name and toggles as On or Off.
+- Open the bundled sample file under File storage to browse its rows. Keep those rows out of Database.
+- Open App Preferences from Data Inspector to see effective values inline. Display the theme by name and toggles as On or Off.
 - Keep inspection inside the care storage directory and the app’s bundled resources. Skip symbolic links, app packaging, and simulator connection credentials.
 - Show the records and their fields in pages. Display empty and unreadable stores clearly.
-- Read stores on-device. Keep inspection read-only and exclude Keychain and session credentials.
+- Read stores on-device and exclude Keychain and session credentials. Require confirmation for the explicit reset action.
 - Verify that a recorded care entry is visible through the inspector on the simulator.
+
+## LLM traces
+
+- Keep up to 50 recent LLM interactions in memory in debug builds. Clear them when the caregiver clears Traces or resets local care.
+- Show each request, bounded conversation context, composer selections, model prompts, routing and extraction stages, outputs, and timings. Show the visible reply or failure when the app applies a turn.
+- Include message replays and synthetic Dev API turns. Exclude HTTP credentials. Keep trace contents local to the debug viewer and out of release builds and external logs.
 
 ## Timeline reminder suggestions
 

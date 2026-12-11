@@ -12,6 +12,7 @@
 - Merge object detections and spoken details into a pending record. Confirm saves once and keeps capture active.
 - Back stops both sensors and returns to the previous view. Keep all five tabs visible. Selecting a tab stops capture and opens that tab. Discard unconfirmed details on exit.
 - Extend the scrollable chat behind Pip and the composer. Fade and blur its top and bottom edges.
+- Open Chat at the newest message. Reveal older messages in pages as the caregiver scrolls up and keep the message they were reading in place.
 - Pin Next up and the baby-details reminder beneath Pip on Track.
 - Swipe horizontally between prompts. Show 10 points of the second card at the trailing edge on iOS and 10 CSS pixels in the prototype.
 - Fit Pip and the pinned row within the top third when space permits.

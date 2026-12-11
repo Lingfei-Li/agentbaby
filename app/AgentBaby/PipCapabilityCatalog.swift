@@ -75,16 +75,23 @@ struct PipCapabilityCatalog: Sendable {
 import SwiftUI
 
 struct PipCapabilityCatalogView: View {
+    enum Kind {
+        case tools, skills
+
+        var title: LocalizedStringResource { self == .tools ? "Tools" : "Skills" }
+    }
+
+    let kind: Kind
+
     var body: some View {
         List {
             if let catalog = PipCapabilityCatalog.bundled {
-                Section("Tools") { capabilities(catalog.tools) }
-                Section("Skills") { capabilities(catalog.skills) }
+                capabilities(kind == .tools ? catalog.tools : catalog.skills)
             } else {
                 ContentUnavailableView("Catalog unavailable", systemImage: "exclamationmark.triangle")
             }
         }
-        .navigationTitle("Pip Tools & Skills")
+        .navigationTitle(Text(kind.title))
     }
 
     private func capabilities(_ entries: [PipCapabilityCatalog.Capability]) -> some View {

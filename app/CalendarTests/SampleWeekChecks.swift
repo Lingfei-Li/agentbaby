@@ -34,6 +34,7 @@ struct SampleWeekChecks {
         let store = CareStore(storageDirectory: directory)
         let original = store.calendarSample
         try check(original?.entries.count == 72 && store.entries.isEmpty, "separate samples on first launch")
+        try checkFixtureIsNotStored(in: directory)
         let reopen = CareStore(storageDirectory: directory)
         try check(reopen.calendarSample?.entries.map(\.id) == original?.entries.map(\.id), "preserve sample identities on relaunch")
         try store.saveProfile(BabyProfile(name: "Synthetic profile"))
@@ -45,8 +46,33 @@ struct SampleWeekChecks {
         try check(store.calendarSample?.entries.count == 72 && store.entries.isEmpty && store.chat.isEmpty &&
                   store.napStart == nil && store.undoIDs.isEmpty, "replace local care")
         try check(store.profile.name == "Synthetic profile" && store.routine == "Synthetic routine", "preserve profile and routine")
+        try checkFixtureIsNotStored(in: directory)
+        try checkLegacyFixtureMigration(ending: finalDay)
         try checkReminderDecisions(in: directory, now: finalDay)
         print("Passed local sample dates, DST, overnight intervals, persistence, reminder decisions, separation and reset.")
+    }
+
+    private static func checkFixtureIsNotStored(in directory: URL) throws {
+        let data = try Data(contentsOf: directory.appending(path: "records.json"))
+        let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        try check(payload?["sampleWeek"] == nil && payload?["sampleAnchor"] != nil,
+                  "persist only the sample preview anchor")
+    }
+
+    @MainActor private static func checkLegacyFixtureMigration(ending date: Date) throws {
+        struct LegacyLedger: Encodable {
+            let entries: [CareEntry]
+            let sampleWeek: SampleCareWeek
+        }
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let confirmed = CareEntry(kind: .diaper, date: date, diaper: .dryCheck)
+        let legacy = LegacyLedger(entries: [confirmed], sampleWeek: try SampleCareWeek.load(ending: date))
+        try JSONEncoder().encode(legacy).write(to: directory.appending(path: "records.json"))
+        let store = CareStore(storageDirectory: directory)
+        try check(store.entries == [confirmed] && store.calendarSample == nil, "migrate samples without touching confirmed care")
+        try checkFixtureIsNotStored(in: directory)
     }
 
     @MainActor private static func checkReminderDecisions(in directory: URL, now: Date) throws {
