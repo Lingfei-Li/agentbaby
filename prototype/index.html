@@ -148,6 +148,7 @@
 <dialog id="photo-picker" aria-labelledby="photo-heading"><h2 id="photo-heading">My photos</h2><p>Choose photos for our chat background. They stay on this device.</p><label class="fields">Baby photos (optional)<input type="file" accept="image/*" multiple></label><p role="status"></p><div class="actions"><button class="btn outline" data-clear hidden>Remove photos</button><button class="btn primary" data-done>Done</button></div></dialog>
 <script src="chat-photos.js"></script>
 <script src="timeline.js"></script>
+<script src="hold-to-talk.js"></script>
 <script src="care-calendar.js"></script>
 <script>
 "use strict";
@@ -250,6 +251,7 @@ function eventNote(e){return e.category==="feed"?[e.amount?e.amount+" "+e.unit:"
 function eventRow(e){return row(eventName(e),[eventNote(e),e.caregiver?timeLabel(e.at):since(e.at),e.caregiver].filter(Boolean).join(" · "),glyphs[e.category],"edit-event",e.id);}
 let speechTurn=null;
 function stopSpeech(){
+  cancelHold();
   const turn=speechTurn;
   if(!turn)return;
   speechTurn=null;
@@ -619,6 +621,7 @@ function bottomTabs(){
 function paintFooter(){
   const hasTabs=view==="today" || pageTabs.has(view) || bubbleTabs.has(view) || floatingConversation || ["reminder-settings","handoff-detail"].includes(view);
   document.querySelector("#foot").innerHTML=sharedComposer()+(hasTabs?bottomTabs():"");
+  showCompletions(homeNote);
 }
 let dueTimeout;
 function scheduleCarePrompt(){
@@ -755,7 +758,7 @@ function openMultimodal(){
   video.setAttribute("aria-label","Live capture preview");phone.prepend(video);
   document.querySelector("#head").innerHTML='<div class="baby-identity">'+pipMark(true)+'<strong class="baby-label">'+esc(db.baby?.name||"agentbaby")+'</strong></div>';
   screen.innerHTML='<div class="listening-hint">Speak or show me a care item. I’ll pick out the details for you to confirm.</div><p id="scene-status" role="status">Starting camera…</p><div id="capture-drafts" aria-live="polite"></div>';
-  document.querySelector("#foot").innerHTML='<div class="recommendations" id="voice-completions" role="group" aria-label="Spoken care details" hidden></div><div class="capture-bar" id="multi-bar">'+exitModeButton()+'<span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span></div>'+bottomTabs();
+  document.querySelector("#foot").innerHTML='<div class="composer-wrap"><div class="recommendations" id="voice-completions" role="group" aria-label="Spoken care details" hidden></div><div class="capture-bar" id="multi-bar">'+exitModeButton()+'<span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span></div></div>'+bottomTabs();
   document.querySelector("#panel").innerHTML=captureTestControls();
   document.querySelector("#multi-bar button").focus({preventScroll:true});
   chatPhotos.schedule();
@@ -817,13 +820,19 @@ function confirmCapture(id){
   timeline.append({role:"guide",text:"Logged "+captureLabel(entry)+".",action:"chat-undo",label:"Undo",id:receiptId});
   paintCaptureDrafts();
 }
+function submitComposerMessage(note){
+  if(view!=="today")go("today",false);
+  runMessageTurn(note);
+}
 function sharedComposer(){
   return '<div class="composer-wrap"><div id="attachment-menu" hidden>'+
     '<label class="attach-choice">Upload file or image<input type="file" id="composer-file" accept=".csv,text/csv,image/png,image/jpeg,image/webp"></label>'+
     button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
     '<form class="capture-bar" data-form="home-note" autocomplete="off"><button type="button" data-do="attachments" aria-label="Add attachment or action" aria-expanded="false" aria-controls="attachment-menu">'+icon("add")+'</button>'+
-    '<input name="text" id="home-note" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="'+esc(homeNote)+'" enterkeyhint="send" aria-label="Type a care note" placeholder="ask or log anything" maxlength="320">'+
-    '<button type="button" data-do="multi-open" class="ai-action" aria-label="Start multimodal mode"><span class="ai-star" aria-hidden="true">✦</span></button></form><div class="recommendations" role="group" aria-label="Pip’s suggested actions" hidden></div></div>';
+    '<button type="button" class="hold-target" aria-label="Hold to talk"'+(composerTyping?' hidden':'')+ '><span class="hold-label">Hold to talk</span></button>'+
+    '<input name="text" id="home-note" '+(composerTyping?'':'hidden ')+'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="'+esc(homeNote)+'" enterkeyhint="send" aria-label="Type a care note" placeholder="ask or log anything" maxlength="320">'+
+    '<button type="button" data-do="composer-mode" aria-label="'+(composerTyping?'Switch to hold to talk':'Type a message')+'">'+composerSwitchIcon(composerTyping)+'</button>'+
+    '<button type="button" data-do="multi-open" class="ai-action" aria-label="Start multimodal mode"><span class="ai-star" aria-hidden="true">✦</span></button></form><div class="voice-hint" role="status"></div><div class="recommendations" role="group" aria-label="Pip’s suggested actions" hidden></div></div>';
 }
 function babyName(){
   return title("What’s my name?")+form("baby-name",'<label class="fields">My name<input name="name" maxlength="80" autocomplete="off" value="'+esc(db.baby?.name||"")+'"></label>'+submit("Save name"));
@@ -968,7 +977,7 @@ function reviewDetection(item){
     const bubble=document.querySelector('.detection-message [data-id="'+item+'"]');
     bubble?.focus({preventScroll:true});bubble?.scrollIntoView({block:"nearest"});
   }
-  else {go("today");document.querySelector("#home-note")?.focus();}
+  else {go("today");setComposerMode(true);}
 }
 function cameraReview(){
   return title("Log my bottle feed?","Save only if a feed took place. Add the amount if you know it.")+
@@ -1036,7 +1045,7 @@ function showCompletions(text,voice=false){
     if(!/\d\s*(ml|oz|milliliters?|ounces?)\b/i.test(text))offered.push(feedAmountCompletion());
     if(!/\b(breast|nursing|bottle)\b/i.test(text))offered.push("Breast","Bottle");
   }
-  if(!voice && !text.trim() && !category){offered=recommendedActions();action="home-suggestion";}
+  if(!voice && !offered.length){offered=recommendedActions();action="home-suggestion";}
   if(document.querySelector("#recommendation-context").value==="None")offered=[];
   const markup=offered.slice(0,Number(document.querySelector("#recommendation-count").value)).map(label=>button(label,action,{id:label})).join("");
   if(strip.innerHTML!==markup)strip.innerHTML=markup;
@@ -1046,12 +1055,8 @@ function showCompletions(text,voice=false){
 root.addEventListener("pointerdown",event=>{
   if(event.target.closest(".recommendations button"))event.preventDefault();
 });
-root.addEventListener("focusin",event=>{
-  if(event.target.id==="home-note")showCompletions(event.target.value);
-});
-root.addEventListener("focusout",event=>{
-  const strip=root.querySelector(".composer-wrap .recommendations");
-  if(strip && event.relatedTarget?.id!=="home-note" && !strip.contains(event.relatedTarget))strip.hidden=true;
+root.addEventListener("change",event=>{
+  if(event.target.matches("#recommendation-context,#recommendation-count") && !multimodal)showCompletions(homeNote);
 });
 root.addEventListener("keydown",event=>{
   if(event.key==="ArrowDown" && event.target.id==="home-note"){
@@ -1389,11 +1394,7 @@ root.addEventListener("submit",event=>{
   }
   if(action==="home-note"){
     const note=data.get("text").trim();
-    if(note){
-      homeNote="";
-      if(view!=="today")go("today",false);
-      runMessageTurn(note);
-    }
+    if(composerTyping && note){homeNote="";submitComposerMessage(note);}
     return;
   }
 
@@ -1411,6 +1412,7 @@ root.addEventListener("click",event=>{
   const action=el.dataset.do,id=el.dataset.id;
   if(action==="reset"){resetPrototype();return;}
   if(action==="multi-close"){closeMultimodal();return;}
+  if(action==="composer-mode"){setComposerMode(!composerTyping);return;}
   if(action==="multi-open"){openMultimodal();return;}
   if(multimodal){
     if(el.closest(".tabs") && action.startsWith("nav-")){closeMultimodal(action.slice(4));return;}
@@ -1462,7 +1464,7 @@ root.addEventListener("click",event=>{
     case "camera-detect":
       if(view==="camera-scenes"){go("today");reviewDetection(id==="diaper"?"diaper":"bottle");}
       break;
-    case "camera-skip":if(view==="camera-scenes")cameraAt=now();go("today");document.querySelector("#home-note")?.focus();break;
+    case "camera-skip":if(view==="camera-scenes")cameraAt=now();go("today");setComposerMode(true);break;
     case "camera-type":go("camera-text");break;
 
     case "camera-manual":draftEvent("feed",{at:cameraAt},"today",true);break;
@@ -1541,7 +1543,7 @@ root.addEventListener("click",event=>{
       if(turn)setTimeout(()=>{if(speechTurn===turn)stopSpeech();},400);
       break;
     }
-    case "type":route("guide");document.querySelector("#home-note")?.focus();break;
+    case "type":route("guide");setComposerMode(true);break;
     case "review-chat-draft":{
       const request=db.chatDrafts?.[id];
       if(!request)break;
@@ -1553,6 +1555,7 @@ root.addEventListener("click",event=>{
     case "home-suggestion":
       if(!recommendedActions().includes(id))break;
     case "compose-detail":{
+      if(!composerTyping)setComposerMode(true);
       const input=document.querySelector("#home-note");
       homeNote=((action==="home-suggestion"?"":input.value.trimEnd())+" "+id).trim().slice(0,input.maxLength);
       if(speechTurn?.bar===input.closest("form"))stopSpeech();

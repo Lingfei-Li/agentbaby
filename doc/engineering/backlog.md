@@ -4,6 +4,12 @@
 
 - **P0 · Synthetic dev verified · Push-based memory and household delivery.** Configure APNs and wire the native flows. Measure physical-device handoff and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
 
+
+- **P1 · Verified locally · Set up the iOS Integration Engineer.** Checked the dedicated worktree, simulator boot, and routing links. [Integration role guide](../../coding-agent-setup/ios/integration/agent.md)
+
+- **P1 · Verified locally · Set up the iOS Chat Engineer.** Built and launched AgentBaby from the dedicated worktree on the named simulator. [Chat role guide](../../coding-agent-setup/ios/chat/agent.md)
+
+
 - **P1 · Implemented · Refresh native Track and Timeline.** Checked the Forest and Dusk glass surfaces, Track prompts and sample chat, and real reminder acceptance across relaunch on the simulator. [Design spec](../design/specs.md#timeline-and-handoffs)
 
 - **P0 · Synthetic dev verified · Lifecycle and sync APIs.** Keep real-data access gated while testing client interoperability, abandoned staging cleanup and AWS backup restore. [Proposed OpenAPI](openapi-proposed.yaml) · [Acceptance checks](api-protocol.md#contract-checks-before-enabling-routes)
