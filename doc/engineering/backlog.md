@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Verified locally · Set up the Backend Identity Engineer.** Checked the dedicated worktree, backend routing, and links to the current identity and inference contracts. [Identity role guide](../../coding-agent-setup/backend/identity/agent.md)
+
 - **P1 · Verified locally, awaiting dev rollout · Select a Fireworks model for Pip turns.** Local checks cover the existing default, both model mappings, invalid selectors, and byte-identical replay. Verify both models with an approved synthetic request in AWS dev. [Pip turns contract](specs-overview.md#pip-agent-turns)
 
 - **P1 · Verified locally · Set up the Backend API Engineer.** Checked the dedicated worktree, role routing, and links to the current API contract. [API role guide](../../coding-agent-setup/backend/api/agent.md)
