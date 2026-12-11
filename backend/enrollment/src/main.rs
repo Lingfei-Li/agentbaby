@@ -332,6 +332,21 @@ async fn main() -> Result<(), Error> {
         }))
         .await;
     }
+    if env::var("LIFECYCLE_PUSH_WORKER").as_deref() == Ok("1") {
+        let provider = lifecycle::push::sender::Transport::new()?;
+        return run(service_fn(|event: LambdaEvent<Value>| {
+            let (store, provider) = (&store, &provider);
+            async move {
+                let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+                lifecycle::push::sender::worker(store, provider, &event.payload, now)
+                    .await
+                    .map_err(|_| -> Error {
+                        std::io::Error::other("Change delivery unavailable").into()
+                    })
+            }
+        }))
+        .await;
+    }
     let issuer = env::var("ENROLLMENT_ISSUER")?;
     let limiter = agentbaby_rate_limit::Limiter::configured()?;
     run(service_fn(|event: LambdaEvent<Value>| {

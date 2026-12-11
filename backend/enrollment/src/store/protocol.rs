@@ -116,6 +116,24 @@ impl Store {
         self.protocol_put(item, expected)
     }
 
+    pub(crate) fn protocol_write_expiring<T: Serialize>(
+        &self,
+        key: &Key,
+        expected: Option<u64>,
+        value: &T,
+        expires: u64,
+    ) -> Result<TransactWriteItem> {
+        let mut item = key.item();
+        let version = expected.map_or(Some(0), |value| value.checked_add(1));
+        item.insert("version".into(), n(version.ok_or(Failure::Unavailable)?));
+        item.insert("deleteAt".into(), n(expires));
+        item.insert(
+            "payload".into(),
+            s(&serde_json::to_string(value).map_err(|_| Failure::Unavailable)?),
+        );
+        self.protocol_put(item, expected)
+    }
+
     pub(crate) fn protocol_put(
         &self,
         item: Item,
