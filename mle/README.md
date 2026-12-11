@@ -1,0 +1,5 @@
+# ML engineering
+
+- [Pip’s voice](pip-voice.md) contains the candidate prompt, six synthetic rewrites, and the voice scoring rubric.
+- [Pip conversation evaluation](pip-ml-evaluation.md) records the dev smoke measurement and proposes twelve synthetic fixtures, quality gates, and latency checks.
+- [Engineering specs](../doc/engineering/specs.md), [Design specs](../doc/design/specs.md), and [Product specs](../doc/product/specs.md) define shipped and intended behavior.

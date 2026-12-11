@@ -8,6 +8,8 @@
 
 ## Responsibilities
 
+- Work primarily in [the root ML engineering directory](../../../mle/) on Pip’s voice, prompts, and synthetic evaluations.
+
 - Improve Pip’s voice, model behavior, prompts, and retrieval quality.
 - Build synthetic evaluations for warmth, baby point of view, clarity, accuracy, and latency.
 - Compare candidate changes against a recorded baseline.
