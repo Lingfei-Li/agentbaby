@@ -8,7 +8,7 @@
 
 | As a caregiver, I want to… | Acceptance criteria |
 | --- | --- |
-| Log the first feed while holding my baby. | Open to Track chat with camera and microphone off. The star starts camera-first capture in one tap. Keep the activity catalog off the launch screen. Logging and guidance work without a profile or account. Ask for sign-in only when I choose a feature that needs identity, such as sharing. Keep the composer available during setup. |
+| Log the first feed while holding my baby. | Open to Chat with camera and microphone off. The star starts camera-first capture in one tap. Keep the activity catalog off the launch screen. Logging works without a profile or account. Caregiving guidance is available to guests after [waiver acknowledgment](#p0--opt-in-to-caregiving-guidance). Ask for sign-in only when I choose a feature that needs identity, such as sharing. Keep the composer available during setup. |
 | Show Pip a bottle or diaper without having to explain the whole event. | After camera permission, recognize possible items locally in the foreground. Ask what happened. A bottle on the counter creates zero records. Offer each item type once per capture session, in detection order. “Not now” dismisses the offer. |
 | Finish logging with the camera unavailable or in a dark room. | Deny or revoke camera permission, or simulate unavailable hardware. From the same screen I can speak, type, or enter care manually. Leaving capture or hiding the app stops the camera. |
 | Speak while my hands are full, or type while the baby sleeps. | Start voice only when I tap the mic. Show real input volume, a listening label, and Stop in the same bar. Stop foreground capture when interrupted. Preserve any available partial transcript and offer retry, text, or manual entry if local speech fails. Replies are silent unless enabled. |
@@ -91,7 +91,28 @@ These categories define potential records for later prioritization.
 | Retry or undo a migration safely. | Cancel before confirmation and expect zero records. Import overlapping exports twice and expect one copy of each event. Undo the batch without removing unrelated entries or later edits. Historical events start no timers or reminders. Clear temporary audio and images on completion or cancellation. |
 | Give someone a dated handoff or take a copy of my records. | Preview a handoff with the latest confirmed care, active timers, and agreed reminders as of the displayed time. Offer CSV export from History, with original times and units. Show the chosen destination. Exporting a snapshot grants no live access. |
 
+## P0 · Opt in to caregiving guidance
+
+- **User story.** As a caregiver, I can choose whether to receive caregiving recommendations or instructions. Before I see or hear the first one, I can read and explicitly acknowledge the applicable legal waiver. I can decline, skip, or close it and keep using tracking.
+- **First use.** Keep guidance off by default for new and existing caregivers without a valid acknowledgment. Keep first launch and logging free of the waiver prompt. Offer the waiver from Settings or in response to a direct request for guidance. Show the applicable waiver in full before the caregiver acts. Require a separate affirmative acknowledgment with nothing preselected. Opening the app, asking a question, or dismissing the waiver leaves guidance off. After a decline or skip, leave the Settings control available and keep later requests neutral until the caregiver chooses to review the waiver again.
+- **Coverage.** Gate Pip’s proactive care suggestions, answers that recommend a care action, and instructions for carrying it out. Apply the same requirement to text and spoken replies, cards and chips, tutorials in Chat or Guide, written and external tutorial fallbacks, and notification previews. Suppress previously generated guidance in the app while guidance is off, including cached items and results that arrive after it was turned off. For a mixed request, answer the factual portion and withhold the guidance portion.
+- **Tracking remains available.** Keep logging, editing, history, factual recall from confirmed records, data-entry prompts, and timers usable. Let the caregiver create, receive, edit, and complete reminders or routines they explicitly set or approved. Repeating their agreed time or instructions is factual recall. A new care action or schedule proposed by Pip requires acknowledgment. Keep a reviewed local contact route to human help available offline, with any caregiving instructions behind the waiver.
+- **Guest and offline use.** Allow review and acknowledgment without a profile, account, or network connection when the device has the applicable counsel-approved waiver. Save the acknowledged version and time in the current caregiver’s protected local scope before showing guidance. Keep a valid local acknowledgment across relaunches, including as a guest. Another caregiver or device starts with guidance off and can acknowledge independently. If the app cannot establish or display the applicable version, or the acknowledgment fails to save, keep guidance off and tracking usable.
+- **Disable, re-enable, and updates.** In Settings, let the caregiver turn guidance off immediately. Require a fresh affirmative acknowledgment to re-enable it. When the app learns a new waiver version applies, stop guidance until the caregiver acknowledges that version. Relaunching, reconnecting, signing in, and changing household access never enable guidance by themselves.
+- **Release gate.** Counsel owns waiver wording, applicability by jurisdiction and language, version and retention rules, and legal review. Release guidance only where counsel has approved the applicable waiver and acknowledgment flow.
+
+### Guidance acceptance checks
+
+| Test | Expected result |
+| --- | --- |
+| Start as a guest in airplane mode. Log an 80 mL feed, start a timer, and set a reminder with a chosen time. Ask when the last bottle was and what to do next. Decline, then retry in a separate run and skip or close the waiver. | Logging never opens the waiver. The factual answer links to the 80 mL record. The answer contains no care recommendation. The timer and reminder still work. After relaunch, visiting Chat, Timeline, and Guide shows no proactive advice or tutorial. A direct advice request leaves guidance off and offers a neutral way to review the waiver. |
+| Open an upgraded app with saved care and no waiver acknowledgment. Ask for newborn care instructions by voice, then tap a direct tutorial link. Repeat with a cached recommendation, written tutorial fallback, or pending notification preview. | No spoken or written steps, tutorial playback or publisher link, cached advice, or advice preview appears. The caregiver can review the waiver. A reviewed human-help contact remains available offline for an urgent concern. |
+| As a guest offline, open the applicable waiver from Settings. Check its contents and controls, then acknowledge it. Repeat the request and relaunch. Repeat with a failed acknowledgment save or missing waiver. | The full waiver appears with no acknowledgment preselected. Locally available reviewed guidance appears only after acknowledgment is saved. Opt-in survives relaunch. A failed save or missing waiver keeps guidance off. Each case keeps tracking usable without sign-in. |
+| Turn guidance off during a reply, then reopen Chat and Guide. Try on a second caregiver’s device. Re-enable on the first device, then make a new version applicable and reconnect. | Guidance disappears from active surfaces. A late response stays hidden, and existing records and user-set reminders remain usable. The second caregiver starts with guidance off. Re-enabling and the version change each require an affirmative acknowledgment before guidance appears again. Reconnecting alone leaves guidance off. |
+
 ## P0 · Timers, reminders, and personal guidance
+
+- Apply the [caregiving guidance opt-in](#p0--opt-in-to-caregiving-guidance) before presenting any recommendation or instructions in these stories.
 
 | As a caregiver, I want to… | Acceptance criteria |
 | --- | --- |
@@ -104,6 +125,8 @@ These categories define potential records for later prioritization.
 | Get trustworthy postpartum guidance and reach human help. | Separate what was recorded from educational guidance. Use curated, professionally reviewed caregiving books for the baby’s age and care region. Show title, edition, and section. Ask for missing age or region before giving advice that depends on it. For an urgent concern, surface the reviewed local human-help route offline. When no local route is verified, avoid guessing a number. Keep diagnosis and dosing out of Pip’s replies. |
 
 ## P0 · Persistent personal agent
+
+- These recommendation scenarios assume the caregiver has completed the [caregiving guidance opt-in](#p0--opt-in-to-caregiving-guidance).
 
 | As a caregiver, I want to… | Acceptance criteria |
 | --- | --- |
@@ -148,6 +171,7 @@ These categories define potential records for later prioritization.
 ## P1 · Newborn care tutorials
 
 - **User story.** I can ask Pip “Show me how to change a newborn’s diaper” or “How do I burp my baby?” and follow a demonstration during care.
+- Apply the [caregiving guidance opt-in](#p0--opt-in-to-caregiving-guidance) before showing a tutorial, its source link, or its written fallback.
 - Treat a how-to question as a request to learn. Answer it without opening a logging draft or recording a care event.
 - Choose a professionally reviewed tutorial from a credible publisher, such as a children’s hospital or public health service. Match the task and the baby’s age. Prefer the caregiver’s language or reviewed captions when available. Label the language if a match is unavailable.
 - Show the tutorial title, publisher, and a direct link to the publisher’s tutorial. Let the parent play the video in the app when available. If embedding is unavailable, open the original video at its source. If the video is missing or fails to play, show reviewed written steps or link directly to the publisher’s written guide.
@@ -171,6 +195,8 @@ These categories define potential records for later prioritization.
 - In a separate tracking run, use a synthetic plan rule of 30 calendar days after birth. Expect no birth-based deadline from December 16 alone. Confirm a December 12 birth and expect January 11 for that plan item. Explicitly enable one reminder, correct the birth to December 13, and expect January 12 with one rescheduled reminder. Other tasks retain their own verified rules.
 
 ## P2 · Postpartum care for the recovering parent
+
+- Apply the [caregiving guidance opt-in](#p0--opt-in-to-caregiving-guidance) before offering postpartum recommendations or instructions.
 
 | As a recovering parent, I want to… | Acceptance criteria |
 | --- | --- |

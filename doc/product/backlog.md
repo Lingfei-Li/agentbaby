@@ -1,5 +1,7 @@
 # Product backlog
 
+- **P0 · Caregiving guidance waiver · Spec complete.** Product owns acceptance criteria. Counsel owns waiver approval. Verify guest and offline acknowledgment, tracking after decline or skip, and guidance suppression across surfaces and version changes before release. [Story and acceptance checks](specs.md#p0--opt-in-to-caregiving-guidance)
+
 - **P0 · Floating prompts while entering care · Spec complete.** Verify prompt updates during typing and dictation, explicit conflict resolution, and one confirmed write on retry. [Story and acceptance check](specs.md#floating-prompts-while-entering-care)
 
 - **P1 · Newborn care tutorials · Spec complete.** Verify how-to intent, publisher attribution, and playback and written fallbacks. [Story and acceptance check](specs.md#p1--newborn-care-tutorials)
