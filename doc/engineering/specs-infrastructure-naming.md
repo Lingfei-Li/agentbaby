@@ -34,3 +34,11 @@
 - Preserve the AWS Secrets Manager entries and device private keys. Bind new device proofs to the intended origin.
 - Before cutover, verify existing-account sign-in and recovery, authorized history, pending replay, cross-account access denial, content hashes and rollback. Preserve the original endpoint during an agreed rollback window.
 - Decide legacy retirement after approved cutover. Back up the current state, validate what must be retained, and confirm the exact resources approved for deletion. CloudFormation stack deletion can affect Cognito credentials, queued jobs and stored history.
+
+## Oregon dev verification
+
+- Created `agentbaby-dev`, `agentbaby-dev-app-deployment`, and `agentbaby-dev-retention` from `2b76255` on December 11, 2026. The application has 89 resources. [Replacement API liveness](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com/health)
+- Matched the authentication mode on all 44 active legacy routes. Verified liveness and the approved content bundle on both APIs. The replacement bundle has the same digest and its own S3 version ID. [Legacy API liveness](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/health)
+- Passed 47 live smoke requests. Verified household isolation, key wraps, encrypted generation, replay, suppression, revoked access and the existing Fireworks dependency.
+- Removed both temporary Cognito accounts and their scoped test records. Cleared the synthetic actor allowlist. Verified the active membership index, erasure ledger recovery, running stream pipe and enabled worker mapping.
+- The legacy application, deployment executor and erasure state remain active. Retain the shared deployment-access stack and managed SAM artifact bucket during cutover. Remove the old application permissions from the shared deploy role after retirement is approved.

@@ -1,6 +1,6 @@
 # Engineering backlog
 
-- **P0 · In progress · Recreate the dev infrastructure under AgentBaby names.** Verify the parallel stack and record the remaining state migration and cutover decisions. [Naming and cutover](specs-infrastructure-naming.md)
+- **P0 · Parallel dev verified · Recreate the dev infrastructure under AgentBaby names.** Plan identity and encrypted state migration before client cutover and legacy retirement. [Naming and cutover](specs-infrastructure-naming.md)
 
 - **P0 · Synthetic dev verified · Push-based memory and household delivery.** Configure APNs and wire the native flows. Measure physical-device handoff and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
 
