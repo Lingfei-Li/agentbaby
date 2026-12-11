@@ -1,6 +1,6 @@
 # Engineering backlog
 
-- **P0 · Backend pilot in progress · Push-based memory and household delivery.** Verify the synthetic worker and APNs delivery in dev, connect the native device flow, and measure two-device handoff and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
+- **P0 · Synthetic dev verified · Push-based memory and household delivery.** Configure APNs and wire the native flows. Measure physical-device handoff and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
 
 - **P1 · Implemented · Refresh native Track and Timeline.** Checked the Forest and Dusk glass surfaces, Track prompts and sample chat, and real reminder acceptance across relaunch on the simulator. [Design spec](../design/specs.md#timeline-and-handoffs)
 
