@@ -20,9 +20,13 @@ final class KeyboardDismissalTests: XCTestCase {
 
         composer.tap()
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
-        app.buttons["More actions"].tap()
-        XCTAssertTrue(app.buttons["Manual entry"].waitForExistence(timeout: 5))
+        let more = app.buttons["More actions"]
+        let manual = app.buttons["Manual entry"]
+        more.tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(manual.exists)
+        more.tap()
+        XCTAssertTrue(manual.waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -40,10 +44,12 @@ final class KeyboardDismissalTests: XCTestCase {
         search.tap()
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
         search.typeText("nurs")
-        app.navigationBars["Manual entry"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let close = app.buttons["Close"]
+        close.tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
         XCTAssertEqual(search.value as? String, "nurs")
-        app.buttons["Close"].tap()
+        close.tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 5))
 
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Account"].tap()
@@ -56,9 +62,25 @@ final class KeyboardDismissalTests: XCTestCase {
         password.typeText("sample-password")
         XCTAssertTrue(keyboard.exists)
         XCTAssertTrue(app.buttons["Sign in"].isEnabled)
-        app.buttons["Create an account"].tap()
-        XCTAssertTrue(app.textFields["Email"].waitForExistence(timeout: 5))
+        let create = app.buttons["Create an account"]
+        let email = app.textFields["Email"]
+        create.tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(email.exists)
+        create.tap()
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
         XCTAssertEqual(username.value as? String, "caregiver")
+    }
+}
+
+extension XCUIElement {
+    @MainActor
+    func tapAfterDismissingKeyboard(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists {
+            tap()
+            XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), file: file, line: line)
+        }
+        tap()
     }
 }

@@ -70,8 +70,8 @@ private final class KeyboardDismissalHandler: NSObject, UIGestureRecognizerDeleg
     private lazy var tap: UITapGestureRecognizer = {
         let recognizer = UITapGestureRecognizer(target: self, action: #selector(dismiss))
         recognizer.delegate = self
-        recognizer.cancelsTouchesInView = false
-        recognizer.delaysTouchesEnded = false
+        recognizer.cancelsTouchesInView = true
+        recognizer.delaysTouchesEnded = true
         return recognizer
     }()
 
@@ -97,15 +97,15 @@ private final class KeyboardDismissalHandler: NSObject, UIGestureRecognizerDeleg
 
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
-        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-    ) -> Bool { true }
+        shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        // Give the dismiss tap priority over controls without holding up scrolling.
+        !(otherGestureRecognizer is UIPanGestureRecognizer)
+    }
 
     @objc private func dismiss() {
-        // Let the tapped control act first, then resign only the field that was active at touch-down.
-        DispatchQueue.main.async { [weak input = editingView] in
-            guard let input, input.isFirstResponder else { return }
-            input.resignFirstResponder()
-        }
+        guard let input = editingView, input.isFirstResponder else { return }
+        input.resignFirstResponder()
     }
 
     private func activeTextInput(in view: UIView) -> UIView? {

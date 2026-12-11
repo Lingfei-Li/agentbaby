@@ -38,14 +38,29 @@
 
 ## AWS dev access
 
-- Set up AWS access on the Cloud executor that will run the release. The Backend Engineering setup used the `codex-cloud-computer` IAM user as the source identity and a scoped `agentbaby-dev-deploy` role for routine releases.
-- In the Cloud SSH shell, set `AWS_CONFIG_FILE="$HOME/.aws/config"` and `AWS_SHARED_CREDENTIALS_FILE="$HOME/.aws/credentials"` if the CLI points to a managed outbound-identity path. Export both variables again after reconnecting. The saved profiles belong to that executor.
-- If the source profile is missing, have an authorized operator run `aws configure --profile agentbaby-source` in that shell using the approved source credential. Keep keys in the credential store and out of chat, logs, and Git.
-- In the AWS config, set the `agentbaby-deploy` profile’s `source_profile` to `agentbaby-source`, `role_arn` to the verified ARN of `agentbaby-dev-deploy`, and `region` to `us-west-2`.
-- Run `aws sts get-caller-identity --profile agentbaby-deploy --query Arn --output text` before packaging. The ARN should contain `assumed-role/agentbaby-dev-deploy/`.
-- If the CLI reports a missing profile, check the config path and profile names on the current executor. If role assumption returns `AccessDenied`, have an AWS administrator check the source identity’s `sts:AssumeRole` permission and the target role’s trust policy.
-- Use the existing SAM artifact bucket and review the CloudFormation change set for `agentbaby-dev`. If SAM deploy requires a read permission the role lacks, use `sam package` with the scoped CloudFormation execution role as described in the [backend deployment guide](../../backend/AGENTS.md).
-- Use an authorized administrator session for bootstrap or a reviewed IAM change that exceeds routine deploy permissions. [Scoped CloudFormation deployment role](../../backend/infra/dev-deploy-executor.yaml) · [Verified Oregon rollout](https://github.com/Lingfei-Li/agentbaby/pull/5)
+### Connect to the deployment executor
+
+- Use the Cloud executor that will run the release. Confirm its environment ID and SSH portal.
+- On that executor, run `id -un` for the SSH username and `ssh-keygen -lf /run/codex-ssh/host_key.pub -E sha256` for its trusted host fingerprint.
+- Give the authorized operator the username, environment ID, and verified fingerprint for this executor.
+- From the operator's terminal, connect with `ssh -o 'ProxyCommand=codex tcp-tunnel --environment-id %n' SSH_USER@ENV_ID`. Replace `SSH_USER` and `ENV_ID` with the verified values. Keep `%n` as written.
+- Check the displayed host fingerprint against the verified SHA256 value before accepting the connection.
+
+### Set up the source profile
+
+- In the Cloud SSH shell, run `export AWS_CONFIG_FILE="$HOME/.aws/config"`.
+- In the same shell, run `export AWS_SHARED_CREDENTIALS_FILE="$HOME/.aws/credentials"`.
+- If the source profile is missing, have the authorized operator run `"$HOME/.local/bin/aws" configure --profile agentbaby-source`. Use `aws` if the CLI is installed elsewhere on the shell's path.
+- Enter the approved `codex-cloud-computer` access key ID and secret access key directly at the terminal prompts. Set the region to `us-west-2`.
+- Keep credentials in the executor's credential store and out of chat, logs, and Git. Tell the backend agent when the source profile is ready.
+
+### Verify the deploy role
+
+- In each new shell, export the same AWS config and credentials paths before running AWS CLI commands.
+- Configure `agentbaby-deploy` with `source_profile = agentbaby-source`, the verified `role_arn` for `agentbaby-dev-deploy`, and `region = us-west-2`.
+- Before packaging, run `"$HOME/.local/bin/aws" sts get-caller-identity --profile agentbaby-deploy --query Arn --output text`. Confirm the returned ARN contains `assumed-role/agentbaby-dev-deploy/`.
+- If a profile is missing, check the exported paths and profile names on this executor. If STS returns `AccessDenied`, have an AWS administrator verify the source policy and role trust.
+- Follow the [backend deployment guide](../../backend/AGENTS.md) for packaging, reviewing the change set, and live verification.
 
 ## Backend exit criteria
 
