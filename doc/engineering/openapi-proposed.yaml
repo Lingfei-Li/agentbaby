@@ -12,6 +12,8 @@ tags:
   description: The 17 planned operations.
 - name: Prerequisite
   description: Companion operations needed for a complete trust, restore and erasure flow.
+- name: PushDelivery
+  description: Protected delivery and synthetic memory generation contracts.
 security:
 - CognitoAccessToken: []
 paths:
@@ -1194,6 +1196,196 @@ paths:
           $ref: '#/components/responses/E503'
       security:
       - ErasureReceipt: []
+  /v1/users/me/devices/{deviceId}/push-registration:
+    parameters:
+    - name: deviceId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    - $ref: '#/components/parameters/Proof'
+    - $ref: '#/components/parameters/Op'
+    put:
+      operationId: registerSilentPush
+      tags: [PushDelivery]
+      summary: Register or refresh the caller's approved device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, environment]
+              properties:
+                token:
+                  type: string
+                  pattern: '^(?:[0-9a-f]{2}){16,128}$'
+                  description: Lowercase hex of the complete Apple device token.
+                environment:
+                  type: string
+                  enum: [sandbox, production]
+      responses:
+        '204':
+          description: Registration accepted for 30 days.
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    delete:
+      operationId: detachSilentPush
+      tags: [PushDelivery]
+      summary: Remove the caller's device registration before logout
+      responses:
+        '204':
+          description: Registration removed.
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/memory/scopes/{scopeId}/generation-requests:
+    parameters:
+    - $ref: '#/components/parameters/scopeId'
+    - $ref: '#/components/parameters/Proof'
+    - $ref: '#/components/parameters/Op'
+    post:
+      operationId: submitSyntheticMemoryGeneration
+      tags: [PushDelivery]
+      summary: Queue a server-owned synthetic fixture or suppress its results
+      description: Generation binds the request to the current source feed head and encryption epoch. Suppression requires the scope owner.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fixture, sourceHead, scopeEpoch, consentEpoch]
+              properties:
+                fixture:
+                  $ref: '#/components/schemas/GenerationFixture'
+                action:
+                  type: string
+                  enum: [generate, suppress]
+                  default: generate
+                sourceHead:
+                  type: integer
+                  minimum: 0
+                scopeEpoch:
+                  $ref: '#/components/schemas/Epoch'
+                consentEpoch:
+                  const: 1
+                  description: Synthetic fixture protocol version.
+      responses:
+        '202':
+          description: Queued. An exact authorized retry returns the same job ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationStatus'
+        '204':
+          description: The fixture is suppressed for the scope.
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/memory/scopes/{scopeId}/generation-requests/{jobId}:
+    parameters:
+    - $ref: '#/components/parameters/scopeId'
+    - name: jobId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/GenerationJobId'
+    - $ref: '#/components/parameters/Proof'
+    get:
+      operationId: readSyntheticMemoryStatus
+      tags: [PushDelivery]
+      summary: Read an authorized job's status
+      responses:
+        '200':
+          description: Current state of the job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationStatus'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/memory/scopes/{scopeId}/generation-results:
+    parameters:
+    - $ref: '#/components/parameters/scopeId'
+    - $ref: '#/components/parameters/Proof'
+    - $ref: '#/components/parameters/Page'
+    - name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    get:
+      operationId: listSyntheticMemoryResults
+      tags: [PushDelivery]
+      summary: Read current encrypted results for the caller's device
+      responses:
+        '200':
+          description: Result page and current invalidation information.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationResultPage'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '410':
+          $ref: '#/components/responses/E410'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
 components:
   securitySchemes:
     CognitoAccessToken:
@@ -1396,6 +1588,66 @@ components:
             - $ref: '#/components/schemas/Error'
             - $ref: '#/components/schemas/GatewayError'
   schemas:
+    GenerationFixture:
+      type: string
+      enum: [bottle_recap_v1, overnight_routine_v1]
+    GenerationJobId:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+    GenerationStatus:
+      type: object
+      required: [jobId, status]
+      properties:
+        jobId:
+          $ref: '#/components/schemas/GenerationJobId'
+        status:
+          type: string
+          enum: [queued, running, published, superseded, failed]
+    GenerationResultPage:
+      type: object
+      required: [sourceHead, scopeEpoch, suppressedFixtures, items, nextCursor, hasMore]
+      properties:
+        sourceHead:
+          type: integer
+          minimum: 0
+        scopeEpoch:
+          $ref: '#/components/schemas/Epoch'
+        suppressedFixtures:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenerationFixture'
+        items:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [jobId, sequence, sourceHead, scopeEpoch, envelope]
+            properties:
+              jobId:
+                $ref: '#/components/schemas/GenerationJobId'
+              sequence:
+                type: integer
+                minimum: 1
+              sourceHead:
+                type: integer
+                minimum: 1
+              scopeEpoch:
+                $ref: '#/components/schemas/Epoch'
+              envelope:
+                type: object
+                required: [enc, ciphertext]
+                description: Base-mode HPKE using X25519, HKDF-SHA256, and AES-256-GCM. Canonical JSON info is [1, scopeId, scopeEpoch, jobId, deviceId]. Associated data is empty.
+                properties:
+                  enc:
+                    type: string
+                    pattern: '^[A-Za-z0-9_-]{43}$'
+                  ciphertext:
+                    type: string
+                    pattern: '^[A-Za-z0-9_-]+$'
+        nextCursor:
+          $ref: '#/components/schemas/Cursor'
+        hasMore:
+          type: boolean
     Id:
       type: string
       format: uuid
