@@ -1,6 +1,7 @@
 # Product specs
 
 - [Product vision and priorities](first-principles.md) · [Interaction design](../design/specs.md) · [Engineering and release checks](../engineering/specs-overview.md)
+- [Data management, bidirectional cloud sync, and memory generation](specs-data-sync.md)
 - P0 covers the core care loop from first log to shared handoff. P1 and P2 additions are identified below. The stories describe expected behavior. The browser demonstrates flows with synthetic data. Hardware checks are still required for native capture, notification delivery, and encrypted sharing.
 
 ## P0 · First use and capture
@@ -138,7 +139,7 @@ These categories define potential records for later prioritization.
 | Travel without changing what a record means. | Parse local decimals, dates, and units. Changing locale, display units, or time zone preserves the original quantity and event instant. Test reminders across a daylight-saving transition and a caregiver traveling to another zone. Each reminder fires at most once under its saved time-zone rule. |
 | Log one-handed with large text, a screen reader, or reduced motion. | Keep controls at least 48 × 48 pt on iOS or CSS px in the browser. Limit each screen to three editable inputs or questions. At large text sizes and in right-to-left layouts, keep Save, Stop, and fallback controls reachable. Announce recording, failure, and success with a label. Verify focus order, keyboard access, light and dark contrast, and Reduce Motion. |
 | Get a useful response while care is happening. | At p95, acknowledge the interaction within 100 ms. From end of speech or text submission, target 500 ms for an actionable local result and two seconds for a first useful assisted response on the reference connection. If processing stalls, offer cancel, retry, or manual entry. |
-| Keep sensitive material on the device. | Process care, transcripts, attachments, imports, and personal memory locally. Keep raw audio session-only. Check that remote AI, diagnostics, analytics, crash reports, and plaintext backups receive no private content. Retain core logging, timer control, and reviewed help offline. |
+| Keep sensitive material on the device. | Process care, transcripts, attachments, imports, and direct memory edits locally. Cloud-generated memories require the separately reviewed processing boundary in the data sync spec. Keep raw audio session-only. Check that remote AI, diagnostics, analytics, crash reports, and plaintext backups receive no private content. Retain core logging, timer control, and reviewed help offline. |
 
 ## P1 · Optional baby details
 
