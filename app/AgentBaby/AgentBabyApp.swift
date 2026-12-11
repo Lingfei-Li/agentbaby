@@ -322,18 +322,7 @@ struct CareHome: View {
                 captureSession
             } else {
                 GeometryReader { geometry in
-                    VStack(spacing: 0) {
-                        VStack(spacing: 0) {
-                            if geometry.size.height > 420 && !typeSize.isAccessibilitySize {
-                                identity
-                            } else {
-                                Text(store.profile.name ?? "agentbaby").font(.headline)
-                                    .lineLimit(1).accessibilityAddTraits(.isHeader)
-                            }
-                            promptStrip(width: geometry.size.width)
-                        }
-                        .frame(maxHeight: geometry.size.height / 3, alignment: .top)
-                        .fixedSize(horizontal: false, vertical: true)
+                    ZStack(alignment: .top) {
                         ScrollViewReader { proxy in
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 10) {
@@ -388,11 +377,19 @@ struct CareHome: View {
                                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
                                 .frame(maxWidth: 560, alignment: .topLeading).frame(maxWidth: .infinity)
                             }
+                            .contentMargins(.top, geometry.safeAreaInsets.top + trackHeaderHeight, for: .scrollContent)
+                            .contentMargins(.bottom, geometry.safeAreaInsets.bottom, for: .scrollContent)
+                            .accessibilityIdentifier("trackConversation")
                             .onChange(of: store.chat.count + drafts.count) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
                             .onChange(of: reviewing?.id) { _, id in if id != nil { proxy.scrollTo("bottom", anchor: .bottom) } }
                             .scrollDismissesKeyboard(.interactively)
                             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.09), .init(color: .black, location: 0.98), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                         }
+                        .ignoresSafeArea(.container, edges: .vertical)
+
+                        trackHeader(in: geometry)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { trackHeaderHeight = $0 }
+
                     }
                 }
             }
@@ -421,6 +418,28 @@ struct CareHome: View {
                     composer
                 }
             }
+        }
+    }
+
+    @State private var trackHeaderHeight: CGFloat = 0
+    @State private var promptHeight: CGFloat = 0
+
+    private func trackHeader(in geometry: GeometryProxy) -> some View {
+        let insets = geometry.safeAreaInsets
+        let screenHeight = geometry.size.height + insets.top + insets.bottom
+        let identityBudget = screenHeight / 3 - insets.top - promptHeight
+        return VStack(spacing: 0) {
+            ViewThatFits(in: .vertical) {
+                identity.fixedSize(horizontal: false, vertical: true)
+                Text(store.profile.name ?? "agentbaby").font(.headline)
+                    .lineLimit(1).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                Color.clear.frame(height: 0)
+            }
+            .frame(maxHeight: max(0, identityBudget))
+            .fixedSize(horizontal: false, vertical: true)
+            promptStrip(width: geometry.size.width)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { promptHeight = $0 }
         }
     }
 
@@ -577,8 +596,8 @@ struct CareHome: View {
             let cardWidth = max(1, width - 16 - 8 - 10)
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 8) {
-                    promptPage { nextPrompt(next) }.frame(width: cardWidth)
-                    promptPage { profilePrompt }.frame(width: cardWidth)
+                    nextPrompt(next).frame(width: cardWidth)
+                    profilePrompt.frame(width: cardWidth)
                         .accessibilityElement(children: .contain).accessibilityIdentifier("profilePromptCard")
                 }
                 .scrollTargetLayout()
@@ -588,17 +607,9 @@ struct CareHome: View {
             .scrollTargetBehavior(.viewAligned)
             .accessibilityIdentifier("trackPromptCarousel")
         } else if let next {
-            promptPage { nextPrompt(next) }.padding(.horizontal, 16)
+            nextPrompt(next).padding(.horizontal, 16)
         } else if profile {
-            promptPage { profilePrompt }.padding(.horizontal, 16)
-        }
-    }
-
-    private func promptPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        ViewThatFits(in: .vertical) {
-            content().fixedSize(horizontal: false, vertical: true)
-            ScrollView { content().fixedSize(horizontal: false, vertical: true) }
-                .scrollBounceBehavior(.basedOnSize)
+            profilePrompt.padding(.horizontal, 16)
         }
     }
 

@@ -5,3 +5,5 @@
 - **P1 · Implemented · Pinned Track prompts.** Verify horizontal paging, the 10-point preview, the one-third height limit, and dismissal at larger text sizes. [Track design](../design/specs.md)
 
 - **P0 · Implemented · Simulator capture and native prototype update.** Live Mac audio produced a bottle and diaper draft. Simulator checks cover contextual chips, dedicated tabs, a saved correction, and its dated handoff. Physical iPhone verification is pending. [Native checks](specs.md#native-prototype-checks)
+
+- **P1 · Implemented · Edge-to-edge Track conversation.** Simulator checks cover both screen edges, card bounds, the 10-point preview, and prompt actions at large text sizes. [Track layout](../design/specs.md)

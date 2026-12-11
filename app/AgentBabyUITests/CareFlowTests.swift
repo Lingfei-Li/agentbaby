@@ -500,6 +500,11 @@ final class CareFlowTests: XCTestCase {
         let profile = app.descendants(matching: .any)["profilePromptCard"]
         XCTAssertEqual(app.frame.maxX - profile.frame.minX, 10, accuracy: 1)
         XCTAssertLessThanOrEqual(rail.frame.maxY - app.frame.minY, app.frame.height / 3 + 1)
+        XCTAssertGreaterThanOrEqual(app.staticTexts["Next up"].frame.minY, rail.frame.minY)
+        XCTAssertLessThanOrEqual(app.buttons["Dismiss"].frame.maxY, rail.frame.maxY)
+        let viewport = app.scrollViews["trackConversation"]
+        XCTAssertEqual(viewport.frame.minY, app.frame.minY, accuracy: 1)
+        XCTAssertEqual(viewport.frame.maxY, app.frame.maxY, accuracy: 1)
         let top = rail.frame.minY
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Pinned Track prompts"
