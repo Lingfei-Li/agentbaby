@@ -136,6 +136,12 @@ Resources:
                 Effect: Allow
                 Action: dynamodb:DeleteTable
                 Resource: !Sub arn:${AWS::Partition}:dynamodb:us-west-2:${AWS::AccountId}:table/agentbaby-health-dev-PipTurnReceipts-*
+              - Sid: RollBackNewRateTables
+                Effect: Allow
+                Action: dynamodb:DeleteTable
+                Resource:
+                  - !Sub arn:${AWS::Partition}:dynamodb:us-west-2:${AWS::AccountId}:table/agentbaby-health-dev-RateCounters-*
+                  - !Sub arn:${AWS::Partition}:dynamodb:us-west-2:${AWS::AccountId}:table/agentbaby-health-dev-RateEntitlements-*
               - Sid: DevLogGroups
                 Effect: Allow
                 Action:
@@ -179,6 +185,14 @@ Resources:
                 Effect: Allow
                 Action: iam:GetRole
                 Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-health-dev-PipFireworksRuntime
+              - Sid: CheckRateRuntimeRoleNames
+                Effect: Allow
+                Action: iam:GetRole
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-health-dev-HealthRateRuntime
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-health-dev-ContentManifestRateRuntime
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-health-dev-EnrollmentRateRuntime
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-health-dev-GuideHelpRateRuntime
               - Sid: UpdateNewBoundedRuntimeRoles
                 Effect: Allow
                 Action: [iam:PutRolePolicy, iam:DeleteRolePolicy, iam:UpdateRole, iam:DeleteRole]

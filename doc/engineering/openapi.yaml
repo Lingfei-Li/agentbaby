@@ -72,7 +72,7 @@ paths:
         '429':
           $ref: '#/components/responses/Throttle'
         '503':
-          description: content_unavailable. Use the local bundle.
+          description: content_unavailable or rate_limiter_unavailable. Use the local bundle.
           content:
             application/json:
               schema:
@@ -390,7 +390,7 @@ paths:
         '429':
           $ref: '#/components/responses/Throttle'
         '503':
-          description: guide_unavailable. Use local help.
+          description: guide_unavailable or rate_limiter_unavailable. Use local help.
           content:
             application/json:
               schema:
@@ -471,7 +471,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TurnError'
         '429':
-          $ref: '#/components/responses/Throttle'
+          $ref: '#/components/responses/TurnThrottle'
         '502':
           description: invalid_model_response.
           content:
@@ -479,7 +479,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TurnError'
         '503':
-          description: model_unavailable or turn_unavailable.
+          description: model_unavailable, turn_unavailable, or rate_limiter_unavailable.
           content:
             application/json:
               schema:
@@ -534,13 +534,29 @@ components:
             - $ref: '#/components/schemas/AppError'
             - $ref: '#/components/schemas/GatewayError'
     Throttle:
-      description: API Gateway rate limit. Honor Retry-After when supplied.
+      description: Request quota reached. Application limits return rate_limited and Retry-After. Gateway throttles may omit the header.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/GatewayError'
+            oneOf:
+            - $ref: '#/components/schemas/AppError'
+            - $ref: '#/components/schemas/GatewayError'
+    TurnThrottle:
+      description: Request or model attempt quota reached. Turn ID is null if the request quota is checked before parsing the envelope.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - $ref: '#/components/schemas/TurnError'
+            - $ref: '#/components/schemas/GatewayError'
     EnrollmentDown:
-      description: enrollment_unavailable. Retry writes with the original input.
+      description: enrollment_unavailable or rate_limiter_unavailable. Retry writes with the original input.
       content:
         application/json:
           schema:
@@ -551,6 +567,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/AppError'
+  headers:
+    RetryAfter:
+      description: Whole seconds until the limiting window resets. Only the application guarantees this header.
+      schema:
+        type: integer
+        minimum: 1
   schemas:
     Id:
       type: string
@@ -917,6 +939,8 @@ components:
               - invalid_model_response
               - model_unavailable
               - turn_unavailable
+              - rate_limited
+              - rate_limiter_unavailable
               - turn_timeout
       examples:
       - turnId: synthetic-turn-01

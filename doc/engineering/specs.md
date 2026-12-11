@@ -47,6 +47,8 @@
 | --- | --- | --- |
 | Cognito User Pool | Credentials and verified token claims. | Dev · identity |
 | DynamoDB enrollment | String pk/sk. USER#{userId} → PROFILE. HOUSEHOLD#{id} → METADATA, MEMBER#{userId}, INVITE#{digest}, DEVICE#{deviceId}. | Dev · strong access reads. Epoch-second expiry checked on write. TTL cleans up later. |
+| DynamoDB rate counters | Pseudonymous actor and UTC window. Conditional request increments. Atomically reserve Pip receipts and model attempts across the minute, day, and dev-wide day counters. | Dev release · TTL cleans up expired windows. |
+| DynamoDB rate entitlements | Verified-account digest → server-assigned tier. Model runtime can read the tier and confirm it during reservation. | Dev release · absence means basic. |
 | Roster and household list | Query the base table for the household's MEMBER# prefix. Query MembershipByUser by MEMBER#userId and order by household. This keys-only index reverses pk and sk. | Page results and recheck base membership. The index uses existing keys, so DynamoDB builds it from existing records. |
 | DynamoDB relay | Household feed by sequence. Atomically check grant/epoch and write envelope, sequence and receipt. | Proposed · bounded pages and offline retry window. |
 | Versioned S3 | Private bucket. Immutable bundles/{sha256}.json + object version. | Dev · checksum-verified public content |
@@ -140,6 +142,16 @@ flowchart LR
 - First writes return `201`. Exact replays return `200`. Retry the same request on `503`.
 - Malformed input returns `400`. Missing or invalid authentication returns `401`. Inaccessible resources return `404`. Conflicting reuse returns `409`.
 
+### HTTP rate limits
+
+- Apply API Gateway stage defaults to all 12 routes. The dev default is 20 requests per second with burst 40. Retain the model route overrides of one per second with burst two. Gateway limits are best effort.
+- Allow 20 requests per UTC minute from a public network bucket and 90 per UTC minute per verified account. Share each bucket across its routes. Health and manifest are public and use the gateway-observed network address, even if a caller supplies a bearer header. The other ten routes require Cognito access tokens.
+- Store a minute-scoped HMAC for the guest peer. Group IPv6 addresses by /64. Include only a digest of the verified issuer and subject for account counters. Keep the HMAC key in a protected stack parameter. Keep addresses, tokens, and care data out of counters and logs.
+- Check the application quota before route work for eligible callers. A rate limit returns `429`, `rate_limited`, and `Retry-After` in whole seconds. API Gateway can return its own `429` without the header. Use bounded backoff when the header is absent.
+- Serve health when the counter store is unavailable. Other routes return a transient `503`. Existing auth gates still apply. Offline care stays available.
+- Reserve a new approved Pip attempt and its receipt in one transaction. The default is three attempts per minute and 20 per UTC day for a basic account. An elevated account can attempt up to 50 per day when explicitly assigned by the service. A separate dev-wide daily cap defaults to 50. Keep the limits configurable.
+- Charge requests that replay or conflict against the request budget. Charge the model budget only for a new approved turn. A denied attempt leaves no receipt or partial quota write. A provider failure after reservation still consumes the model attempt.
+
 ### Pip agent turns
 
 - `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
@@ -159,7 +171,7 @@ flowchart LR
 | Auth and rate limits | `401 authentication_required` for missing or invalid access credentials. `429 rate_limited` when throttled. Follow `Retry-After` when present. |
 | Dev input approval | `403 input_not_approved` when the input does not match the configured synthetic fixture. Approval checks the SHA-256 of the compact JSON encoding, with object keys sorted. |
 | Turn conflict | `409 turn_conflict` when the same account reuses a turn ID with different approved request bytes during the retry window. |
-| Provider or receipt failure | `502 invalid_model_response` for an unusable result. `503 model_unavailable` for provider unavailability. `503 turn_unavailable` for receipt-store failures. `504 turn_timeout` at the inference deadline. |
+| Provider or receipt failure | `502 invalid_model_response` for an unusable result. `503 model_unavailable` for provider unavailability. `503 turn_unavailable` for reservation or receipt-store failures. `503 rate_limiter_unavailable` for request-counter failures. `504 turn_timeout` at the inference deadline. |
 | Example request | `{"turnId":"synthetic-turn-01","input":"Explain how a prism separates white light."}` |
 | Example result | `{"turnId":"synthetic-turn-01","output":"A prism bends each wavelength by a different amount, spreading white light into colors."}` |
 

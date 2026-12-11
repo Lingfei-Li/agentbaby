@@ -6,6 +6,7 @@ version = 4
 name = "agentbaby-enrollment"
 version = "0.1.0"
 dependencies = [
+ "agentbaby-rate-limit",
  "aws-sdk-dynamodb",
  "base64 0.22.1",
  "hex",
@@ -15,6 +16,17 @@ dependencies = [
  "sha2",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "agentbaby-rate-limit"
+version = "0.1.0"
+dependencies = [
+ "aws-sdk-dynamodb",
+ "hex",
+ "hmac",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

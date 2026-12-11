@@ -6,6 +6,7 @@ version = 4
 name = "agentbaby-pip-agent"
 version = "0.1.0"
 dependencies = [
+ "agentbaby-rate-limit",
  "aws-sdk-dynamodb",
  "aws-sdk-secretsmanager",
  "hex",
@@ -15,6 +16,17 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
+]
+
+[[package]]
+name = "agentbaby-rate-limit"
+version = "0.1.0"
+dependencies = [
+ "aws-sdk-dynamodb",
+ "hex",
+ "hmac",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

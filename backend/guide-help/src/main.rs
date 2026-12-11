@@ -83,13 +83,7 @@ where
     F: FnOnce(Topic) -> Fut,
     Fut: Future<Output = Option<String>>,
 {
-    let claims = &event.payload["requestContext"]["authorizer"]["jwt"]["claims"];
-    if claims["iss"].as_str() != Some(issuer)
-        || claims["token_use"].as_str() != Some("access")
-        || !claims["sub"]
-            .as_str()
-            .is_some_and(|subject| !subject.is_empty())
-    {
+    if agentbaby_rate_limit::Actor::account(&event.payload, issuer).is_none() {
         return Ok(response(401, json!({"error": "authentication_required"})));
     }
     let Some(topic) = parse_topic(&event.payload) else {
@@ -185,8 +179,15 @@ async fn main() -> Result<(), Error> {
         .build();
     let client = Client::from_conf(config);
     let issuer = env::var("GUIDE_ISSUER")?;
-    run(service_fn(|event| {
-        guide(event, &issuer, |topic| choose_reply(&client, topic))
+    let limiter = agentbaby_rate_limit::Limiter::configured()?;
+    run(service_fn(|event: LambdaEvent<Value>| {
+        let (limiter, client, issuer) = (&limiter, &client, &issuer);
+        async move {
+            if let Err(error) = limiter.admit_verified(&event.payload, issuer).await {
+                return Ok(error.reply());
+            }
+            guide(event, issuer, |topic| choose_reply(client, topic)).await
+        }
     }))
     .await
 }

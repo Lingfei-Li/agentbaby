@@ -11,7 +11,13 @@ const BODY: &str = r#"{"turnId":"sample","input":"Describe how a prism separates
 struct Memory(Mutex<HashMap<String, (Lease, Option<Outcome>)>>);
 
 impl Receipts for Memory {
-    async fn claim(&self, key: String, fingerprint: String, now: u64) -> Result<Claim, ()> {
+    async fn claim(
+        &self,
+        _account: &str,
+        key: String,
+        fingerprint: String,
+        now: u64,
+    ) -> Result<Claim, Rejection> {
         let mut rows = self.0.lock().unwrap();
         if let Some((lease, result)) = rows.get(&key).filter(|(lease, _)| lease.expires_ms > now) {
             return Ok(Claim::Existing(lease.clone(), result.clone()));
@@ -170,7 +176,12 @@ async fn in_progress_and_abandoned_reservations_never_restart_provider() {
     let key = digest(format!("{ISSUER}\0synthetic-user\0sample").as_bytes());
     let fingerprint = digest(BODY.as_bytes());
     let Claim::Acquired(lease) = store
-        .claim(key.clone(), fingerprint.clone(), clock_ms())
+        .claim(
+            "fixture-account",
+            key.clone(),
+            fingerprint.clone(),
+            clock_ms(),
+        )
         .await
         .unwrap()
     else {
@@ -195,7 +206,12 @@ async fn in_progress_and_abandoned_reservations_never_restart_provider() {
 
     let abandoned = Memory::default();
     let Claim::Acquired(lease) = abandoned
-        .claim(key, fingerprint, clock_ms() - MODEL_MS - 1)
+        .claim(
+            "fixture-account",
+            key,
+            fingerprint,
+            clock_ms() - MODEL_MS - 1,
+        )
         .await
         .unwrap()
     else {
@@ -257,15 +273,31 @@ async fn dynamo_reservations_and_terminal_results_are_conditional() {
         .send()
         .await
         .unwrap();
-    let store = DynamoReceipts::new(client.clone(), table.clone());
+    let limiter = Limiter::new(
+        client.clone(),
+        table.clone(),
+        agentbaby_rate_limit::Limits {
+            guest_per_minute: 20,
+            account_per_minute: 90,
+            model_per_minute: 3,
+            model_basic_per_day: 20,
+            model_elevated_per_day: 50,
+            model_global_per_day: 50,
+        },
+    );
+    let store = DynamoReceipts::new(
+        client.clone(),
+        table.clone(),
+        limiter.clone().with_entitlements(table.clone()),
+    );
     let request = event(BODY);
     let approved = approval();
     let key = digest(format!("{ISSUER}\0synthetic-user\0sample").as_bytes());
     let fingerprint = digest(BODY.as_bytes());
     let now = clock_ms();
     let (first, other) = tokio::join!(
-        store.claim(key.clone(), fingerprint.clone(), now),
-        store.claim(key.clone(), fingerprint.clone(), now)
+        store.claim("fixture-account", key.clone(), fingerprint.clone(), now),
+        store.claim("fixture-account", key.clone(), fingerprint.clone(), now)
     );
     let lease = match (first.unwrap(), other.unwrap()) {
         (Claim::Acquired(lease), Claim::Existing(_, None))
@@ -288,7 +320,7 @@ async fn dynamo_reservations_and_terminal_results_are_conditional() {
     .await;
     assert_eq!(replay, turn_response("sample".into(), positive.unwrap()));
     let Claim::Acquired(new) = store
-        .claim(key, fingerprint, now + REPLAY_MS)
+        .claim("fixture-account", key, fingerprint, now + REPLAY_MS)
         .await
         .unwrap()
     else {
@@ -299,10 +331,157 @@ async fn dynamo_reservations_and_terminal_results_are_conditional() {
         store.finish(&lease, Outcome::ModelUnavailable).await,
         Err(())
     );
+
+    let bounded = Limiter::new(
+        client.clone(),
+        table.clone(),
+        agentbaby_rate_limit::Limits {
+            guest_per_minute: 2,
+            account_per_minute: 3,
+            model_per_minute: 3,
+            model_basic_per_day: 2,
+            model_elevated_per_day: 4,
+            model_global_per_day: 5,
+        },
+    )
+    .with_entitlements(table.clone());
+    let guest = Actor::Guest("test-guest".into());
+    let signed_in = Actor::Account("test-account".into());
+    let minute = 120_000;
+    let (a, b, c, d) = tokio::join!(
+        bounded.admit(&guest, minute),
+        bounded.admit(&guest, minute),
+        bounded.admit(&guest, minute),
+        bounded.admit(&guest, minute),
+    );
+    assert_eq!(
+        [a, b, c, d]
+            .iter()
+            .filter(|attempt| attempt.is_ok())
+            .count(),
+        2
+    );
+    assert_eq!(
+        bounded.admit(&guest, minute + 55).await,
+        Err(Rejection::Limited(5))
+    );
+    for _ in 0..3 {
+        bounded.admit(&signed_in, minute).await.unwrap();
+    }
+    assert_eq!(
+        bounded.admit(&signed_in, minute).await,
+        Err(Rejection::Limited(60))
+    );
+    bounded.admit(&guest, minute + 60).await.unwrap();
+
+    // A separate UTC day isolates these budget caps from the receipt checks above.
+    let day = 1_728_000_000_000;
+    let budgeted = DynamoReceipts::new(client.clone(), table.clone(), bounded);
+    let claim = |account, key: &'static str, now| {
+        budgeted.claim(account, key.into(), "approved".into(), now)
+    };
+    assert!(matches!(
+        claim("basic", "basic-a", day).await,
+        Ok(Claim::Acquired(_))
+    ));
+    assert!(matches!(
+        claim("basic", "basic-a", day).await,
+        Ok(Claim::Existing(_, None))
+    ));
+    assert!(matches!(
+        claim("basic", "basic-b", day + 60_000).await,
+        Ok(Claim::Acquired(_))
+    ));
+    assert!(matches!(
+        claim("basic", "basic-denied", day + 120_000).await,
+        Err(Rejection::Limited(_))
+    ));
+    let empty = client
+        .get_item()
+        .table_name(&table)
+        .key(
+            "pk",
+            aws_sdk_dynamodb::types::AttributeValue::S("basic-denied".into()),
+        )
+        .consistent_read(true)
+        .send()
+        .await
+        .unwrap();
+    assert!(empty.item().is_none());
+    client
+        .put_item()
+        .table_name(&table)
+        .item(
+            "pk",
+            aws_sdk_dynamodb::types::AttributeValue::S("entitlement#elevated".into()),
+        )
+        .item(
+            "tier",
+            aws_sdk_dynamodb::types::AttributeValue::S("elevated".into()),
+        )
+        .send()
+        .await
+        .unwrap();
+    assert!(matches!(
+        claim("elevated", "elevated-a", day).await,
+        Ok(Claim::Acquired(_))
+    ));
+    assert!(matches!(
+        claim("elevated", "elevated-b", day).await,
+        Ok(Claim::Acquired(_))
+    ));
+    assert!(matches!(
+        claim("elevated", "elevated-c", day).await,
+        Ok(Claim::Acquired(_))
+    ));
+    assert!(matches!(
+        claim("elevated", "global-denied", day + 60_000).await,
+        Err(Rejection::Limited(_))
+    ));
+    assert!(matches!(
+        claim("elevated", "elevated-c", day + 60_000).await,
+        Ok(Claim::Existing(_, None))
+    ));
     client
         .delete_table()
         .table_name(table)
         .send()
         .await
         .unwrap();
+    let unavailable = limiter.admit(&signed_in, minute + 120).await.unwrap_err();
+    assert_eq!(unavailable, Rejection::Unavailable);
+    let response = unavailable.reply();
+    assert_eq!(response["statusCode"], 503);
+    assert!(response["headers"].get("retry-after").is_none());
+}
+
+#[test]
+fn limiter_uses_only_gateway_peer_and_verified_access_claims() {
+    let event = json!({
+        "requestContext": {"http": {"sourceIp":"2001:db8:1234:5678::1"}},
+        "headers":{"x-forwarded-for":"203.0.113.1","sub":"caller-supplied","tier":"elevated"}
+    });
+    let mut spoofed = event.clone();
+    spoofed["headers"]["x-forwarded-for"] = json!("192.0.2.1");
+    spoofed["requestContext"]["http"]["sourceIp"] = json!("2001:db8:1234:5678::99");
+    assert!(Actor::account(&event, ISSUER).is_none());
+    let pepper = [5; 32];
+    let original = Actor::guest(&event, &pepper, 120);
+    assert!(original.is_some());
+    assert_eq!(original, Actor::guest(&spoofed, &pepper, 121));
+    assert_ne!(original, Actor::guest(&spoofed, &pepper, 180));
+    assert_ne!(original, Actor::guest(&spoofed, &[6; 32], 120));
+    assert!(
+        Actor::guest(
+            &json!({"headers":{"x-forwarded-for":"192.0.2.1"}}),
+            &pepper,
+            120
+        )
+        .is_none()
+    );
+    let mut signed = self::event(BODY);
+    assert!(Actor::account(&signed, ISSUER).is_some());
+    assert!(Actor::account(&signed, "https://different.invalid").is_none());
+    signed["requestContext"]["authorizer"]["jwt"]["claims"]["token_use"] = json!("id");
+    assert!(Actor::account(&signed, ISSUER).is_none());
 }

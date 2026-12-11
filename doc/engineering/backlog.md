@@ -8,6 +8,8 @@
 
 - **P0 · Verified in dev · Pip on DeepSeek V4.1 Flash.** A real approved turn through Fireworks returned `200`. Exact replay returned the same result. Live auth, input rejection, and conflict checks passed. [Spec](specs.md#pip-agent-turns)
 
+- **P0 · Implementing · HTTP request limits and Pip model quotas.** Verify live `429` responses for guest and verified traffic, successful replay at the model cap, and the unchanged route auth map. [Spec](specs.md#http-rate-limits)
+
 - **P1 · Implemented · Pinned Track prompts.** Verify horizontal paging, the 10-point preview, the one-third height limit, and dismissal at larger text sizes. [Track design](../design/specs.md)
 
 - **P2 · Deployed to dev · App-help model check.** Input rejection, auth, and fallback passed. Direct Converse returned Error 002. Verify both topics after AWS grants runtime access. [Spec](specs.md#optional-app-help-model-check)

@@ -7,6 +7,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+use agentbaby_rate_limit::{Actor, Limiter, Rejection};
 use aws_sdk_dynamodb::config::{Credentials, Region, timeout::TimeoutConfig};
 use lambda_runtime::{Error, LambdaEvent, run, service_fn};
 use serde::{Deserialize, Serialize};
@@ -73,16 +74,12 @@ where
     Call: FnOnce(String) -> Reply,
     Reply: Future<Output = Outcome>,
 {
-    let claims = &event["requestContext"]["authorizer"]["jwt"]["claims"];
-    let subject = claims["sub"].as_str().filter(|subject| {
-        (1..=255).contains(&subject.len())
-            && subject.bytes().all(|byte| (b' '..=b'~').contains(&byte))
-    });
-    let Some(subject) = subject.filter(|_| {
-        claims["iss"].as_str() == Some(issuer) && claims["token_use"].as_str() == Some("access")
-    }) else {
+    let Some(Actor::Account(account)) = Actor::account(event, issuer) else {
         return Failure::AuthenticationRequired.reply(None);
     };
+    let subject = event["requestContext"]["authorizer"]["jwt"]["claims"]["sub"]
+        .as_str()
+        .expect("verified Cognito subject");
     let (request, body) = match parse_turn(event) {
         Ok(parsed) => parsed,
         Err(error) => return error.reply(None),
@@ -98,9 +95,15 @@ where
     let key = digest(format!("{issuer}\0{subject}\0{}", request.turn_id).as_bytes());
     let fingerprint = digest(body.as_bytes());
     let now = clock_ms();
-    let claim = match receipts.claim(key, fingerprint.clone(), now).await {
+    let claim = match receipts
+        .claim(&account, key, fingerprint.clone(), now)
+        .await
+    {
         Ok(claim) => claim,
-        Err(()) => return Failure::TurnUnavailable.reply(id),
+        Err(error @ Rejection::Limited(_)) => {
+            return error.respond(|code| json!({"turnId":id,"error":{"code":code}}));
+        }
+        Err(Rejection::Unavailable) => return Failure::TurnUnavailable.reply(id),
     };
     let (lease, outcome) = match claim {
         Claim::Existing(lease, _) if lease.fingerprint != fingerprint => {
@@ -230,17 +233,25 @@ async fn main() -> Result<(), Error> {
                 .build(),
         )
         .build();
+    let limiter = Limiter::configured()?;
     let receipts = DynamoReceipts::new(
         aws_sdk_dynamodb::Client::from_conf(dynamo),
         env::var("PIP_TURNS_TABLE")?,
+        limiter.clone(),
     );
     let fireworks =
         model::Fireworks::new(credentials, region, env::var("PIP_FIREWORKS_SECRET_ARN")?)?;
     let issuer = env::var("PIP_ISSUER")?;
     let approval = env::var("PIP_APPROVED_INPUT_SHA256")?;
     run(service_fn(|event: LambdaEvent<Value>| {
-        let (issuer, approval, receipts, fireworks) = (&issuer, &approval, &receipts, &fireworks);
+        let (issuer, approval, receipts, fireworks, limiter) =
+            (&issuer, &approval, &receipts, &fireworks, &limiter);
         async move {
+            if let Err(error) = limiter.admit_verified(&event.payload, issuer).await {
+                return Ok::<_, Error>(
+                    error.respond(|code| json!({"turnId":null,"error":{"code":code}})),
+                );
+            }
             Ok::<_, Error>(
                 dispatch(&event.payload, issuer, approval, receipts, |input| {
                     fireworks.respond(input)

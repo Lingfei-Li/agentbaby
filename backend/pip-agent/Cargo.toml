@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+agentbaby-rate-limit = { path = "../rate-limit" }
 aws-sdk-dynamodb = "1"
 aws-sdk-secretsmanager = "1"
 hex = "0.4"

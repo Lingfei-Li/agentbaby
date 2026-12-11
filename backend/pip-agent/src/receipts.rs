@@ -1,6 +1,10 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration};
 
-use aws_sdk_dynamodb::{Client, types::AttributeValue};
+use agentbaby_rate_limit::{Limiter, Rejection};
+use aws_sdk_dynamodb::{
+    Client,
+    types::{AttributeValue, ConditionCheck, Put, TransactWriteItem},
+};
 
 use crate::{MODEL_MS, Outcome, REPLAY_MS};
 
@@ -29,21 +33,32 @@ pub(crate) enum Claim {
 }
 
 pub(crate) trait Receipts {
-    async fn claim(&self, key: String, fingerprint: String, now: u64) -> Result<Claim, ()>;
+    async fn claim(
+        &self,
+        account: &str,
+        key: String,
+        fingerprint: String,
+        now: u64,
+    ) -> Result<Claim, Rejection>;
     async fn finish(&self, lease: &Lease, outcome: Outcome) -> Result<Outcome, ()>;
 }
 
 pub(crate) struct DynamoReceipts {
     client: Client,
     table: String,
+    limiter: Limiter,
 }
 
 impl DynamoReceipts {
-    pub fn new(client: Client, table: String) -> Self {
-        Self { client, table }
+    pub fn new(client: Client, table: String, limiter: Limiter) -> Self {
+        Self {
+            client,
+            table,
+            limiter,
+        }
     }
 
-    async fn read(&self, key: &str) -> Result<(Lease, Option<Outcome>), ()> {
+    async fn read(&self, key: &str) -> Result<Option<(Lease, Option<Outcome>)>, ()> {
         let response = self
             .client
             .get_item()
@@ -53,7 +68,9 @@ impl DynamoReceipts {
             .send()
             .await
             .map_err(|_| ())?;
-        let item = response.item().ok_or(())?;
+        let Some(item) = response.item() else {
+            return Ok(None);
+        };
         let lease = Lease {
             key: key.to_owned(),
             fingerprint: text(item, "fingerprint")?.to_owned(),
@@ -64,16 +81,29 @@ impl DynamoReceipts {
             .get("outcomeJson")
             .map(|value| serde_json::from_str(value.as_s().map_err(|_| ())?).map_err(|_| ()))
             .transpose()?;
-        Ok((lease, outcome))
+        Ok(Some((lease, outcome)))
     }
 }
 
 impl Receipts for DynamoReceipts {
-    async fn claim(&self, key: String, fingerprint: String, now: u64) -> Result<Claim, ()> {
+    async fn claim(
+        &self,
+        account: &str,
+        key: String,
+        fingerprint: String,
+        now: u64,
+    ) -> Result<Claim, Rejection> {
+        let existing = self.read(&key).await.map_err(|_| Rejection::Unavailable)?;
+        if let Some((lease, outcome)) = existing.filter(|(lease, _)| lease.expires_ms > now) {
+            return Ok(Claim::Existing(lease, outcome));
+        }
+
         let lease = Lease::new(key, fingerprint, now);
-        match self
-            .client
-            .put_item()
+        let now_seconds = now / 1000;
+        let budget = self.limiter.model_budget(account, now_seconds).await?;
+        let counters = [&budget.minute, &budget.day, &budget.global];
+        let limiter_table = self.limiter.table();
+        let receipt = Put::builder()
             .table_name(&self.table)
             .item("pk", string(&lease.key))
             .item("fingerprint", string(&lease.fingerprint))
@@ -82,23 +112,70 @@ impl Receipts for DynamoReceipts {
             .item("deleteAt", integer(lease.expires_ms.div_ceil(1000)))
             .condition_expression("attribute_not_exists(pk) OR expiresMs <= :now")
             .expression_attribute_values(":now", integer(now))
-            .send()
-            .await
-        {
-            Ok(_) => Ok(Claim::Acquired(lease)),
-            Err(error)
-                if error
-                    .as_service_error()
-                    .is_some_and(|error| error.is_conditional_check_failed_exception()) =>
-            {
-                let (existing, outcome) = self.read(&lease.key).await?;
-                if existing.expires_ms <= now {
-                    return Err(());
-                }
-                Ok(Claim::Existing(existing, outcome))
-            }
-            Err(_) => Err(()),
+            .build()
+            .map_err(|_| Rejection::Unavailable)?;
+        let mut items = vec![TransactWriteItem::builder().put(receipt).build()];
+        for counter in counters {
+            items.push(
+                TransactWriteItem::builder()
+                    .update(counter.transaction_update(limiter_table)?)
+                    .build(),
+            );
         }
+        if let Some((table, key)) = budget.elevated_entitlement {
+            let check = ConditionCheck::builder()
+                .table_name(table)
+                .key("pk", string(&key))
+                .condition_expression("tier = :elevated")
+                .expression_attribute_values(":elevated", string("elevated"))
+                .build()
+                .map_err(|_| Rejection::Unavailable)?;
+            items.push(TransactWriteItem::builder().condition_check(check).build());
+        }
+        for attempt in 0..3 {
+            let result = self
+                .client
+                .transact_write_items()
+                .set_transact_items(Some(items.clone()))
+                .send()
+                .await;
+            let error = match result {
+                Ok(_) => return Ok(Claim::Acquired(lease)),
+                Err(error) => error,
+            };
+            let Some(aws_sdk_dynamodb::operation::transact_write_items::TransactWriteItemsError::TransactionCanceledException(cancelled)) =
+                error.as_service_error()
+            else { return Err(Rejection::Unavailable) };
+            let reasons = cancelled.cancellation_reasons();
+            let reason = |index: usize| reasons.get(index).and_then(|reason| reason.code());
+            if reason(0) == Some("ConditionalCheckFailed") {
+                return self
+                    .read(&lease.key)
+                    .await
+                    .map_err(|_| Rejection::Unavailable)?
+                    .filter(|(existing, _)| existing.expires_ms > now)
+                    .map(|(existing, outcome)| Claim::Existing(existing, outcome))
+                    .ok_or(Rejection::Unavailable);
+            }
+            if let Some(retry_after) = counters
+                .iter()
+                .enumerate()
+                .filter(|(index, _)| reason(index + 1) == Some("ConditionalCheckFailed"))
+                .map(|(_, counter)| counter.retry_after(now_seconds))
+                .max()
+            {
+                return Err(Rejection::Limited(retry_after));
+            }
+            if attempt == 2
+                || !reasons
+                    .iter()
+                    .any(|reason| reason.code() == Some("TransactionConflict"))
+            {
+                return Err(Rejection::Unavailable);
+            }
+            tokio::time::sleep(Duration::from_millis(12 * (attempt + 1))).await;
+        }
+        Err(Rejection::Unavailable)
     }
 
     async fn finish(&self, lease: &Lease, outcome: Outcome) -> Result<Outcome, ()> {
@@ -116,7 +193,7 @@ impl Receipts for DynamoReceipts {
         {
             Ok(_) => Ok(outcome),
             Err(error) if error.as_service_error().is_some_and(|error| error.is_conditional_check_failed_exception()) => {
-                let (existing, outcome) = self.read(&lease.key).await?;
+                let (existing, outcome) = self.read(&lease.key).await?.ok_or(())?;
                 if existing.deadline_ms != lease.deadline_ms || existing.fingerprint != lease.fingerprint {
                     return Err(());
                 }

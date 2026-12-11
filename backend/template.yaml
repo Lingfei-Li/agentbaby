@@ -2,6 +2,42 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: agentbaby pilot HTTP API
 Parameters:
+  RateGuestPepper:
+    Type: String
+    NoEcho: true
+    AllowedPattern: '^[a-f0-9]{64}$'
+  RateGuestPerMinute:
+    Type: Number
+    Default: 20
+    MinValue: 1
+  RateAccountPerMinute:
+    Type: Number
+    Default: 90
+    MinValue: 1
+  RateModelPerMinute:
+    Type: Number
+    Default: 3
+    MinValue: 1
+  RateModelBasicPerDay:
+    Type: Number
+    Default: 20
+    MinValue: 1
+  RateModelElevatedPerDay:
+    Type: Number
+    Default: 50
+    MinValue: 1
+  RateModelGlobalPerDay:
+    Type: Number
+    Default: 50
+    MinValue: 1
+  GatewayDefaultRequestsPerSecond:
+    Type: Number
+    Default: 20
+    MinValue: 1
+  GatewayDefaultBurst:
+    Type: Number
+    Default: 40
+    MinValue: 2
   ContentBundleSha256:
     Type: String
     Default: ''
@@ -67,10 +103,24 @@ Rules:
                         - ['', 'null']
                         - !Ref ContentBundleVersionId
         AssertDescription: Configure both the digest and the immutable S3 version ID, or leave both empty.
+Globals:
+  Function:
+    Environment:
+      Variables:
+        RATE_TABLE: !Ref RateCounters
+        RATE_GUEST_PER_MINUTE: !Ref RateGuestPerMinute
+        RATE_ACCOUNT_PER_MINUTE: !Ref RateAccountPerMinute
+        RATE_MODEL_PER_MINUTE: !Ref RateModelPerMinute
+        RATE_MODEL_BASIC_PER_DAY: !Ref RateModelBasicPerDay
+        RATE_MODEL_ELEVATED_PER_DAY: !Ref RateModelElevatedPerDay
+        RATE_MODEL_GLOBAL_PER_DAY: !Ref RateModelGlobalPerDay
 Resources:
   HealthApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      DefaultRouteSettings:
+        ThrottlingRateLimit: !Ref GatewayDefaultRequestsPerSecond
+        ThrottlingBurstLimit: !Ref GatewayDefaultBurst
       RouteSettings: !If
         - PipAgentEnabled
         - !If
@@ -98,6 +148,275 @@ Resources:
               issuer: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
               audience:
                 - !Ref EnrollmentUserPoolClient
+  RateCounters:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+      TimeToLiveSpecification:
+        AttributeName: deleteAt
+        Enabled: true
+  RateEntitlements:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+  # Keep the prior SAM-generated roles managed while the Lambdas move to bounded roles.
+  HealthFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Action:
+          - sts:AssumeRole
+          Effect: Allow
+          Principal:
+            Service:
+            - lambda.amazonaws.com
+      ManagedPolicyArns:
+      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Tags:
+      - Key: lambda:createdBy
+        Value: SAM
+  ContentManifestFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Action:
+          - sts:AssumeRole
+          Effect: Allow
+          Principal:
+            Service:
+            - lambda.amazonaws.com
+      ManagedPolicyArns:
+      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+      - PolicyName: ContentManifestFunctionRolePolicy0
+        PolicyDocument:
+          Statement:
+          - Effect: Allow
+            Action: s3:GetObjectVersion
+            Resource:
+              Fn::Sub: ${ContentBucket.Arn}/bundles/*
+      Tags:
+      - Key: lambda:createdBy
+        Value: SAM
+  EnrollmentFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Action:
+          - sts:AssumeRole
+          Effect: Allow
+          Principal:
+            Service:
+            - lambda.amazonaws.com
+      ManagedPolicyArns:
+      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+      - PolicyName: EnrollmentFunctionRolePolicy0
+        PolicyDocument:
+          Statement:
+          - Effect: Allow
+            Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:ConditionCheckItem
+            Resource:
+              Fn::GetAtt:
+              - EnrollmentTable
+              - Arn
+          - Effect: Allow
+            Action: dynamodb:Query
+            Resource:
+            - Fn::GetAtt:
+              - EnrollmentTable
+              - Arn
+            - Fn::Sub: ${EnrollmentTable.Arn}/index/MembershipByUser
+      Tags:
+      - Key: lambda:createdBy
+        Value: SAM
+  GuideHelpFunctionRole:
+    Type: AWS::IAM::Role
+    Condition: GuideHelpEnabled
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Action:
+          - sts:AssumeRole
+          Effect: Allow
+          Principal:
+            Service:
+            - lambda.amazonaws.com
+      ManagedPolicyArns:
+      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+      - PolicyName: GuideHelpFunctionRolePolicy0
+        PolicyDocument:
+          Statement:
+          - Effect: Allow
+            Action: bedrock:InvokeModel
+            Resource:
+              Fn::Sub: arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
+      Tags:
+      - Key: lambda:createdBy
+        Value: SAM
+  HealthRateFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-HealthRateRuntime
+      Path: /agentbaby/dev/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: HealthRateExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt HealthLogs.Arn
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt RateCounters.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: request#guest#*
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+  ContentManifestRateFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-ContentManifestRateRuntime
+      Path: /agentbaby/dev/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ContentManifestRateExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ContentManifestLogs.Arn
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt RateCounters.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: request#guest#*
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource: !Sub ${ContentBucket.Arn}/bundles/*
+  EnrollmentRateFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-EnrollmentRateRuntime
+      Path: /agentbaby/dev/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: EnrollmentRateExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt EnrollmentLogs.Arn
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt RateCounters.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: request#account#*
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:ConditionCheckItem]
+                Resource: !GetAtt EnrollmentTable.Arn
+              - Effect: Allow
+                Action: dynamodb:Query
+                Resource:
+                  - !GetAtt EnrollmentTable.Arn
+                  - !Sub ${EnrollmentTable.Arn}/index/MembershipByUser
+  GuideHelpRateFunctionRole:
+    Condition: GuideHelpEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-GuideHelpRateRuntime
+      Path: /agentbaby/dev/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: GuideHelpRateExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt GuideHelpLogs.Arn
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt RateCounters.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: request#account#*
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
   HealthLogs:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -111,10 +430,14 @@ Resources:
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
-      CodeUri: health/
+      CodeUri: .
+      Role: !GetAtt HealthRateFunctionRole.Arn
       Timeout: 3
       LoggingConfig:
         LogGroup: !Ref HealthLogs
+      Environment:
+        Variables:
+          RATE_GUEST_PEPPER: !Ref RateGuestPepper
       Events:
         GetHealth:
           Type: HttpApi
@@ -173,18 +496,15 @@ Resources:
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
-      CodeUri: content-manifest/
+      CodeUri: .
+      Role: !GetAtt ContentManifestRateFunctionRole.Arn
       MemorySize: 128
       Timeout: 3
       LoggingConfig:
         LogGroup: !Ref ContentManifestLogs
-      Policies:
-        - Statement:
-            - Effect: Allow
-              Action: s3:GetObjectVersion
-              Resource: !Sub '${ContentBucket.Arn}/bundles/*'
       Environment:
         Variables:
+          RATE_GUEST_PEPPER: !Ref RateGuestPepper
           CONTENT_BUCKET: !Ref ContentBucket
           CONTENT_BUNDLE_SHA256: !Ref ContentBundleSha256
           CONTENT_BUNDLE_VERSION_ID: !Ref ContentBundleVersionId
@@ -263,17 +583,13 @@ Resources:
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
-      CodeUri: guide-help/
+      CodeUri: .
+      Role: !GetAtt GuideHelpRateFunctionRole.Arn
       MemorySize: 256
       Timeout: 4
       ReservedConcurrentExecutions: 2
       LoggingConfig:
         LogGroup: !Ref GuideHelpLogs
-      Policies:
-        - Statement:
-            - Effect: Allow
-              Action: bedrock:InvokeModel
-              Resource: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
       Environment:
         Variables:
           GUIDE_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
@@ -366,6 +682,12 @@ Resources:
                 Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
                 Resource: !GetAtt PipTurnReceipts.Arn
               - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt RateCounters.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+                Resource: !GetAtt RateEntitlements.Arn
+              - Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
                 Resource: !GetAtt PipAgentLogs.Arn
   PipAgentFunction:
@@ -377,7 +699,7 @@ Resources:
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
-      CodeUri: pip-agent/
+      CodeUri: .
       Role: !GetAtt PipFireworksFunctionRole.Arn
       MemorySize: 256
       Timeout: 8
@@ -386,6 +708,7 @@ Resources:
         LogGroup: !Ref PipAgentLogs
       Environment:
         Variables:
+          RATE_ENTITLEMENTS_TABLE: !Ref RateEntitlements
           PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
           PIP_APPROVED_INPUT_SHA256: !Ref PipApprovedInputSha256
           PIP_FIREWORKS_SECRET_ARN: !Ref PipFireworksSecretArn
@@ -408,25 +731,12 @@ Resources:
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
-      CodeUri: enrollment/
+      CodeUri: .
+      Role: !GetAtt EnrollmentRateFunctionRole.Arn
       MemorySize: 256
       Timeout: 8
       LoggingConfig:
         LogGroup: !Ref EnrollmentLogs
-      Policies:
-        - Statement:
-            - Effect: Allow
-              Action:
-                - dynamodb:GetItem
-                - dynamodb:PutItem
-                - dynamodb:UpdateItem
-                - dynamodb:ConditionCheckItem
-              Resource: !GetAtt EnrollmentTable.Arn
-            - Effect: Allow
-              Action: dynamodb:Query
-              Resource:
-                - !GetAtt EnrollmentTable.Arn
-                - !Sub ${EnrollmentTable.Arn}/index/MembershipByUser
       Environment:
         Variables:
           ENROLLMENT_TABLE: !Ref EnrollmentTable

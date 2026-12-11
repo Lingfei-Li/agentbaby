@@ -261,10 +261,14 @@ async fn main() -> Result<(), Error> {
         .build();
     let store = Store::new(Client::from_conf(config), env::var("ENROLLMENT_TABLE")?);
     let issuer = env::var("ENROLLMENT_ISSUER")?;
+    let limiter = agentbaby_rate_limit::Limiter::configured()?;
     run(service_fn(|event: LambdaEvent<Value>| {
         let store = &store;
-        let issuer = &issuer;
+        let (issuer, limiter) = (&issuer, &limiter);
         async move {
+            if let Err(error) = limiter.admit_verified(&event.payload, issuer).await {
+                return Ok::<_, Error>(error.reply());
+            }
             let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
             let result = dispatch(&event.payload, store, issuer, now).await;
             Ok::<_, Error>(result.unwrap_or_else(Failure::response))
