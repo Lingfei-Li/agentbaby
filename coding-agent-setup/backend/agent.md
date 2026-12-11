@@ -32,9 +32,12 @@
 - Report what you assigned when work starts. Send a status update at least every five minutes while work is active. Report meaningful findings, completion, or blockers sooner.
 - Track the work of every delegated subagent. Verify the handoff and report the outcome, checks, and remaining work before closing the assignment.
 
-## AWS dev access
+## CloudFormation deployments
 
 - Before every CloudFormation deployment, pull `origin/main` into your dedicated deployment worktree. Resolve conflicts and confirm the deployment revision contains the latest `origin/main` before building or creating a change set. If `main` advances before execution, pull again, revalidate, and rebuild the change set.
+
+## AWS dev access
+
 - Set up AWS access on the Cloud executor that will run the release. The Backend Engineering setup used the `codex-cloud-computer` IAM user as the source identity and a scoped `agentbaby-dev-deploy` role for routine releases.
 - In the Cloud SSH shell, set `AWS_CONFIG_FILE="$HOME/.aws/config"` and `AWS_SHARED_CREDENTIALS_FILE="$HOME/.aws/credentials"` if the CLI points to a managed outbound-identity path. Export both variables again after reconnecting. The saved profiles belong to that executor.
 - If the source profile is missing, have an authorized operator run `aws configure --profile agentbaby-source` in that shell using the approved source credential. Keep keys in the credential store and out of chat, logs, and Git.
