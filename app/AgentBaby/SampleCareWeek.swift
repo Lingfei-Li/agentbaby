@@ -68,3 +68,29 @@ struct SampleCareWeek: Codable {
         return week
     }
 }
+
+struct SampleChatTurn: Identifiable {
+    let id: Int
+    let date: Date
+    let caregiver: Bool
+    let text: String
+
+    static func yesterday(relativeTo today: Date = .now, calendar: Calendar = .current) -> [Self] {
+        let day = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: today)) ?? today
+        func at(_ hour: Int, _ minute: Int) -> Date {
+            calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+        }
+        func time(_ hour: Int, _ minute: Int) -> String { at(hour, minute).formatted(date: .omitted, time: .shortened) }
+        let pairs: [(Int, Int, String, String)] = [
+            (6, 51, "70 mL expressed milk just now.", "I logged 70 mL of expressed milk at \(time(6, 50))."),
+            (7, 2, "Changed a dirty diaper at \(time(6, 38)).", "I logged the dirty diaper at \(time(6, 38))."),
+            (10, 7, "She woke from her nap. It started at \(time(8, 54)).", "I logged my nap from \(time(8, 54)) to \(time(10, 6)). 1 hour 12 minutes."),
+            (17, 25, "Remind me in 30 minutes to pack milk for tomorrow.", "I’ll remind you at \(time(17, 55)) to pack my milk."),
+            (18, 43, "What should Sam know for the evening shift?", "My last nap ended at \(time(15, 10)). My changing bag is packed.")
+        ]
+        return pairs.enumerated().flatMap { i, pair in
+            [Self(id: 2*i, date: at(pair.0, pair.1), caregiver: true, text: pair.2),
+             Self(id: 2*i+1, date: at(pair.0, pair.1), caregiver: false, text: pair.3)]
+        }
+    }
+}

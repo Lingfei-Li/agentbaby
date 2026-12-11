@@ -21,15 +21,17 @@ final class SampleResetTests: XCTestCase {
         tabs["Settings"].tap()
         app.buttons["Reset to sample data"].tap()
         app.alerts.buttons["Replace care data"].tap()
-        XCTAssertTrue(app.staticTexts["Sample week restored."].exists)
+        XCTAssertTrue(app.staticTexts["Sample data restored."].exists)
         app.terminate()
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = nil
         app.launch()
         tabs["Timeline"].tap()
-        XCTAssertTrue(app.staticTexts["Sample calendar"].exists)
+        XCTAssertFalse(app.staticTexts["Sample calendar"].exists)
         tabs["Guide"].tap()
         app.buttons["See what happened last"].tap()
-        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
+        let bottles = app.descendants(matching: .any).matching(identifier: "careRecord-bottle")
+        XCTAssertTrue(bottles.firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Confirmed entries will appear here."].exists)
     }
 
     @MainActor func testEditedMessageReplacesItsOwnBottle() {

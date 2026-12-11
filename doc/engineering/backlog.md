@@ -11,6 +11,11 @@
 
 - **P1 · Verified locally · Set up the iOS Chat Engineer.** Built and launched AgentBaby from the dedicated worktree on the named simulator. [Chat role guide](../../coding-agent-setup/ios/chat/agent.md)
 
+- **P1 · Verified locally · Set up the iOS Developer Experience Engineer.** Built AgentBaby from the dedicated worktree and verified Developer tools on the named simulator. [Developer Experience role guide](../../coding-agent-setup/ios/developer/agent.md)
+
+- **P1 · Verified · Add the iOS developer inference model preference.** The iPhone simulator checked all three options, persistence after relaunch, and the saved value in Data Inspector. [Developer settings spec](specs-overview.md#on-device-data-inspection)
+
+- **P1 · Verified · Seed local iOS tables on sample reset.** The iPhone simulator checked cancel, seeded rows in the Data Inspector, profile photo preservation, and saved care after relaunch. [Sample reset spec](specs-overview.md#native-sample-calendar)
 
 - **P1 · Implemented · Refresh native Track and Timeline.** Checked the Forest and Dusk glass surfaces, Track prompts and sample chat, and real reminder acceptance across relaunch on the simulator. [Design spec](../design/specs.md#timeline-and-handoffs)
 
@@ -75,7 +80,7 @@
 
 - **P1 · Implemented · Use Pip’s voice for care recall.** The simulator confirmed the latest-feed reply uses first person. Fixed-time checks preserve the feeding method, time, and any recorded quantity. [Pip’s voice](../../mle/pip-voice.md)
 
-- **P1 · Implemented · Page chat history from the latest message.** The simulator opened at the newest message, reached the oldest page, and returned to the newest message after Send. Disk reads still use the atomic JSON store. [Chat design](../design/specs.md#p0--core-interactions)
+- **P1 · Implemented · Page chat history from the latest message.** The simulator opened at the newest message, reached the oldest page, and returned to the newest message after Send. The native app reads pages from SQLite. [Chat design](../design/specs.md#p0--core-interactions)
 
 - **P1 · Implemented · Reorganize the Developer menu and sample data.** The simulator checked Tools, Skills, App Preferences, Dev API navigation, sample file browsing, and canceling and confirming Database reset. [Data inspection](specs-overview.md#on-device-data-inspection)
 

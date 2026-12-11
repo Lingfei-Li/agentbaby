@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 
 @MainActor
 enum TrackSafetyChecks {
@@ -34,7 +35,7 @@ enum TrackSafetyChecks {
             }
             let reopened = CareStore(storageDirectory: root)
             guard reopened.entries == original, reopened.checkIns.isEmpty, reopened.napStart == nil,
-                  reopened.chat.last?.text == PipConversation.turnFailure else {
+                  reopened.lastChatLine?.text == PipConversation.turnFailure else {
                 throw Failure("An unsupported model action reached storage or appeared to succeed for: \(input)")
             }
         }
@@ -64,21 +65,23 @@ enum TrackSafetyChecks {
             throw Failure("An interrupted turn completed.")
         } catch is CancellationError {}
 
-        let recordFile = root.appending(path: "records.json")
-        let backup = root.appending(path: "healthy.json")
-        try FileManager.default.moveItem(at: recordFile, to: backup)
-        try FileManager.default.createDirectory(at: recordFile, withIntermediateDirectories: false)
+        let recordFile = root.appending(path: CareDatabase.filename)
+        var database: OpaquePointer?
+        let opened = sqlite3_open_v2(recordFile.path, &database, SQLITE_OPEN_READWRITE, nil)
+        defer { sqlite3_close(database) }
+        guard opened == SQLITE_OK, sqlite3_exec(database, """
+            CREATE TRIGGER fail_care_write BEFORE INSERT ON care_events
+            BEGIN SELECT RAISE(ABORT, 'simulated storage failure'); END;
+            """, nil, nil, nil) == SQLITE_OK else {
+            throw Failure("Could not simulate a care write failure.")
+        }
         do {
             try PipConversation.finish(log, in: reopened, line: stopped, replyID: stoppedReply.id)
-        } catch {
-            // Restore the fixture to inspect its pre-failure contents through a new store.
-            try FileManager.default.removeItem(at: recordFile)
-            try FileManager.default.moveItem(at: backup, to: recordFile)
-        }
+            throw Failure("The simulated storage failure did not stop the turn.")
+        } catch is CareDatabase.Failure {}
         let afterFailure = CareStore(storageDirectory: root)
-        guard FileManager.default.fileExists(atPath: backup.path) == false,
-              afterFailure.entries == original, reopened.entries == original,
-              afterFailure.chat.last?.text.isEmpty == true, reopened.chat.last?.text.isEmpty == true else {
+        guard afterFailure.entries == original, reopened.entries == original,
+              afterFailure.lastChatLine?.text.isEmpty == true, reopened.lastChatLine?.text.isEmpty == true else {
             throw Failure("An interrupted turn or storage failure changed records or wrote a receipt.")
         }
         print("Track write safety, retry, relaunch, interruption, persistence failure and grouped Undo passed.")

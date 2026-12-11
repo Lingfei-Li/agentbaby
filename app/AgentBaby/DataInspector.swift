@@ -60,6 +60,7 @@ struct InspectorRecord {
 struct DataInspector: View {
     let store: CareStore
     let reset: () throws -> Void
+    @AppStorage(AppPreference.llmInferenceModel) private var llmInferenceModel = AppPreference.LLMInferenceModel.localSmolLM2
 
     var body: some View {
         List {
@@ -67,7 +68,7 @@ struct DataInspector: View {
                 NavigationLink {
                     CareLedgerInspector(store: store, reset: reset)
                 } label: {
-                    storeLabel("Database", file: "records.json")
+                    storeLabel("Database", file: LocalizedStringResource(stringLiteral: CareStore.databaseFilename))
                 }
                 NavigationLink {
                     FileStorageInspector(store: store)
@@ -75,8 +76,17 @@ struct DataInspector: View {
                     storeLabel("File storage", file: "On-device and pre-installed files")
                 }
                 NavigationLink("App Preferences") {
-                    List(AppPreference.allCases, id: \.self) { InspectorPreferenceRow(preference: $0) }
-                        .navigationTitle("App Preferences")
+                    List {
+                        ForEach(AppPreference.allCases, id: \.self) { InspectorPreferenceRow(preference: $0) }
+                        LabeledContent("LLM inference model") {
+                            Text(llmInferenceModel.label).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("LLM inference model")
+                        .accessibilityValue(Text(llmInferenceModel.label))
+                        .accessibilityIdentifier("inspectorPreference-\(AppPreference.llmInferenceModel)")
+                    }
+                    .navigationTitle("App Preferences")
                 }
                 .frame(minHeight: 48)
             }

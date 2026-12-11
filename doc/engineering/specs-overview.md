@@ -52,7 +52,7 @@
 | Roster and household list | Query the base table for the household's MEMBER# prefix. Query MembershipByUser by MEMBER#userId and order by household. This keys-only index reverses pk and sk. | Page results and recheck base membership. The index uses existing keys, so DynamoDB builds it from existing records. |
 | DynamoDB relay | Household feed by sequence. Atomically check grant/epoch and write envelope, sequence and receipt. | Proposed · bounded pages and offline retry window. |
 | Versioned S3 | Private bucket. Immutable bundles/{sha256}.json + object version. | Dev · checksum-verified public content |
-| Device storage | Web prototype: browser localStorage. Swift prototype: atomic, backup-excluded JSON with iOS file protection. | Native target: encrypted SQLite ledger + OS-protected keys. |
+| Device storage | Web prototype: browser localStorage. Swift prototype: transactional, backup-excluded SQLite with iOS file protection. | Native target: encrypted SQLite ledger + OS-protected keys. |
 
 ## Services
 
@@ -353,13 +353,15 @@ flowchart LR
 ## Native sample calendar
 
 - Bundle the prototype’s seven-day sample in `sample-care-week.json`. Materialize it for preview and store only the date and time zone needed to recreate it.
-- Anchor the week to the installation or confirmed reset date. Migrate older embedded fixture data without changing confirmed care.
+- Anchor the first-launch preview week to the installation date. Migrate older embedded fixture data without changing confirmed care.
 - Keep the next-morning sample reminder visible after the original date passes.
 - Check all 80 fixture rows with `node app/CalendarTests/check-fixture.mjs`.
-- Keep samples out of caregiver history, Pip lookups, and notification scheduling.
+- Keep preview rows out of caregiver history, Pip lookups, and notification scheduling.
 - Show the five sample chat exchanges with yesterday’s local times while the sample calendar is active.
-- After confirmation in Settings or Developer → Data Inspector → Database, clear care records, timers, handoffs, reminders, and chat in one local write. Keep the profile, account, photos, preferences, and routine. Reload the bundled sample preview.
-- Verify that canceling preserves records and that relaunching preserves the stored dates.
+- After confirmation in Settings or Developer → Data Inspector → Database, replace local care events, reminders, handoffs, and chat with seeded records in the app’s SQLite tables in one transaction. Clear active timers, pending proposals, and prior action history.
+- Anchor seeded records to the local reset date. Save only completed care events and past handoffs, and include an upcoming reminder. Save the sample exchanges as conversation history.
+- Keep the profile, account, photos, preferences, and routine.
+- Verify that canceling preserves records, that Guide and Pip can read the seeded care, and that relaunching preserves the stored records and dates.
 
 ## Native message edits
 
@@ -373,13 +375,17 @@ flowchart LR
 ## On-device data inspection
 
 - In debug builds, open Settings → Developer for Dev API, Activity Log, Data Inspector, and LLM.
+- In Developer, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
+- Offer `api_deepseek_v4.1_flash` and `api_kimi_k3.1_pro` alongside the local option. The picker saves the preference. Track continues to use on-device inference.
+- Verify all three options are selectable and the selected value survives relaunch.
 - Open Developer → LLM for separate Tools, Skills, and Traces screens.
 - List the local care records under Database and the app files under File storage.
+- Import the legacy JSON ledger into `records.sqlite` in one transaction. Preserve record IDs, dates, and chat order. Remove the legacy file after a successful import.
 - In File storage, show on-device care files and pre-installed app resources with relative names and sizes.
 - Show profile photo previews when the caregiver opens a stored photo archive.
 - List local reminder proposals and their decisions under Database.
-- Open the bundled sample file under File storage to browse its rows. While the sample preview is active after reset, show the same 80 rows under Database → Sample week. Keep the fixture payload in the bundled file.
-- Open App Preferences from Data Inspector to see effective values inline. Display the theme by name and toggles as On or Off.
+- Open the bundled sample file under File storage to browse its rows. Show seeded rows in Care events, Reminders, Handoffs, and Conversation under Database.
+- Open App Preferences from Data Inspector to see stored values inline. Display the theme and model by name and toggles as On or Off.
 - Keep inspection inside the care storage directory and the app’s bundled resources. Skip symbolic links, app packaging, and simulator connection credentials.
 - Show the records and their fields in pages. Display empty and unreadable stores clearly.
 - Read stores on-device and exclude Keychain and session credentials. Require confirmation for the explicit reset action.

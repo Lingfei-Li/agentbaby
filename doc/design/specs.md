@@ -128,9 +128,10 @@
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
 - Keep the event title and start time readable in short Day blocks. Offer full timing and other details when opened.
 - In the prototype, default to Mock data. Use the sidebar to switch to No data or Saved care. Remember the chosen mode after reload.
-- On iOS, show the stored sample week while the device has no personal timeline records, handoffs, reminders, or running timer.
+- On iOS, show the sample preview while the device has no saved timeline records, handoffs, reminders, or running timer.
 - In Settings, offer Reset to sample data. Confirm before replacing local care, chat, timers, reminders, and handoffs. Preserve the profile, photos, routines, preferences, and account.
-- Keep samples separate from saved care. Open real handoffs in Saved care.
+- After a confirmed reset, use the saved care, reminders, handoffs, and chat in Track, Timeline, and Guide. Show the same details and actions as for other saved records.
+- Label events in the sample preview. Open saved handoffs with their recorded care details.
 - Omit the reminder creation button below the Timeline calendar.
 - Show seven days of sample care ending today. Include overnight sleep and varied short and long naps. Include bottle and nursing feeds, diaper changes, shift handoffs, and reminders.
 - Place point events on the time axis. Span sleep bars from start to end across days.

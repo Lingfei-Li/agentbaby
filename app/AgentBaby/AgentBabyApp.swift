@@ -42,11 +42,11 @@ struct SampleDataResetButton: View {
                 Button("Replace care data", role: .destructive) {
                     do {
                         try reset()
-                        status = "Sample week restored."
+                        status = "Sample data restored."
                     } catch { status = "Couldn’t replace the care data. Try again." }
                 }
             } message: {
-                Text("This replaces care records, reminders, handoffs, active timers and chat on this device with a sample week. Your profile and account are kept.")
+                Text("This replaces care records, reminders, handoffs, and chat on this device with sample data and clears active timers. Your profile and account are kept.")
             }
         if let status { Text(status) }
     }
@@ -88,7 +88,7 @@ struct CareHome: View {
         #if DEBUG
         let process = ProcessInfo.processInfo
         if process.arguments.contains("-uiTesting"), process.arguments.contains("-testChatHistory"),
-           process.environment["RESET_CARE_TEST_DATA"] == "1", store.chat.isEmpty {
+           process.environment["RESET_CARE_TEST_DATA"] == "1", !store.hasChat {
             try? store.save([CareEntry(kind: .diaper)])
             try? store.appendChat((1...60).map { index in
                 ChatLine(date: .now.addingTimeInterval(Double(index - 60) * 60), caregiver: index.isMultiple(of: 2),
@@ -132,7 +132,6 @@ struct CareHome: View {
     @State private var editError: String?
     @State private var pendingProse: UUID?
     @State private var respondingTo: UUID?
-    @State private var firstLoadedChatIndex: Int?
     @State private var chatScrollTarget: ChatScrollTarget?
     @State private var reviewMessageID: UUID?
     @State private var collapsedReview = false
@@ -141,6 +140,9 @@ struct CareHome: View {
     @State private var showingHistory = false
     @AppStorage(AppPreference.nightAppearance.rawValue) private var nightAppearance = AppPreference.nightAppearance.defaultValue
     @AppStorage(AppPreference.showSuggestions.rawValue) private var showSuggestions = AppPreference.showSuggestions.defaultValue
+    #if DEBUG
+    @AppStorage(AppPreference.llmInferenceModel) private var llmInferenceModel = AppPreference.LLMInferenceModel.localSmolLM2
+    #endif
     private let starterMemories: [LocalizedStringResource] = [
         "Sam takes over the evening handoff.",
         "We keep spare diapers in the hallway basket.",
@@ -148,7 +150,6 @@ struct CareHome: View {
     ]
     private enum Tab: Hashable { case track, timeline, memory, guide, settings }
     private enum ChatScrollTarget: Hashable { case message(UUID), bottom }
-    private static let chatPageSize = 20
     private enum Route {
         case checkIn, type, manual, editDraft, correction, more, profile, personalization, sampleVoice
     }
@@ -220,11 +221,24 @@ struct CareHome: View {
                     }.accessibilityIdentifier("themePicker").frame(minHeight: 48)
                     Toggle("Proactive suggestions", isOn: $showSuggestions).frame(minHeight: 48)
                     Button("Baby details") { openProfile() }.frame(minHeight: 48)
-                    SampleDataResetButton(reset: resetSampleWeek)
+                    SampleDataResetButton(reset: resetSampleData)
                     NavigationLink("Account") { AccountView(account: account) }.frame(minHeight: 48)
                     #if DEBUG
                     NavigationLink("Developer") {
                         List {
+                            Section {
+                                Picker("LLM inference model", selection: $llmInferenceModel) {
+                                    ForEach(AppPreference.LLMInferenceModel.allCases, id: \.self) { model in
+                                        Text(model.label).tag(model)
+                                    }
+                                }
+                                .pickerStyle(.menu)
+                                .frame(minHeight: 48)
+                                .accessibilityValue(Text(llmInferenceModel.label))
+                                .accessibilityIdentifier("llmInferenceModelPicker")
+                            } footer: {
+                                Text("Pip chat currently uses the on-device model.")
+                            }
                             NavigationLink("LLM") {
                                 List {
                                     NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
@@ -234,7 +248,7 @@ struct CareHome: View {
                                 .navigationTitle("LLM")
                             }.frame(minHeight: 48)
                             NavigationLink("Activity Log") { DebugActivityView() }.frame(minHeight: 48)
-                            NavigationLink("Data Inspector") { DataInspector(store: store, reset: resetSampleWeek) }
+                            NavigationLink("Data Inspector") { DataInspector(store: store, reset: resetSampleData) }
                                 .frame(minHeight: 48)
                             NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
                         }
@@ -507,7 +521,7 @@ struct CareHome: View {
         let scroll = ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
                 Color.clear.frame(height: top).accessibilityHidden(true)
-                Spacer(minLength: store.chat.isEmpty ? 0 : 12)
+                Spacer(minLength: store.hasChat ? 12 : 0)
                 chatTurns
                 if let reviewing {
                     CaptureReview(offer: reviewing) { entry in
@@ -527,7 +541,7 @@ struct CareHome: View {
                         }
                     }
                 }
-                if let feedback, store.chat.last?.text != String(localized: feedback) {
+                if let feedback, store.lastChatLine?.text != String(localized: feedback) {
                     TrackTurnRow(caregiver: false, timestamp: nil, forest: nightAppearance) { Text(feedback) }
                 }
                 Color.clear.frame(height: 1).id(ChatScrollTarget.bottom)
@@ -545,7 +559,7 @@ struct CareHome: View {
         .contentMargins(.bottom, bottom, for: .scrollContent)
         .scrollPosition(id: $chatScrollTarget, anchor: .bottom)
         .accessibilityIdentifier("trackConversation")
-        .onChange(of: store.chat.count) { _, _ in chatScrollTarget = .bottom }
+        .onChange(of: store.lastChatLine?.id) { _, _ in chatScrollTarget = .bottom }
         .onChange(of: drafts.count) { _, _ in chatScrollTarget = .bottom }
         .onChange(of: reviewing?.id) { _, id in
             if id != nil { chatScrollTarget = .bottom }
@@ -565,36 +579,23 @@ struct CareHome: View {
         }
     }
 
-    private func chatPageStart(before end: Int, in history: [ChatLine]) -> Int {
-        let page = history[..<end].indices.reversed().lazy.filter { isVisibleChatLine(history[$0]) }
-        return page.prefix(Self.chatPageSize).last ?? 0
-    }
-
     private func isVisibleChatLine(_ line: ChatLine) -> Bool {
         !line.text.isEmpty || line.id == pendingProse
     }
 
-    private func chatHistoryStart(in history: [ChatLine]) -> Int {
-        min(firstLoadedChatIndex ?? chatPageStart(before: history.endIndex, in: history), history.endIndex)
-    }
-
     private func loadOlderChat() {
         guard tab == .track else { return }
-        let history = store.chat
-        let start = chatHistoryStart(in: history)
-        guard start > 0 else { return }
-        firstLoadedChatIndex = chatPageStart(before: start, in: history)
+        do { try store.loadOlderChat() }
+        catch { feedback = "Couldn’t load older messages. Try again." }
     }
 
     @ViewBuilder private var chatTurns: some View {
-        let history = store.chat
-        let start = chatHistoryStart(in: history)
-        if start > 0 {
+        if store.hasOlderChat {
             Button("Load older messages") { loadOlderChat() }
                 .font(CareTypography.footnote)
                 .frame(maxWidth: .infinity, minHeight: 48)
         }
-        if start == 0, store.calendarSample != nil {
+        if !store.hasOlderChat, store.calendarSample != nil {
             VStack(spacing: 10) {
                 ForEach(SampleChatTurn.yesterday()) { turn in
                     TrackTurnRow(caregiver: turn.caregiver, timestamp: turn.caregiver ? nil : turn.date, forest: nightAppearance) {
@@ -603,7 +604,7 @@ struct CareHome: View {
                 }
             }.accessibilityElement(children: .contain).accessibilityLabel("Sample conversation")
         }
-        let lines = history.dropFirst(start).filter(isVisibleChatLine)
+        let lines = store.visibleChat.filter(isVisibleChatLine)
         ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
             let next = lines.indices.contains(index + 1) ? lines[index + 1].date : nil
             let sharedTime = next.map { Calendar.current.isDate(line.date, equalTo: $0, toGranularity: .minute) } ?? false
@@ -926,7 +927,7 @@ struct CareHome: View {
     }
 
     private func offer(_ kind: CareKind) {
-        guard !store.chat.contains(where: { $0.offer == kind && $0.resolved != true }) else { return }
+        guard !store.hasUnresolvedOffer(kind) else { return }
         let item = CaptureOffer(kind: kind)
         do { try store.appendChat([ChatLine(caregiver: false, text: String(localized: item.message), offer: kind)]) }
         catch { feedback = "Couldn’t update your care log. Try again." }
@@ -1117,7 +1118,7 @@ struct CareHome: View {
         stopReply()
         let line = ChatLine(caregiver: true, text: submitted)
         let placeholder = ChatLine(caregiver: false, text: "")
-        let prior = Array(store.chat.reversed().lazy.filter { !$0.text.isEmpty }.prefix(6)).reversed().map {
+        let prior = store.recentChat(limit: 6).map {
             PipRequest.Turn(role: $0.caregiver ? .caregiver : .pip, text: String($0.text.prefix(240)))
         }
         let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(submitted.prefix(1200)))],
@@ -1161,9 +1162,7 @@ struct CareHome: View {
         let traceID = UUID()
         do {
             let edit = try store.prepareEdit(line.id)
-            let history = store.chat
-            let end = history.firstIndex { $0.id == line.id } ?? history.endIndex
-            let prior = Array(history[..<end].reversed().lazy.filter { !$0.text.isEmpty }.prefix(6)).reversed().map {
+            let prior = store.recentChat(limit: 6, before: line.id).map {
                 PipRequest.Turn(role: $0.caregiver ? .caregiver : .pip, text: String($0.text.prefix(240)))
             }
             let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(revised.prefix(1200)))],
@@ -1190,7 +1189,7 @@ struct CareHome: View {
 
     private func finishTrace(_ id: UUID, outcome: String, replyID: UUID? = nil, error: Error? = nil) {
         #if DEBUG
-        let reply = replyID.flatMap { id in store.chat.last(where: { $0.id == id })?.text }
+        let reply = replyID.flatMap { id in store.chatLine(id)?.text }
         PipTraceLog.shared.finish(id, outcome: outcome, visibleReply: reply, error: error)
         #endif
     }
@@ -1246,6 +1245,7 @@ struct CareHome: View {
                             cameraPaused = false
                             nightAppearance = AppPreference.nightAppearance.defaultValue
                             showSuggestions = true
+                            llmInferenceModel = .localSmolLM2
                             didReset()
                         } catch { inputFeedback = "Couldn’t reset this simulator. Try again." }
                     }
@@ -1337,14 +1337,12 @@ struct CareHome: View {
         } catch { feedback = "Couldn’t update your care log. Try again." }
     }
 
-    private func resetSampleWeek() throws {
-        try store.resetToSampleWeek()
+    private func resetSampleData() throws {
+        try store.resetToSampleData()
         #if DEBUG
         PipTraceLog.shared.clear()
         #endif
-        firstLoadedChatIndex = nil
         chatScrollTarget = nil
-        sampleSuggestion = CareReminderSuggestion(id: UUID(), title: "Pack my changing bag", due: .now.addingTimeInterval(45 * 60), source: "sample")
         stopReply()
         endCapture()
         reviewing = nil
@@ -1774,7 +1772,7 @@ struct CareHome: View {
     private func perform(_ success: LocalizedStringResource, operation: () throws -> Void) {
         do {
             try operation()
-            if store.chat.last?.text != String(localized: success) {
+            if store.lastChatLine?.text != String(localized: success) {
                 try? store.appendChat([ChatLine(caregiver: false, text: String(localized: success))])
             }
             feedback = success
