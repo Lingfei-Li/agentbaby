@@ -294,24 +294,6 @@ function timelineReminderCards(mode,samples){
     '<strong class="reminder-title">'+esc(reminder.title)+'</strong><time datetime="'+new Date(reminder.at).toISOString()+'">'+esc(timeLabel(reminder.at))+'</time></button>');
   return '<section class="timeline-reminders" aria-label="Upcoming reminders" tabindex="0">'+cards.join("")+'</section>';
 }
-function dayDateStrip(selected){
-  const today=calendarDate(now());
-  const weekday=new Intl.DateTimeFormat(undefined,{weekday:"short"});
-  const dates=Array.from({length:17},(_,index)=>{
-    const date=calendarDate(today,index-14);
-    const isToday=date===today;
-    return '<button type="button" class="day-date'+(isToday?' is-today':'')+'" data-do="cal-pick-date" data-id="'+date+
-      '" aria-label="'+esc((isToday?"Today, ":"")+day(date))+'" aria-pressed="'+(date===selected)+'">'+
-      '<span>'+esc(isToday?"Today":weekday.format(date))+'</span><strong>'+new Date(date).getDate()+'</strong></button>';
-  });
-  return '<nav class="day-date-strip" aria-label="Choose a date">'+dates.join("")+'</nav>';
-}
-function revealCalendarDate(){
-  const strip=screen.querySelector(".day-date-strip");
-  const selected=strip?.querySelector('[aria-pressed="true"]')||strip?.querySelector(".is-today");
-  if(!selected)return;
-  strip.scrollLeft=selected.offsetLeft+(selected.offsetWidth-strip.clientWidth)/2;
-}
 function careTimeline(){
   const c=calendarView, dayMode=c.span==="Day",date=calendarDate(c.anchor??now());
   const start=dayMode?date:calendarDate(date,-((new Date(date).getDay()+6)%7));
@@ -347,7 +329,7 @@ function careTimeline(){
       .filter(([category])=>category!=="All" && (c.category==="All" || c.category===category))
       .map(([category,label])=>'<li class="block-'+category+'">'+label+'</li>').join("")+'</ul>':"";
   const calendarClass=["calendar",dayMode?"day-scroll":"week-scroll",c.compact?"compact":""].join(" ");
-  return '<div class="timeline-toolbar">'+toolbar+period+(dayMode?dayDateStrip(date):"")+(dayGrid?.emptyMessage||"")+'</div>'+
+  return '<div class="timeline-toolbar">'+toolbar+period+(dayGrid?.emptyMessage||"")+'</div>'+
     '<section class="'+calendarClass+'" tabindex="0" aria-label="'+(dayMode?"Hourly":"Weekly")+' calendar"'+
     (dayMode?' data-start="'+dayGrid.start+'"':"")+'>'+content+key+'</section>'+timelineReminderCards(mode,samples);
 }

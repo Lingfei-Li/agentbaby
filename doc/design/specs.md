@@ -115,7 +115,6 @@
 - Show day and Monday-to-Sunday week views. Use local dates.
 - Show relative time alongside event timestamps. Refresh it each minute.
 - Mark the current local time on today’s position in Day and Week. Refresh the marker every minute.
-- Float a date strip in Day. Show today, the past 14 days, and the next two days. Tap to open a date.
 - Swipe left in Day to see the next day. Swipe right for the previous day. Keep vertical scrolling and event taps available.
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
 - Keep the event title and start time readable in short Day blocks. Offer full timing and other details when opened.

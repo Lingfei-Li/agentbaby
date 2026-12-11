@@ -147,6 +147,6 @@
   - Check narrow chat and dense Day dates. Accept and decline suggestions, reload, and verify sample decisions leave saved care intact.
   - [Design spec](specs.md#timeline-and-handoffs)
 
-- **P1 · Floating Day date strip · Done in prototype**
-  - Verify today is selected on launch and all 17 dates are reachable by scrolling the strip.
+- **P1 · Floating Day date strip · Removed from prototype**
+  - Verify Day navigation by swiping or using the arrows.
   - [Design spec](specs.md#timeline-and-handoffs)
