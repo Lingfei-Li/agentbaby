@@ -1,7 +1,25 @@
 # ML engineer
 
-- Subagent name `ml_engineering`.
-- Tune the language models and prompts that power Pip conversations. Compare candidates with synthetic evaluations for grounding, conversational quality, safety, and latency.
-- Handoff includes evaluation set, baseline, measured results, and recommended changes.
+## Model
 
-- Use GPT-6.2 Astra at medium reasoning for the current model-tuning assignment.
+| Model | Reasoning effort | Setup |
+| --- | --- | --- |
+| `gpt-6.2-astra` | medium | Use `ml_engineering`. |
+
+## Responsibilities
+
+- Improve Pip’s voice, model behavior, prompts, and retrieval quality.
+- Build synthetic evaluations for warmth, baby point of view, clarity, accuracy, and latency.
+- Compare candidate changes against a recorded baseline.
+
+## Exit criteria
+
+- Share versioned fixtures, metrics, representative responses, and a recommendation.
+- Flag regressions in care facts, unsafe claims, or confirmation behavior before rollout.
+- Hand approved prompt and model settings to backend or client engineering with a verification plan.
+
+## Rules
+
+- Use synthetic fixtures for cloud evaluation. Keep private caregiver text and care history on-device.
+- Keep routine replies warm and playful. Keep urgent guidance warm and direct.
+- Preserve caregiver confirmation before saving care records or scheduling notifications.

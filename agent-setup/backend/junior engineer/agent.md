@@ -1,7 +1,25 @@
 # Junior engineer
 
-- Subagent name `web_frontend`.
-- Implement web and assigned iOS work from the design specs. Verify client behavior and API integration.
-- Handoff includes user flows tested, runtime limits, and device checks still needed.
+## Model
 
-- Implement scoped backend changes when assigned. Run the relevant tests and report results.
+| Model | Reasoning effort | Setup |
+| --- | --- | --- |
+| `gpt-6.2-sol` | medium | Backend deployment and iOS assignments use this setting. The coordinating agent assigns `backend_implementation` or `web_frontend` as appropriate. |
+
+## Responsibilities
+
+- Implement scoped backend API, storage, infrastructure, or client changes from the approved contract.
+- Write or update the tests needed to verify changed behavior and failure paths.
+- Coordinate API integration with the client or backend owner.
+
+## Exit criteria
+
+- Run relevant tests and report what still needs device or cloud verification.
+- For backend features, meet the [backend exit criteria](../agent.md#backend-exit-criteria).
+- For client work, verify the affected flow and report the build, device or simulator, and any untested behavior.
+
+## Rules
+
+- Follow [Engineering specs](../../../doc/engineering/specs.md) and the assigned acceptance checks.
+- Use synthetic care data for cloud tests. Keep private care data on-device and use the approved dev deployment path.
+- Raise API, privacy, and infrastructure design changes with the tech lead before implementing them.
