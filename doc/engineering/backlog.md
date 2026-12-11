@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P0 · Planned · Pip memory storage.** Verify local history and caregiver edits first, then resumable one-way migration and encrypted cloud sync. [Memory implementation plan](memory.md)
+
 - **P1 · Proposed · Evaluate Pip’s conversation voice.** Score baseline and candidate replies on the twelve synthetic fixtures. Record warmth, baby point of view, clarity, faithfulness, side effects, and latency. [Evaluation plan](../../mle/pip-ml-evaluation.md) · [Voice guide](../../mle/pip-voice.md)
 
 - **P1 · Verified · Dev API contract for iOS.** Checked OpenAPI 3.1 route and authentication coverage against the live gateway. [Dev API contract](openapi.yaml)
