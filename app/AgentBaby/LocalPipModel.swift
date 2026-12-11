@@ -15,9 +15,10 @@ actor LocalPipModel: PipReplyProvider {
 
     func reply(to request: PipRequest) async throws -> PipReply {
         try Task.checkCancellation()
-        guard !request.conversation.isEmpty else { throw Failure.invalidOutput }
+        guard let lastTurn = request.conversation.last else { throw Failure.invalidOutput }
         let logActions = Dictionary(uniqueKeysWithValues: CareKind.allCases.map { ("log" + $0.rawValue.capitalized, $0) })
-        let choices = PipCapabilityCatalog.bundled?.routedActions ?? PipCapabilityCatalog.implementedActions
+        let catalog = PipCapabilityCatalog.bundled
+        let choices = catalog?.routedActions ?? PipCapabilityCatalog.implementedActions
         let context = request.lastEntryKind.map { "The most recent correctable record is a \($0.rawValue)." } ?? "There is no single correctable record."
         let routeExamples: [(String, String)] = [
             ("Hello Pip", "message"),
@@ -39,7 +40,9 @@ actor LocalPipModel: PipReplyProvider {
             ("Record my feed", "clarify"),
             ("Wet diaper", "logDiaper")
         ]
-        let demonstrations = routeExamples.flatMap { question, action in
+        let skillExamples = catalog?.routingExamples(for: lastTurn.text) ?? []
+        let routingExamples = skillExamples.map { ($0.message, $0.action) } + routeExamples
+        let demonstrations = routingExamples.flatMap { question, action in
             [PipRequest.Turn(role: .caregiver, text: question), .init(role: .pip, text: action)]
         }
         func selectAction() throws -> String {
@@ -112,6 +115,10 @@ actor LocalPipModel: PipReplyProvider {
                     }.joined(separator: "\n")
                 }
             }
+            let extractionExamples = (catalog?.examples ?? []).filter { $0.action == routing }.flatMap { example -> [PipRequest.Turn] in
+                guard let result = example.result, !correction else { return [] }
+                return [.init(role: .caregiver, text: example.message), .init(role: .pip, text: result)]
+            }
             let value = try generate(system: """
             Extract only care details stated by the caregiver. Return a JSON array with one object per event and no prose.
             Fields: kind (bottle, nursing, diaper, nap), amount (number), unit ("mL" or "fl oz"), diaper ("wet", "dirty", "both", "dryCheck"),
@@ -124,7 +131,7 @@ actor LocalPipModel: PipReplyProvider {
             Example: wet diaper -> [{"kind":"diaper","diaper":"wet"}]
             Example: log a feed -> []
             \(logKind == .nursing ? #"For a direct nursing feed, omit unknown duration. Example: Log a feed Breast Left -> [{"kind":"nursing","side":"left"}]. Example: Nursed on the right -> [{"kind":"nursing","side":"right"}]."# : "")
-            """, turns: Array(request.conversation.suffix(4)), limit: 192, grammar: grammar)
+            """, turns: extractionExamples + request.conversation.suffix(4), limit: 192, grammar: grammar)
             let data = Data(value.utf8)
             let details = try JSONDecoder().decode([PipCareDetails].self, from: data)
             guard !details.isEmpty, details.count <= 8 else { throw Failure.invalidOutput }

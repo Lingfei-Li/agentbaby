@@ -1,10 +1,17 @@
 import Foundation
 
 struct PipCapabilityCatalog: Decodable, Sendable {
+    struct Example: Decodable, Sendable {
+        let message: String
+        let action: String
+        let result: String?
+    }
+
     struct Capability: Decodable, Identifiable, Sendable {
         let id: String
         let name: String
         let description: String
+        let examples: [Example]?
     }
 
     let tools: [Capability]
@@ -19,6 +26,38 @@ struct PipCapabilityCatalog: Decodable, Sendable {
     var routedActions: [String] {
         let ids = Set(tools.map(\.id) + skills.map(\.id))
         return Self.implementedActions.filter { ids.contains($0) }
+    }
+
+    var examples: [Example] {
+        let actions = Set(routedActions)
+        return skills.flatMap { $0.examples ?? [] }.filter { actions.contains($0.action) }
+    }
+
+    func routingExamples(for text: String) -> [Example] {
+        let ignored: Set<Substring> = ["the", "her", "his", "she", "was", "baby", "from", "for", "and", "that", "did", "but"]
+        func words(_ text: String) -> Set<Substring> {
+            let words: [Substring] = text.lowercased().split { !$0.isLetter }.filter { $0.count > 2 }
+            return Set(words).subtracting(ignored)
+        }
+        let query = words(text)
+        // A weak word match should not add a care workflow to unrelated conversation.
+        var best: [Example] = []
+        var highest = 0.30
+        let actions = Set(routedActions)
+        for skill in skills {
+            let candidates = (skill.examples ?? []).filter { actions.contains($0.action) }
+            for example in candidates {
+                let tokens = words(example.message)
+                let overlap = query.intersection(tokens).count
+                guard overlap > 0 else { continue }
+                let score = Double(overlap) / Double(query.union(tokens).count)
+                if score > highest {
+                    highest = score
+                    best = candidates
+                }
+            }
+        }
+        return best
     }
 
     static var implementedActions: [String] {

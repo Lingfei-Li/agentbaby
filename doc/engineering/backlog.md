@@ -42,3 +42,7 @@
 - **P1 · Implemented · Agent actions journal.** Verify the inspector lists lookup, reply, and care actions separately from the capability catalog. [Debug activity](specs-overview.md#debug-activity-and-capability-catalog)
 
 - **P1 · Implemented · iOS launcher icon and name.** Verified the AgentBaby name and repository icon on the simulator Home Screen. [Presentation spec](../design/specs.md#p2--presentation-and-prototyping)
+
+- **P0 · Implemented · Pip skills for common care tasks.** The bundled model passed 22 synthetic checks for feed logging, diaper observations, confirmed care recall, and existing action flows. [Product requirements](../product/specs.md) · [Chat inference spec](specs-overview.md#chat-inference)
+
+- **P1 · Proposed · Expand care skill coverage.** Check offered versus consumed amounts, diaper changes with an unspecified condition, narrower history questions, and future care plans on held-out wording. [Product requirements](../product/specs.md)

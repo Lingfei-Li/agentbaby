@@ -66,5 +66,14 @@ final class DebugCenterTests: XCTestCase {
         let skills = app.staticTexts["careExtraction"]
         for _ in 0..<8 where !skills.isHittable { app.swipeUp() }
         XCTAssertTrue(skills.isHittable)
+        let recall = app.staticTexts["recallCare"]
+        for _ in 0..<5 where !recall.isHittable { app.swipeUp() }
+        XCTAssertTrue(recall.isHittable)
+        XCTAssertTrue(app.staticTexts["recordFeed"].exists)
+        XCTAssertTrue(app.staticTexts["recordDiaper"].exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Pip care skills"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 }
