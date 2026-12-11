@@ -592,3 +592,70 @@ final class CareStore {
         state = next
     }
 }
+
+#if DEBUG
+extension CareStore {
+    private func persistedStateForInspection() throws -> State {
+        do {
+            return try JSONDecoder().decode(State.self, from: Data(contentsOf: file))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile && !unavailable {
+            return State()
+        }
+    }
+
+    func inspectLedger() throws -> [InspectorCollection] {
+        let saved = try persistedStateForInspection()
+        let care = saved.entries.sorted { $0.date > $1.date }.map(InspectorRecord.init(care:))
+        let chat = (saved.chat ?? []).map { line in
+            InspectorRecord(line.caregiver ? "Caregiver" : "Pip", date: line.date, value: line)
+        }
+        let actions = (saved.messageActions ?? [:]).sorted { $0.key.uuidString < $1.key.uuidString }.map { id, action in
+            InspectorRecord("Message action", subtitle: id.uuidString, value: action)
+        }
+        let reminders = (saved.checkIns ?? []).map(InspectorRecord.init(reminder:))
+        let handoffs = (saved.handoffs ?? []).map(InspectorRecord.init(handoff:))
+        let samples = (saved.sampleWeek?.entries ?? []).map(InspectorRecord.init(care:))
+            + (saved.sampleWeek?.checkIns ?? []).map(InspectorRecord.init(reminder:))
+            + (saved.sampleWeek?.handoffs ?? []).map(InspectorRecord.init(handoff:))
+        let links = [
+            saved.lastChatEntry.map { InspectorRecord("Last chat entry", value: $0) },
+            saved.lastChatWriter.map { InspectorRecord("Last chat writer", value: $0) },
+            saved.hiddenSuggestion.map { InspectorRecord("Dismissed suggestion", value: $0) },
+            saved.photoFile.map { InspectorRecord("Photo file ID", value: $0) }
+        ].compactMap { $0 }
+
+        return [
+            InspectorCollection("Care events", records: care),
+            InspectorCollection("Conversation", records: chat),
+            InspectorCollection("Message actions", records: actions),
+            InspectorCollection("Reminders", records: reminders),
+            InspectorCollection("Active nap", records: saved.napStart.map {
+                [InspectorRecord("Nap started", date: $0, value: $0)]
+            } ?? []),
+            InspectorCollection("Handoffs", records: handoffs),
+            InspectorCollection("Baby profile", records: saved.profile.map {
+                [InspectorRecord("Profile", value: $0)]
+            } ?? []),
+            InspectorCollection("Approved routine", records: saved.routine.map {
+                [InspectorRecord("Routine", value: $0)]
+            } ?? []),
+            InspectorCollection("Saved bottle amount", records: saved.savedBottleAmount.map {
+                [InspectorRecord("Bottle amount", value: $0)]
+            } ?? []),
+            InspectorCollection("Sample week", records: samples),
+            InspectorCollection("Record links and state", records: links)
+        ]
+    }
+
+    func inspectPhotos() throws -> InspectorCollection {
+        guard let id = try persistedStateForInspection().photoFile else {
+            return InspectorCollection("Profile photos", records: [])
+        }
+        let data = try Data(contentsOf: photoURL(id))
+        let photos = try PropertyListDecoder().decode([Data].self, from: data)
+        return InspectorCollection("Profile photos", records: photos.enumerated().map { index, data in
+            InspectorRecord(photoNumber: index + 1, data: data)
+        })
+    }
+}
+#endif

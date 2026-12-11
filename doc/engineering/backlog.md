@@ -33,3 +33,6 @@
 - **P1 · Implemented · Nursing from composer suggestions.** Verify Log a feed → Breast → Right saves one right-side nursing entry. [Track suggestions](../design/specs.md#track-suggestions)
 
 - **P1 · Implemented · Native sample timeline.** Simulator checks cover sample browsing, reset confirmation, and sending a shared composer draft across tabs. [Native timeline](../design/specs.md#timeline-and-handoffs)
+
+- **P1 · Implemented · Debug Data Inspector.** Simulator checks cover stored preferences, care details, and all 80 sample records across four pages. [On-device data inspection](specs-overview.md#on-device-data-inspection)
+- **P1 · Implemented · Apply Pip’s persona to iOS replies.** Compared 14 synthetic turns and checked that generated prose cannot confirm an unsaved entry. [Pip’s voice](../../mle/pip-voice.md)

@@ -189,6 +189,12 @@ struct CareHome: View {
                     if let sampleResetMessage { Text(sampleResetMessage) }
                     NavigationLink("Account") { AccountView(account: account) }.frame(minHeight: 48)
                     #if DEBUG
+                    NavigationLink("Debug") {
+                        List {
+                            NavigationLink("Data Inspector") { DataInspector(store: store) }.frame(minHeight: 48)
+                        }
+                        .navigationTitle("Debug")
+                    }.frame(minHeight: 48)
                     NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
                     #endif
                 }

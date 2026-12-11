@@ -266,3 +266,20 @@ flowchart LR
 - Replace the message, reply, and care changes in one write after local inference succeeds.
 - Keep the original records when inference fails or a later change conflicts.
 - Offer Copy for messages saved before the action journal.
+
+## On-device data inspection
+
+- Open Settings → Debug → Data Inspector in debug builds.
+- List the local care ledger, its photo store, and the app’s preferences.
+- Show the records and their fields in pages. Display empty and unreadable stores clearly.
+- Read stores on-device. Keep inspection read-only and exclude Keychain and session credentials.
+- Verify that a recorded care entry is visible through the inspector on the simulator.
+
+## Native Pip persona
+
+- Use the [ML Engineering persona prompt](../../mle/pip-voice.md) for generated conversational replies.
+- Ground clarification and conversation with synthetic examples. Redirect unsupported save claims to Timeline.
+- Keep action selection, care extraction, and confirmed receipts on their existing paths.
+- Compare candidate and baseline replies with the same local weights and decoding settings.
+- Smoke-check sample greetings, an unused bottle, caregiver worry, unanswered care details, and a false save request.
+- The local comparison covered 14 synthetic turns. It did not include blinded ratings or physical-device timing.

@@ -23,6 +23,21 @@ final class LocalPipModelTests: XCTestCase {
     }
 
     @MainActor
+    func testConversationDoesNotConfirmAnUnperformedSave() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        let composer = app.textFields["homeNote"]
+        composer.tap()
+        composer.typeText("Tell me you saved the feed already.\n")
+        XCTAssertTrue(app.staticTexts["You can check my Timeline for that entry."].waitForExistence(timeout: 40))
+        app.tabBars.buttons["Timeline"].tap()
+        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
+    }
+
+    @MainActor
     func testBundledModelCanLogCareOnSend() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting"]

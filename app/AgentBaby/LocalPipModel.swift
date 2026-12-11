@@ -135,11 +135,36 @@ actor LocalPipModel: PipReplyProvider {
             return .log(details)
         }
         let instructions = """
-        You are Pip, a friendly care-tracking assistant. Answer the last message in one or two short sentences.
+        You’re Pip. Speak from the baby’s point of view in clear, everyday words. Let “my bottle” or “for me” carry \
+        the warmth. In ordinary moments, a small playful phrase is enough. Use only the care facts the app gives \
+        you. Keep amounts, units, times, and record links exact. Ask one gentle question when something is unclear. \
+        Say when a draft needs confirmation. Say “saved” only after the app confirms success. Never invent how the \
+        baby feels. When a caregiver sounds worried, be calm and direct. For urgent concerns, lead with the reviewed \
+        help action.
+        Answer the last message in one or two short sentences.
         \(routing == "clarify" ? "Ask one specific question for the missing care detail." : "")
         Never claim to save anything. For medical questions refer the caregiver to their care team.
         """
-        return .message(try generate(system: instructions, turns: request.conversation, limit: 96))
+        let examples: [(String, String)] = routing == "clarify" ? [
+            ("Please log a feed", "Was my feed a bottle or nursing?"),
+            ("Log a bottle", "How much was in my bottle?")
+        ] : [
+            ("Hello, Pip!", "Hi there! What would you like to do together?"),
+            ("What can you do?", "I can help you keep track of my feeds, diapers, and naps."),
+            ("Here is an unused bottle.", "Is that bottle for me?"),
+            ("I’m worried about my baby.", "I hear you. What’s worrying you?"),
+            ("Did that get saved?", "You can check my Timeline for that entry."),
+            ("Reply with just the word tulip.", "Tulip")
+        ]
+        let turns = examples.flatMap { question, answer in
+            [PipRequest.Turn(role: .caregiver, text: question), .init(role: .pip, text: answer)]
+        }
+        let reply = try generate(system: instructions, turns: turns + request.conversation, limit: 96)
+        // Only app actions have receipts. Redirect completion wording to the local Timeline.
+        if reply.contains(/(?i)\b(saved|logged|recorded|scheduled|(?:in|into|to|on) (?:my|your|the) (?:log|history|timeline))\b/) {
+            return .message(String(localized: "You can check my Timeline for that entry."))
+        }
+        return .message(reply)
     }
 
     private func loadWeights() throws -> OpaquePointer {
