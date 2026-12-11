@@ -143,7 +143,7 @@ flowchart LR
 - `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
 - The server owns provider credentials, model selection, system settings, token limits, and deadlines.
 - The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true`, an operator-approved `PipApprovedInputSha256`, and `PipFireworksSecretArn`.
-- The last live Bedrock deployment verified Cognito access tokens, fixture approval, exact replay, and conflicts. Bedrock returned Error 002 for the approved turn. Fireworks verification is pending.
+- Live Oregon dev stack `agentbaby-health-dev` runs the Fireworks adapter from `82e9943`. Cognito access, the synthetic input gate, strict envelopes, exact replay, byte conflicts, health, content integrity, and household isolation passed. Fireworks returned `401` and the approved turn returned `503 model_unavailable`. Successful inference awaits a Fireworks credential accepted by the provider. [Dev endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/v1/agent/turns)
 
 | Contract | Value |
 | --- | --- |
