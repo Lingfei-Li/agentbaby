@@ -1,5 +1,7 @@
 # Backend deployment
 
+- Follow the [backend exit criteria](agent.md) for every backend feature.
+
 ## Before deployment
 
 - Use `agentbaby-deploy` for routine dev releases. Verify the assumed role with `aws sts get-caller-identity --profile agentbaby-deploy`.
