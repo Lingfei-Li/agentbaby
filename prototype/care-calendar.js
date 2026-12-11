@@ -56,7 +56,7 @@ function calendarDay(date,events){
     const {name,action,detail}=eventDisplay(e);
     return '<button class="cal-event" type="button" data-do="'+action+'" data-id="'+esc(e.id)+'"><span><b>'+esc(name)+'</b> · '+esc(clock(e.at))+(detail?' <small>'+esc(detail)+'</small>':'')+'</span><span class="cal-track" aria-hidden="true"><i class="cal-'+e.category+'" style="left:min('+left+'%,calc(100% - 6px));width:'+width+'%"></i></span></button>';
   }).join("");
-  return '<section class="cal-day"><h3>'+esc(new Date(date).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+'</h3>'+(rows||'<p class="micro">No events</p>')+'</section>';
+  return '<section class="cal-day"><h2>'+esc(new Date(date).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+'</h2>'+(rows||'<p class="micro">No events</p>')+'</section>';
 }
 function sampleCalendarEvents(){
   const events=[];

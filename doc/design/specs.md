@@ -54,6 +54,9 @@
 - Use a vivid green gradient behind chat and frosted glass on its input bar.
 - Provide Reset everything in the sidebar. Confirm before clearing the baby profile and all local prototype data.
 - Put the device selector in the left sidebar. Keep it reachable on small screens.
+- Show a Dynamic Island on the iPhone 18 Pro and Pro Max previews. Keep app headers below it.
+- Use the browser safe area on phones with a native inset. Skip the simulated island there.
+- Keep the Duo and Fit previews clear of simulated hardware.
 - Enable camera and voice test controls only during multimodal capture.
 - Replaying a detection must preserve the draft and avoid duplicate logs.
 - Each in-app reminder trigger adds one actionable message. Stack test pushes on a separate lock screen.

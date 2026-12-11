@@ -43,10 +43,6 @@
 
 ## P2
 
-- **Refine pinned prompts and calendar headings · Proposed**
-  - Keep a leading inset and a 10 px trailing peek before and after swiping.
-  - Keep heading levels in order when moving from the week title to each day.
-
 - **Personal shortcuts · Proposed**
   - Let caregivers pin up to three frequent Track actions.
   - Offer customization after launch. Verify the chosen shortcuts persist on return.
@@ -87,3 +83,12 @@
 - **P1 · Calendar sample week · Done in prototype**
   - Browse seven days of example care. Open an overnight sleep and a shift handoff.
   - [Design spec](specs.md#timeline-and-handoffs)
+
+- **P1 · Dynamic Island and top safe area · Done in prototype**
+  - Check Track, capture, and Timeline under both iPhone Pro presets. Verify the native mobile inset is applied once.
+  - [Design spec](specs.md#p2--presentation-and-prototyping)
+
+- **P2 · Impeccable review fixes · Done in prototype**
+  - Verified Track’s 16 px leading inset and 10 px next-card peek.
+  - Checked capture offers, calendar headings, and time-axis marks.
+  - Reran the nine-state review. Impeccable reported zero warnings.
