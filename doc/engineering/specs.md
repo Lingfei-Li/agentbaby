@@ -153,6 +153,7 @@ flowchart LR
 - Serve health when the counter store is unavailable. Other routes return a transient `503`. Existing auth gates still apply. Offline care stays available.
 - Reserve a new approved Pip attempt and its receipt in one transaction. The default is three attempts per minute and 20 per UTC day for a basic account. An elevated account can attempt up to 50 per day when explicitly assigned by the service. A separate dev-wide daily cap defaults to 50. Keep the limits configurable.
 - Charge requests that replay or conflict against the request budget. Charge the model budget only for a new approved turn. A denied attempt leaves no receipt or partial quota write. A provider failure after reservation still consumes the model attempt.
+- Verified in Oregon dev with deployment source `223e7cc`. Live checks exercised exact guest and account caps, the shared health and manifest bucket, Pip replay at the minute cap, and a service-assigned synthetic tier. The release preserved the existing deployed Cognito settings and route authorization. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/3)
 
 ### Pip agent turns
 
