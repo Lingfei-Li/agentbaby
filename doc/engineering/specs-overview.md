@@ -116,7 +116,7 @@ flowchart LR
 | `GET /v1/households` · `GET {H}` | List own households or read one household and the caller’s role. | Dev |
 | `PATCH / DELETE {H}` | Update allowed metadata or request authorized erasure. | Proposed |
 | `GET {H}/caregivers` | List the authorized household roster. | Dev |
-| `POST /v1/agent/turns` | Run or replay an approved synthetic turn. | Dev |
+| `POST /v1/agent/turns` | Run or replay a synthetic turn. | Dev |
 | `POST /v1/guide/help` | Request predefined app help. The provider may return `503`. | Dev |
 | `GET {H}/devices/{id}` · `POST {H}/devices/{id}/approve` · `DELETE {H}/devices/{id}/grant` | Read enrollment status, approve verified keys, revoke grant. Device protocol pending review. | Proposed |
 | `POST / GET {H}/changes` | Append ciphertext with stable operation ID or pull a bounded page after cursor. | Proposed |
@@ -153,15 +153,15 @@ flowchart LR
 - Store a minute-scoped HMAC for the guest peer. Group IPv6 addresses by /64. Include only a digest of the verified issuer and subject for account counters. Keep the HMAC key in a protected stack parameter. Keep addresses, tokens, and care data out of counters and logs.
 - Check the application quota before route work for eligible callers. A rate limit returns `429`, `rate_limited`, and `Retry-After` in whole seconds. API Gateway can return its own `429` without the header. Use bounded backoff when the header is absent.
 - Serve health when the counter store is unavailable. Other routes return a transient `503`. Existing auth gates still apply. Offline care stays available.
-- Reserve a new approved Pip attempt and its receipt in one transaction. The default is three attempts per minute and 20 per UTC day for a basic account. An elevated account can attempt up to 50 per day when explicitly assigned by the service. A separate dev-wide daily cap defaults to 50. Keep the limits configurable.
-- Charge requests that replay or conflict against the request budget. Charge the model budget only for a new approved turn. A denied attempt leaves no receipt or partial quota write. A provider failure after reservation still consumes the model attempt.
+- Reserve a new validated Pip attempt and its receipt in one transaction. The default is three attempts per minute and 20 per UTC day for a basic account. An elevated account can attempt up to 50 per day when explicitly assigned by the service. A separate dev-wide daily cap defaults to 50. Keep the limits configurable.
+- Charge requests that replay or conflict against the request budget. Charge the model budget only for a new validated turn. A denied attempt leaves no receipt or partial quota write. A provider failure after reservation still consumes the model attempt.
 - Verified in Oregon dev with deployment source `223e7cc`. Live checks exercised exact guest and account caps, the shared health and manifest bucket, Pip replay at the minute cap, and a service-assigned synthetic tier. The release preserved the existing deployed Cognito settings and route authorization. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/3)
 
 ### Pip agent turns
 
 - `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
 - The server owns provider credentials, the model allowlist, system settings, token limits, and deadlines. The client may select a model from the allowlist.
-- The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true`, an operator-approved `PipApprovedInputSha256`, and `PipFireworksSecretArn`.
+- The route is off by default. Enable it only on the `agentbaby-dev` stack in `us-west-2` with `EnablePipAgent=true` and `PipFireworksSecretArn`.
 - Live Oregon dev stack `agentbaby-health-dev` runs the DeepSeek V4.1 Flash adapter from `10b7816`. An approved synthetic turn with a Cognito access token returned Fireworks text and `200`. Exact replay returned the same result. Live checks covered auth, input rejection, byte conflicts, health, content integrity, and household isolation. [Dev endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/v1/agent/turns)
 
 | Contract | Value |
@@ -175,8 +175,8 @@ flowchart LR
 | Error body | `{"turnId":"...","error":{"code":"..."}}`. Set `turnId` to null when the service cannot validate it. Gateway-generated responses may contain only a status and generic message. |
 | Invalid request | `400 invalid_request` for malformed JSON or an invalid envelope. `413 request_too_large` for an oversized body. `415 unsupported_media_type` for other media types. |
 | Auth and rate limits | `401 authentication_required` for missing or invalid access credentials. `429 rate_limited` when throttled. Follow `Retry-After` when present. |
-| Dev input approval | `403 input_not_approved` when the input does not match the configured synthetic fixture. Approval checks the SHA-256 of the compact JSON encoding, with object keys sorted. |
-| Turn conflict | `409 turn_conflict` when the same account reuses a turn ID with different approved request bytes during the retry window. |
+| Input screening | `403 input_rejected` when the Lambda detects a blocked role marker, instruction override or prompt extraction phrase, or a control character other than tab, line feed, and carriage return. |
+| Turn conflict | `409 turn_conflict` when the same account reuses a turn ID with different valid request bytes during the retry window. |
 | Provider or receipt failure | `502 invalid_model_response` for an unusable result. `503 model_unavailable` for provider unavailability. `503 turn_unavailable` for reservation or receipt-store failures. `503 rate_limiter_unavailable` for request-counter failures. `504 turn_timeout` at the inference deadline. |
 | Example request | `{"turnId":"synthetic-turn-01","input":"Explain how a prism separates white light."}` |
 | Example result | `{"turnId":"synthetic-turn-01","output":"A prism bends each wavelength by a different amount, spreading white light into colors."}` |
@@ -192,18 +192,18 @@ flowchart LR
 #### Client privacy boundary
 
 - Apply the [product privacy rules](../product/specs.md) before building any network request. Keep private caregiver text, care records, attachments, and personal context on-device. Use on-device inference for personal turns.
-- Keep the dev approval check separate from the envelope. The dev deployment accepts only the approved synthetic prism example. The digest is `printf '%s' '"Explain how a prism separates white light."' | sha256sum`.
+- Inspect Unicode-normalized text in JSON keys and string values before reserving model quota. Keep the original input for accepted requests. Screening covers common prompt-injection patterns and is one layer of protection.
 - Keep request bodies, access tokens, and model results out of logs. Store request fingerprints and transient results in the encrypted receipt table. Enforce expiry on reads and writes, and use DynamoDB TTL to remove expired items.
 - Gate remote verification on the privacy review and use synthetic inputs for it. The endpoint runs inference only. Care writes and reminders still use local confirmation.
 
 #### Provider adapter
 
-- Send one approved message to the selected Fireworks model over HTTPS. Set the completion limit to 512 tokens and the provider deadline to the remaining turn time. Use one buffered result and set reasoning effort to `none` for both model families. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
+- Send the client input as one user message with a separate server-controlled system message. Set the completion limit to 512 tokens and the provider deadline to the remaining turn time. Use one buffered result and set reasoning effort to `none` for both model families. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
 - Return success after a completed assistant text result. Treat a provider error, including a provider limit, as `503 model_unavailable`. Keep HTTP retry and redirect disabled. Log a fixed error class and numeric HTTP status only.
 - Read the Fireworks API key from the `api-key` string in the `AWSCURRENT` JSON secret at the exact dev Secrets Manager ARN. Reuse the key in process for up to 60 seconds. Clear the cached key after a provider `401` or `403` so the next turn fetches the current key.
 - Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN, and the Lambda reads the key when needed.
 - Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The app stack creates a new bounded runtime role and updates the existing Lambda in place. Keep the legacy runtime role under CloudFormation during rollout. Verify the app change set preserves the route, receipts, and other deployed resources.
-- Keep the external provider dev-only. Fireworks documents default prompt and generation handling for open models and separately explains volatile caching and operations metadata. Verify the account's applicable controls before changing the input approval policy. Keep private retrieval on-device. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
+- Keep the external provider dev-only and private retrieval on-device. Review the account's applicable prompt and generation handling before expanding use beyond synthetic or public input. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
 
 ## Low-level design
 
