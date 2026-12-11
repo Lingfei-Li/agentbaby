@@ -38,10 +38,10 @@
 | Status | Operation | Purpose |
 | --- | --- | --- |
 | Existing dev | GET /v1/households/{householdId}/changes and GET /v1/memory/scopes/{scopeId}/changes | Read encrypted changes with the existing cursor and access checks. [Dev contract](openapi.yaml) |
-| Proposed | POST /v1/memory/scopes/{scopeId}/generation-requests | Accept a bounded processing capsule with consent binding and idempotency key. Return 202 and a stable job ID. |
-| Proposed | GET /v1/memory/scopes/{scopeId}/generation-requests/{jobId} | Inspect job progress or a terminal error when needed. |
-| Proposed | GET /v1/memory/scopes/{scopeId}/generation-results | Read ordered encrypted results and invalidations after a cursor. |
-| Proposed | PUT or DELETE /v1/users/me/devices/{deviceId}/push-registration | Register or remove the current device’s APNs token. |
+| Synthetic dev | POST /v1/memory/scopes/{scopeId}/generation-requests | Accept an allowlisted fixture with source binding and an idempotency key. Return 202 and a stable job ID. |
+| Synthetic dev | GET /v1/memory/scopes/{scopeId}/generation-requests/{jobId} | Inspect job progress or a terminal error when needed. |
+| Synthetic dev | GET /v1/memory/scopes/{scopeId}/generation-results | Read ordered encrypted results and invalidations after a cursor. |
+| Dev routes gated | PUT or DELETE /v1/users/me/devices/{deviceId}/push-registration | Register or remove the current device’s APNs token. |
 | Proposed | POST /v1/users/me/devices/{deviceId}/live-sync-ticket | Issue a short-lived, single-use socket ticket bound to the approved device. Consume once at connect. Redact ticket material from logs. |
 
 - Require a verified access token and approved-device proof on proposed HTTP operations. Recheck scope authorization on each read. Apply shared rate limits and bounded page sizes. Keep stable IDs across reconnect and retry.
@@ -67,3 +67,12 @@
 - Enable the administrator-reviewed dev executor and runtime boundary permissions before enabling the delivery stack. Preserve the deployed content digest and bundle version. Verify that the enrollment table keeps its existing identity and index when enabling its keys-only stream.
 - A single coalesced background hint uses collapse ID `agentbaby-sync`. Fetch authorized feeds when the process is woken and on activation or reconnect. APNs and protected API smoke checks require a dev actor window, synthetic account devices and APNs tokens from physical iPhones.
 - The foreground WebSocket, native outbox and catch-up integration, physical-device measurements and the real-data processing capsule remain release work.
+
+## Dev verification
+
+- Deployed backend commit `775f07d` to `agentbaby-health-dev` in `us-west-2` on December 11, 2026. [Dev health endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/health)
+- Ran 42 signed and negative smoke requests across two synthetic Cognito accounts. The encrypted care change reached the peer before generation. A repeated submission returned one job. Each approved device decrypted one result. Suppression, stale-result handling and revoked access passed.
+- Observed one generation publication in 3.194 seconds from submission through a status read. The physical-device handoff and background delivery measurements remain open.
+- Removed both synthetic Cognito identities and their scoped DynamoDB records. Restored the pre-smoke actor allowlist.
+- Verified the existing routes and resource IDs, active membership index, keys-only stream, running pipe, enabled queue mapping, public health and content bundle digest.
+- The backend uses the built-in synthetic generator in dev. The Fireworks generation and APNs flags are off. The APNs provider secret still needs to be configured.
