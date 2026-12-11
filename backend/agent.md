@@ -1,5 +1,7 @@
 # Backend exit criteria
 
+- Use the [engineering subagent personas](../doc/engineering/subagents.md) to assign backend, architecture, and model evaluation work.
+
 - Deploy every backend feature to AWS dev and verify the live endpoint with the intended authentication.
 - Exercise a successful request and the relevant failure paths against dev. Local tests support the release.
 - Record the deployed commit, endpoint, stack, and smoke results. A blocked dependency or failing live check leaves the work open.

@@ -2,6 +2,7 @@
 
 - Apply these rules across the repo.
 - Use the [team map](README.md#teams) to find the owners.
+- Use the [engineering subagent personas](doc/engineering/subagents.md) when assigning engineering work.
 
 ## Work in this order
 
