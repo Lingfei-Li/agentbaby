@@ -7,11 +7,11 @@
   - Keep notes optional.
   - Try “60 mL formula, 20 minutes ago.” Sending the details records all three.
 - **Catch me up · Proposed**
-  - Offer one handoff bubble on Track with the last confirmed bottle, active timer, and next agreed check-in.
+  - Offer one handoff bubble on Track with the last confirmed bottle, active timer, and next agreed reminder.
   - Show the feed time and caregiver. Let parents tap each fact to open its record.
   - Test with a second caregiver. They can find the amount, time, and author without scrolling.
   - Correct the feed amount. Verify the handoff and daily total both update.
-  - For the next 30 minutes, list only agreed check-ins. Say when none are scheduled.
+  - For the next 30 minutes, list only agreed reminders. Say when none are scheduled.
 
 ## P1
 
@@ -24,7 +24,7 @@
   - Verify parents can also record both times after a nap.
 - **Daily timeline totals · Proposed**
   - Show bottle count, recorded volume, and diaper count above confirmed entries.
-  - Tap a total to see its entries. Show upcoming check-ins separately.
+  - Tap a total to see its entries. Show upcoming reminders separately.
   - Save a bottle with an unknown amount. Verify only the count increases.
 
 ## P2

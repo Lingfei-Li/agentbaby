@@ -24,7 +24,7 @@
 - At p95, acknowledge in 100 ms. Target 500 ms for local results and 2 s for assisted replies.
 - Accept multiple events per turn. Allow spoken or typed interruptions. Preserve untouched draft fields.
 - Ask one clarification at a time. Confirm the batch once, save each event once, and offer group Undo.
-- Offer one next step. Explain its basis. Notify only for agreed check-ins. Honor quiet hours and dismissal.
+- Offer one next step. Explain its basis. Notify only for agreed reminders. Honor quiet hours and dismissal.
 - Keep care data on-device. End-to-end encrypt sharing with invited caregivers. Show who logged care and what awaits sync.
 - Use confirmed records for handoffs. Never infer hunger, illness or distress from a detection or missing log.
 
@@ -56,7 +56,7 @@
 - Put the device selector in the left sidebar. Keep it reachable on small screens.
 - Enable camera and voice test controls only during multimodal capture.
 - Replaying a detection must preserve the draft and avoid duplicate logs.
-- Each in-app check-in trigger adds one actionable message. Stack test pushes on a separate lock screen.
+- Each in-app reminder trigger adds one actionable message. Stack test pushes on a separate lock screen.
 
 ## Handoff
 
@@ -91,7 +91,7 @@
 
 - Open a caregiver handoff note on Timeline. Focus its saved event.
 - Open the event to read the snapshot. Keep Timeline selected.
-- Save the author, time, latest care details, timer, shared activity, routine, and scheduled check-ins.
+- Save the author, time, latest care details, timer, shared activity, routine, and scheduled reminders.
 - Reopening the same note keeps one snapshot. Later edits leave its contents intact.
 - Show day and Monday-to-Sunday week views. Use local dates.
 - Swipe left in Day to see the next day. Swipe right for the previous day. Keep vertical scrolling and event taps available.
@@ -101,7 +101,7 @@
 - Group Day and Week beside the event filter. Use labeled switches for Recommendations and Compact.
 - Show the selected date or week range beside the navigation arrows. Offer Today when browsing another period.
 - Open Day near its first event. Keep keyboard focus on the calendar controls when the period changes.
-- Label scheduled check-ins. Keep current suggestions separate from recorded events.
+- Label scheduled reminders. Keep current suggestions separate from recorded events.
 
 ## Live care completions
 
@@ -118,7 +118,7 @@
 - Place a scrollable row of pill buttons directly above the composer and keyboard.
 - Hide the row when focus leaves the input and suggestions, or when Pip returns no actions.
 - In the prototype sidebar, choose a care context and a maximum of one to four suggestions.
-- Automatic mode uses a running timer, scheduled check-ins, or the latest recorded feed to pick the context.
+- Automatic mode uses a running timer, scheduled reminders, or the latest recorded feed to pick the context.
 - Tap a suggested action to fill the focused composer. Keep the conversation and scroll position intact.
 - Refresh the chips immediately. Tap “Log a diaper” then “Wet” to compose “Log a diaper Wet”. Press Enter to send.
 - Invite free-form replies in any order. Keep details across messages and accept corrections.
@@ -126,7 +126,7 @@
 - Apply later corrections to the same entry. Keep earlier messages in chat.
 - Turn off browser autocomplete, autocorrect, and spellcheck in the Track composer.
 - Send “What should I do now?” for a next step from Pip.
-- Send “What’s in the next 30 minutes?” to see active check-ins due within that window.
+- Send “What’s in the next 30 minutes?” to see active reminders due within that window.
 - Say when the window is empty. Keep each question and answer in chat.
 
 ## Acceptance checks

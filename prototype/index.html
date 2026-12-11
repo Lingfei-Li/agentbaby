@@ -377,7 +377,7 @@ function interpret(input){
   if(/^what(?:’s|'s| is) (?:in the |coming up in the )?next 30 minutes[?!.]*$/.test(text)){
     const start=now(), end=start+30*60000;
     const checkIns=activeReminders().filter(r=>r.at>=start && r.at<=end);
-    say(checkIns.length?"Here’s what’s coming up for me: "+checkIns.map(r=>r.title+" at "+clock(new Date(r.at))).join(" · ")+".":"I have no check-ins scheduled for the next 30 minutes.");
+    say(checkIns.length?"Here’s what’s coming up for me: "+checkIns.map(r=>r.title+" at "+clock(new Date(r.at))).join(" · ")+".":"I have no reminders scheduled for the next 30 minutes.");
     return;
   }
   if (beginBatch(raw)) return;
@@ -513,7 +513,7 @@ function sendChatMessage(note){
     else writeConversationLog(log);
     return;
   }
-  const replies={event:"I’ve drafted a care entry.",batch:"I’ve drafted your care entries.","memory-edit":"I’ve prepared a routine for you to review.","reminder-edit":"I’ve drafted a check-in.","timer-review":"I can start a sleep timer when you confirm."};
+  const replies={event:"I’ve drafted a care entry.",batch:"I’ve drafted your care entries.","memory-edit":"I’ve prepared a routine for you to review.","reminder-edit":"I’ve drafted a reminder.","timer-review":"I can start a sleep timer when you confirm."};
   if(!Object.hasOwn(replies,view))return;
   const id=uid();
   const pending=view==="batch"?batch:draft;
@@ -533,8 +533,8 @@ const steps=[
  ["Review an entry","Confirm what the agent heard","Amount, unit, and occurrence time sit together in one draft. A reviewed draft is the bridge from conversation to reliable records.",["Change 70 mL to 80 mL","Save and check the new entry on Today"],"Open a draft","sample-bottle"],
  ["Today & guidance"],
  ["Agent memory","Carry context into tomorrow","A remembered routine can drive a later suggestion. The parent can see, correct, or forget what the agent keeps.",["Save a handoff routine","Return to Today to see the reason"],"Try remembering a routine","sample-memory"],
- ["Set a check-in","Define what the agent will do","The parent confirms the purpose and time. The preview uses a local reminder queue and a simulated delivery control.",["Schedule an evening handoff","Review or change the reminder time"],"Draft a check-in","sample-reminder"],
- ["Handle a reminder","Return with context intact","A check-in opens its own detail. Snooze, complete, or review the handoff without being forced to log an event.",["Simulate the reminder arriving","Snooze or complete it"],"Simulate arrival","simulate"],
+ ["Set a reminder","Define what the agent will do","The parent confirms the purpose and time. The preview uses a local reminder queue and a simulated delivery control.",["Schedule an evening handoff","Review or change the reminder time"],"Draft a reminder","sample-reminder"],
+ ["Handle a reminder","Return with context intact","A reminder opens its own detail. Snooze, complete, or review the handoff without being forced to log an event.",["Simulate the reminder arriving","Snooze or complete it"],"Simulate arrival","simulate"],
  ["History & handoff","Review the record independently","History, manual corrections, and export remain available alongside the agent.",["Filter the timeline by category","Inspect a dated handoff or export CSV"],"Review handoff","handoff"],
  ["Import history","Bring an existing care history","Families can start with a CSV, pasted or spoken notes, or screenshot text. Nothing enters History until they confirm the preview.",["Try a sample CSV or screenshot transcript","Check duplicates, then import or undo"],"Open import","import-open"]
 ];
@@ -550,7 +550,7 @@ function jump(index){
   route("history");
 }
 async function resetPrototype(){
-  if(!window.confirm("Reset everything on this device? This clears baby details, photos, care logs, conversations, memories, timers, check-ins, and prototype settings."))return;
+  if(!window.confirm("Reset everything on this device? This clears baby details, photos, care logs, conversations, memories, timers, reminders, and prototype settings."))return;
   try{
     await chatPhotos.clear();
     timeline.clear();
@@ -582,7 +582,7 @@ function paintHeader(){
     document.querySelector("#head").innerHTML='<strong>'+({timeline:"Timeline",help:"Guide",memory:"Memory",settings:"Settings"})[view]+'</strong>';
     return;
   }
-  document.querySelector("#head").innerHTML=isMain?'<div class="baby-identity">'+pipMark()+'<strong class="baby-label">'+esc(db.baby?.name?.trim()||"agentbaby")+'</strong></div>':ib("Back","back","arrow_back")+'<div class="wordmark">'+esc(({"import-start":"Import history","import-file":"Import history","import-input":"Import history","import-image":"Import history","import-review":"Import history","import-done":"Import history",event:"Log","event-type":"Log","event-details":"Log",help:"Guide",handoff:"Handoff","handoff-detail":"Timeline",settings:"Settings","reminder-settings":"Settings",reminders:"Check-ins","reminder-edit":"Check-ins","reminder-detail":"Check-in","memory-edit":"Memory","sleep-guide":"Guide","feed-guide":"Guide",urgent:"Guide","timer-review":"Log"})[view]||"")+'</div><span style="width:48px"></span>';
+  document.querySelector("#head").innerHTML=isMain?'<div class="baby-identity">'+pipMark()+'<strong class="baby-label">'+esc(db.baby?.name?.trim()||"agentbaby")+'</strong></div>':ib("Back","back","arrow_back")+'<div class="wordmark">'+esc(({"import-start":"Import history","import-file":"Import history","import-input":"Import history","import-image":"Import history","import-review":"Import history","import-done":"Import history",event:"Log","event-type":"Log","event-details":"Log",help:"Guide",handoff:"Handoff","handoff-detail":"Timeline",settings:"Settings","reminder-settings":"Settings",reminders:"Reminders","reminder-edit":"Reminders","reminder-detail":"Reminder","memory-edit":"Memory","sleep-guide":"Guide","feed-guide":"Guide",urgent:"Guide","timer-review":"Log"})[view]||"")+'</div><span style="width:48px"></span>';
 }
 function bottomTabs(){
   const tabs=[
@@ -819,8 +819,8 @@ function babyProfile(){
     button("Back to capture","profile-skip",{kind:"quiet",full:true})+quiet("Bring your history","import-open","history");
 }
 function moreActions(){
-  return title("More actions")+'<a class="notification-link" href="push-notifications.html">Push notifications</a>'+row("Preview a care check-in","Bottle feed or sleep","notifications","nav-care-previews")+row("Log manually","Choose a care event","add","manual")+row("Baby details","Birth date and weight","edit","nav-welcome")+row("My name",db.baby?.name||"What’s my name?","edit","nav-baby-name")+
-    row("Check-ins","Your reminders","notifications","nav-reminders")+row("Caregiver handoff","See the latest care","history","handoff")+
+  return title("More actions")+'<a class="notification-link" href="push-notifications.html">Push notifications</a>'+row("Preview a care reminder","Bottle feed or sleep","notifications","nav-care-previews")+row("Log manually","Choose a care event","add","manual")+row("Baby details","Birth date and weight","edit","nav-welcome")+row("My name",db.baby?.name||"What’s my name?","edit","nav-baby-name")+
+    row("Reminders","Review your schedule","notifications","nav-reminders")+row("Caregiver handoff","See the latest care","history","handoff")+
     row("Bring your history","Import previous entries","history","import-open")+
     quiet("Try a sample scene","camera-open","water_drop");
 }
@@ -865,8 +865,8 @@ function respondToItem(item,accept,reply){
   else draftEvent("diaper",{detectedDiaper:true,kind:"Unspecified",at},"today");
 }
 const careTypes={
-  bottle:{title:"Bottle check-in",question:"Did I have my bottle?",action:"Log a feed"},
-  sleep:{title:"Sleep check-in",question:"Am I settling down for sleep?",action:"Start sleep timer"}
+  bottle:{title:"Bottle reminder",question:"Did I have my bottle?",action:"Log a feed"},
+  sleep:{title:"Sleep reminder",question:"Am I settling down for sleep?",action:"Start sleep timer"}
 };
 function careType(r){
   if(/\bbottle\b/i.test(r.title))return "bottle";
@@ -876,18 +876,18 @@ function careType(r){
 function recordCareMessage(r){
   const kind=careType(r), copy=careTypes[kind];
   const running=kind==="sleep" && db.timer;
-  const text='You set my '+kind+' check-in for '+clock(r.at)+'. '+(running?'My sleep timer is already running.':copy.question);
-  timeline.append({role:"guide",text,action:"reminder-detail",label:"Open check-in",id:r.id}, "care/"+r.id+"/"+r.at);
+  const text='You set my '+kind+' reminder for '+clock(r.at)+'. '+(running?'My sleep timer is already running.':copy.question);
+  timeline.append({role:"guide",text,action:"reminder-detail",label:"Open reminder",id:r.id}, "care/"+r.id+"/"+r.at);
   return {running,copy,text};
 }
 function carePrompt(r){
   const {running,copy,text}=recordCareMessage(r);
-  return '<section class="guide-bubble" aria-label="Care check-in"><p>'+esc(text)+'</p>'+
+  return '<section class="guide-bubble" aria-label="Care reminder"><p>'+esc(text)+'</p>'+
     '<div class="bubble-links">'+button(running?"Mark done":copy.action,running?"done":"care-act",{kind:"quiet",id:r.id})+
     button("Snooze 15 min","care-snooze",{kind:"quiet",id:r.id})+button("Skip","done",{kind:"quiet",id:r.id})+'</div></section>';
 }
 function carePreviewControls(){
-  return '<section class="detection-test"><h2>Preview a care check-in</h2><label>Scheduled routine<select id="care-sample">'+options(["Bottle feed","Sleep"],sampleRoutine)+'</select></label>'+
+  return '<section class="detection-test"><h2>Preview a care reminder</h2><label>Scheduled routine<select id="care-sample">'+options(["Bottle feed","Sleep"],sampleRoutine)+'</select></label>'+
     '<div class="actions">'+button("In app","care-demo",{id:"in-app"})+button("Push notification","care-demo",{id:"push",kind:"outline"})+'</div></section>';
 }
 let sampleRoutine="Bottle feed";
@@ -913,7 +913,7 @@ function nextCard(){
     reason="My sleep timer started at "+timeLabel(db.timer.at)+".";label="Finish sleep";action="finish-timer";
   }else if(reminder){
     key="reminder/"+reminder.id+"/"+reminder.at;heading=reminder.title;
-    reason="You set my check-in for "+timeLabel(reminder.at)+".";label="Open check-in";action="reminder-detail";id=reminder.id;
+    reason="You set my reminder for "+timeLabel(reminder.at)+".";label="Open reminder";action="reminder-detail";id=reminder.id;
   }else if(routine){
     key="routine/"+routine.id+"/"+routine.text;heading="Review your handoff";
     reason="You saved this about my routine: "+routine.text;label="Open handoff";action="handoff";
@@ -1138,10 +1138,10 @@ function memoryEdit(){return title(draft.id?"Edit memory":"Save this memory?","S
 }
 function reminders(){
   const items=activeReminders(), done=db.reminders.filter(r=>r.status==="done");
-  return title("Check-ins","Reminders you set for things you want to revisit.")+'<div class="actions">'+button("New check-in","add-reminder",{kind:"primary",glyph:"add"})+'</div><h2>Upcoming</h2>'+(items.length?items.map(r=>row(r.title,timeLabel(r.at)+" · "+(r.notify?"Notification selected":"In-app check-in"),"notifications","reminder-detail",r.id)).join(""):empty("No check-ins scheduled","Ask “Remind me to review the evening handoff in 30 minutes.”"))+(done.length?'<h2>Completed</h2>'+done.map(r=>'<div class="row"><span class="rowicon">'+icon("check")+'</span><span class="rowcopy"><strong>'+esc(r.title)+'</strong><span>Done</span></span></div>').join(""):'');
+  return title("Reminders","Reminders you set for things you want to revisit.")+'<div class="actions">'+button("New reminder","add-reminder",{kind:"primary",glyph:"add"})+'</div><h2>Upcoming</h2>'+(items.length?items.map(r=>row(r.title,timeLabel(r.at)+" · "+(r.notify?"Notification selected":"In-app reminder"),"notifications","reminder-detail",r.id)).join(""):empty("No reminders scheduled","Ask “Remind me to review the evening handoff in 30 minutes.”"))+(done.length?'<h2>Completed</h2>'+done.map(r=>'<div class="row"><span class="rowicon">'+icon("check")+'</span><span class="rowcopy"><strong>'+esc(r.title)+'</strong><span>Done</span></span></div>').join(""):'');
 }
-function reminderEdit(){const d=draft;return title(d.id?"Edit check-in":"Set a check-in","Choose what to revisit and when.")+form("reminder",'<div class="fields"><label>What to check in on<input name="title" value="'+esc(d.title)+'" placeholder="Review the evening handoff" maxlength="90" required></label><label>When<input name="at" type="datetime-local" value="'+(d.requiresTime?"":dateValue(d.at))+'" required></label><label>Delivery<select name="delivery"><option value="app">In the app</option><option value="notice"'+(d.notify?' selected':'')+'>In the app and notify me</option></select></label></div><p class="micro" style="margin:0 0 12px">Notifications respect your quiet hours preference. This prototype simulates delivery.</p><p id="form-error" class="micro danger" role="alert"></p>'+submit(d.id?"Save check-in":"Schedule check-in"));}
-function reminderView(){const r=db.reminders.find(x=>x.id===draft?.id);if(!r)return title("Check-in unavailable");if(r.status==="active" && r.at<=now() && careType(r))return pipMark()+carePrompt(r);return '<p class="date">'+esc(r.at<=now()?"Check-in ready":"Upcoming check-in")+'</p>'+title(r.title,timeLabel(r.at)+" · You set this reminder.")+'<div class="card"><h3>Take a look when you’re ready</h3><p>Review the latest entries and any saved handoff routine before you take over.</p></div><div class="actions">'+button("Review handoff","handoff",{kind:"primary",glyph:"arrow_forward"})+'</div><div class="actions">'+button("Snooze 15 min","snooze",{kind:"outline",id:r.id})+button("Mark done","done",{kind:"secondary",glyph:"check",id:r.id})+'</div><div class="actions">'+voiceField("message","Ask about this check-in…")+button("Edit check-in","edit-reminder",{kind:"quiet",glyph:"edit",id:r.id})+'</div><div class="actions">'+button("Cancel check-in","cancel-reminder",{kind:"quiet",id:r.id})+'</div>';}
+function reminderEdit(){const d=draft;return title(d.id?"Edit reminder":"Set a reminder","Choose what to revisit and when.")+form("reminder",'<div class="fields"><label>Reminder name<input name="title" value="'+esc(d.title)+'" placeholder="Review the evening handoff" maxlength="90" required></label><label>When<input name="at" type="datetime-local" value="'+(d.requiresTime?"":dateValue(d.at))+'" required></label><label>Delivery<select name="delivery"><option value="app">In the app</option><option value="notice"'+(d.notify?' selected':'')+'>In the app and notify me</option></select></label></div><p class="micro" style="margin:0 0 12px">Notifications respect your quiet hours preference. This prototype simulates delivery.</p><p id="form-error" class="micro danger" role="alert"></p>'+submit(d.id?"Save reminder":"Schedule reminder"));}
+function reminderView(){const r=db.reminders.find(x=>x.id===draft?.id);if(!r)return title("Reminder unavailable");if(r.status==="active" && r.at<=now() && careType(r))return pipMark()+carePrompt(r);return '<p class="date">'+esc(r.at<=now()?"Reminder ready":"Upcoming reminder")+'</p>'+title(r.title,timeLabel(r.at)+" · You set this reminder.")+'<div class="card"><h3>Take a look when you’re ready</h3><p>Review the latest entries and any saved handoff routine before you take over.</p></div><div class="actions">'+button("Review handoff","handoff",{kind:"primary",glyph:"arrow_forward"})+'</div><div class="actions">'+button("Snooze 15 min","snooze",{kind:"outline",id:r.id})+button("Mark done","done",{kind:"secondary",glyph:"check",id:r.id})+'</div><div class="actions">'+voiceField("message","Ask about this reminder…")+button("Edit reminder","edit-reminder",{kind:"quiet",glyph:"edit",id:r.id})+'</div><div class="actions">'+button("Cancel reminder","cancel-reminder",{kind:"quiet",id:r.id})+'</div>';}
 function historyView(){
   const entries=ordered(db.events).filter(e=>filter==="all"||e.category===filter);
   return title("History",entries.length?"Here’s what you’ve recorded, most recent first.":"Your saved care entries will appear here.")+(db.timer?row("Finish sleep timer","Started "+timeLabel(db.timer.at),"bedtime","finish-timer"):"")+'<div class="chips" aria-label="History filters">'+Object.entries({all:"All",...labels}).map(([key,label])=>'<button type="button" class="chip" data-do="filter" data-id="'+key+'" aria-pressed="'+(filter===key)+'">'+label+'</button>').join("")+'</div>'+(entries.length?entries.map(eventRow).join(""):empty("No entries here yet","Records appear after you save an event."))+'<div class="actions">'+button("Add a log","manual",{kind:"primary",glyph:"add"})+button("Export CSV","export",{kind:"outline",glyph:"arrow_downward"})+'</div><div class="actions">'+quiet("Review a handoff","handoff","arrow_forward")+quiet("Import history","import-open","history")+'</div>';
@@ -1153,7 +1153,7 @@ function sharedCareDemo(){
   const partner = demoCaregiver === "Alex" ? "Sam" : "Alex";
   return '<section class="card"><h2>Live shared care demo</h2><p>Two simulated caregivers on this screen. Viewing as '+demoCaregiver+'.</p><p>'+esc(demoUpdate)+'</p><p>'+(demoTimer ? 'Sleep timer running since '+esc(clock(demoTimer))+'.' : 'If the baby is settling for a nap, you can time it here.')+'</p><div class="actions">'+button(demoTimer ? "Stop shared timer" : "Start shared timer","demo-timer")+button("View as "+partner,"demo-switch")+'</div></section>';
 }
-function handoff(){const m=db.memoryEnabled&&householdMemory();return title("Caregiver handoff","Snapshot taken "+timeLabel(now())+". It reflects what was recorded here.")+sharedCareDemo()+(m?'<div class="card"><h3>Saved routine</h3><p>'+esc(m.text)+'</p>'+quiet("Review memory","nav-memory")+'</div>':'')+'<h2>Latest entries</h2>'+Object.keys(labels).map(k=>{const e=ordered(db.events).find(x=>x.category===k);return e?eventRow(e):'<div class="row"><span class="rowicon">'+icon(glyphs[k])+'</span><span class="rowcopy"><strong>'+labels[k]+'</strong><span>Nothing recorded</span></span></div>';}).join("")+'<div class="actions">'+button("Copy handoff","copy",{kind:"primary"})+button("Create check-in","add-reminder",{kind:"outline",glyph:"notifications"})+'</div>';}
+function handoff(){const m=db.memoryEnabled&&householdMemory();return title("Caregiver handoff","Snapshot taken "+timeLabel(now())+". It reflects what was recorded here.")+sharedCareDemo()+(m?'<div class="card"><h3>Saved routine</h3><p>'+esc(m.text)+'</p>'+quiet("Review memory","nav-memory")+'</div>':'')+'<h2>Latest entries</h2>'+Object.keys(labels).map(k=>{const e=ordered(db.events).find(x=>x.category===k);return e?eventRow(e):'<div class="row"><span class="rowicon">'+icon(glyphs[k])+'</span><span class="rowcopy"><strong>'+labels[k]+'</strong><span>Nothing recorded</span></span></div>';}).join("")+'<div class="actions">'+button("Copy handoff","copy",{kind:"primary"})+button("Create reminder","add-reminder",{kind:"outline",glyph:"notifications"})+'</div>';}
 function settingsRows(entries){
   return entries.map(([key,label,desc])=>'<button type="button" class="row" role="switch" aria-checked="'+db[key]+'" data-do="setting" data-id="'+key+'"><span class="rowcopy"><strong>'+label+'</strong><span>'+desc+'</span></span><span class="trail">'+(db[key]?"On":"Off")+'</span></button>').join("");
 }
@@ -1164,8 +1164,8 @@ function settings(){
   ])+row("Reminder settings","Delivery and quiet hours","notifications","nav-reminder-settings")+'<div class="actions">'+button("Restart walkthrough","reset",{kind:"outline",glyph:"refresh"})+'</div>';
 }
 function reminderSettings(){
-  return title("Reminder settings","Choose how check-ins can get your attention.")+settingsRows([
-    ["alerts","Reminder notifications","Enable simulated alert delivery for opted-in check-ins."],
+  return title("Reminder settings","Choose how reminders can get your attention.")+settingsRows([
+    ["alerts","Reminder notifications","Enable simulated alert delivery for opted-in reminders."],
     ["quiet","Quiet hours","Suppress simulated notifications from 9 pm to 7 am."]
   ]);
 }
@@ -1202,24 +1202,24 @@ function saveMemory(data){
 }
 function saveReminder(data){
   const title=data.get("title").trim(), at=Date.parse(data.get("at")), notify=data.get("delivery")==="notice";
-  if(!title){formError("Enter a name for this check-in.");return;}
-  if(!Number.isFinite(at)||at<=now()){formError("Choose a future time for this check-in.");return;}
+  if(!title){formError("Enter a name for this reminder.");return;}
+  if(!Number.isFinite(at)||at<=now()){formError("Choose a future time for this reminder.");return;}
   const prior=db.reminders.find(r=>r.id===draft.id);
   const r={id:draft.id||uid(),title,at,notify,status:"active"};
   finishChatDraft(draft);db.reminders=db.reminders.filter(x=>x.id!==r.id).concat(r);markStarted();draft=null;
   const minutes=Math.ceil((at-now())/60000);
   const feeding=/^(?:feed(?:ing)?(?: (?:me|baby|the baby|my baby|him|her|them))?|bottle feed|(?:bottle )?feed time)$/i.test(title);
-  const confirmation=feeding?"I’ll remind you to feed me in "+minutes+(minutes===1?" minute.":" minutes."):"You set my check-in for "+timeLabel(at)+".";
+  const confirmation=feeding?"I’ll remind you to feed me in "+minutes+(minutes===1?" minute.":" minutes."):"You set my reminder for "+timeLabel(at)+".";
   if(floatingConversation)say(confirmation);else {timeline.append({role:"guide",text:confirmation});go("reminders");}
-  changed(notify&&!db.alerts?"Scheduled in-app. Enable alerts in Settings for simulated delivery.":"Check-in scheduled for "+timeLabel(at)+".",()=>{db.reminders=db.reminders.filter(x=>x.id!==r.id);if(prior)db.reminders.push(prior);});
+  changed(notify&&!db.alerts?"Scheduled in-app. Enable alerts in Settings for simulated delivery.":"Reminder scheduled for "+timeLabel(at)+".",()=>{db.reminders=db.reminders.filter(x=>x.id!==r.id);if(prior)db.reminders.push(prior);});
 }
 function simulate(){
-  const r=activeReminders()[0];if(!r){interpret(sample.reminder);changed("Schedule a check-in first.");return;}
+  const r=activeReminders()[0];if(!r){interpret(sample.reminder);changed("Schedule a reminder first.");return;}
   db.timeOffset+=Math.max(0,r.at-now()+1000);
   const hour=new Date(now()).getHours();
   const hidden=r.notify&&db.alerts&&db.quiet&&(hour>=21||hour<7);
   if(!hidden && r.notify && db.alerts && careType(r)){persist();location.href="push-notifications.html?sample="+careType(r)+"&reminder="+encodeURIComponent(r.id);return;}
-  reminderDetail(r.id);changed(hidden?"Quiet hours held this notification. The check-in is available in-app.":r.notify&&db.alerts?"Simulated notification opened.":"Opened the in-app check-in at its scheduled time.");
+  reminderDetail(r.id);changed(hidden?"Quiet hours held this notification. The reminder is available in-app.":r.notify&&db.alerts?"Simulated notification opened.":"Opened the in-app reminder at its scheduled time.");
 }
 function exportCSV(){
   const cells=value=>{let str=String(value??"");if(/^[=+\-@\t\r]/.test(str))str="'"+str;return '"'+str.replace(/"/g,'""')+'"';};
@@ -1496,8 +1496,8 @@ root.addEventListener("click",event=>{
     case "simulate":simulate();break;
 
     case "snooze":{const r=db.reminders.find(x=>x.id===id);if(!r)break;const old=r.at;r.at=Math.max(now(),r.at)+900000;route("reminders");changed("Snoozed for 15 minutes.",()=>{r.at=old;});break;}
-    case "cancel-reminder":{const r=db.reminders.find(x=>x.id===id);if(!r)break;r.status="canceled";route("reminders");changed("Check-in canceled.",()=>{r.status="active";});break;}
-    case "done":{const r=db.reminders.find(x=>x.id===id);if(!r)break;r.status="done";route("today");changed("Check-in completed.",()=>{r.status="active";});break;}
+    case "cancel-reminder":{const r=db.reminders.find(x=>x.id===id);if(!r)break;r.status="canceled";route("reminders");changed("Reminder canceled.",()=>{r.status="active";});break;}
+    case "done":{const r=db.reminders.find(x=>x.id===id);if(!r)break;r.status="done";route("today");changed("Reminder completed.",()=>{r.status="active";});break;}
     case "demo-switch":
       demoCaregiver = demoCaregiver === "Alex" ? "Sam" : "Alex";
       render(true);break;

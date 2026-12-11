@@ -36,7 +36,7 @@ function snapshotSections(h){
     sections.push([label,e?[e.kind,timeLabel(e.at),e.end?"Ended "+timeLabel(e.end):"",eventNote(e),e.note,e.caregiver].filter(Boolean):["Nothing recorded"]]);
   }
   if(h.routine)sections.push(["Saved routine",[h.routine]]);
-  sections.push(["Scheduled check-ins",h.checkIns.length?h.checkIns.map(r=>r.title+" · "+timeLabel(r.at)):["None scheduled"]]);
+  sections.push(["Scheduled reminders",h.checkIns.length?h.checkIns.map(r=>r.title+" · "+timeLabel(r.at)):["None scheduled"]]);
   return sections;
 }
 function snapshotPage(){
@@ -44,9 +44,9 @@ function snapshotPage(){
   if(!h)return empty("Handoff unavailable","Return to Timeline to choose another handoff.");
   return title("Caregiver handoff",day(h.at)+" · "+clock(h.at)+" · "+h.caregiver)+snapshotSections(h).map(([name,values])=>
     '<section class="card"><h3>'+esc(name)+'</h3><p>'+values.map(esc).join(" · ")+'</p></section>').join("")+
-    button("Copy handoff","copy")+button("Create check-in","add-reminder",{kind:"outline"})+sharedCareDemo();
+    button("Copy handoff","copy")+button("Create reminder","add-reminder",{kind:"outline"})+sharedCareDemo();
 }
-const calendarLabels={All:"All events",feed:"Feeds",sleep:"Sleep",diaper:"Diapers",handoff:"Handoffs",checkin:"Check-ins"};
+const calendarLabels={All:"All events",feed:"Feeds",sleep:"Sleep",diaper:"Diapers",handoff:"Handoffs",checkin:"Reminders"};
 function calendarDay(date,events){
   const end=calendarDate(date,1);
   const visible=events.filter(e=>e.at<end && (e.at>=date || e.end>date));
@@ -65,7 +65,7 @@ function sampleCalendarEvents(){
     {id:"sample-feed",category:"feed",kind:"Bottle",amount:"65",unit:"mL",at:at(8,10)},
     {id:"sample-diaper",category:"diaper",kind:"Wet",at:at(8,45)},
     {id:"sample-nap",category:"sleep",kind:"Nap",at:at(9,15),end:at(10,40)},
-    {id:"sample-check",category:"checkin",title:"Bottle check-in",at:at(11,15)}
+    {id:"sample-check",category:"checkin",title:"Bottle reminder",at:at(11,15)}
   ].map(e=>({...e,sample:true}));
 }
 function eventDisplay(e){
@@ -133,5 +133,5 @@ function careTimeline(){
     '<div class="cal-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>'+
     Array.from({length:days},(_,i)=>calendarDay(calendarDate(start,i),events)).join("");
   return toolbar+period+'<div class="calendar '+(c.compact?"compact":"")+'">'+content+'</div>'+rec+
-    '<div class="cal-footer">'+quiet("Schedule a check-in","add-reminder","add")+'</div>';
+    '<div class="cal-footer">'+quiet("Schedule a reminder","add-reminder","add")+'</div>';
 }
