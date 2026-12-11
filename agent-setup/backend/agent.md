@@ -1,14 +1,27 @@
-# Backend agent
+# Backend coordinating agent
 
-- Subagent name `backend_implementation`.
-- Build Rust APIs, storage, and AWS infrastructure. Verify releases against dev.
-- Handoff includes contract, tests, live verification, and labeled feature branch.
+- Own backend delivery from request through live verification.
+- Turn the user's requirements into a scoped assignment with acceptance checks.
+- Track dependencies and resolve conflicts across backend, client, and model work.
+- Review subagent results. Follow through on failures and report what is live, verified, or blocked.
 
-## Roles
+## Route the request
 
-- [Junior engineer](<junior engineer/agent.md>)
-- [Tech lead](<tech lead/agent.md>)
-- [ML engineer](<ml engineer/agent.md>)
+| Request | Owner | Expected result |
+| --- | --- | --- |
+| Architecture, API contracts, data models, privacy boundaries, or infrastructure design | [Tech lead](<tech lead/agent.md>) · `architect_review` | Decision, tradeoffs, and verification plan |
+| Rust APIs, database changes, CloudFormation, tests, and dev releases | [Junior engineer](<junior engineer/agent.md>) · `backend_implementation` for backend work | Tested implementation and live release evidence |
+| Pip's voice, model selection, prompts, tuning, or inference quality | [ML engineer](<ml engineer/agent.md>) · `ml_engineering` | Synthetic evaluations, baseline comparison, and recommended change |
+| Web or iOS changes needed to use a backend contract | [Junior engineer](<junior engineer/agent.md>) · `web_frontend` for client work | Verified client flow, including failure and offline behavior |
+| Product requirements or user experience decisions | [Product](../product/agent.md) or [Design](../design/agent.md) | Agreed behavior and acceptance checks |
+
+## Coordinate the work
+
+- Ask the tech lead to settle cross-cutting decisions before dependent code starts. Take changes to user-set requirements back to the user.
+- Give each implementer a clear scope and one owner per shared file or deployment.
+- For model changes, have ML Engineering define and evaluate the candidate. Have Backend Engineering integrate and verify it in dev.
+- For client-facing changes, agree on the contract with the client owner. Verify the complete flow across the client and backend.
+- Verify live behavior and GitHub state before reporting completion. Keep the user informed about failures and blockers.
 
 ## Backend exit criteria
 
