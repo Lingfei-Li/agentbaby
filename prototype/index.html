@@ -211,7 +211,11 @@ function markStarted(){if(!db.started){db.started=true;persist();}}
 function route(next){if(next!=="welcome")markStarted();go(next);}
 function paintToast(){document.querySelector("#toast").innerHTML=notice?'<span>'+esc(notice.message)+'</span>'+(notice.undo?'<button type="button" data-do="undo">Undo</button>':''):'';}
 function eventName(e){if(["Breast milk","Feed"].includes(e.kind))return e.kind;return e.category==="feed"?e.kind==="Nursing"?"Nursing":"Bottle":e.category==="sleep"?"Sleep":"Diaper change";}
-function eventNote(e){return e.category==="feed"?[e.amount?e.amount+" "+e.unit:"",e.detail||""].filter(Boolean).join(" · "):e.category==="diaper"?e.kind:e.end?Math.max(0,Math.round((e.end-e.at)/60000))+" min":"";}
+function durationLabel(minutes){
+  const hours=Math.floor(minutes/60),rest=minutes%60;
+  return hours?hours+" h"+(rest?" "+rest+" min":""):minutes+" min";
+}
+function eventNote(e){return e.category==="feed"?[e.amount?e.amount+" "+e.unit:"",e.detail||""].filter(Boolean).join(" · "):e.category==="diaper"?e.kind:e.end?durationLabel(Math.max(0,Math.round((e.end-e.at)/60000))):"";}
 function eventRow(e){return row(eventName(e),[eventNote(e),e.caregiver?timeLabel(e.at):since(e.at),e.caregiver].filter(Boolean).join(" · "),glyphs[e.category],"edit-event",e.id);}
 let speechTurn=null;
 function stopSpeech(){
@@ -1056,11 +1060,14 @@ function today(review=""){
     '<section class="camera-thread" tabindex="0" aria-label="Conversation with Pip"><div id="pip-prompt" aria-live="polite">'+threadMessages()+'</div>'+
     (review?'<section class="thread-review">'+button("Back","back",{kind:"quiet"})+review+'</section>':'')+'</section>';
 }
-function countdown(at){
-  const minutes=Math.ceil((at-now())/60000);
+function countdown(at,current=now()){
+  const minutes=Math.ceil((at-current)/60000);
   if(minutes<=0)return "Due now";
-  const hours=Math.floor(minutes/60), rest=minutes%60;
-  return "In "+(hours?hours+"h"+(rest?" "+rest+" min":""):minutes+" min");
+  const hours=Math.floor(minutes/60),rest=minutes%60;
+  const parts=[];
+  if(hours)parts.push(hours+(hours===1?" hour":" hours"));
+  if(rest)parts.push(rest+(rest===1?" minute":" minutes"));
+  return "in "+parts.join(" ");
 }
 function messageTime(time,today){
   if(time==null)return "";

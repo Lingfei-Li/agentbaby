@@ -121,7 +121,10 @@
 - Keep sample selection in the prototype sidebar. Label sample event details when opened.
 - Show Next up on Track.
 - Float up to three upcoming reminder cards above the Timeline composer. Swipe sideways to browse.
-- In Mock data, include a labeled future sample when there are no upcoming saved reminders.
+- In Mock data, include a future sample when there are no upcoming saved reminders. Identify samples in event details.
+- Show the reminder title, scheduled time, and time remaining in the card.
+- Mark reminder events with a bell in Day and Week.
+- Format durations of an hour or more in hours and minutes.
 - Use Nunito Medium for Track’s Next up description.
 - Open the reminder from its card. Hide the row when there are no upcoming reminders or the preview shows No data.
 - Scroll Timeline behind the top controls and bottom composer. Soften overlap with gradient blur and keep the first and last events reachable.

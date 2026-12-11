@@ -336,7 +336,7 @@
   content:"";
 }
 .phone #foot .composer-wrap .capture-bar > [data-do=attachments] {
-  background:color-mix(in srgb,var(--composer-ink) 8%,transparent);
+  background:transparent;
 }
 .phone #foot #multi-bar .voice-strip { color:var(--composer-ink) }
 .phone #foot #multi-bar :is(.voice-strip canvas,.silent-wave) { margin-inline-end:12px }
@@ -403,3 +403,15 @@
 }
 .calendar-now.across time { bottom:100%;right:0 }
 .cal-track .calendar-now time { clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden }
+
+.phone #foot .composer-wrap .capture-bar > [data-do=multi-open] {
+  --composer-diameter:34px;
+  margin-inline-end:3px;
+}
+.phone #foot .composer-wrap .capture-bar > [data-do=multi-open]::before { inset:-7px }
+.calendar-bell { width:1em;height:1em;vertical-align:-.12em;margin-inline-end:.3em;flex:none }
+.week-mark.point.block-checkin { min-width:14px;left:clamp(0px,calc(var(--position) - 7px),calc(100% - 14px));color:var(--stripe) }
+.week-mark.point.block-checkin::after { content:none }
+.week-mark .calendar-bell { width:14px;height:14px;margin:0;vertical-align:top }
+.timeline-reminder .reminder-kicker { font:650 .8rem Nunito,system-ui }
+.timeline-reminder .btn small { display:block;font:500 .75rem Nunito,system-ui }

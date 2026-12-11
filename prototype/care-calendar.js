@@ -66,6 +66,7 @@ function calendarNowMarker(date,axis){
 }
 function refreshCalendarNow(){
   const current=now(),today=calendarDate(current);
+  for(const label of screen.querySelectorAll("[data-reminder-countdown]"))label.textContent=countdown(Number(label.dataset.reminderCountdown),current);
   for(const marker of screen.querySelectorAll("[data-now-date]")){
     marker.hidden=Number(marker.dataset.nowDate)!==today;
     if(marker.hidden)continue;
@@ -77,6 +78,9 @@ function refreshCalendarNow(){
     time.setAttribute("aria-label","Current time "+clock(current));
   }
 }
+function calendarBell(){
+  return '<svg class="calendar-bell" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 8-3 8-3 10h18c0-2-3-2-3-10M10 21h4"/></svg>';
+}
 function calendarDay(date,events){
   const end=calendarDate(date,1);
   const visible=events.filter(e=>e.at<end && (e.at>=date || e.end>date));
@@ -85,7 +89,7 @@ function calendarDay(date,events){
     const left=Math.max(0,(e.at-date)/(end-date)*100);
     const width=Math.max(0,(Math.min(end,e.end||e.at)-Math.max(date,e.at))/(end-date)*100);
     const {name,action,detail}=eventDisplay(e);
-    return '<button class="cal-event" type="button" data-do="'+action+'" data-id="'+esc(e.id)+'"><span><b>'+esc(name)+'</b> · '+esc(clock(e.at))+(detail?' <small>'+esc(detail)+'</small>':'')+'</span><span class="cal-track" '+band+'>'+(index===0?calendarNowMarker(date,"across"):"")+'<i class="cal-'+e.category+'" style="left:min('+left+'%,calc(100% - 6px));width:'+width+'%"></i></span></button>';
+    return '<button class="cal-event" type="button" data-do="'+action+'" data-id="'+esc(e.id)+'"><span><b>'+(e.category==="checkin"?calendarBell():"")+esc(name)+'</b> · '+esc(clock(e.at))+(detail?' <small>'+esc(detail)+'</small>':'')+'</span><span class="cal-track" '+band+'>'+(index===0?calendarNowMarker(date,"across"):"")+'<i class="cal-'+e.category+'" style="left:min('+left+'%,calc(100% - 6px));width:'+width+'%"></i></span></button>';
   }).join("");
   return '<section class="cal-day"><h2>'+esc(new Date(date).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+'</h2>'+(rows||'<p class="micro">No events</p><div class="cal-track"'+band+'>'+calendarNowMarker(date,"across")+'</div>')+'</section>';
 }
@@ -100,7 +104,7 @@ function compactCalendarDay(date,events){
     const {name,action,detail}=eventDisplay(e);
     const label=[name,day(e.at)+" "+clock(e.at),e.end?"until "+day(e.end)+" "+clock(e.end):"",detail].filter(Boolean).join(" · ");
     const style="--position:"+position+"%;--length:"+duration+"%";
-    return '<button type="button" class="week-mark block-'+esc(e.category)+(duration?" interval":" point")+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="'+style+'" aria-label="'+esc(label)+'" title="'+esc(label)+'"></button>';
+    return '<button type="button" class="week-mark block-'+esc(e.category)+(duration?" interval":" point")+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="'+style+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+(e.category==="checkin"?calendarBell():"")+'</button>';
   }).join("");
   const d=new Date(date);
   const label=d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
@@ -185,7 +189,7 @@ function verticalDay(date,events,compact){
     for(const {e,y,h,lane} of group){
       const {name,action,detail}=eventDisplay(e);
       const duration=clock(e.at)+(e.end?" – "+clock(e.end):"");
-      blocks.push('<button class="day-block block-'+e.category+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="top:'+y+'px;height:'+h+'px;left:'+lane/laneEnds.length*100+'%;width:calc('+100/laneEnds.length+'% - 3px)" title="'+esc([name,duration,detail].filter(Boolean).join(" · "))+'"><strong>'+esc(name)+'</strong><small>'+esc([duration,detail].filter(Boolean).join(" · "))+'</small></button>');
+      blocks.push('<button class="day-block block-'+e.category+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="top:'+y+'px;height:'+h+'px;left:'+lane/laneEnds.length*100+'%;width:calc('+100/laneEnds.length+'% - 3px)" title="'+esc([name,duration,detail].filter(Boolean).join(" · "))+'"><strong>'+(e.category==="checkin"?calendarBell():"")+esc(name)+'</strong><small>'+esc([duration,detail].filter(Boolean).join(" · "))+'</small></button>');
     }
     group=[];laneEnds=[];
   }
@@ -213,8 +217,10 @@ function timelineReminderCards(mode,samples){
     .slice(0,3);
   if(!upcoming.length)return "";
   const cards=upcoming.map(reminder=>'<article class="timeline-reminder">'+
-    '<p>Next up'+(reminder.sample?' · Sample':'')+' · '+esc(timeLabel(reminder.at))+'</p>'+
-    button(reminder.title,reminder.sample?"cal-sample":"timeline-reminder",{id:reminder.id,glyph:"notifications"})+'</article>');
+    '<span class="reminder-kicker">Next up</span>'+
+    '<button type="button" class="btn" data-do="'+(reminder.sample?"cal-sample":"timeline-reminder")+'" data-id="'+esc(reminder.id)+'">'+calendarBell()+
+    '<span><strong>'+esc(reminder.title)+'</strong><small>'+esc(timeLabel(reminder.at))+' · '+
+    '<span data-reminder-countdown="'+reminder.at+'">'+esc(countdown(reminder.at))+'</span></small></span></button></article>');
   return '<section class="timeline-reminders" aria-label="Upcoming reminders" tabindex="0">'+cards.join("")+'</section>';
 }
 function careTimeline(){
