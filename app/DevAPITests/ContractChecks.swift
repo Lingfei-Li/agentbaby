@@ -1,0 +1,102 @@
+import Foundation
+import CryptoKit
+
+// Build with swiftc -DDEBUG app/AgentBaby/DevPipAPI.swift app/DevAPITests/ContractChecks.swift -o /tmp/dev-api-checks
+@main
+struct ContractChecks {
+    struct Failed: Error { let reason: String }
+    static func check(_ condition: Bool, _ reason: String) throws {
+        if !condition { throw Failed(reason: reason) }
+    }
+
+    static func response(_ request: URLRequest, _ status: Int, _ json: [String: Any],
+                         headers: [String: String] = [:]) throws -> (Data, URLResponse) {
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+                                       headerFields: headers)!
+        return (try JSONSerialization.data(withJSONObject: json), response)
+    }
+
+    static func main() async throws {
+        let turn = try SyntheticPipTurn()
+        var count = 0
+        let api = DevPipAPI { request in
+            try check(request.url?.path == "/v1/agent/turns" && request.url?.query == nil, "turn route")
+            try check(request.httpMethod == "POST" && request.value(forHTTPHeaderField: "Content-Type") == "application/json", "JSON POST")
+            try check(request.value(forHTTPHeaderField: "Authorization") == "Bearer test", "turn auth")
+            try check(request.httpBody == turn.body, "retry bytes changed")
+            let body = try JSONDecoder().decode([String: String].self, from: turn.body)
+            try check(body == ["turnId": turn.id, "input": "Explain how a prism separates white light."], "unexpected input")
+            count += 1
+            if count == 1 { return try response(request, 202, ["turnId": turn.id], headers: ["Retry-After": "1"]) }
+            return try response(request, 200, ["turnId": turn.id, "output": "A synthetic answer."])
+        }
+        if case let .completed(text) = try await api.run(turn, token: "test") {
+            try check(count == 2 && text == "A synthetic answer.", "pending replay")
+        } else { throw Failed(reason: "expected completion") }
+        do {
+            _ = try await api.run(turn, token: "")
+            throw Failed(reason: "missing token accepted")
+        } catch DevPipError.missingToken { try check(count == 2, "sent without token") }
+
+        for status in [200, 202] {
+            let mismatched = DevPipAPI { try response($0, status, ["turnId": "other", "output": "stale"]) }
+            do {
+                _ = try await mismatched.run(turn, token: "test")
+                throw Failed(reason: "accepted wrong turn")
+            } catch DevPipError.invalidResponse {}
+        }
+        for status in [401, 403, 409, 429, 502, 503, 504] {
+            let code = "model_unavailable"
+            let isGateway = [401, 429].contains(status)
+            let denied = DevPipAPI {
+                try response($0, status, isGateway ? ["message": "Gateway error"] : ["turnId": turn.id, "error": ["code": code]],
+                             headers: ["Retry-After": "2"])
+            }
+            do {
+                _ = try await denied.run(turn, token: "test")
+                throw Failed(reason: "accepted error response")
+            } catch let DevPipError.service(received, detail, delay) {
+                try check(received == status && delay == 2 && detail == (isGateway ? nil : code), "error envelope")
+            }
+        }
+        let late = DevPipAPI { request in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try response(request, 200, ["turnId": turn.id, "output": "stale"])
+        }
+        let canceled = Task { try await late.run(turn, token: "test") }
+        do {
+            _ = try await canceled.value
+            throw Failed(reason: "delivered canceled result")
+        } catch is CancellationError {}
+
+        for tampered in [false, true] {
+            let bytes = Data("synthetic".utf8)
+            let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+            let content = DevPipAPI { request in
+                try check(request.value(forHTTPHeaderField: "Authorization") == nil, "public request included auth")
+                if request.url?.path == "/v1/content/manifest" {
+                    try check(request.url?.query == "region=US&locale=en-US", "content routing")
+                    return try response(request, 200, ["schemaVersion": 1, "status": "synthetic", "locale": "en-US", "region": "US",
+                        "bundle": ["schemaVersion": 1, "sha256": digest, "url": "https://fixture.invalid/sample?versionId=one", "expiresInSeconds": 300]])
+                }
+                try check(request.url?.host == "fixture.invalid", "bundle URL")
+                return (tampered ? Data() : bytes, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+            do { try await content.verifyManifest(); try check(!tampered, "accepted corrupted bundle") }
+            catch DevPipError.invalidResponse { try check(tampered, "rejected valid bundle") }
+        }
+        print("Passed fixture, replay, error, cancellation, manifest and digest checks.")
+
+        if CommandLine.arguments.contains("--live") {
+            let live = DevPipAPI()
+            try await live.checkHealth()
+            print("Live public health passed.")
+            try await live.verifyManifest()
+            print("Live public manifest and signed bundle digest passed.")
+            if let token = ProcessInfo.processInfo.environment["AGENTBABY_DEV_ACCESS_TOKEN"], !token.isEmpty {
+                guard case .completed = try await live.run(turn, token: token) else { throw Failed(reason: "live turn remains pending") }
+                print("Live authenticated synthetic turn passed.")
+            } else { print("Authenticated live turn skipped. No dev access token supplied.") }
+        }
+    }
+}

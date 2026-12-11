@@ -193,3 +193,12 @@ flowchart LR
 - Tap a Track shortcut to fill the focused composer. Add details, send, and confirm from the conversation.
 - Show a vertical hourly grid for Day. Place concurrent events in separate columns. Keep simulator preview events read-only.
 - Correct a saved entry and confirm. Verify one record and the original handoff snapshot.
+
+## iOS dev API verification
+
+- Use the [OpenAPI contract](openapi.yaml) for the native dev client.
+- Exercise public health and manifest calls against Oregon dev.
+- Use only the contract’s synthetic turn example in the debug interaction screen. Keep live caregiver turns on-device.
+- Provide a dev Cognito access token for protected tests. Keep it in memory and out of logs.
+- Resend the same request bytes when the server returns a pending turn. Cancel retry work when the caller leaves or starts a new turn.
+- Check successful output, unauthorized access, and cancellation. Report live checks separately from tests with stubbed responses.

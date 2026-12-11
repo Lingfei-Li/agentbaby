@@ -144,6 +144,9 @@ struct CareHome: View {
                     Toggle("Night appearance", isOn: $nightAppearance).frame(minHeight: 48)
                     Toggle("Proactive suggestions", isOn: $showSuggestions).frame(minHeight: 48)
                     Button("Baby details") { openProfile() }.frame(minHeight: 48)
+                    #if DEBUG
+                    NavigationLink("Dev API") { DevPipView() }.frame(minHeight: 48)
+                    #endif
                 }
                 .navigationTitle("Settings")
             }

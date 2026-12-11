@@ -19,3 +19,5 @@
 - **P1 · Implemented · Match the Track header.** Simulator checks cover the centered animation, its position above the name, and prompt dismissal at the largest text size. [Track layout](../design/specs.md)
 
 - **P1 · Implemented · Interaction Mode Engineer setup.** Verify the routing links and Astra medium settings match the [role guide](<../../coding-agent-setup/backend/interaction mode engineer/agent.md>).
+
+- **P1 · Implemented · iOS dev API client.** Live public calls and simulator checks passed. Stubbed tests cover retries and cancellation. Authenticated live verification needs a dev Cognito access token. See the [native dev API checks](specs.md#ios-dev-api-verification).
