@@ -2,7 +2,7 @@
 
 - **Status:** Proposed iOS and backend design. The current iOS prototype saves care and chat in a protected local file. Cloud memory sync and the APIs below are planned. [Current care store](../../app/AgentBaby/Care.swift) · [Deployed HTTP API](openapi.yaml)
 - Start on-device without an account. Offer a one-way opt-in to end-to-end encrypted cloud sync. Keep the same records, IDs, history, and app screens when sync is enabled.
-- Cloud mode changes where encrypted records persist. Approved devices still generate summaries, resolve care lookups, and assemble Pip’s context locally. Cloud inference over readable personal data would require a separate product and privacy decision.
+- The updated product requirement places new memory generation in the cloud. Earlier on-device derivation examples below describe the original plan. Direct edits and existing recall stay available offline. Real-family processing awaits privacy approval. [Cloud generation and push delivery](specs-push-sync.md)
 
 ## What to store
 

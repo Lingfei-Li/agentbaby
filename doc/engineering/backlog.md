@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P0 · Proposed · Push-based memory and household delivery.** Verify synthetic generation, two-device handoff latency and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
+
 - **P1 · Implemented · Refresh native Track and Timeline.** Checked the Forest and Dusk glass surfaces, Track prompts and sample chat, and real reminder acceptance across relaunch on the simulator. [Design spec](../design/specs.md#timeline-and-handoffs)
 
 - **P0 · Synthetic dev verified · Lifecycle and sync APIs.** Keep real-data access gated while testing client interoperability, abandoned staging cleanup and AWS backup restore. [Proposed OpenAPI](openapi-proposed.yaml) · [Acceptance checks](api-protocol.md#contract-checks-before-enabling-routes)
