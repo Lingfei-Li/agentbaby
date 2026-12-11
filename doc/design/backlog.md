@@ -2,6 +2,10 @@
 
 ## P0
 
+- **Keep new feeds separate from corrections · Proposed**
+  - Log 60 mL. Two hours later, send “80 mL formula just now”. Expect two entries.
+  - Send “Actually, make that 90 mL”. Update only the second entry.
+
 - **Bottle feed draft · Proposed**
   - Show amount with unit, milk type, and time in the chat draft.
   - Keep notes optional.
@@ -14,6 +18,16 @@
   - For the next 30 minutes, list only agreed reminders. Say when none are scheduled.
 
 ## P1
+
+- **Recover from denied capture permissions · Proposed**
+  - Describe the available input. Offer “Type instead” and keep any captured details.
+  - Test camera only, microphone only, and both denied.
+- **Keep the hour in view · Proposed**
+  - Toggle Compact or filter events. Keep the viewed hour within 15 minutes.
+  - At 375 px wide, show the amount on an overlapping feed. Open it for full details.
+- **Compare seven days at a glance · Proposed**
+  - Use one lane per day on a shared time axis. Tap a lane to open Day.
+  - Fit all seven lanes at 375 × 667. Keep every event reachable in an accessible list.
 
 - **Diaper draft · Proposed**
   - Offer Wet, Dirty, Both, and Dry in one tap. Allow an unknown type.
@@ -28,6 +42,10 @@
   - Save a bottle with an unknown amount. Verify only the count increases.
 
 ## P2
+
+- **Refine pinned prompts and calendar headings · Proposed**
+  - Keep a leading inset and a 10 px trailing peek before and after swiping.
+  - Keep heading levels in order when moving from the week title to each day.
 
 - **Personal shortcuts · Proposed**
   - Let caregivers pin up to three frequent Track actions.
