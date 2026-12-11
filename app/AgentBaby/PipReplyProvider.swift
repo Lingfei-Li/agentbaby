@@ -12,8 +12,7 @@ struct PipRequest: Sendable {
         let text: String
     }
     let conversation: [Turn]
-    let availableLookups: [PipLookup]
-    let draftSummary: String?
+    let lastEntryKind: CareKind?
 }
 
 enum PipLookup: String, CaseIterable, Sendable {
@@ -24,6 +23,51 @@ enum PipLookup: String, CaseIterable, Sendable {
 enum PipReply: Sendable {
     case lookup(PipLookup)
     case message(String)
+    case log([PipCareDetails])
+    case correct(PipCareDetails)
+}
+
+struct PipCareDetails: Decodable, Sendable {
+    let kind: CareKind
+    let amount: Decimal?
+    let unit: BottleUnit?
+    let diaper: CareEntry.Diaper?
+    let minutesAgo: Int?
+    let milk: String?
+    let side: String?
+    let nursingMinutes: Int?
+
+    func hasEvidence(in text: String) -> Bool {
+        let words = text.lowercased().split { !$0.isLetter }
+        let values = [kind.rawValue, diaper?.rawValue, milk, side].compactMap { $0?.lowercased() }
+        return values.contains(where: { words.contains(Substring($0)) })
+    }
+
+    func validatedEntry(in conversation: [PipRequest.Turn], correcting prior: CareEntry? = nil,
+                        now: Date = .now) -> CareEntry? {
+        let caregiverWords = conversation.filter { $0.role == .caregiver }.suffix(4).map(\.text).joined(separator: " ")
+        let explicitNumbers = Set(caregiverWords.matches(of: #/[-−]?\d+(?:[.,]\d+)?/#).compactMap { match in
+            Decimal(string: String(match.0).replacingOccurrences(of: ",", with: "."),
+                    locale: Locale(identifier: "en_US_POSIX"))
+        })
+        guard prior == nil || prior?.kind == kind,
+              amount.map({ $0 > 0 && kind == .bottle && unit != nil && explicitNumbers.contains($0) }) ?? true,
+              diaper.map({ _ in kind == .diaper }) ?? true,
+              minutesAgo.map({ (0...10_080).contains($0) }) ?? true,
+              nursingMinutes.map({ $0 > 0 && kind == .nursing }) ?? true,
+              side.map({ kind == .nursing && ["left", "right"].contains($0) }) ?? true,
+              milk.map({ kind == .bottle && ["Formula", "Breast milk"].contains($0) }) ?? true,
+              prior != nil || kind != .bottle || amount != nil || milk != nil
+        else { return nil }
+        var entry = prior ?? CareEntry(kind: kind, date: now)
+        if let amount, let unit { entry.amount = amount; entry.unit = unit }
+        if let diaper { entry.diaper = diaper }
+        if let minutesAgo { entry.date = now.addingTimeInterval(-Double(minutesAgo) * 60) }
+        if let milk { entry.milk = milk }
+        if let side { entry.side = side }
+        if let nursingMinutes { entry.nursingMinutes = nursingMinutes }
+        return entry
+    }
 }
 
 #if DEBUG

@@ -23,7 +23,25 @@ final class LocalPipModelTests: XCTestCase {
     }
 
     @MainActor
-    func testUnavailableModelKeepsDraftAndComposer() {
+    func testBundledModelCanLogCareOnSend() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        let composer = app.textFields["homeNote"]
+        composer.tap()
+        composer.typeText("Log a wet diaper that I just changed.\n")
+        XCTAssertTrue(app.staticTexts["Entry saved."].waitForExistence(timeout: 60))
+        app.tabBars.buttons["Timeline"].tap()
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "careRecord-diaper").count, 1)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Care logged on Send"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor
+    func testUnavailableModelDoesNotLogCare() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
@@ -31,8 +49,16 @@ final class LocalPipModelTests: XCTestCase {
         let composer = app.textFields["homeNote"]
         composer.tap()
         composer.typeText("80 mL bottle and a wet diaper\n")
-        XCTAssertTrue(app.buttons["Review draft"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["I couldn’t complete that request. Try again or use Manual entry."].firstMatch.waitForExistence(timeout: 5))
+        app.tabBars.buttons["Timeline"].tap()
+        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
+        app.tabBars.buttons["Track"].tap()
+        XCTAssertFalse(app.buttons["Review draft"].exists)
         XCTAssertTrue(composer.isHittable)
         XCTAssertFalse(app.buttons["Confirm all entries"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Care logged on Send"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 }

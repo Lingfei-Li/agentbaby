@@ -333,7 +333,7 @@ struct CareHome: View {
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 10) {
                                     Spacer(minLength: store.chat.isEmpty ? 0 : 12)
-                                    ForEach(store.chat) { line in
+                                    ForEach(store.chat.filter { !$0.text.isEmpty || $0.id == pendingProse }) { line in
                                         VStack(alignment: line.caregiver ? .trailing : .leading, spacing: 4) {
                                             ChatStamp(date: line.date)
                                             VStack(alignment: .leading, spacing: 2) {
@@ -850,8 +850,8 @@ struct CareHome: View {
     }
 
     @ViewBuilder private var suggestions: some View {
-        let isDetail = !text.isEmpty || store.shortcut != nil
-        let labels = isDetail ? completionLabels(text, fallback: store.shortcut) : recommendations
+        let isDetail = !text.isEmpty
+        let labels = isDetail ? completionLabels(text) : recommendations
         if !labels.isEmpty {
             chips(labels) { label in
                 if label == "Enter amount" { openAmountInput() }
@@ -886,68 +886,51 @@ struct CareHome: View {
         voice.stop()
         let submitted = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !submitted.isEmpty else { return }
-        let command = submitted.lowercased()
-        if command == "show me the safe sleep guide" {
-            do {
-                try store.appendChat([ChatLine(caregiver: true, text: submitted), ChatLine(caregiver: false, text: "You can find the safe sleep guide under Check the sleep space.")])
-                if clearComposer { text = "" }
-                tab = .guide
-            } catch { feedback = "Couldn’t send your message. Try again." }
-            return
+        stopReply()
+        let line = ChatLine(caregiver: true, text: submitted)
+        let placeholder = ChatLine(caregiver: false, text: "")
+        let prior = store.chat.filter { !$0.text.isEmpty }.suffix(6).map {
+            PipRequest.Turn(role: $0.caregiver ? .caregiver : .pip, text: String($0.text.prefix(240)))
         }
-        if ["log a feed", "log a diaper"].contains(command) {
-            do {
-                stopReply()
-                try store.beginShortcut(command == "log a diaper" ? .diaper : .bottle, message: submitted)
-                if clearComposer { text = "" }
-                tab = .track
-                route = nil
-            } catch { feedback = "Couldn’t send your message. Try again." }
-            return
-        }
-        let detail = store.shortcut != nil && !submitted.contains("?") && !command.contains(/^(what|when|how|why|show|remind)\b/)
-        let note: String
-        if detail, let kind = store.shortcut {
-            let accumulated = [store.shortcutDetails, submitted].compactMap { $0 }.joined(separator: " ")
-            let unclearTime = accumulated.lowercased().contains(/\b(yesterday|last night|earlier|this morning)\b/)
-                && !accumulated.lowercased().contains(/\d\s*[ap]m\b|\bago\b|\bjust now\b/)
-            if ["cancel", "discard", "never mind"].contains(command) || unclearTime {
-                do {
-                    if unclearTime && !["cancel", "discard", "never mind"].contains(command) {
-                        try store.clarifyShortcut(submitted, accumulated: accumulated, reply: "What time was that? You can say 8:15 pm or 10 minutes ago.")
-                    } else {
-                        try store.appendChat([ChatLine(caregiver: true, text: submitted), ChatLine(caregiver: false, text: "I discarded the draft.")], endsShortcut: true)
-                    }
-                    text = ""
-                } catch { feedback = "Couldn’t send your message. Try again." }
-                return
-            }
-            note = CareParser.drafts(from: accumulated) == nil ? kind.rawValue + " " + accumulated : accumulated
-        } else { note = submitted }
-        let turn = PipTurn(message: note, store: store)
-        let reply = turn.fallback
+        let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(submitted.prefix(1200)))],
+                                 lastEntryKind: store.lastChatEntry?.kind)
         do {
-            try store.appendChat([ChatLine(caregiver: true, text: submitted), reply], replacingDraft: turn.replacingDraft, endsShortcut: detail && reply.pendingEntries != nil)
-            stopReply()
-            respondingTo = reply.id
-            pendingProse = turn.hasImmediateAnswer ? nil : reply.id
-            responseTask = Task {
-                defer { if respondingTo == reply.id { respondingTo = nil; pendingProse = nil } }
-                guard let result = try? await replies.reply(to: turn.request),
-                      !Task.isCancelled, respondingTo == reply.id else { return }
-                let answer = turn.resolve(result, store: store)
-                if answer != reply.text {
-                    do { try store.updateReply(reply.id, text: answer) }
-                    catch { feedback = "Couldn’t update your care log. Try again." }
+            try store.appendChat([line, placeholder])
+        } catch { feedback = "Couldn’t send your message. Try again."; return }
+        if clearComposer { text = "" }
+        feedback = nil
+        inputFeedback = nil
+        tab = .track
+        route = nil
+        respondingTo = placeholder.id
+        pendingProse = placeholder.id
+        responseTask = Task {
+            defer { if respondingTo == placeholder.id { respondingTo = nil; pendingProse = nil } }
+            do {
+                let result = try await replies.reply(to: request)
+                guard !Task.isCancelled, respondingTo == placeholder.id else { return }
+                switch result {
+                case .message(let text):
+                    try store.updateReply(placeholder.id, text: text)
+                case .lookup(let topic):
+                    try store.updateReply(placeholder.id, text: PipConversation.answer(topic, store: store))
+                case .log(let details):
+                    let supported = details.count == 1 ? details : details.filter { $0.hasEvidence(in: submitted) }
+                    let entries = supported.compactMap { $0.validatedEntry(in: request.conversation) }
+                    guard !entries.isEmpty, entries.count == supported.count else { throw CocoaError(.validationMissingMandatoryProperty) }
+                    try store.save(entries, replacingReply: placeholder.id)
+                case .correct(let detail):
+                    guard let previous = store.lastChatEntry, let entry = detail.validatedEntry(in: request.conversation, correcting: previous) else {
+                        throw CocoaError(.validationMissingMandatoryProperty)
+                    }
+                    try store.save([entry], replacingReply: placeholder.id)
                 }
+            } catch {
+                guard !Task.isCancelled, respondingTo == placeholder.id else { return }
+                do { try store.updateReply(placeholder.id, text: String(localized: "I couldn’t complete that request. Try again or use Manual entry.")) }
+                catch { feedback = "Couldn’t send your message. Try again." }
             }
-            if clearComposer { text = "" }
-            feedback = nil
-            inputFeedback = nil
-            tab = .track
-            route = nil
-            if let replacing = turn.replacingDraft, reviewMessageID == replacing { drafts = []; reviewMessageID = nil }
-        } catch { feedback = "Couldn’t send your message. Try again." }
+        }
     }
 
     private func stopReply() {

@@ -14,11 +14,12 @@ final class CareFlowTests: XCTestCase {
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
-        let note = app.textFields["homeNote"]
-        note.tap()
-        note.typeText("80 mL bottle\n")
-        XCTAssertFalse(app.textFields["Search activities"].exists)
-        app.buttons["Review draft"].tap()
+        app.buttons["More actions"].tap()
+        app.buttons["Manual entry"].tap()
+        app.buttons["Bottle"].tap()
+        let amount = app.textFields["Amount"]
+        amount.tap()
+        amount.typeText("80")
         app.buttons["More details"].tap()
         let milk = app.textFields["Milk type"]
         milk.tap()
@@ -91,7 +92,7 @@ final class CareFlowTests: XCTestCase {
         app.buttons["suggest-What should I do now?"].tap()
         XCTAssertEqual(field.value as? String, "What should I do now?")
         field.typeText("\n")
-        XCTAssertTrue(app.staticTexts["Would you like to check my last feed, nap, or diaper change?"].exists)
+        XCTAssertTrue(app.staticTexts["Would you like to check my last feed, nap, or diaper change?"].waitForExistence(timeout: 40))
         field.tap()
         app.buttons["suggest-Log a diaper"].tap()
         XCTAssertEqual(field.value as? String, "Log a diaper")
@@ -103,7 +104,8 @@ final class CareFlowTests: XCTestCase {
         app.buttons["suggest-Dry check"].tap()
         XCTAssertEqual(field.value as? String, "Log a diaper Dry check")
         field.typeText("\n")
-        XCTAssertTrue(app.buttons["Review draft"].exists)
+        XCTAssertTrue(app.staticTexts["Entry saved."].waitForExistence(timeout: 40))
+        XCTAssertFalse(app.buttons["Review draft"].exists)
 
     }
 
@@ -133,7 +135,7 @@ final class CareFlowTests: XCTestCase {
     @MainActor
     func testSavedCorrectionAndDatedHandoff() {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launchArguments = ["-uiTesting"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
@@ -141,8 +143,9 @@ final class CareFlowTests: XCTestCase {
         func submit(_ words: String) {
             composer.tap()
             composer.typeText(words + "\n")
-            app.buttons["Review draft"].tap()
-            app.buttons["Confirm entry"].tap()
+            let receipt = words.hasPrefix("Correct") ? "Entry updated." : "Entry saved."
+            XCTAssertTrue(app.staticTexts[receipt].waitForExistence(timeout: 60))
+            XCTAssertFalse(app.buttons["Review draft"].exists)
         }
         submit("80 mL bottle")
         app.buttons["View handoff"].tap()
@@ -151,7 +154,7 @@ final class CareFlowTests: XCTestCase {
         app.buttons["Done"].tap()
         XCTAssertTrue(app.tabBars.buttons["Timeline"].isSelected)
         app.tabBars.buttons["Track"].tap()
-        submit("Actually, 90 mL")
+        submit("Correct the last bottle to 90 mL")
         app.tabBars.buttons["Timeline"].tap()
         app.buttons["Week"].tap()
         let entries = app.descendants(matching: .any).matching(identifier: "careRecord-bottle")
@@ -165,21 +168,22 @@ final class CareFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testReturnKeepsConversationAndDraftAvailable() {
+    func testReturnKeepsConversationAndSavedEntryAvailable() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
         let composer = app.textFields["homeNote"]
-        for message in ["Hello", "70 mL bottle", "Actually, 80 mL", "When was my last bottle?"] {
+        for message in ["Hello", "70 mL bottle", "Correct the last bottle to 80 mL", "When was my last bottle?"] {
             composer.tap()
             composer.typeText(message + "\n")
             XCTAssertTrue(app.staticTexts[message].exists)
             XCTAssertTrue(composer.isHittable)
             XCTAssertFalse(app.buttons["Confirm entry"].exists)
+            XCTAssertTrue(app.staticTexts["Pip is replying…"].waitForNonExistence(timeout: 40))
         }
-        XCTAssertTrue(app.staticTexts["There’s no matching entry in History yet."].exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "80 mL")).firstMatch.exists)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Typed conversation"
         shot.lifetime = .keepAlways
@@ -187,9 +191,6 @@ final class CareFlowTests: XCTestCase {
         app.terminate()
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = nil
         app.launch()
-        app.buttons["Review draft"].tap()
-        XCTAssertEqual(app.textFields["Amount"].value as? String, "80")
-        app.buttons["Confirm entry"].tap()
         XCTAssertFalse(app.buttons["Review draft"].exists)
         app.tabBars.buttons["Timeline"].tap()
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "careRecord-bottle").count, 1)
@@ -408,7 +409,7 @@ final class CareFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testBatchCorrectionConfirmationAndUndo() {
+    func testBatchSendAndUndo() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting"]
         app.launchEnvironment["SIMULATE_UNAVAILABLE_CAMERA"] = "1"
@@ -423,43 +424,14 @@ final class CareFlowTests: XCTestCase {
         XCTAssertEqual(note.value as? String, "70 mL bottle and a wet diaper")
         note.typeText("\n")
 
-        app.buttons["Review draft"].tap()
-        let correct = app.buttons["Type a correction"]
-        XCTAssertTrue(correct.waitForExistence(timeout: 5))
-        correct.tap()
-        let correction = app.textFields["Amount correction"]
-        XCTAssertTrue(correction.waitForExistence(timeout: 5))
-        correction.tap()
-        correction.typeText("Actually, 80 mL")
-        app.buttons["Apply correction"].tap()
-        let bottleDraft = app.buttons["draft-0"]
-        let diaperDraft = app.buttons["draft-1"]
-        if !bottleDraft.waitForExistence(timeout: 5) {
-            let snapshot = XCTAttachment(screenshot: app.screenshot())
-            snapshot.lifetime = .keepAlways
-            add(snapshot)
-            XCTFail("Expected a bottle draft. \(app.debugDescription)")
-        }
-        XCTAssertTrue(bottleDraft.label.contains("80 mL"))
-        XCTAssertTrue(diaperDraft.label.contains("Wet"))
-        diaperDraft.tap()
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
-        app.buttons["Done"].tap()
-
-        app.buttons["Close"].tap()
-        openHistory(in: app)
-        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
-
-        app.tabBars.buttons["Track"].tap()
-        app.buttons["Resume review"].tap()
-        app.buttons["Confirm all entries"].tap()
-        XCTAssertTrue(app.staticTexts["2 entries saved."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Review draft"].exists)
+        XCTAssertTrue(app.staticTexts["2 entries saved."].waitForExistence(timeout: 60))
         openHistory(in: app)
         let bottle = app.descendants(matching: .any).matching(identifier: "careRecord-bottle")
         let diaper = app.descendants(matching: .any).matching(identifier: "careRecord-diaper")
         XCTAssertEqual(bottle.count, 1)
         XCTAssertEqual(diaper.count, 1)
-        XCTAssertTrue(bottle.firstMatch.label.contains("80 mL"))
+        XCTAssertTrue(bottle.firstMatch.label.contains("70 mL"))
         XCTAssertTrue(diaper.firstMatch.label.contains("Wet"))
         app.buttons["Undo last log"].tap()
         XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)

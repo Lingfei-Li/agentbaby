@@ -180,9 +180,10 @@ flowchart LR
 
 ## Chat inference
 
-- Implement `PipReplyProvider.reply(to:)` and inject the adapter in `AgentBabyApp`. A `PipRequest` carries bounded conversation turns, available lookups and an optional draft summary. Return a `PipReply` containing text or a named lookup.
-- Resolve lookups against confirmed local records. Keep drafts, timer changes and writes under app control. A generated reply has no write capability.
-- Run SmolLM2-360M-Instruct Q4_K_M in the app process with llama.cpp. The build preparation script verifies the public model and runtime checksums. Bundle both for offline use. Keep the existing local reply when inference fails or the caregiver interrupts.
+- Implement `PipReplyProvider.reply(to:)` and inject the adapter in `AgentBabyApp`. A `PipRequest` carries bounded conversation turns, the kind of the last correctable entry. Return a `PipReply` containing a message, lookup, new entries, or a correction.
+- Treat Send as confirmation when the model requests a valid care action for the Track composer. Commit the care record and its receipt together and offer Undo.
+- Resolve lookups against confirmed local records. Let the provider select typed actions and extract their arguments. Validate arguments before the app writes care data.
+- Run SmolLM2-360M-Instruct Q4_K_M in the app process with llama.cpp. The build preparation script verifies the public model and runtime checksums. Bundle both for offline use. Show an error if inference fails. Discard late results when the caregiver interrupts.
 - Keep the provider contract independent of SwiftUI, model tokens, storage and transport. A future service adapter needs its own privacy design before receiving care data.
 
 ## Native prototype checks

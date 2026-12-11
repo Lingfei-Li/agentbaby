@@ -27,3 +27,5 @@
 - **P1 · Implemented · Native account flow.** Verify the Settings entry point and form. Live sign-up and sign-in require the Cognito template rollout. [Account checks](specs-overview.md#native-account-flow)
 
 - **P1 · Implemented · Reveal newly logged events on Timeline.** Check that the Day grid opens near the newly saved event. [Timeline spec](../design/specs.md#timeline-and-handoffs)
+
+- **P1 · Implemented · Save care on Send.** Check model-selected actions, argument validation, grouped Undo, and failure when the model is unavailable. [Track conversation](../design/specs.md)

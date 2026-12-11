@@ -20,7 +20,7 @@
 - For “diaper,” offer Wet, Dirty, Both, and Dry check. “Checked and dry” keeps the observation separate from a change. Count a change only when the caregiver says or confirms a change happened.
 - For “feed,” offer Breast and Bottle. After Breast, offer nursing details such as side. After Bottle, ask for amount consumed and unit if unknown. If “breed” is ambiguous, ask “Did you mean feed?” before showing feed choices.
 - Offer a bottle amount such as 30 mL only when the caregiver supplied it or saved it as a template. Label a previous amount as “Last recorded” if shown. Never extrapolate a larger amount from feeding history or present a suggested amount as feeding advice.
-- Tapping a prompt fills only the chosen detail in the pending input or draft. Preserve other events and fields. If a later transcript conflicts with an explicit choice, ask which value to keep. Ignore stale suggestions and late transcript updates after leaving the turn. Sending chat still opens the conversation. Saving care requires separate confirmation.
+- Tapping a prompt fills only the chosen detail in the pending input or draft. Preserve other events and fields. If a later transcript conflicts with an explicit choice, ask which value to keep. Ignore stale suggestions and late transcript updates after leaving the turn. Sending a clear care message saves it and opens the conversation. Ask before saving when details are unclear.
 - **Acceptance check.** Type “diaper,” select Dry check, and confirm a check without a change. Expect zero diaper changes. In a fresh live transcript, revise “diaper” to “feed,” select Bottle, and choose a saved 30 mL template. A late “60 mL” transcript must ask which amount to keep. Choose 30 mL. Expect zero feeds before confirmation and one 30 mL feed after retrying confirmation.
 
 ### What we learned from the tracking screenshots
@@ -49,7 +49,7 @@
 ## Baby care tracking catalog
 
 - **User story.** I can log a familiar activity immediately and find a less-used one when I need it.
-- **Discovery.** Under + → Manual entry, let me search the supported activities. In chat, sending a supported activity gets a reply with an optional draft to review. Selecting a logging shortcut opens its draft directly. Only shipped activities appear in the picker.
+- **Discovery.** Under + → Manual entry, let me search the supported activities. In chat, sending clear care details saves the entry and shows a receipt. Selecting a logging shortcut opens its draft directly. Only shipped activities appear in the picker.
 - **Draft detail.** A bottle draft starts with time, amount consumed, and unit. Put milk type, amount offered, and notes under More details. Returning keeps the amount I entered. I can confirm without opening those fields.
 - **Notifications.** Adding or first using a tracking type schedules zero alerts. A relevant in-app suggestion may offer one reminder. Only notify after the caregiver confirms its time and delivery.
 - **Usability check.** Give a first-time caregiver three tasks with no navigation hints. Log an 80 mL bottle, find nursing in manual entry, then take over a shift with a running sleep timer. Pass when they save the bottle without browsing categories or opening More details, find nursing without coaching, and identify the timer on Timeline. Expect zero scheduled notifications.

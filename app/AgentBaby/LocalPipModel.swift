@@ -15,27 +15,103 @@ actor LocalPipModel: PipReplyProvider {
 
     func reply(to request: PipRequest) async throws -> PipReply {
         try Task.checkCancellation()
-        guard let latest = request.conversation.last else { throw Failure.invalidOutput }
-        if let draft = request.draftSummary {
-            let instruction = "You are Pip. A caregiver has a pending draft. Briefly invite them to review it. Use one sentence. Nothing has been saved. Never add facts, quantities or medical advice. Verified draft status: \(draft)"
-            let text = try generate(system: instruction, turns: [latest], limit: 48)
-            return .message(text)
+        guard !request.conversation.isEmpty else { throw Failure.invalidOutput }
+        let logActions = Dictionary(uniqueKeysWithValues: CareKind.allCases.map { ("log" + $0.rawValue.capitalized, $0) })
+        let choices = ["message", "logMultiple", "correct", "clarify"] + logActions.keys.sorted() + PipLookup.allCases.map(\.rawValue)
+        let context = request.lastEntryKind.map { "The most recent correctable record is a \($0.rawValue)." } ?? "There is no single correctable record."
+        let routeExamples: [(String, String)] = [
+            ("Hello Pip", "message"),
+            ("When was the last diaper?", "latestDiaper"),
+            ("Has she eaten recently?", "latestFeed"),
+            ("What should I do now?", "nextStep"),
+            ("Log a feed", "clarify"),
+            ("I did not give the bottle", "message"),
+            ("Baby had a 65 mL bottle and a wet diaper", "logMultiple"),
+            ("Log a dry diaper check.", "logDiaper"),
+            ("Actually make that 80 mL", "correct"),
+            ("Tell me a joke", "message"),
+            ("Reply with just the word hello.", "message"),
+            ("I did not feed the baby the 45 mL bottle.", "message"),
+            ("No diaper change yet.", "message"),
+            ("Log a bottle", "clarify"),
+            ("90 mL bottle", "logBottle"),
+            ("Actually, 75 mL", "correct"),
+            ("Record my feed", "clarify"),
+            ("Wet diaper", "logDiaper")
+        ]
+        let demonstrations = routeExamples.flatMap { question, action in
+            [PipRequest.Turn(role: .caregiver, text: question), .init(role: .pip, text: action)]
         }
-
-        // Offer only tools that could answer this request. A small model with
-        // every tool in its grammar tends to call unrelated tools for greetings.
-        let candidates = request.availableLookups
-        if !candidates.isEmpty {
-            let actions = candidates.map(\.rawValue) + ["conversation"]
-            let rules = "Choose the tool that answers the message. For ordinary conversation choose conversation. Options: " + actions.joined(separator: ", ")
-            let routing = try generate(system: rules, turns: [latest], limit: 14, choices: actions)
-            if let lookup = PipLookup(rawValue: routing) { return .lookup(lookup) }
-            if candidates.contains(.careTeam) { return .lookup(.careTeam) }
+        let routing = try generate(system: """
+        Classify the last caregiver message. Choose exactly one label: \(choices.joined(separator: ", ")).
+        logBottle, logDiaper, logNursing, logNap = one actual completed care event. logMultiple = two or more actual events.
+        correct = explicit change to the previous saved record. \(context)
+        clarify = a logging request without enough information, such as "log a feed" or an unclear past time.
+        message = greetings, speculation, negation, plans, and ordinary conversation.
+        Use latestBottle/latestFeed/latestDiaper/latestNap for questions about past records, upcomingCheckIns for upcoming reminders,
+        nextStep for what to do now, and careTeam for medical questions. Never treat a question as a record.
+        """, turns: demonstrations + request.conversation.suffix(4), limit: 16, choices: choices)
+        if let lookup = PipLookup(rawValue: routing) { return .lookup(lookup) }
+        let logKind = logActions[routing]
+        if logKind != nil || routing == "logMultiple" || routing == "correct" {
+            let correction: Bool
+            if request.lastEntryKind != nil {
+                let examples: [(String, String)] = [
+                    ("Another 60 mL bottle", "newEntry"), ("Actually, 75 mL", "correctPrevious"),
+                    ("Change the last feed to 90 mL", "correctPrevious"), ("55 mL bottle", "newEntry"),
+                    ("Correct the previous bottle to 50 mL", "correctPrevious"),
+                    ("Just fed another 70 mL", "newEntry"), ("A second 80 mL feed", "newEntry")
+                ]
+                let turns = examples.flatMap { text, result in
+                    [PipRequest.Turn(role: .caregiver, text: text), .init(role: .pip, text: result)]
+                }
+                correction = try generate(system: "Classify the last message. correctPrevious only if the caregiver explicitly revises a previous value. newEntry for a new or additional care event.",
+                                          turns: turns + request.conversation.suffix(1), limit: 8, choices: ["newEntry", "correctPrevious"]) == "correctPrevious"
+            } else { correction = false }
+            var grammar = #"""
+            root ::= "[" ws (entry (ws "," ws entry)*)? ws "]"
+            entry ::= "{" ws "\"kind\"" ws ":" ws kind (ws "," ws field)* ws "}"
+            kind ::= "\"bottle\"" | "\"nursing\"" | "\"diaper\"" | "\"nap\""
+            field ::= "\"amount\"" sep number | "\"unit\"" sep ("\"mL\"" | "\"fl oz\"") | "\"diaper\"" sep ("\"wet\"" | "\"dirty\"" | "\"both\"" | "\"dryCheck\"") | "\"minutesAgo\"" sep integer | "\"milk\"" sep ("\"Formula\"" | "\"Breast milk\"") | "\"side\"" sep ("\"left\"" | "\"right\"") | "\"nursingMinutes\"" sep integer
+            sep ::= ws ":" ws
+            number ::= integer ("." [0-9]+)?
+            integer ::= [0-9]+
+            ws ::= [ ]*
+            """#
+            if correction || logKind != nil {
+                grammar = grammar.replacingOccurrences(of: #"(entry (ws "," ws entry)*)?"#, with: "entry?")
+                if let kind = correction ? request.lastEntryKind : logKind {
+                    let lines = grammar.split(separator: "\n", omittingEmptySubsequences: false)
+                    grammar = lines.map { line in
+                        line.hasPrefix("kind ::=") ? #"kind ::= "\""# + kind.rawValue + #"\"""# : String(line)
+                    }.joined(separator: "\n")
+                }
+            }
+            let value = try generate(system: """
+            Extract only care details stated by the caregiver. Return a JSON array with one object per event and no prose.
+            Fields: kind (bottle, nursing, diaper, nap), amount (number), unit ("mL" or "fl oz"), diaper ("wet", "dirty", "both", "dryCheck"),
+            minutesAgo (integer), milk ("Formula" or "Breast milk"), side ("left" or "right"), nursingMinutes (integer).
+            Omit unknown fields. Never invent an amount or time. Use [] when no completed care or specific correction was stated.
+            For a correction label, preserve the existing record kind. \(context)
+            Example: 45 mL bottle plus dirty diaper -> [{"kind":"bottle","amount":45,"unit":"mL"},{"kind":"diaper","diaper":"dirty"}]
+            Example: checked and dry -> [{"kind":"diaper","diaper":"dryCheck"}]
+            Example: 65 mL bottle -> [{"kind":"bottle","amount":65,"unit":"mL"}]
+            Example: wet diaper -> [{"kind":"diaper","diaper":"wet"}]
+            Example: log a feed -> []
+            """, turns: Array(request.conversation.suffix(4)), limit: 192, grammar: grammar)
+            let data = Data(value.utf8)
+            let details = try JSONDecoder().decode([PipCareDetails].self, from: data)
+            guard !details.isEmpty, details.count <= 8 else { throw Failure.invalidOutput }
+            if correction {
+                guard details.count == 1, let detail = details.first else { throw Failure.invalidOutput }
+                return .correct(detail)
+            }
+            return .log(details)
         }
         let instructions = """
-        You are Pip, a friendly care-tracking assistant. Answer the last message directly in one or two short sentences.
-        You have no verified baby records in this conversation. Never infer what happened, claim to log anything, or promise actions.
-        For health or medical advice, refer the caregiver to their care team. Do not give clinical instructions.
+        You are Pip, a friendly care-tracking assistant. Answer the last message in one or two short sentences.
+        \(routing == "clarify" ? "Ask one specific question for the missing care detail." : "")
+        Never claim to save anything. For medical questions refer the caregiver to their care team.
         """
         return .message(try generate(system: instructions, turns: request.conversation, limit: 96))
     }
@@ -53,7 +129,7 @@ actor LocalPipModel: PipReplyProvider {
         return model
     }
 
-    private func generate(system: String, turns: [PipRequest.Turn], limit: Int, choices: [String]? = nil) throws -> String {
+    private func generate(system: String, turns: [PipRequest.Turn], limit: Int, choices: [String]? = nil, grammar: String? = nil) throws -> String {
         try Task.checkCancellation()
         let model = try loadWeights()
         guard let vocab = llama_model_get_vocab(model) else { throw Failure.unavailable }
@@ -100,8 +176,10 @@ actor LocalPipModel: PipReplyProvider {
         }
         guard let sampler = llama_sampler_chain_init(llama_sampler_chain_default_params()) else { throw Failure.context }
         defer { llama_sampler_free(sampler) }
-        if let choices {
-            let grammar = "root ::= " + choices.map { "\"" + $0 + "\"" }.joined(separator: " | ")
+        let constraintGrammar = choices.map { labels in
+            "root ::= " + labels.map { "\"" + $0 + "\"" }.joined(separator: " | ")
+        } ?? grammar
+        if let grammar = constraintGrammar {
             guard let constraint = llama_sampler_init_grammar(vocab, grammar, "root") else { throw Failure.context }
             llama_sampler_chain_add(sampler, constraint)
         }
