@@ -1,6 +1,6 @@
 # Backend deployment
 
-- Follow the [backend exit criteria](agent.md) for every backend feature.
+- Follow the [backend exit criteria](../agent-setup/backend/agent.md#backend-exit-criteria) for every backend feature.
 
 ## Before deployment
 

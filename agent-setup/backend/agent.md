@@ -1,6 +1,10 @@
-# Backend exit criteria
+# Backend agent
 
-- Use the [engineering subagent personas](../doc/engineering/subagents.md) to assign backend, architecture, and model evaluation work.
+- Subagent name `backend_implementation`.
+- Build Rust APIs, storage, and AWS infrastructure. Verify releases against dev.
+- Handoff includes contract, tests, live verification, and labeled feature branch.
+
+## Backend exit criteria
 
 - Deploy every backend feature to AWS dev and verify the live endpoint with the intended authentication.
 - Exercise a successful request and the relevant failure paths against dev. Local tests support the release.

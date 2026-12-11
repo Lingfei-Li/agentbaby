@@ -4,6 +4,13 @@
 - Use the [team map](README.md#teams) to find the owners.
 - Use the [engineering subagent personas](doc/engineering/subagents.md) when assigning engineering work.
 
+## Agent setup
+
+- [Architecture](agent-setup/architecture/agent.md)
+- [Backend](agent-setup/backend/agent.md)
+- [Frontend](agent-setup/frontend/agent.md)
+- [Machine learning](agent-setup/ml/agent.md)
+
 ## Work in this order
 
 - Read all three teams’ first principles before changing the product.
