@@ -66,7 +66,7 @@ struct DataInspector: View {
                 NavigationLink {
                     CareLedgerInspector(store: store)
                 } label: {
-                    storeLabel("Care ledger", file: "records.json")
+                    storeLabel("Database", file: "records.json")
                 }
                 NavigationLink {
                     FileStorageInspector(store: store)
@@ -233,7 +233,7 @@ private struct CareLedgerInspector: View {
                     }.frame(minHeight: 48)
                 }
             }
-        }.navigationTitle("Care ledger")
+        }.navigationTitle("Database")
     }
 }
 

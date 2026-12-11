@@ -18,7 +18,7 @@ final class DataInspectorTests: XCTestCase {
         XCTAssertFalse(app.buttons["inspectorPhotoArchive"].exists)
         XCTAssertFalse(app.staticTexts["simulator-capture.json"].exists)
         app.navigationBars.buttons["Data Inspector"].tap()
-        app.buttons.containing(.staticText, identifier: "Care ledger").firstMatch.tap()
+        app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
         app.buttons.containing(.staticText, identifier: "Care events").firstMatch.tap()
         app.buttons["inspectorRecord-0"].tap()
         let values = app.staticTexts["inspectorRecordData"]
@@ -56,7 +56,7 @@ final class DataInspectorTests: XCTestCase {
     @MainActor func testPagesEverySampleRecord() {
         let app = launchInspectorApp(sampleWeek: true)
         openInspector(in: app)
-        app.buttons.containing(.staticText, identifier: "Care ledger").firstMatch.tap()
+        app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
         let sampleWeek = app.buttons.containing(.staticText, identifier: "Sample week").firstMatch
         app.swipeUp()
         sampleWeek.tap()
