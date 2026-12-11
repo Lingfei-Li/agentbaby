@@ -54,3 +54,5 @@
 - **P0 · Implemented · Pip skills for common care tasks.** The bundled model passed 22 synthetic checks for feed logging, diaper observations, confirmed care recall, and existing action flows. [Product requirements](../product/specs.md) · [Chat inference spec](specs-overview.md#chat-inference)
 
 - **P1 · Proposed · Expand care skill coverage.** Check offered versus consumed amounts, diaper changes with an unspecified condition, narrower history questions, and future care plans on held-out wording. [Product requirements](../product/specs.md)
+
+- **P1 · Implemented · ML-owned Pip skill library.** Verified that iOS bundles the ML-owned definitions and that the local evaluator uses them. [Skill guide](../../mle/llm/skills/README.md) · [Chat inference spec](specs-overview.md#chat-inference)

@@ -280,7 +280,7 @@ flowchart LR
 - Implement `PipReplyProvider.reply(to:)` and inject the adapter in `AgentBabyApp`. A `PipRequest` carries bounded conversation turns, the kind of the last correctable entry. Return a `PipReply` containing a message, lookup, new entries, or a correction.
 - Treat Send as confirmation when the model requests a valid care action for the Track composer. Commit the care record and its receipt together and offer Undo.
 - Resolve lookups against confirmed local records. Let the provider select typed actions and extract their arguments. Validate arguments before the app writes care data.
-- Use bundled skill examples to guide model selection and extraction for feeds, diaper observations, and recent confirmed care. Follow the [Product care requirements](../product/specs.md).
+- Bundle the [ML-owned skill library](../../mle/llm/skills/README.md) with the iOS app. Use its examples to guide on-device model selection and extraction for feeds, diaper observations, and recent confirmed care. Follow the [Product care requirements](../product/specs.md).
 - Check bottle amounts and units, nursing side when supplied, dry checks, mixed diaper changes, and recall from confirmed records. Verify a care question can leave history untouched.
 - Run SmolLM2-360M-Instruct Q4_K_M in the app process with llama.cpp. The build preparation script verifies the public model and runtime checksums. Bundle both for offline use. Show an error if inference fails. Discard late results when the caregiver interrupts.
 - Pass selected composer chips to the provider as context. Clear selections when the caregiver edits the text directly.
@@ -388,7 +388,7 @@ flowchart LR
 - Sort timestamped inspector records newest first before pagination. Use stable storage order when no timestamp exists.
 - Show app-originated HTTP requests and completed database writes in Debug → Activity Log. Include status, elapsed time, and pretty-printed structured values.
 - Redact account payloads, credentials, and signed URL query values. Keep the newest 100 entries in memory. Show a size summary for activity payloads over 32 KiB.
-- Store the implemented Pip tools and skills in the bundled `pip-capabilities.json` catalog and list them in Debug → Pip Tools & Skills.
+- List the bundled native tool catalog and the same ML skill library used by inference in Debug → Pip Tools & Skills. Load both offline as app resources.
 - Keep the Agent actions journal separate from the capability catalog.
 - Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.
 - Mark actions triggered by a caregiver message as reactive. Use proactive for an autonomous model action with no source message.

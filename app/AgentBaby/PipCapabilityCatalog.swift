@@ -1,6 +1,6 @@
 import Foundation
 
-struct PipCapabilityCatalog: Decodable, Sendable {
+struct PipCapabilityCatalog: Sendable {
     struct Example: Decodable, Sendable {
         let message: String
         let action: String
@@ -18,9 +18,13 @@ struct PipCapabilityCatalog: Decodable, Sendable {
     let skills: [Capability]
 
     static let bundled: PipCapabilityCatalog? = {
-        guard let url = Bundle.main.url(forResource: "pip-capabilities", withExtension: "json"),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(Self.self, from: data)
+        func load(_ resource: String) throws -> [Capability] {
+            guard let url = Bundle.main.url(forResource: resource, withExtension: "json") else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            return try JSONDecoder().decode([Capability].self, from: Data(contentsOf: url))
+        }
+        return try? Self(tools: load("pip-tools"), skills: load("pip-skills"))
     }()
 
     var routedActions: [String] {
