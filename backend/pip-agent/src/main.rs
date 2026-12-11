@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::time::timeout;
 
+use model::Model;
 use receipts::{Claim, DynamoReceipts, Receipts};
 
 const ROUTE: &str = "POST /v1/agent/turns";
@@ -27,6 +28,8 @@ const REPLAY_MS: u64 = 600_000;
 struct Turn {
     turn_id: String,
     input: Value,
+    #[serde(default)]
+    model: Model,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -71,7 +74,7 @@ async fn dispatch<Call, Reply>(
     call: Call,
 ) -> Value
 where
-    Call: FnOnce(String) -> Reply,
+    Call: FnOnce(Model, String) -> Reply,
     Reply: Future<Output = Outcome>,
 {
     let Some(Actor::Account(account)) = Actor::account(event, issuer) else {
@@ -123,7 +126,7 @@ where
                     Value::String(text) => text,
                     _ => canonical_input,
                 };
-                timeout(Duration::from_millis(remaining), call(input))
+                timeout(Duration::from_millis(remaining), call(request.model, input))
                     .await
                     .unwrap_or(Outcome::TurnTimeout)
             };
@@ -253,9 +256,13 @@ async fn main() -> Result<(), Error> {
                 );
             }
             Ok::<_, Error>(
-                dispatch(&event.payload, issuer, approval, receipts, |input| {
-                    fireworks.respond(input)
-                })
+                dispatch(
+                    &event.payload,
+                    issuer,
+                    approval,
+                    receipts,
+                    |model, input| fireworks.respond(model, input),
+                )
                 .await,
             )
         }

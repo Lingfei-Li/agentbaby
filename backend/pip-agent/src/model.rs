@@ -15,10 +15,36 @@ use tokio::{sync::Mutex, time::Instant};
 use crate::Outcome;
 
 const ENDPOINT: &str = "https://api.fireworks.ai/inference/v1/chat/completions";
-const MODEL_ID: &str = "accounts/fireworks/models/deepseek-v4p1-flash-1017";
 const MAX_RESPONSE_BYTES: usize = 64 * 1024;
 const MAX_OUTPUT_BYTES: usize = 16 * 1024;
 const CREDENTIAL_TTL: Duration = Duration::from_secs(60);
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+pub(crate) enum Model {
+    #[default]
+    #[serde(skip)]
+    PinnedDeepSeek,
+    #[serde(rename = "api_deepseek_v4.1_flash")]
+    DeepSeekFlash,
+    #[serde(rename = "kimi_k3.1_pro")]
+    KimiPro,
+}
+
+impl Model {
+    fn request_body(self, input: &str) -> Value {
+        let model_id = match self {
+            Self::PinnedDeepSeek => "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+            Self::DeepSeekFlash => "accounts/fireworks/models/deepseek-v4p1-flash",
+            Self::KimiPro => "accounts/fireworks/models/kimi-k3p1-pro",
+        };
+        json!({
+            "model": model_id,
+            "messages": [{"role": "user", "content": input}],
+            "max_tokens": 512,
+            "reasoning_effort": "none"
+        })
+    }
+}
 
 pub struct Fireworks {
     http: Client,
@@ -52,11 +78,11 @@ impl Fireworks {
         })
     }
 
-    pub async fn respond(&self, input: String) -> Outcome {
+    pub async fn respond(&self, model: Model, input: String) -> Outcome {
         let Some(authorization) = self.credentials.current().await else {
             return Outcome::ModelUnavailable;
         };
-        match complete(&self.http, ENDPOINT, &authorization, &input).await {
+        match complete(&self.http, ENDPOINT, &authorization, model, &input).await {
             Completion::Result(outcome) => outcome,
             Completion::CredentialRejected => {
                 self.credentials.invalidate(&authorization).await;
@@ -151,17 +177,13 @@ async fn complete(
     client: &Client,
     endpoint: &str,
     authorization: &HeaderValue,
+    model: Model,
     input: &str,
 ) -> Completion {
     let Ok(mut response) = client
         .post(endpoint)
         .header(AUTHORIZATION, authorization.clone())
-        .json(&json!({
-            "model": MODEL_ID,
-            "messages": [{"role": "user", "content": input}],
-            "max_tokens": 512,
-            "reasoning_effort": "none"
-        }))
+        .json(&model.request_body(input))
         .send()
         .await
     else {
