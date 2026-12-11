@@ -162,7 +162,7 @@ flowchart LR
 - `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
 - The server owns provider credentials, model selection, system settings, token limits, and deadlines.
 - The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true`, an operator-approved `PipApprovedInputSha256`, and `PipFireworksSecretArn`.
-- Live Oregon dev stack `agentbaby-health-dev` runs the DeepSeek V4.1 Flash adapter from `10b7816`. An approved synthetic turn with a Cognito access token returned Fireworks text and `200`. Exact replay returned the same result. Live checks covered auth, input rejection, byte conflicts, health, content integrity, and household isolation. [Dev endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/v1/agent/turns)
+- The Oregon dev stack `agentbaby-dev` runs the DeepSeek V4.1 Flash adapter. An approved synthetic turn with a Cognito access token returned Fireworks text and `200`. Exact replay returned the same result. Live checks covered auth, input rejection, byte conflicts, health, content integrity, and household isolation. [Dev endpoint](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com/v1/agent/turns)
 
 | Contract | Value |
 | --- | --- |
@@ -313,16 +313,16 @@ flowchart LR
 | Setting | Oregon dev value |
 | --- | --- |
 | AWS Region | `us-west-2` |
-| Cognito user pool | `us-west-2_L5vC9vKwd` |
-| Public app client ID and gateway audience | `uitiajod8jvlp1n2bm43itppd` |
-| Token issuer | `https://cognito-idp.us-west-2.amazonaws.com/us-west-2_L5vC9vKwd` |
-| API base URL | `https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com` |
-| Cognito client settings | No client secret. The current deployment supports SRP and token refresh. The updated template also enables direct password authentication over TLS. |
+| Cognito user pool | `us-west-2_g1rR32zyo` |
+| Public app client ID and gateway audience | `7d6l5rgl73l1ifgec9iog4ksd` |
+| Token issuer | `https://cognito-idp.us-west-2.amazonaws.com/us-west-2_g1rR32zyo` |
+| API base URL | `https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com` |
+| Cognito client settings | No client secret. The dev client supports SRP, token refresh and direct password authentication over TLS for iOS. |
 | Gateway authentication | Send `Authorization: Bearer <access token>`. Access tokens last 15 minutes. ID tokens fail on protected routes. |
 
 #### Provision a personal dev tester
 
-- An authorized Cognito administrator opens **Amazon Cognito → User pools → us-west-2_L5vC9vKwd → Users → Create user** in Oregon.
+- An authorized Cognito administrator opens **Amazon Cognito → User pools → us-west-2_g1rR32zyo → Users → Create user** in Oregon.
 - Choose a unique dev username for the engineer. Enter their verified delivery email, select **Send an email invitation**, and let Cognito generate a temporary password. The pool allows administrator-created users only.
 - Use the invitation privately. The tester completes the password-change challenge at first sign-in. Keep passwords and tokens out of chat, tickets, shell history, shared Xcode schemes, and Git.
 - Keep disposable smoke identities separate. Disable each after its test. Sign-in creates a Cognito session. Use `PUT /v1/users/me` explicitly when the app needs an app profile.
@@ -330,7 +330,7 @@ flowchart LR
 #### Sign in, refresh, and call the API
 
 - Configure a Cognito-capable Swift SDK for the existing user pool and public client above. Use pool authentication directly. The gateway needs a user-pool access token.
-- Start `InitiateAuth(USER_SRP_AUTH)` with the username and SDK-generated SRP value. Let the SDK answer `PASSWORD_VERIFIER`. If Cognito returns `NEW_PASSWORD_REQUIRED`, complete it with the new password, required attributes if requested, and the returned session. [Cognito authentication flows](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-authentication-flow-methods.html)
+- The native app starts `InitiateAuth(USER_PASSWORD_AUTH)` over TLS. If Cognito returns `NEW_PASSWORD_REQUIRED`, use the new password and returned session. SRP remains available for SDK clients. [Cognito authentication flows](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-authentication-flow-methods.html)
 - Supply the issued **access token** to the protected request. Keep the refresh token in the SDK’s device-only Keychain storage. Avoid logging headers, challenge responses, or token values.
 - Before expiry, refresh through the SDK using `InitiateAuth(REFRESH_TOKEN_AUTH)` with the app client ID and `REFRESH_TOKEN`. Use the new access token. On an expired or revoked refresh token, require sign-in. Clear local session material on sign-out. [Cognito refresh tokens](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html)
 - For a gateway check without household writes, call `GET /v1/users/me`. An unprovisioned signed-in user gets `404 user_profile_unavailable`. An absent or invalid access token gets `401`. [HTTP contract](openapi.yaml)

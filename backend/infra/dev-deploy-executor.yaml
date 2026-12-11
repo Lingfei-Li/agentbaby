@@ -408,6 +408,13 @@ Resources:
                 Condition:
                   StringEquals:
                     aws:RequestedRegion: us-west-2
+              - !If
+                - DevErasureIdentityVerification
+                - Sid: ConfigureDevAppClient
+                  Effect: Allow
+                  Action: [cognito-idp:DescribeUserPoolClient, cognito-idp:UpdateUserPoolClient]
+                  Resource: !Sub arn:${AWS::Partition}:cognito-idp:us-west-2:${AWS::AccountId}:userpool/${DevErasureUserPoolId}
+                - !Ref AWS::NoValue
         - PolicyName: BoundedRuntimeRoles
           PolicyDocument:
             Version: '2012-10-17'

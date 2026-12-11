@@ -16,13 +16,13 @@ final class Account {
         let ChallengeParameters: [String: String]?
     }
 
-    private static let clientID = "uitiajod8jvlp1n2bm43itppd"
+    private static let clientID = "7d6l5rgl73l1ifgec9iog4ksd"
     private static let endpoint = URL(string: "https://cognito-idp.us-west-2.amazonaws.com/")!
     private let session = URLSession(configuration: .ephemeral)
     private let keychain: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: "com.agentbaby.account",
-        kSecAttrAccount as String: "dev-refresh"
+        kSecAttrAccount as String: "dev-refresh-\(Account.clientID)"
     ]
     private var current: (token: String, expires: Date)?
     private var generation = UUID()

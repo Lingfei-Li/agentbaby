@@ -70,7 +70,7 @@
 
 ## Dev verification
 
-- Deployed backend commit `775f07d` to `agentbaby-health-dev` in `us-west-2` on December 11, 2026. [Dev health endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/health)
+- Deployed backend commit `775f07d` to `agentbaby-health-dev` in `us-west-2` on December 11, 2026. [Active dev health endpoint](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com/health)
 - Ran 42 signed and negative smoke requests across two synthetic Cognito accounts. The encrypted care change reached the peer before generation. A repeated submission returned one job. Each approved device decrypted one result. Suppression, stale-result handling and revoked access passed.
 - Observed one generation publication in 3.194 seconds from submission through a status read. The physical-device handoff and background delivery measurements remain open.
 - Removed both synthetic Cognito identities and their scoped DynamoDB records. Restored the pre-smoke actor allowlist.
