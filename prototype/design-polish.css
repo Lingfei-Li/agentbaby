@@ -320,14 +320,14 @@
 .phone #foot { --composer-diameter:40px }
 .phone #foot :is(.composer-wrap .capture-bar:not(.dictating),#multi-bar) { padding:0 }
 .phone #foot #home-note,.phone #foot #multi-bar { min-height:var(--composer-diameter) }
-.phone #foot :is(.composer-wrap .capture-bar > button,#multi-bar [data-do=multi-close]) {
+.phone #foot :is(.composer-wrap .capture-bar > button:not(.hold-target),#multi-bar [data-do=multi-close]) {
   position:relative;
   width:var(--composer-diameter);height:var(--composer-diameter);
   min-width:var(--composer-diameter);min-height:var(--composer-diameter);
   flex:0 0 var(--composer-diameter);
   padding:0;border-radius:50%;
 }
-.phone #foot :is(.composer-wrap .capture-bar > button,#multi-bar [data-do=multi-close])::before {
+.phone #foot :is(.composer-wrap .capture-bar > button:not(.hold-target),#multi-bar [data-do=multi-close])::before {
   position:absolute;
   inset:-4px;
   content:"";
@@ -548,7 +548,7 @@
 
 .phone #foot .composer-wrap .capture-bar > .hold-target {
   display:block;flex:1 1 0;width:0;min-width:0;border-radius:12px;background:transparent;
-  padding-inline:4px;color:var(--composer-ink);font:650 1rem Nunito,system-ui;
+  padding-inline:4px;text-align:center;color:var(--composer-ink);font:650 1rem Nunito,system-ui;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:none;user-select:none;-webkit-touch-callout:none;
 }
 .phone #foot .composer-wrap .capture-bar > .hold-target[data-active] { text-align:start;background:#82be9923 }

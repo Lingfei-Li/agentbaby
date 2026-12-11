@@ -36,11 +36,7 @@ function completeHold(turn){
   if(heldUtterance!==turn || !turn.released)return;
   const words=turn.final.trim();
   cancelHold();
-  if(!words){
-    turn.hint.textContent="No speech captured. Hold again or type.";
-    return;
-  }
-  submitComposerMessage(words);
+  if(words)submitComposerMessage(words);
 }
 function beginHold(button,control){
   if(heldUtterance || composerTyping)return;
@@ -75,6 +71,7 @@ function beginHold(button,control){
       };
       engine.onerror=event=>{
         if(heldUtterance!==turn)return;
+        if(event.error==="no-speech"){cancelHold();return;}
         const text=event.error==="not-allowed"?"Microphone access was denied. Type your message.":"On-device dictation is unavailable. Type your message.";
         setComposerMode(true,text);
       };

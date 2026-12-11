@@ -63,6 +63,7 @@
 - Use the same 42–44 px glass shell for text and the waveform. Match the rim, translucency, and edge alignment.
 - Draw the plus, AI, and capture Back controls as 40 px circles. Align them to the bar edges and preserve 48 px touch areas.
 - Open the shared composer on “Hold to talk”. Hold it to start on-device speech.
+- Center Hold to talk between the composer controls. Return to idle silently when no speech is captured.
 - Show words as they arrive. Release to send finalized speech once. Slide off or press Escape to cancel.
 - Show a keyboard beside the AI star. In typing mode, show a microphone there. Keep typed drafts when switching.
 - Offer typing if local speech or microphone access is unavailable.
