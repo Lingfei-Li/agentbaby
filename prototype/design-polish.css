@@ -543,3 +543,9 @@
 .week-key .block-suggestion::before { background:var(--tint);border:1px dashed var(--stripe) }
 #calendar-suggestion { width:min(360px,calc(100% - 32px));color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:18px }
 #calendar-suggestion .actions { flex-wrap:wrap }
+
+.phone #head .pip-avatar { width:92px;height:73px }
+.phone #head .baby-label { font-size:1.12rem;line-height:1.25 }
+.phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) > .btn {
+  flex:0 1 auto;justify-content:flex-start;max-width:100%;
+}

@@ -207,3 +207,5 @@
 - Test real microphones, camera recognition, notifications, and shared care on hardware.
 
 - [Original research, regional rules, and review notes](https://github.com/Lingfei-Li/agentbaby/blob/ae98a76bddf8a618644103d2e17930db7a93cf52/docs/superpowers/specs/2026-12-09-agentbaby-design.html)
+
+- Place the timestamp beside the last message in each consecutive group sent in the same minute.

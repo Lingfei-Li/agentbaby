@@ -1076,9 +1076,10 @@ function sampleConversation(){
     [18,43,"you","What should Sam know for the evening shift?"],
     [18,43,"guide","My last nap ended at "+clock(at(15,10))+". My changing bag is packed."]
   ];
-  return '<section class="sample-thread" aria-label="Sample conversation">'+examples.map(([hour,minute,role,text])=>{
+  return '<section class="sample-thread" aria-label="Sample conversation">'+examples.map(([hour,minute,role,text],index)=>{
     const time=at(hour,minute);
-    return chatTurn({role,text,time},new Date(now()),{sample:true});
+    const next=examples[index+1];
+    return chatTurn({role,text,time},new Date(now()),{sample:true,showTime:!next || time!==at(next[0],next[1])});
   }).join("")+'</section>';
 }
 function today(review=""){
@@ -1113,9 +1114,9 @@ function chatText(text) {
     i % 2 ? '<span class="care-value">' + esc(part) + '</span>' : esc(part)
   ).join("");
 }
-function chatTurn(m,today,{sample=false,offer=false,menu="",edited,actions=""}={}){
+function chatTurn(m,today,{sample=false,offer=false,menu="",edited,actions="",showTime=true}={}){
   const sender=m.role==="you"?"You":m.role==="notification"?"Notification":"Pip";
-  const metadata=(sample?'<span class="sample-tag">Sample</span>':"")+messageTime(m.time,today);
+  const metadata=(sample?'<span class="sample-tag">Sample</span>':"")+(showTime?messageTime(m.time,today):"");
   return '<div class="chat-turn'+(m.role==="you"?' outgoing':'')+'" role="group" aria-label="'+(sample?"Sample from ":"")+sender+'">'+
     '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'"'+menu+'>'+chatText(edited??m.text)+(edited?'<small class="edited-message">Edited</small>':"")+(actions?'<div class="actions">'+actions+'</div>':'')+'</div>'+
     (metadata?'<div class="turn-meta">'+metadata+'</div>':'')+'</div>';
@@ -1124,13 +1125,16 @@ function guide(){
   const messages=[...db.messages,...timeline.entries().map((m,index)=>({...m,messageIndex:index}))];
   if(!messages.length)return "";
   const today=new Date();
-  return messages.map(m=>{
+  return messages.map((m,index)=>{
     const offer=m.item && itemOffers.has(m.item) && announcedItems.get(m.item)===m.observation;
     const actions=offer?button(itemSuggestions[m.item].label,"item-yes",{id:m.item})+button("Not now","item-no",{kind:"quiet",id:m.item}):m.action && (m.action!=="cal-suggestion" || pendingSuggestions().some(item=>item.id===m.id)) && (m.action!=="chat-undo" || canUndoReceipt(m.id)) && (m.action!=="save-conversation-log" || m.id===db.conversationLog?.revision) && (m.action!=="review-chat-draft" || db.chatDrafts?.[m.id])?button(m.label,m.action,{kind:"secondary",id:m.id}):"";
     const own=m.role==="you" && m.messageIndex!==undefined;
     const edited=db.messageEdits?.[m.messageId];
     const menu=own?' data-message-index="'+m.messageIndex+'" tabindex="0" aria-haspopup="true" aria-label="Your message. Press Enter for actions."':"";
-    return chatTurn(m,today,{offer,menu,edited,actions});
+    const next=messages[index+1];
+    const sameMinute=m.time!=null && next?.time!=null &&
+      Math.floor(new Date(m.time).getTime()/60000)===Math.floor(new Date(next.time).getTime()/60000);
+    return chatTurn(m,today,{offer,menu,edited,actions,showTime:!sameMinute});
   }).join("");
 }
 function eventType(){
