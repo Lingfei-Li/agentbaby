@@ -116,6 +116,7 @@
 - Mark the current local time on today’s position in Day and Week. Refresh the marker every minute.
 - Swipe left in Day to see the next day. Swipe right for the previous day. Keep vertical scrolling and event taps available.
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
+- Keep the event title and start time readable in short Day blocks. Offer full timing and other details when opened.
 - In the prototype, default to Mock data. Use the sidebar to switch to No data or Saved care. Remember the chosen mode after reload.
 - On iOS, show the stored sample week while the device has no personal timeline records, handoffs, reminders, or running timer.
 - In Settings, offer Reset to sample data. Confirm before replacing local care, chat, timers, reminders, and handoffs. Preserve the profile, photos, routines, preferences, and account.
@@ -124,7 +125,7 @@
 - Show seven days of sample care ending today. Include overnight sleep and varied short and long naps. Include bottle and nursing feeds, diaper changes, shift handoffs, and reminders.
 - Place point events on the time axis. Span sleep bars from start to end across days.
 - Put Day, Week, and Compact above the event filters.
-- Toggle Feeds, Sleep, or Diapers. Choose Handoffs, Reminders, or All events in More. Keep one filter active.
+- Toggle Feeds, Sleep, or Diapers. Choose Handoffs, Reminders, Suggestions, or All events in More. Keep one filter active.
 - In Compact Week, fill the calendar area with seven day bars. Plot events on a shared time axis.
 - Shade 6 PM to 6 AM on the Week time bars. Keep grid lines and event colors visible.
 - Keep sample selection in the prototype sidebar. Label sample event details when opened.
@@ -134,8 +135,13 @@
 - Use one tinted glass surface for the entire reminder card. Make the whole card a button.
 - Put the bell before Next up and the countdown beside it. Show the reminder title and scheduled time below.
 - Mark reminder events with a bell in Day and Week.
+- Show Pip’s tentative suggestions with a dashed outline in Day, Week, and Compact Week.
+- Accept a suggestion to change that event into an in-app reminder. Decline removes it. Save real decisions across reloads.
+- Include a sample suggestion in Mock data. Its acceptance and decline affect the preview only. Offer Replay a suggestion in prototype controls.
 - Format durations of an hour or more in hours and minutes.
 - Use Nunito Medium for Track’s Next up description.
+- Place each chat timestamp beside its bubble. Use subtle medium-weight text. Wrap long dates on narrow screens.
+- Left-align chat and prompt actions. Use compact bold text and underline the primary action.
 - Open the reminder from its card. Hide the row when there are no upcoming reminders or the preview shows No data.
 - Scroll Timeline behind the top controls and bottom composer. Soften overlap with gradient blur and keep the first and last events reachable.
 - Show the selected date or week range beside the navigation arrows. Offer Today when browsing another period.

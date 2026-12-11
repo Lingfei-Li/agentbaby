@@ -497,3 +497,49 @@
 .calendar-relative { color:inherit;white-space:normal }
 
 .phone .screen { font-size:1.0625rem }
+
+.phone .camera-thread .chat-turn {
+  display:flex;align-items:flex-end;justify-content:flex-start;gap:6px;
+}
+.phone .camera-thread .chat-turn.outgoing { flex-direction:row-reverse }
+.phone #screen .camera-thread .chat-turn .message {
+  min-width:0;max-width:calc(100% - 58px);margin:0;overflow-wrap:anywhere;
+}
+.phone .camera-thread .chat-turn .turn-meta {
+  flex:0 0 auto;max-width:24%;display:flex;flex-direction:column;align-items:flex-start;
+}
+.phone .camera-thread .chat-turn.outgoing .turn-meta { align-items:flex-end;text-align:right }
+.phone #screen .chat-turn .bubble-time {
+  width:auto;margin:0;padding:0;color:#243b32d6;font:500 .7rem/1.35 system-ui;
+  overflow-wrap:break-word;white-space:normal;
+}
+.night .phone #screen .chat-turn .bubble-time,
+.phone.has-chat-photo #screen .chat-turn .bubble-time { color:#f4f9f0cc }
+.phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) { justify-content:flex-start;gap:0 10px }
+.phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) > .btn {
+  min-height:36px;padding:2px 0;font-size:1em;line-height:inherit;text-align:left;
+}
+@media(pointer:coarse){
+  .phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) > .btn { min-height:40px }
+}
+.phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) > .btn:focus-visible {
+  outline:2px solid currentColor;outline-offset:1px;
+}
+
+.day-grid .day-block { align-items:stretch;padding:4px 5px;container-type:inline-size }
+.day-block strong { display:block;flex-shrink:0;font-size:.91rem;line-height:1.26 }
+.day-block small { display:flex;align-items:baseline;min-width:0;font-size:.73rem }
+.day-block time { flex:none;white-space:nowrap }
+.day-block .day-extra { overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+@container (max-width:100px) {
+  .day-block .day-extra { display:none }
+}
+.block-suggestion { --stripe:#85693e;--tint:#faf3dd }
+.day-grid .day-block.block-suggestion { border:1px dashed var(--stripe) }
+.cal-track .cal-suggestion,.week-mark.block-suggestion::after {
+  background:#faf3dd;border:1px dashed #85693e;
+}
+.week-mark.point.block-suggestion { top:28%;min-width:16px }
+.week-key .block-suggestion::before { background:var(--tint);border:1px dashed var(--stripe) }
+#calendar-suggestion { width:min(360px,calc(100% - 32px));color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:18px }
+#calendar-suggestion .actions { flex-wrap:wrap }

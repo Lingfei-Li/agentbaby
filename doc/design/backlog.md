@@ -142,3 +142,7 @@
 - **P1 · Shared preview appearance and Timeline reminder cards · Done in prototype**
   - Switch appearance across tabs and reload. Check the home indicator, keyboard clearance, and single reminder button.
   - [Design spec](specs.md#p2--presentation-and-prototyping)
+
+- **P1 · Bubble timestamps, calendar legibility and tentative suggestions · Done in prototype**
+  - Check narrow chat and dense Day dates. Accept and decline suggestions, reload, and verify sample decisions leave saved care intact.
+  - [Design spec](specs.md#timeline-and-handoffs)

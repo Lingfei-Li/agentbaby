@@ -46,15 +46,15 @@ function snapshotPage(){
     '<section class="card"><h3>'+esc(name)+'</h3><p>'+values.map(esc).join(" · ")+'</p></section>').join("")+
     button("Copy handoff","copy")+button("Create reminder","add-reminder",{kind:"outline"})+sharedCareDemo();
 }
-const calendarLabels={All:"All events",feed:"Feeds",sleep:"Sleep",diaper:"Diapers",handoff:"Handoffs",checkin:"Reminders"};
+const calendarLabels={All:"All events",feed:"Feeds",sleep:"Sleep",diaper:"Diapers",handoff:"Handoffs",checkin:"Reminders",suggestion:"Suggestions"};
 const quickCalendarFilters=["feed","sleep","diaper"];
 function calendarFilterControls(active){
   const chips=quickCalendarFilters.map(category=>'<button type="button" class="cal-chip" data-do="cal-quick-filter" data-id="'+category+
     '" aria-pressed="'+(active===category)+'">'+calendarLabels[category]+'</button>').join("");
-  const options=["All","handoff","checkin"].map(category=>'<option value="'+category+'"'+(active===category && category!=="All"?' selected':'')+'>'+
+  const options=["All","handoff","checkin","suggestion"].map(category=>'<option value="'+category+'"'+(active===category && category!=="All"?' selected':'')+'>'+
     calendarLabels[category]+'</option>').join("");
   return '<div class="cal-filters" role="group" aria-label="Filter calendar events">'+chips+
-    '<select id="cal-more-filter" aria-label="More event filters" class="'+(active==="handoff"||active==="checkin"?"active":"")+'">'+
+    '<select id="cal-more-filter" aria-label="More event filters" class="'+(["handoff","checkin","suggestion"].includes(active)?"active":"")+'">'+
     '<option value="" disabled'+(active==="All"||quickCalendarFilters.includes(active)?' selected':'')+'>More</option>'+options+'</select></div>';
 }
 function nightBandStyle(date,end){
@@ -187,13 +187,60 @@ function sampleCalendarEvents(){
   // Keep a future reminder available in the default preview even after today's samples pass.
   const tomorrow=new Date(calendarDate(now(),1)).setHours(8,30,0,0);
   events.push({...reminder("Pack a bottle for the morning"),id:"sample-upcoming-bottle",at:tomorrow,sample:true});
+  const proposal=sampleProposal??={id:"sample-care-suggestion",category:"suggestion",title:"Pack my changing bag",at:now()+45*60000,sample:true};
+  const decision=sampleSuggestionDecisions.get(proposal.id);
+  if(decision){
+    if(decision.category==="checkin")events.push(decision);
+  }else events.push(proposal);
   return events;
+}
+let sampleProposal;
+const sampleSuggestionDecisions=new Map();
+function pendingSuggestions(){
+  return (db.calendarSuggestions||[]).filter(event=>!event.decision);
+}
+function proposeCareSuggestion(){
+  const latest=ordered(db.events)[0];
+  const source=calendarDate(now())+"/"+(latest?.id||"care");
+  const title=({feed:"Review my last feed",sleep:"Review my last nap",diaper:"Restock my changing bag"})[latest?.category]||"Review my care log";
+  const suggestions=db.calendarSuggestions??=[];
+  const previous=suggestions.find(event=>event.source===source);
+  if(previous?.decision){say("We already decided about that suggestion.");return;}
+  const proposal=previous||{id:uid(),category:"suggestion",title,at:now()+30*60000,source};
+  if(!previous)suggestions.push(proposal);
+  say("I can put “"+title+"” on my timeline for "+timeLabel(proposal.at)+". It’s a suggestion until you accept it.","cal-suggestion","Review suggestion",proposal.id);
+}
+function suggestionDetails(id){
+  const proposal=pendingSuggestions().find(event=>event.id===id)||sampleCalendarEvents().find(event=>event.id===id && event.category==="suggestion");
+  if(!proposal)return;
+  const dialog=document.querySelector("#calendar-suggestion");
+  dialog.dataset.id=id;
+  dialog.querySelector("h2").textContent=proposal.title;
+  dialog.querySelector("p").textContent=(proposal.sample?"Sample suggestion · ":"Suggested by Pip · ")+timeLabel(proposal.at);
+  dialog.querySelector('[value="accept"]').disabled=proposal.at<=now();
+  dialog.showModal();
+}
+function resolveSuggestion(id,decision){
+  const real=pendingSuggestions().find(event=>event.id===id);
+  if(!real && sampleSuggestionDecisions.has(id))return false;
+  const proposal=real||sampleCalendarEvents().find(event=>event.id===id && event.category==="suggestion");
+  if(!proposal || (decision==="accept" && proposal.at<=now()))return false;
+  if(real){
+    real.decision=decision;
+    if(decision==="accept" && !db.reminders.some(r=>r.id===id)){
+      db.reminders.push({id,title:real.title,at:real.at,status:"active",notify:false});
+    }
+    persist();
+  }else{
+    sampleSuggestionDecisions.set(id,{...proposal,category:decision==="accept"?"checkin":"declined"});
+  }
+  return proposal;
 }
 function eventDisplay(e){
   return {
-    name:e.category==="handoff"?"Caregiver handoff":e.category==="checkin"?e.title:e.category==="sleep"?e.kind||"Sleep":eventName(e),
-    action:e.sample?"cal-sample":e.category==="handoff"?"handoff-detail":e.category==="checkin"?"reminder-detail":"edit-event",
-    detail:e.category==="handoff"?e.caregiver:e.category==="checkin"?"Scheduled":eventNote(e)
+    name:e.category==="handoff"?"Caregiver handoff":/^(checkin|suggestion)$/.test(e.category)?e.title:e.category==="sleep"?e.kind||"Sleep":eventName(e),
+    action:e.category==="suggestion"?"cal-suggestion":e.sample?"cal-sample":e.category==="handoff"?"handoff-detail":e.category==="checkin"?"reminder-detail":"edit-event",
+    detail:e.category==="handoff"?e.caregiver:e.category==="checkin"?"Scheduled":e.category==="suggestion"?"Tentative":eventNote(e)
   };
 }
 function verticalDay(date,events,compact){
@@ -210,7 +257,11 @@ function verticalDay(date,events,compact){
     for(const {e,y,h,lane} of group){
       const {name,action,detail}=eventDisplay(e);
       const duration=clock(e.at)+(e.end?" – "+clock(e.end):"");
-      blocks.push('<button class="day-block block-'+e.category+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="top:'+y+'px;height:'+h+'px;left:'+lane/laneEnds.length*100+'%;width:calc('+100/laneEnds.length+'% - 3px)" title="'+esc([name,duration,detail].filter(Boolean).join(" · "))+'"><strong>'+(e.category==="checkin"?calendarBell():"")+esc(name)+'</strong><small>'+esc(duration)+' · '+calendarRelativeMarkup(e.at)+(detail?' · '+esc(detail):'')+'</small></button>');
+      const label=[name,detail,duration].filter(Boolean).join(" · ");
+      blocks.push('<button type="button" class="day-block block-'+e.category+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="top:'+y+'px;height:'+h+'px;left:'+lane/laneEnds.length*100+'%;width:calc('+100/laneEnds.length+'% - 3px)" data-relative-at="'+e.at+'" data-event-label="'+esc(label)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+
+        '<strong>'+(e.category==="checkin"?calendarBell():"")+esc(name)+'</strong>'+
+        '<small><time datetime="'+new Date(e.at).toISOString()+'">'+esc(clock(e.at))+'</time>'+
+        '<span class="day-extra">'+(e.end?' – '+esc(clock(e.end)):'')+(detail?' · '+esc(detail):'')+'</span></small></button>');
     }
     group=[];laneEnds=[];
   }
@@ -247,11 +298,15 @@ function careTimeline(){
   const c=calendarView, dayMode=c.span==="Day",date=calendarDate(c.anchor??now());
   const start=dayMode?date:calendarDate(date,-((new Date(date).getDay()+6)%7));
   const days=dayMode?1:7,end=calendarDate(start,days);
-  const saved=[...db.events,...(db.handoffs||[]),...activeReminders().map(r=>({...r,category:"checkin"}))];
+  const reminders=activeReminders().map(r=>({...r,category:"checkin"}));
+  const saved=[...db.events,...(db.handoffs||[]),...reminders];
   const mode=calendarDataControl.value;
   const mock=mode==="mock";
   const samples=mock?sampleCalendarEvents():[];
-  const events=(mock?samples:mode==="empty"?[]:saved)
+  const acceptedIDs=new Set((db.calendarSuggestions||[]).filter(event=>event.decision==="accept").map(event=>event.id));
+  const rows=mock?[...samples,...reminders.filter(r=>acceptedIDs.has(r.id))]:saved;
+  const candidates=mode==="empty"?[]:[...rows,...pendingSuggestions()];
+  const events=candidates
     .filter(e=>c.category==="All" || e.category===c.category).sort((a,b)=>a.at-b.at);
   const dateText=dayMode ? new Intl.DateTimeFormat(undefined,{weekday:"short",month:"long",day:"numeric"}).format(date)
     : new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).formatRange(start,end-1);

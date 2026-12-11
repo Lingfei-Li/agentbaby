@@ -141,10 +141,10 @@
 <option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option>
 <option value="fit">Fit available space</option></select></label><label class="preview-appearance" for="preview-appearance"><span>Theme</span><select id="preview-appearance"><option value="forest">Forest</option><option value="dusk">Dusk</option></select></label></aside>
 <section class="stage" aria-label="Interactive app"><div class="stage-wrap"><div class="phone"><div class="phone-island" aria-hidden="true"></div><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><footer id="foot" class="appfoot"></footer><div class="home-indicator" aria-hidden="true"></div></div></div></section>
-<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls"><h2>Test data</h2><label>Track and Timeline<select id="cal-data"><option value="mock">Mock data</option><option value="empty">No data</option><option value="saved">Saved care</option></select></label></section><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
+<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls"><h2>Test data</h2><label>Track and Timeline<select id="cal-data"><option value="mock">Mock data</option><option value="empty">No data</option><option value="saved">Saved care</option></select></label></section><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><button type="button" class="btn outline" data-do="preview-suggestion">Replay a suggestion</button><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
 </main>
 <div id="message-menu" popover="manual" aria-label="Message actions"><button type="button" data-message-action="copy">Copy</button><button type="button" data-message-action="edit">Edit</button></div>
-<dialog id="edit-message" aria-labelledby="edit-message-title"><form method="dialog"><h2 id="edit-message-title">Edit message</h2><textarea name="revised" aria-label="Message text" rows="4" maxlength="320" required></textarea><p role="alert"></p><div class="actions"><button value="cancel" formnovalidate class="btn quiet">Cancel</button><button value="save" class="btn primary">Save edit</button></div></form></dialog><dialog id="sample-event" aria-labelledby="sample-event-title"><small>Sample event</small><h2 id="sample-event-title"></h2><p></p><form method="dialog"><button class="btn primary">Done</button></form></dialog>
+<dialog id="edit-message" aria-labelledby="edit-message-title"><form method="dialog"><h2 id="edit-message-title">Edit message</h2><textarea name="revised" aria-label="Message text" rows="4" maxlength="320" required></textarea><p role="alert"></p><div class="actions"><button value="cancel" formnovalidate class="btn quiet">Cancel</button><button value="save" class="btn primary">Save edit</button></div></form></dialog><dialog id="calendar-suggestion" aria-labelledby="suggestion-title"><small>Tentative</small><h2 id="suggestion-title"></h2><p></p><form method="dialog" class="actions"><button class="btn primary" value="accept">Accept</button><button class="btn outline" value="decline">Decline</button><button class="btn quiet" value="cancel">Close</button></form></dialog><dialog id="sample-event" aria-labelledby="sample-event-title"><small>Sample event</small><h2 id="sample-event-title"></h2><p></p><form method="dialog"><button class="btn primary">Done</button></form></dialog>
 <dialog id="photo-picker" aria-labelledby="photo-heading"><h2 id="photo-heading">My photos</h2><p>Choose photos for our chat background. They stay on this device.</p><label class="fields">Baby photos (optional)<input type="file" accept="image/*" multiple></label><p role="status"></p><div class="actions"><button class="btn outline" data-clear hidden>Remove photos</button><button class="btn primary" data-done>Done</button></div></dialog>
 <script src="chat-photos.js"></script>
 <script src="timeline.js"></script>
@@ -1115,9 +1115,10 @@ function chatText(text) {
 }
 function chatTurn(m,today,{sample=false,offer=false,menu="",edited,actions=""}={}){
   const sender=m.role==="you"?"You":m.role==="notification"?"Notification":"Pip";
+  const metadata=(sample?'<span class="sample-tag">Sample</span>':"")+messageTime(m.time,today);
   return '<div class="chat-turn'+(m.role==="you"?' outgoing':'')+'" role="group" aria-label="'+(sample?"Sample from ":"")+sender+'">'+
-    '<div class="turn-meta">'+(sample?'<span class="sample-tag">Sample</span>':'')+messageTime(m.time,today)+'</div>'+
-    '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'"'+menu+'>'+chatText(edited??m.text)+(edited?'<small class="edited-message">Edited</small>':"")+(actions?'<div class="actions">'+actions+'</div>':"")+'</div></div>';
+    '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'"'+menu+'>'+chatText(edited??m.text)+(edited?'<small class="edited-message">Edited</small>':"")+(actions?'<div class="actions">'+actions+'</div>':'')+'</div>'+
+    (metadata?'<div class="turn-meta">'+metadata+'</div>':'')+'</div>';
 }
 function guide(){
   const messages=[...db.messages,...timeline.entries().map((m,index)=>({...m,messageIndex:index}))];
@@ -1125,7 +1126,7 @@ function guide(){
   const today=new Date();
   return messages.map(m=>{
     const offer=m.item && itemOffers.has(m.item) && announcedItems.get(m.item)===m.observation;
-    const actions=offer?button(itemSuggestions[m.item].label,"item-yes",{id:m.item})+button("Not now","item-no",{kind:"quiet",id:m.item}):m.action && (m.action!=="chat-undo" || canUndoReceipt(m.id)) && (m.action!=="save-conversation-log" || m.id===db.conversationLog?.revision) && (m.action!=="review-chat-draft" || db.chatDrafts?.[m.id])?button(m.label,m.action,{kind:"secondary",id:m.id}):"";
+    const actions=offer?button(itemSuggestions[m.item].label,"item-yes",{id:m.item})+button("Not now","item-no",{kind:"quiet",id:m.item}):m.action && (m.action!=="cal-suggestion" || pendingSuggestions().some(item=>item.id===m.id)) && (m.action!=="chat-undo" || canUndoReceipt(m.id)) && (m.action!=="save-conversation-log" || m.id===db.conversationLog?.revision) && (m.action!=="review-chat-draft" || db.chatDrafts?.[m.id])?button(m.label,m.action,{kind:"secondary",id:m.id}):"";
     const own=m.role==="you" && m.messageIndex!==undefined;
     const edited=db.messageEdits?.[m.messageId];
     const menu=own?' data-message-index="'+m.messageIndex+'" tabindex="0" aria-haspopup="true" aria-label="Your message. Press Enter for actions."':"";
@@ -1596,6 +1597,8 @@ root.addEventListener("click",event=>{
       render(true);break;
     case "handoff":handoffToTimeline(id || "manual/"+dateValue(now()));break;
     case "handoff-detail":selectedHandoff=id;route("handoff-detail");break;
+    case "preview-suggestion":proposeCareSuggestion();break;
+    case "cal-suggestion":suggestionDetails(id);break;
     case "cal-sample":{
       const e=sampleCalendarEvents().find(item=>item.id===id);
       if(e){const d=eventDisplay(e);const dialog=document.querySelector("#sample-event");dialog.querySelector("h2").textContent=d.name;dialog.querySelector("p").textContent=[day(e.at),clock(e.at)+(e.end?" – "+(calendarDate(e.end)!==calendarDate(e.at)?day(e.end)+" ":"")+clock(e.end):""),calendarRelativeTime(e.at),d.detail,e.note].filter(Boolean).join(" · ");dialog.showModal();}break;
@@ -1664,6 +1667,19 @@ root.addEventListener("change",event=>{
   else if(control.id==="cal-compact")calendarView.compact=control.checked;
   else return;
   render(true);document.getElementById(control.id)?.focus();
+});
+document.querySelector("#calendar-suggestion").addEventListener("submit",event=>{
+  const decision=event.submitter?.value;
+  if(decision!=="accept" && decision!=="decline")return;
+  event.preventDefault();
+  const dialog=event.currentTarget;
+  const affected=resolveSuggestion(dialog.dataset.id,decision);
+  if(!affected)return;
+  dialog.close();
+  render(true);
+  if(view==="timeline")screen.querySelector("#cal-more-filter")?.focus({preventScroll:true});
+  else screen.focus({preventScroll:true});
+  if(!affected.sample)changedWithoutRender(decision==="accept"?"Reminder added.":"Suggestion declined.");
 });
 root.addEventListener("input",e=>{if(e.target.id==="home-note"){homeNote=e.target.value;showCompletions(homeNote);}});
 window.addEventListener("pagehide",()=>{stopPreview();stopSpeech();});
