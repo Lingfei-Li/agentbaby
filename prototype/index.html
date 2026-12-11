@@ -126,6 +126,9 @@
 .track-prompts .actions,.track-prompts .bubble-links {display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0}
 .track-prompts .actions .btn {width:auto;margin:0}
 .track-prompts .next-turn .quiet {color:white}
+.day-sheet h3{font:700 1.14rem Nunito,system-ui;margin:8px 0 14px}.day-scroll{height:clamp(220px,45vh,490px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.day-grid{position:relative;margin:10px 0}.hour-tick{position:absolute;left:56px;right:0;border-top:1px solid var(--line)}.hour-tick span{position:absolute;right:calc(100% + 5px);top:-.65em;white-space:nowrap;font:500 .67rem system-ui;color:var(--muted)}
+.day-blocks{position:absolute;inset:0 0 0 57px}.day-block{position:absolute;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;text-align:start;gap:2px;padding:5px 7px;border:0;border-inline-start:3px solid var(--stripe);border-radius:6px;background:var(--tint);color:#182e27;font:600 .88rem Nunito,system-ui}.day-block small{font:500 .72rem system-ui}.block-feed{--tint:#d8eee0;--stripe:#397352}.block-sleep{--tint:#e7e2f6;--stripe:#77629d}.block-diaper{--tint:#ffead0;--stripe:#ae7537}.block-handoff{--tint:#d9eaf7;--stripe:#497fa1}.block-checkin{--tint:#f5dfeb;--stripe:#985f80}.sample-label{color:var(--muted)}#sample-event{max-width:320px;border:1px solid var(--line);border-radius:16px;background:var(--paper);color:var(--ink)}
 </style></head>
 <body><main class="workspace">
 <aside class="rail" aria-label="Prototype walkthrough"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
@@ -133,8 +136,8 @@
 <option value="max">iPhone 18 Pro Max</option><option value="pro">iPhone 18 Pro</option>
 <option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option>
 <option value="fit">Fit available space</option></select></label><div class="phone"><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
-<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
-</main>
+<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls"><h2>Test calendar</h2><label>Timeline data<select id="cal-data"><option value="auto">Saved care or samples</option><option value="mock">Mock data</option><option value="empty">No data</option><option value="saved">Saved care</option></select></label></section><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
+</main><dialog id="sample-event" aria-labelledby="sample-event-title"><small>Sample event</small><h2 id="sample-event-title"></h2><p></p><form method="dialog"><button class="btn primary">Done</button></form></dialog>
 <dialog id="photo-picker" aria-labelledby="photo-heading"><h2 id="photo-heading">My photos</h2><p>Choose photos for our chat background. They stay on this device.</p><label class="fields">Baby photos (optional)<input type="file" accept="image/*" multiple></label><p role="status"></p><div class="actions"><button class="btn outline" data-clear hidden>Remove photos</button><button class="btn primary" data-done>Done</button></div></dialog>
 <script src="chat-photos.js"></script>
 <script src="timeline.js"></script>
@@ -634,6 +637,8 @@ function render(keepScroll=false){
   const thread=phone.querySelector(".camera-thread");
   if(inlineReview)thread.querySelector(".thread-review").scrollIntoView({block:"start"});
   else if(thread && !keepScroll)thread.scrollTop=thread.scrollHeight;
+  const grid=screen.querySelector(".day-scroll");
+  if(grid)grid.scrollTop=Number(grid.dataset.start);
   chatPhotos.schedule();
 
 }
@@ -1431,13 +1436,15 @@ root.addEventListener("click",event=>{
       editReturn="guide";go(request.view);break;
     }
     case "save-conversation-log":if(db.conversationLog?.revision===id)writeConversationLog(db.conversationLog);break;
+    case "home-suggestion":
+      if(!recommendedActions().includes(id))break;
     case "compose-detail":{
       const input=document.querySelector("#home-note");
-      homeNote=(input.value.trimEnd()+" "+id).trim().slice(0,input.maxLength);
+      homeNote=((action==="home-suggestion"?"":input.value.trimEnd())+" "+id).trim().slice(0,input.maxLength);
       if(speechTurn?.bar===input.closest("form"))stopSpeech();
       input.value=homeNote;input.focus();showCompletions(homeNote);break;
     }
-    case "home-suggestion":if(recommendedActions().includes(id))sendChatMessage(id);break;
+
     case "manual":draftEvent("feed",{},view,true);break;
     case "event-type":captureEventBasics();categoryReturn="event";go("event-type");break;
     case "event-details":captureEventBasics();go("event-details");break;
@@ -1479,6 +1486,10 @@ root.addEventListener("click",event=>{
       render(true);break;
     case "handoff":handoffToTimeline(id || "manual/"+dateValue(now()));break;
     case "handoff-detail":selectedHandoff=id;route("handoff-detail");break;
+    case "cal-sample":{
+      const e=sampleCalendarEvents().find(item=>item.id===id);
+      if(e){const d=eventDisplay(e);const dialog=document.querySelector("#sample-event");dialog.querySelector("h2").textContent=d.name;dialog.querySelector("p").textContent=[day(e.at),clock(e.at)+(e.end?" – "+clock(e.end):""),d.detail].filter(Boolean).join(" · ");dialog.showModal();}break;
+    }
     case "cal-span":calendarView.span=id;render();break;
     case "cal-prev":case "cal-next":
       calendarView.anchor=calendarDate(calendarView.anchor??now(),(action==="cal-prev"?-1:1)*(calendarView.span==="Week"?7:1));render();break;
@@ -1509,6 +1520,7 @@ root.addEventListener("change",event=>{
 });
 root.addEventListener("change",event=>{
   const control=event.target;
+  if(control.id==="cal-data"){if(view!=="timeline")route("timeline");else render();return;}
   if(control.id==="cal-filter")calendarView.category=control.value;
   else if(control.id==="cal-recs")calendarView.recommendations=control.checked;
   else if(control.id==="cal-compact")calendarView.compact=control.checked;

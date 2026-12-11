@@ -55,3 +55,8 @@
 - **P1 · Live care completions · Done in prototype**
   - Type or speak a care cue. Tap a detail and verify the draft updates before saving.
   - [Design spec](specs.md#live-care-completions)
+
+- **P1 · Composer autocomplete and vertical day calendar · Done in prototype**
+  - Select a prompt and a detail. Verify the thread stays in place until Send.
+  - Switch between mock and empty days. Verify saved care remains intact.
+  - [Design spec](specs.md#timeline-and-handoffs)

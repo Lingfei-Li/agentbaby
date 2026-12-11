@@ -24,6 +24,7 @@ function handoffToTimeline(source){
   const record=rememberHandoff(source);
   calendarView.anchor=record.at;
   calendarView.category="All";
+  document.querySelector("#cal-data").value="saved";
   selectedHandoff=record.id;
   route("timeline");
   screen.querySelector('[data-do="handoff-detail"][data-id="'+CSS.escape(record.id)+'"]')?.focus();
@@ -52,22 +53,71 @@ function calendarDay(date,events){
   const rows=visible.map(e=>{
     const left=Math.max(0,(e.at-date)/(end-date)*100);
     const width=Math.max(0,(Math.min(end,e.end||e.at)-Math.max(date,e.at))/(end-date)*100);
-    const name=e.category==="handoff"?"Caregiver handoff":e.category==="checkin"?e.title:eventName(e);
-    const action=e.category==="handoff"?"handoff-detail":e.category==="checkin"?"reminder-detail":"edit-event";
-    const detail=e.category==="handoff"?e.caregiver:e.category==="checkin"?"Scheduled":eventNote(e);
+    const {name,action,detail}=eventDisplay(e);
     return '<button class="cal-event" type="button" data-do="'+action+'" data-id="'+esc(e.id)+'"><span><b>'+esc(name)+'</b> · '+esc(clock(e.at))+(detail?' <small>'+esc(detail)+'</small>':'')+'</span><span class="cal-track" aria-hidden="true"><i class="cal-'+e.category+'" style="left:min('+left+'%,calc(100% - 6px));width:'+width+'%"></i></span></button>';
   }).join("");
   return '<section class="cal-day"><h3>'+esc(new Date(date).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+'</h3>'+(rows||'<p class="micro">No events</p>')+'</section>';
+}
+function sampleCalendarEvents(){
+  const midnight=calendarDate(now());
+  const at=(h,m=0)=>{const d=new Date(midnight);d.setHours(h,m);return +d;};
+  return [
+    {id:"sample-feed",category:"feed",kind:"Bottle",amount:"65",unit:"mL",at:at(8,10)},
+    {id:"sample-diaper",category:"diaper",kind:"Wet",at:at(8,45)},
+    {id:"sample-nap",category:"sleep",kind:"Nap",at:at(9,15),end:at(10,40)},
+    {id:"sample-check",category:"checkin",title:"Bottle check-in",at:at(11,15)}
+  ].map(e=>({...e,sample:true}));
+}
+function eventDisplay(e){
+  return {
+    name:e.category==="handoff"?"Caregiver handoff":e.category==="checkin"?e.title:eventName(e),
+    action:e.sample?"cal-sample":e.category==="handoff"?"handoff-detail":e.category==="checkin"?"reminder-detail":"edit-event",
+    detail:e.category==="handoff"?e.caregiver:e.category==="checkin"?"Scheduled":eventNote(e)
+  };
+}
+function verticalDay(date,events,compact){
+  const end=calendarDate(date,1),hour=3600000,step=compact?56:76;
+  const height=(end-date)/hour*step;
+  const visible=events.filter(e=>e.at<end && (e.at>=date || e.end>date));
+  const ticks=[];
+  for(let at=date;at<end;at+=hour){
+    ticks.push('<div class="hour-tick" style="top:'+((at-date)/hour*step)+'px"><span>'+esc(clock(at))+'</span></div>');
+  }
+  const blocks=[];
+  let group=[],laneEnds=[];
+  function flush(){
+    for(const {e,y,h,lane} of group){
+      const {name,action,detail}=eventDisplay(e);
+      const duration=clock(e.at)+(e.end?" – "+clock(e.end):"");
+      blocks.push('<button class="day-block block-'+e.category+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="top:'+y+'px;height:'+h+'px;left:'+lane/laneEnds.length*100+'%;width:calc('+100/laneEnds.length+'% - 3px)" title="'+esc([name,duration,detail].filter(Boolean).join(" · "))+'"><strong>'+esc(name)+'</strong><small>'+esc([duration,detail].filter(Boolean).join(" · "))+'</small></button>');
+    }
+    group=[];laneEnds=[];
+  }
+  for(const e of visible){
+    const y=Math.min(height-48,Math.max(0,(e.at-date)/hour*step));
+    const h=Math.min(height-y,Math.max(48,(Math.min(e.end||e.at,end)-Math.max(e.at,date))/hour*step));
+    if(group.length && laneEnds.every(bottom=>bottom<=y))flush();
+    let lane=laneEnds.findIndex(bottom=>bottom<=y);
+    if(lane<0)lane=laneEnds.length;
+    laneEnds[lane]=y+h;group.push({e,y,h,lane});
+  }
+  flush();
+  const focus=visible.length?Math.max(date,visible[0].at):calendarDate(now())===date?now():date+8*hour;
+  return '<section class="day-sheet"><h3>'+esc(day(date))+'</h3>'+(!visible.length?'<p class="micro">No events for this day.</p>':'')+
+    '<div class="day-scroll" tabindex="0" aria-label="Hourly calendar" data-start="'+Math.max(0,(focus-date)/hour*step-step/2)+'"><div class="day-grid" style="height:'+height+'px">'+ticks.join("")+'<div class="day-blocks">'+blocks.join("")+'</div></div></div></section>';
 }
 function careTimeline(){
   const c=calendarView, dayMode=c.span==="Day",date=calendarDate(c.anchor??now());
   const start=dayMode?date:calendarDate(date,-((new Date(date).getDay()+6)%7));
   const days=dayMode?1:7,end=calendarDate(start,days);
-  const events=[...db.events,...(db.handoffs||[]),...activeReminders().map(r=>({...r,category:"checkin"}))]
+  const saved=[...db.events,...(db.handoffs||[]),...activeReminders().map(r=>({...r,category:"checkin"}))];
+  const mode=document.querySelector("#cal-data").value;
+  const mock=mode==="mock" || (mode==="auto" && !saved.length);
+  const events=(mock?sampleCalendarEvents():mode==="empty"?[]:saved)
     .filter(e=>c.category==="All" || e.category===c.category).sort((a,b)=>a.at-b.at);
-  const rec=c.recommendations && c.category==="All" && start<=now() && now()<end?nextCard():"";
+  const rec=!mock && mode!=="empty" && c.recommendations && c.category==="All" && start<=now() && now()<end?nextCard():"";
   return '<div class="cal-controls"><div class="cal-switch">'+["Day","Week"].map(v=>'<button data-do="cal-span" data-id="'+v+'" aria-pressed="'+(c.span===v)+'">'+v+'</button>').join("")+'</div><select aria-label="Show event category" id="cal-filter">'+Object.entries(calendarLabels).map(([k,v])=>'<option value="'+k+'"'+(c.category===k?' selected':'')+'>'+v+'</option>').join("")+'</select><label><input type="checkbox" id="cal-recs" '+(c.recommendations?'checked':'')+'> Recommendations</label><label><input type="checkbox" id="cal-compact" '+(c.compact?'checked':'')+'> Compact</label></div>'+
     '<div class="cal-period">'+ib("Previous "+c.span,"cal-prev","arrow_back")+button("Today","cal-today",{kind:"quiet"})+ib("Next "+c.span,"cal-next","arrow_forward")+'</div>'+
-    '<div class="calendar '+(c.compact?"compact":"")+'"><div class="cal-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>'+
-    Array.from({length:days},(_,i)=>calendarDay(calendarDate(start,i),events)).join("")+'</div>'+rec+quiet("Schedule a check-in","add-reminder","add");
+    '<div class="calendar '+(c.compact?"compact":"")+'">'+(mock?'<small class="sample-label">Sample calendar</small>':'')+(dayMode?verticalDay(date,events,c.compact):'<div class="cal-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>'+
+    Array.from({length:days},(_,i)=>calendarDay(calendarDate(start,i),events)).join(""))+'</div>'+rec+quiet("Schedule a check-in","add-reminder","add");
 }
