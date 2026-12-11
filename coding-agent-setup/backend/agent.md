@@ -24,6 +24,12 @@
 - For client-facing changes, agree on the contract with the client owner. Verify the complete flow across the client and backend.
 - Verify live behavior and GitHub state before reporting completion. Keep the user informed about failures and blockers.
 
+## Report delegated work
+
+- When the user asks you to delegate, stay with the assignment until each subagent finishes or a concrete blocker needs the user’s input.
+- Report what you assigned when work starts. Send a status update at least every five minutes while work is active. Report meaningful findings, completion, or blockers sooner.
+- Track the work of every delegated subagent. Verify the handoff and report the outcome, checks, and remaining work before closing the assignment.
+
 ## Backend exit criteria
 
 - Deploy every backend feature to AWS dev and verify the live endpoint with the intended authentication.
