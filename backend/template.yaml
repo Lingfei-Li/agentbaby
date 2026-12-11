@@ -112,6 +112,18 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
+  EnableGuestIdentity:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  GuestAppAttestAppId:
+    Type: String
+    Default: '5V6E6Z26D5.com.agentbaby.ios'
+    AllowedPattern: '^[A-Z0-9]{10}\.[A-Za-z0-9.-]+$'
+  GuestAppAttestEnvironment:
+    Type: String
+    Default: development
+    AllowedValues: [development, production]
   PipApprovedInputSha256:
     Type: String
     Default: ''
@@ -168,6 +180,9 @@ Conditions:
     - !Equals [!Ref 'AWS::Region', us-west-2]
     - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
     - !Condition DevelopmentDeployment
+  GuestIdentityEnabled: !And
+    - !Condition PipAgentEnabled
+    - !Equals [!Ref EnableGuestIdentity, 'true']
 Rules:
   PushDeliveryCredentials:
     RuleCondition:
@@ -228,7 +243,33 @@ Resources:
   ServiceApi:
     Type: AWS::Serverless::HttpApi
     Properties:
-      Name: !Sub ${AWS::StackName}-api
+      DefinitionBody:
+        openapi: 3.0.1
+        info:
+          title: !Sub ${AWS::StackName}-api
+          version: '1'
+        paths:
+          /v1/agent/turns:
+            post:
+              security: !If
+                - GuestIdentityEnabled
+                - [{PipGuestAndCognito: []}]
+                - [{EnrollmentJwt: []}]
+        components:
+          securitySchemes:
+            PipGuestAndCognito: !If
+              - GuestIdentityEnabled
+              - type: apiKey
+                name: Authorization
+                in: header
+                x-amazon-apigateway-authorizer:
+                  type: request
+                  identitySource: '$request.header.Authorization'
+                  authorizerPayloadFormatVersion: '2.0'
+                  enableSimpleResponses: true
+                  authorizerResultTtlInSeconds: 0
+                  authorizerUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${PipGuestAuthorizerFunction.Arn}/invocations
+              - !Ref 'AWS::NoValue'
       DefaultRouteSettings:
         ThrottlingRateLimit: !Ref GatewayDefaultRequestsPerSecond
         ThrottlingBurstLimit: !Ref GatewayDefaultBurst
@@ -712,6 +753,7 @@ Resources:
           PIP_APPROVED_INPUT_SHA256: !Ref PipApprovedInputSha256
           PIP_FIREWORKS_SECRET_ARN: !Ref PipFireworksSecretArn
           PIP_TURNS_TABLE: !Ref PipTurnReceipts
+          RATE_GUEST_PEPPER: !If [GuestIdentityEnabled, !Ref RateGuestPepper, !Ref 'AWS::NoValue']
       Events:
         RunPipTurn:
           Type: HttpApi
@@ -720,8 +762,156 @@ Resources:
             Method: POST
             Path: /v1/agent/turns
             PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
+  GuestIdentityTable:
+    Condition: GuestIdentityEnabled
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: deleteAt
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+  GuestIdentityLogs:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/guest-identity
+      RetentionInDays: 14
+  PipGuestAuthorizerLogs:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/pip-guest-authorizer
+      RetentionInDays: 14
+  GuestIdentityFunction:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      Architectures: [x86_64]
+      CodeUri: guest-identity/
+      Handler: session.handler
+      MemorySize: 256
+      Timeout: 12
+      ReservedConcurrentExecutions: 4
+      Role: !GetAtt GuestIdentityRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref GuestIdentityLogs
+      Environment:
+        Variables:
+          GUEST_IDENTITY_TABLE: !Ref GuestIdentityTable
+          RATE_GUEST_PEPPER: !Ref RateGuestPepper
+          APP_ATTEST_APP_ID: !Ref GuestAppAttestAppId
+          APP_ATTEST_ENVIRONMENT: !Ref GuestAppAttestEnvironment
+      Events:
+        NewChallenge:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ServiceApi
+            Method: POST
+            Path: /v1/guest/challenges
+            PayloadFormatVersion: '2.0'
+        ExchangeProof:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ServiceApi
+            Method: POST
+            Path: /v1/guest/sessions
+            PayloadFormatVersion: '2.0'
+  GuestIdentityRole:
+    Condition: GuestIdentityEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-GuestIdentityRuntime
+      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: GuestIdentityExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+                Resource: !GetAtt GuestIdentityTable.Arn
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt RateCounters.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['request#guest#*']
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt GuestIdentityLogs.Arn
+  PipGuestAuthorizerFunction:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      Architectures: [x86_64]
+      CodeUri: guest-identity/
+      Handler: authorize.handler
+      MemorySize: 256
+      Timeout: 6
+      Role: !GetAtt PipGuestAuthorizerRole.Arn
+      LoggingConfig:
+        LogGroup: !Ref PipGuestAuthorizerLogs
+      Environment:
+        Variables:
+          GUEST_IDENTITY_TABLE: !Ref GuestIdentityTable
+          PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
+          PIP_CLIENT_ID: !Ref EnrollmentUserPoolClient
+  PipGuestAuthorizerRole:
+    Condition: GuestIdentityEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-PipGuestAuthorizerRuntime
+      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PipGuestAuthorizerExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: dynamodb:GetItem
+                Resource: !GetAtt GuestIdentityTable.Arn
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: ['session#*']
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt PipGuestAuthorizerLogs.Arn
+  PipGuestAuthorizerInvokePermission:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PipGuestAuthorizerFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ServiceApi}/authorizers/*
   LifecycleCiphertextBucket:
     Condition: ProtectedLifecycleEnabled
     Type: AWS::S3::Bucket

@@ -23,6 +23,7 @@ pub type SetupError = Box<dyn Error + Send + Sync>;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Actor {
     Guest(String),
+    GuestInstallation(String),
     Account(String),
 }
 
@@ -33,10 +34,15 @@ impl Actor {
         {
             return None;
         }
-        let subject = claims["sub"].as_str().filter(|subject| {
-            (1..=255).contains(&subject.len())
-                && subject.bytes().all(|b| (b' '..=b'~').contains(&b))
-        })?;
+        Self::verified_account(issuer, claims["sub"].as_str()?)
+    }
+
+    pub fn verified_account(issuer: &str, subject: &str) -> Option<Self> {
+        if !(1..=255).contains(&subject.len())
+            || !subject.bytes().all(|b| (b' '..=b'~').contains(&b))
+        {
+            return None;
+        }
         let mut hash = Sha256::new();
         hash.update(issuer);
         hash.update([0]);
@@ -178,6 +184,11 @@ impl Limiter {
     pub async fn admit(&self, actor: &Actor, now: u64) -> Result<(), Rejection> {
         let (scope, id, cap) = match actor {
             Actor::Guest(id) => ("request#guest", id, self.limits.guest_per_minute),
+            Actor::GuestInstallation(id) => (
+                "request#guest-installation",
+                id,
+                self.limits.guest_per_minute,
+            ),
             Actor::Account(id) => ("request#account", id, self.limits.account_per_minute),
         };
         let counter = Counter::new(scope, id, now, MINUTE, cap);
@@ -220,6 +231,9 @@ impl Limiter {
     }
 
     pub async fn model_budget(&self, account: &str, now: u64) -> Result<ModelBudget, Rejection> {
+        if account.starts_with("guest#") {
+            return Ok(self.basic_model_budget(account, now));
+        }
         let entitlement_table = self.entitlements.as_deref().ok_or(Rejection::Unavailable)?;
         let entitlement_key = format!("entitlement#{account}");
         let row = self
@@ -243,20 +257,30 @@ impl Limiter {
                 _ => return Err(Rejection::Unavailable),
             },
         };
-        let day_cap = if elevated {
-            self.limits.model_elevated_per_day
-        } else {
-            self.limits.model_basic_per_day
-        };
-        Ok(ModelBudget {
+        let mut budget = self.basic_model_budget(account, now);
+        if elevated {
+            budget.day.cap = self.limits.model_elevated_per_day;
+            budget.elevated_entitlement = Some((entitlement_table.to_owned(), entitlement_key));
+        }
+        Ok(budget)
+    }
+
+    fn basic_model_budget(&self, principal: &str, now: u64) -> ModelBudget {
+        ModelBudget {
             minute: Counter::new(
                 "model#minute",
-                account,
+                principal,
                 now,
                 MINUTE,
                 self.limits.model_per_minute,
             ),
-            day: Counter::new("model#day", account, now, DAY, day_cap),
+            day: Counter::new(
+                "model#day",
+                principal,
+                now,
+                DAY,
+                self.limits.model_basic_per_day,
+            ),
             global: Counter::new(
                 "model#global",
                 "dev",
@@ -264,8 +288,8 @@ impl Limiter {
                 DAY,
                 self.limits.model_global_per_day,
             ),
-            elevated_entitlement: elevated.then(|| (entitlement_table.to_owned(), entitlement_key)),
-        })
+            elevated_entitlement: None,
+        }
     }
 
     pub fn table(&self) -> &str {

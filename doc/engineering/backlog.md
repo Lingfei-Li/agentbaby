@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Verified locally, awaiting dev rollout · Guest cloud inference for iOS dev.** Local tests covered proof verification, token renewal, replay, network quotas, and isolation from account identity. Verify the dev gateway with a signed physical-device build. [Identity spec](specs-identity.md)
+
 - **P1 · Verified locally · Lock the iOS app to portrait.** Chat and a sheet stayed upright as the simulator rotated left and right. [Presentation spec](../design/specs.md#p2--presentation-and-prototyping)
 
 - **P1 · Verified locally · Dismiss the keyboard on outside taps.** Checked Chat, a modal form, and Account. Drafts, field switching, button actions, and composer suggestions passed. [Native checks](specs-overview.md#native-prototype-checks)

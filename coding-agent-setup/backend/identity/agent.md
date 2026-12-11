@@ -17,7 +17,7 @@
 ## Current inference boundary
 
 - Normal iOS Pip chat runs on-device and works before sign-in. See [chat inference](../../../doc/engineering/specs-overview.md#chat-inference).
-- `POST /v1/agent/turns` requires a Cognito access token and accepts only approved synthetic dev input. Public health and manifest calls use a separate network rate budget. See [Pip turns](../../../doc/engineering/specs-overview.md#pip-agent-turns) and [HTTP rate limits](../../../doc/engineering/specs-overview.md#http-rate-limits).
+- `POST /v1/agent/turns` accepts a Cognito access token or an App Attest guest token when guest identity is enabled. Dev accepts only approved synthetic input. See the [iOS guest identity spec](../../../doc/engineering/specs-identity.md) and [Pip turns](../../../doc/engineering/specs-overview.md#pip-agent-turns).
 
 ## Exit criteria
 

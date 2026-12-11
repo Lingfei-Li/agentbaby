@@ -7,7 +7,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use agentbaby_rate_limit::{Actor, Limiter, Rejection};
+use agentbaby_rate_limit::{Actor, Limiter, Rejection, epoch_seconds, guest_pepper};
 use aws_sdk_dynamodb::config::{Credentials, Region, timeout::TimeoutConfig};
 use lambda_runtime::{Error, LambdaEvent, run, service_fn};
 use serde::{Deserialize, Serialize};
@@ -77,12 +77,9 @@ where
     Call: FnOnce(Model, String) -> Reply,
     Reply: Future<Output = Outcome>,
 {
-    let Some(Actor::Account(account)) = Actor::account(event, issuer) else {
+    let Some((actor, subject)) = turn_actor(event, issuer) else {
         return Failure::AuthenticationRequired.reply(None);
     };
-    let subject = event["requestContext"]["authorizer"]["jwt"]["claims"]["sub"]
-        .as_str()
-        .expect("verified Cognito subject");
     let (request, body) = match parse_turn(event) {
         Ok(parsed) => parsed,
         Err(error) => return error.reply(None),
@@ -95,13 +92,20 @@ where
         return Failure::InputNotApproved.reply(id);
     }
 
-    let key = digest(format!("{issuer}\0{subject}\0{}", request.turn_id).as_bytes());
+    let (budget, key) = match actor {
+        Actor::Account(account) => (
+            account,
+            digest(format!("{issuer}\0{subject}\0{}", request.turn_id).as_bytes()),
+        ),
+        Actor::GuestInstallation(installation) => (
+            format!("guest#{installation}"),
+            digest(format!("guest\0{installation}\0{}", request.turn_id).as_bytes()),
+        ),
+        Actor::Guest(_) => unreachable!("network buckets cannot authorize turns"),
+    };
     let fingerprint = digest(body.as_bytes());
     let now = clock_ms();
-    let claim = match receipts
-        .claim(&account, key, fingerprint.clone(), now)
-        .await
-    {
+    let claim = match receipts.claim(&budget, key, fingerprint.clone(), now).await {
         Ok(claim) => claim,
         Err(error @ Rejection::Limited(_)) => {
             return error.respond(|code| json!({"turnId":id,"error":{"code":code}}));
@@ -137,6 +141,47 @@ where
         Ok(outcome) => turn_response(request.turn_id, outcome),
         Err(()) => Failure::TurnUnavailable.reply(id),
     }
+}
+
+fn turn_actor<'a>(event: &'a Value, issuer: &str) -> Option<(Actor, &'a str)> {
+    let authorizer = &event["requestContext"]["authorizer"];
+    let custom = &authorizer["lambda"];
+    match custom["identityType"].as_str() {
+        Some("guest") => {
+            let id = custom["installation"].as_str()?;
+            (id.len() == 64
+                && id
+                    .bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')))
+            .then(|| (Actor::GuestInstallation(id.to_owned()), id))
+        }
+        Some("account") if custom["issuer"].as_str() == Some(issuer) => {
+            let subject = custom["subject"].as_str()?;
+            Some((Actor::verified_account(issuer, subject)?, subject))
+        }
+        _ if custom.is_null() => {
+            let subject = authorizer["jwt"]["claims"]["sub"].as_str()?;
+            Some((Actor::account(event, issuer)?, subject))
+        }
+        _ => None,
+    }
+}
+
+async fn admit_turn(
+    event: &Value,
+    issuer: &str,
+    limiter: &Limiter,
+    pepper: Option<&[u8]>,
+) -> Result<(), Rejection> {
+    if let Some((actor, _)) = turn_actor(event, issuer) {
+        if matches!(actor, Actor::GuestInstallation(_)) {
+            limiter
+                .admit_public(event, pepper.ok_or(Rejection::Unavailable)?)
+                .await?;
+        }
+        limiter.admit(&actor, epoch_seconds()).await?;
+    }
+    Ok(())
 }
 
 fn parse_turn(event: &Value) -> Result<(Turn, &str), Failure> {
@@ -246,11 +291,20 @@ async fn main() -> Result<(), Error> {
         model::Fireworks::new(credentials, region, env::var("PIP_FIREWORKS_SECRET_ARN")?)?;
     let issuer = env::var("PIP_ISSUER")?;
     let approval = env::var("PIP_APPROVED_INPUT_SHA256")?;
+    let pepper = env::var_os("RATE_GUEST_PEPPER")
+        .map(|_| guest_pepper())
+        .transpose()?;
     run(service_fn(|event: LambdaEvent<Value>| {
-        let (issuer, approval, receipts, fireworks, limiter) =
-            (&issuer, &approval, &receipts, &fireworks, &limiter);
+        let (issuer, approval, receipts, fireworks, limiter, pepper) = (
+            &issuer,
+            &approval,
+            &receipts,
+            &fireworks,
+            &limiter,
+            pepper.as_deref(),
+        );
         async move {
-            if let Err(error) = limiter.admit_verified(&event.payload, issuer).await {
+            if let Err(error) = admit_turn(&event.payload, issuer, limiter, pepper).await {
                 return Ok::<_, Error>(
                     error.respond(|code| json!({"turnId":null,"error":{"code":code}})),
                 );
