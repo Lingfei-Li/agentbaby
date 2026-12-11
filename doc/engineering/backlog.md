@@ -17,3 +17,5 @@
 - **P1 · Implemented · Keep Pip visible.** Simulator checks cover compact Pip animation, pinned prompts, composer suggestions, and capture. [Track layout](../design/specs.md)
 
 - **P1 · Implemented · Match the Track header.** Simulator checks cover the centered animation, its position above the name, and prompt dismissal at the largest text size. [Track layout](../design/specs.md)
+
+- **P1 · Implemented · Interaction Mode Engineer setup.** Verify the routing links and Astra medium settings match the [role guide](<../../coding-agent-setup/backend/interaction mode engineer/agent.md>).
