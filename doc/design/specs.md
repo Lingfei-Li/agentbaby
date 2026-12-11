@@ -63,7 +63,10 @@
 - Use the same 42–44 px glass shell for text and the waveform. Match the rim, translucency, and edge alignment.
 - Draw the plus, AI, and capture Back controls as 40 px circles. Align them to the bar edges and preserve 48 px touch areas.
 - Open the shared composer on “Hold to talk”. Hold it to start on-device speech.
-- Center Hold to talk between the composer controls. Return to idle silently when no speech is captured.
+- Center Hold to talk and Listening… between the composer controls.
+- Show a temporary outgoing bubble with microphone activity during a hold. Use a status label if audio levels are unavailable.
+- Replace the waveform with the live transcript in that bubble. Send the final transcript once on release.
+- Drop the temporary bubble on silent release or cancellation. Stop recognition and the local volume display.
 - Show words as they arrive. Release to send finalized speech once. Slide off or press Escape to cancel.
 - Show a keyboard beside the AI star. In typing mode, show a microphone there. Keep typed drafts when switching.
 - Offer typing if local speech or microphone access is unavailable.

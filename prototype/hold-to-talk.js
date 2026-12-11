@@ -1,4 +1,4 @@
-// On-device SpeechRecognition owns its microphone. A second media stream is unnecessary.
+// Recognition stays on-device. A separate local stream powers the optional volume display.
 let composerTyping=false;
 let heldUtterance=null;
 
@@ -20,11 +20,90 @@ function setComposerMode(typing,hint=""){
   (typing?input:hold).focus({preventScroll:true});
   form.parentElement.querySelector(".voice-hint").textContent=hint;
 }
+function showVoicePreview(turn){
+  const thread=document.querySelector(".camera-thread");
+  const preview=document.createElement("div");
+  preview.className="chat-turn outgoing hold-preview";
+  preview.setAttribute("role","group");
+  preview.setAttribute("aria-label","Your voice message in progress");
+  const bubble=document.createElement("div");
+  bubble.className="message you";
+  bubble.innerHTML='<span class="hold-meter-status" role="status">Listening…</span><canvas width="168" height="32" aria-hidden="true" hidden></canvas>';
+  preview.append(bubble);
+  if(thread)thread.append(preview);
+  else{
+    preview.classList.add("hold-preview-floating");
+    document.querySelector(".phone").append(preview);
+  }
+  turn.preview=preview;
+  turn.bubble=bubble;
+  if(thread)scrollTrackToLatest();
+  startHoldMeter(turn);
+}
+function stopHoldMeter(turn){
+  cancelAnimationFrame(turn.meterFrame);
+  turn.meterMedia?.getTracks().forEach(track=>track.stop());
+  turn.meterContext?.close().catch(()=>{});
+  turn.meterMedia=null;
+  turn.meterContext=null;
+}
+async function startHoldMeter(turn){
+  const Context=window.AudioContext||window.webkitAudioContext;
+  if(!Context || !navigator.mediaDevices?.getUserMedia)return;
+  try{
+    const media=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    if(heldUtterance!==turn || turn.released || turn.ended || turn.meterComplete){
+      media.getTracks().forEach(track=>track.stop());
+      return;
+    }
+    turn.meterMedia=media;
+    const context=new Context();
+    turn.meterContext=context;
+    await context.resume();
+    if(heldUtterance!==turn || turn.released || turn.ended || turn.meterComplete)return;
+    const analyser=context.createAnalyser();
+    analyser.fftSize=256;
+    context.createMediaStreamSource(media).connect(analyser);
+    const wave=new Float32Array(analyser.fftSize);
+    const levels=new Float32Array(28);
+    const canvas=turn.bubble.querySelector("canvas");
+    const drawing=canvas.getContext("2d");
+    if(!drawing){stopHoldMeter(turn);return;}
+    turn.bubble.querySelector(".hold-meter-status").hidden=true;
+    canvas.hidden=false;
+    const color=getComputedStyle(turn.bubble).color;
+    function draw(){
+      analyser.getFloatTimeDomainData(wave);
+      const rms=Math.sqrt(wave.reduce((total,value)=>total+value*value,0)/wave.length);
+      levels.copyWithin(0,1);
+      levels[levels.length-1]=Math.min(1,rms*6);
+      drawing.clearRect(0,0,canvas.width,canvas.height);
+      drawing.fillStyle=color;
+      levels.forEach((level,index)=>{
+        const height=Math.max(2,level*30);
+        drawing.fillRect(index*6,(canvas.height-height)/2,3,height);
+      });
+      turn.meterFrame=requestAnimationFrame(draw);
+    }
+    draw();
+  }catch{
+    stopHoldMeter(turn);
+  }
+}
+function updateVoicePreview(turn,transcript){
+  if(!turn.bubble || !transcript)return;
+  turn.meterComplete=true;
+  stopHoldMeter(turn);
+  turn.bubble.textContent=transcript;
+  scrollTrackToLatest();
+}
 function cancelHold(){
   const turn=heldUtterance;
   if(!turn)return;
   heldUtterance=null;
   clearTimeout(turn.timer);
+  stopHoldMeter(turn);
+  turn.preview?.remove();
   try{turn.engine?.abort();}catch{}
   turn.button.removeAttribute("data-active");
   turn.button.removeAttribute("aria-pressed");
@@ -60,14 +139,18 @@ function beginHold(button,control){
       engine.interimResults=true;
       engine.onstart=()=>{
         if(heldUtterance!==turn){try{engine.abort();}catch{}return;}
-        turn.started=true;button.textContent="Listening…";button.dataset.active="true";button.setAttribute("aria-pressed","true");
+        turn.started=true;
+        button.textContent="Listening…";
+        button.dataset.active="true";
+        button.setAttribute("aria-pressed","true");
+        showVoicePreview(turn);
       };
       engine.onresult=event=>{
         if(heldUtterance!==turn)return;
         const results=Array.from(event.results);
         const transcript=results.map(r=>r[0].transcript.trim()).join(" ").trim();
         turn.final=results.filter(r=>r.isFinal).map(r=>r[0].transcript.trim()).join(" ");
-        if(transcript){button.textContent=transcript;button.scrollLeft=button.scrollWidth;showCompletions(transcript);}
+        if(transcript){updateVoicePreview(turn,transcript);showCompletions(transcript);}
       };
       engine.onerror=event=>{
         if(heldUtterance!==turn)return;
@@ -78,8 +161,9 @@ function beginHold(button,control){
       engine.onend=()=>{
         if(heldUtterance!==turn)return;
         turn.ended=true;
+        stopHoldMeter(turn);
         if(turn.released)completeHold(turn);
-        else button.textContent=turn.final||"Release to finish";
+        else button.textContent=turn.final?"Release to send":"Release to finish";
       };
       button.textContent="Starting microphone…";engine.start();
     }catch{setComposerMode(true,"On-device dictation is unavailable. Type your message.");}
@@ -90,6 +174,7 @@ function releaseHold(){
   if(!turn || turn.released)return;
   if(!turn.started){cancelHold();return;}
   turn.released=true;
+  stopHoldMeter(turn);
   if(turn.ended){completeHold(turn);return;}
   try{
     turn.timer=setTimeout(()=>completeHold(turn),1200);

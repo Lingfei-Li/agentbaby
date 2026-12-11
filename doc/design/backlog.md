@@ -153,3 +153,7 @@
 - **P1 · Floating Day date strip · Removed from prototype**
   - Verify Day navigation by swiping or using the arrows.
   - [Design spec](specs.md#timeline-and-handoffs)
+
+- **P1 · Live voice preview during Hold to talk · Done in prototype**
+  - Hold to hear microphone input, then verify live text replaces the waveform. Release once. Cancel or release silently to discard the preview.
+  - [Design spec](specs.md#p2--presentation-and-prototyping)
