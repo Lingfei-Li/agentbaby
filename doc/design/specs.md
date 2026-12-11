@@ -120,7 +120,7 @@
 - Show Next up on Track. Keep Timeline focused on scheduled and recorded events.
 - Scroll Timeline behind the top controls and bottom composer. Soften overlap with gradient blur and keep the first and last events reachable.
 - Show the selected date or week range beside the navigation arrows. Offer Today when browsing another period.
-- Open Day near its first event. Keep keyboard focus on the calendar controls when the period changes.
+- Open Day near its first event. Bring a newly confirmed event into view when it falls within the selected day and filter. Keep keyboard focus on the calendar controls when the period changes.
 - Label scheduled reminders. Keep current suggestions separate from recorded events.
 
 ## Live care completions
