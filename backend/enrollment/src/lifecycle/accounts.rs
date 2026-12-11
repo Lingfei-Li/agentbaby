@@ -364,7 +364,7 @@ pub(crate) async fn revoke(
         status: 200,
         data: json!({"id":id,"status":"revoked","revision":device.data.revision,"rotationRequired":true}),
     };
-    let writes = vec![
+    let mut writes = vec![
         store.protocol_profile_check(context.user)?,
         store.protocol_write(
             &account_key(context.user),
@@ -377,6 +377,7 @@ pub(crate) async fn revoke(
             &device.data,
         )?,
     ];
+    writes.push(super::push::detach(store, context.user, id).await?);
     if store.protocol_commit(&operation, &receipt, writes).await? {
         return Ok(super::etag(
             response(200, receipt.data),

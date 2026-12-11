@@ -1455,3 +1455,230 @@ async fn epoch_and_feed_replay_bind_concrete_resource_and_device() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires DynamoDB Local and the synthetic delivery flags"]
+async fn synthetic_generation_replays_once_and_keeps_current_results_per_device() {
+    use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair};
+    use hpke::{
+        Deserializable, OpModeR, Serializable,
+        aead::AesGcm256,
+        kdf::HkdfSha256,
+        kem::{Kem, X25519HkdfSha256},
+        setup_receiver,
+    };
+    use lifecycle::{
+        Request,
+        accounts::{Account, Device, account_key},
+        generation::{self, RESULTS, SUBMIT},
+        scopes::{Scope, key as scope_key},
+    };
+    use store::protocol::Key;
+
+    let client = local_client();
+    let table = create_table(&client, true).await;
+    let store = Store::new(client.clone(), table.clone());
+    let owner = user_id(ISSUER, OWNER);
+    let stranger = user_id(ISSUER, OTHER_OWNER);
+    store.provision_user(&owner).await.unwrap();
+    store.provision_user(&stranger).await.unwrap();
+    let first = Ed25519KeyPair::from_seed_unchecked(&[11; 32]).unwrap();
+    let second = Ed25519KeyPair::from_seed_unchecked(&[12; 32]).unwrap();
+    let (own_private, own_public) = X25519HkdfSha256::gen_keypair(&mut rand::rng());
+    let (peer_private, peer_public) = X25519HkdfSha256::gen_keypair(&mut rand::rng());
+    let device = |id: &str, signing: &Ed25519KeyPair, wrapping: &[u8]| Device {
+        id: id.into(),
+        user_id: owner.clone(),
+        status: "approved".into(),
+        revision: 1,
+        signing_key: URL_SAFE_NO_PAD.encode(signing.public_key().as_ref()),
+        wrapping_key: Some(URL_SAFE_NO_PAD.encode(wrapping)),
+        scope_id: None,
+        grant_version: None,
+    };
+    let mut account = Account::default();
+    account.active.insert(
+        DEVICE.into(),
+        device(DEVICE, &first, &own_public.to_bytes()),
+    );
+    account.active.insert(
+        OTHER_DEVICE.into(),
+        device(OTHER_DEVICE, &second, &peer_public.to_bytes()),
+    );
+
+    let mut scope = Scope::new(&owner, None);
+    scope.epoch = 1;
+    scope.head = 1;
+    scope.rotation_required = false;
+    scope.personal_roster_version = Some(0);
+    let key = scope_key(HOUSEHOLD);
+    let wraps = json!({
+        DEVICE: {"recipientId": DEVICE, "enc": token(15), "wrappedKey": URL_SAFE_NO_PAD.encode([22; 48])},
+        OTHER_DEVICE: {"recipientId": OTHER_DEVICE, "enc": token(16), "wrappedKey": URL_SAFE_NO_PAD.encode([23; 48])},
+    });
+    assert!(
+        store
+            .protocol_transact(vec![
+                store
+                    .protocol_write(&account_key(&owner), None, &account)
+                    .unwrap(),
+                store.protocol_write(&key, None, &scope).unwrap(),
+                store
+                    .protocol_write(
+                        &Key::new(&key.pk, "EPOCH#00000000000000000001"),
+                        None,
+                        &wraps
+                    )
+                    .unwrap(),
+            ])
+            .await
+            .unwrap()
+    );
+
+    let request_path = format!("/v1/memory/scopes/{HOUSEHOLD}/generation-requests");
+    let read_path = format!("/v1/memory/scopes/{HOUSEHOLD}/generation-results");
+    let signed = |method: &str, path: &str, body: Value, op: u64, jti: u64, device, key| {
+        let mut event = synthetic_lifecycle_event(method, path, body);
+        if method == "GET" {
+            event["body"] = Value::Null;
+        }
+        event["headers"]["idempotency-key"] = json!(format!("00000000-0000-4000-8000-{op:012}"));
+        device_proof(
+            &mut event,
+            key,
+            device,
+            &format!("00000000-0000-4000-8000-{jti:012}"),
+            NOW,
+        );
+        event
+    };
+    let fixture = |name: &str, head: u64, action: &str| json!({"fixture": name, "sourceHead": head, "scopeEpoch": 1, "consentEpoch": 1, "action": action});
+    let invoke = async |event: &Value, user: &str, route: &str| {
+        generation::dispatch(
+            &store,
+            &Request {
+                event,
+                user,
+                now: NOW,
+                origin: "https://dev.example.invalid",
+                route,
+            },
+            HOUSEHOLD,
+        )
+        .await
+    };
+    let body =
+        |reply: &Value| serde_json::from_str::<Value>(reply["body"].as_str().unwrap()).unwrap();
+
+    let feed = fixture("bottle_recap_v1", 1, "generate");
+    let start = signed("POST", &request_path, feed.clone(), 1, 101, DEVICE, &first);
+    let initial = invoke(&start, &owner, SUBMIT).await.unwrap();
+    assert_eq!(initial["statusCode"], 202);
+    let queued = body(&initial);
+    let id = queued["jobId"].as_str().unwrap();
+    let retry = signed("POST", &request_path, feed, 1, 102, DEVICE, &first);
+    assert_eq!(invoke(&retry, &owner, SUBMIT).await.unwrap(), initial);
+
+    let http = reqwest::Client::new();
+    assert!(generation::work(&store, &http, id, NOW).await.unwrap());
+    assert!(generation::work(&store, &http, id, NOW).await.unwrap());
+    for (device_id, signer, recipient, proof_id) in [
+        (DEVICE, &first, &own_private, 103),
+        (OTHER_DEVICE, &second, &peer_private, 104),
+    ] {
+        let get = signed(
+            "GET",
+            &read_path,
+            Value::Null,
+            0,
+            proof_id,
+            device_id,
+            signer,
+        );
+        let page = body(&invoke(&get, &owner, RESULTS).await.unwrap());
+        assert_eq!(page["items"].as_array().unwrap().len(), 1);
+        let result = &page["items"][0];
+        assert_eq!(result["jobId"], id);
+        assert_eq!(result["sequence"], 1);
+        let envelope = &result["envelope"];
+        let enc = URL_SAFE_NO_PAD
+            .decode(envelope["enc"].as_str().unwrap())
+            .unwrap();
+        let enc = <X25519HkdfSha256 as Kem>::EncappedKey::from_bytes(&enc).unwrap();
+        let ciphertext = URL_SAFE_NO_PAD
+            .decode(envelope["ciphertext"].as_str().unwrap())
+            .unwrap();
+        let info = json!([1, HOUSEHOLD, 1, id, device_id]).to_string();
+        let mut ctx = setup_receiver::<AesGcm256, HkdfSha256, X25519HkdfSha256>(
+            &OpModeR::Base,
+            recipient,
+            &enc,
+            info.as_bytes(),
+        )
+        .unwrap();
+        let plaintext = ctx.open(&ciphertext, b"").unwrap();
+        let recap: Value = serde_json::from_slice(&plaintext).unwrap();
+        assert_eq!(recap["totalMl"], 215);
+        assert_eq!(recap["count"], 3);
+    }
+    let read_as_stranger = signed("GET", &read_path, Value::Null, 0, 105, DEVICE, &first);
+    assert_eq!(
+        invoke(&read_as_stranger, &stranger, RESULTS).await,
+        Err(Failure::NotFound)
+    );
+
+    let suppress = signed(
+        "POST",
+        &request_path,
+        fixture("bottle_recap_v1", 1, "suppress"),
+        2,
+        106,
+        DEVICE,
+        &first,
+    );
+    assert_eq!(
+        invoke(&suppress, &owner, SUBMIT).await.unwrap()["statusCode"],
+        204
+    );
+    let read = signed("GET", &read_path, Value::Null, 0, 107, DEVICE, &first);
+    let suppressed = body(&invoke(&read, &owner, RESULTS).await.unwrap());
+    assert_eq!(suppressed["items"], json!([]));
+    assert_eq!(suppressed["suppressedFixtures"], json!(["bottle_recap_v1"]));
+
+    scope.head = 2;
+    assert!(
+        store
+            .protocol_transact(vec![store.protocol_write(&key, Some(0), &scope).unwrap()])
+            .await
+            .unwrap()
+    );
+    let second_job = signed(
+        "POST",
+        &request_path,
+        fixture("overnight_routine_v1", 2, "generate"),
+        3,
+        108,
+        DEVICE,
+        &first,
+    );
+    let queued = body(&invoke(&second_job, &owner, SUBMIT).await.unwrap());
+    let next = queued["jobId"].as_str().unwrap();
+    scope.head = 3;
+    assert!(
+        store
+            .protocol_transact(vec![store.protocol_write(&key, Some(1), &scope).unwrap()])
+            .await
+            .unwrap()
+    );
+    assert!(generation::work(&store, &http, next, NOW).await.unwrap());
+    let read = signed("GET", &read_path, Value::Null, 0, 109, DEVICE, &first);
+    let page = body(&invoke(&read, &owner, RESULTS).await.unwrap());
+    assert_eq!(page["sourceHead"], 3);
+    assert_eq!(page["items"], json!([]));
+    client
+        .delete_table()
+        .table_name(table)
+        .send()
+        .await
+        .unwrap();
+}

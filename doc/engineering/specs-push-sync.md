@@ -1,6 +1,6 @@
 # Cloud memory and household change delivery
 
-- **Proposed.** A caregiver’s save starts two independent flows. Eligible devices can receive a shared care change before Pip finishes generating a memory.
+- A caregiver’s save starts two independent flows. Eligible devices can receive a shared care change before Pip finishes generating a memory.
 - Cloud generation starts with synthetic fixtures. Real-family processing requires a decision on consent, decryption, operator and provider access, retention and revocation. Encrypted storage opt-in alone gives no processing permission. [Product requirements](../product/specs-data-sync.md#cloud-generation-and-privacy-decision)
 - Push tells a device when to read. The authorized encrypted feed holds the changes and repairs gaps. No idle polling or caregiver-visible alert is required.
 
@@ -54,3 +54,16 @@
 | 2 · Foreground household handoff | Run at least 100 creates, edits and completions per type in both directions on a named healthy connection. Measure local save to peer display. Add the foreground socket before handoff release if the APNs path misses p95 of five seconds. Repeat under socket loss and reconnect. [Handoff acceptance](../product/specs-data-sync.md) |
 | 3 · Recovery and privacy | Drop every hint, disable background refresh, force quit, roll a token and revoke a recipient mid-flight. Verify convergence on next authorized launch, durable cursors and blocked revoked reads. Inspect synthetic markers in payloads, logs, dead letters and backup restores. |
 | 4 · Operations and release | Measure memory publication-to-display separately from generation latency and care handoff. Track queue age, coalesced hints, empty reads, reconnects, battery and costs per thousand changes, including model attempts, Lambda calls and socket minutes. Release real-family generation only after privacy review and deletion/recovery verification. |
+
+## Synthetic backend pilot
+
+- Gate the five HTTP operations behind the protected lifecycle actor allowlist and the independent dev flags for generation and APNs. The server accepts only the two fixture IDs defined in the [pilot API contract](openapi-proposed.yaml).
+- For generation, submit a fixture ID, current encrypted feed head, scope epoch and synthetic consent epoch 1. The server selects a built-in fixture. Client-provided content and processing capsules require the later privacy-reviewed protocol.
+- Use one job per source feed version, up to 20 jobs per scope per day, three worker attempts and one day of job and result retention. Record the attempt before calling the provider so a timeout still uses one attempt. Give Fireworks only a static fixture prompt with a 24-token ceiling when enabled.
+- Compute counts and amounts in Rust. Fireworks may select one of two reviewed templates. A routine candidate needs caregiver approval before saving.
+- Recheck the source feed head, epoch, grants and suppression on publication. Any change to the feed head supersedes earlier pilot results. A scope owner can suppress a fixture through the same generation endpoint. Return suppressed fixture IDs and current source head on every result page so devices can retire cached results.
+- Encrypt per recipient with base-mode HPKE X25519/HKDF-SHA256/AES-256-GCM. Use canonical JSON info of `[1, scopeId, scopeEpoch, jobId, deviceId]` and empty associated data. Use only the returned envelope for the requesting device.
+- APNs accepts an independently enabled sender credential in the same account. The current secret stores the Apple team identifier, signing key identifier, app topic and base64 PKCS#8 signing key as `teamId`, `keyId`, `topic` and `privateKeyDer`. Keep the credential sender-only. Use the NoEcho deployment parameter for the independent token encryption key.
+- Enable the administrator-reviewed dev executor and runtime boundary permissions before enabling the delivery stack. Preserve the deployed content digest and bundle version. Verify that the enrollment table keeps its existing identity and index when enabling its keys-only stream.
+- A single coalesced background hint uses collapse ID `agentbaby-sync`. Fetch authorized feeds when the process is woken and on activation or reconnect. APNs and protected API smoke checks require a dev actor window, synthetic account devices and APNs tokens from physical iPhones.
+- The foreground WebSocket, native outbox and catch-up integration, physical-device measurements and the real-data processing capsule remain release work.

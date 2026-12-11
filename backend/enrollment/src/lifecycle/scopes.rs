@@ -636,8 +636,17 @@ pub(crate) async fn has_wrap(store: &Store, access: &Access, epoch: u64) -> Resu
     if epoch < access.first_epoch || epoch > access.scope.epoch {
         return Ok(false);
     }
+    recipient_has_wrap(store, &access.scope_id, epoch, &access.caller_device).await
+}
+
+pub(crate) async fn recipient_has_wrap(
+    store: &Store,
+    scope: &str,
+    epoch: u64,
+    device: &str,
+) -> Result<bool, Failure> {
     let material = store
-        .protocol_get::<BTreeMap<String, Wrap>>(&epoch_key(&access.scope_id, epoch))
+        .protocol_get::<BTreeMap<String, Wrap>>(&epoch_key(scope, epoch))
         .await?;
-    Ok(material.is_some_and(|document| document.data.contains_key(&access.caller_device)))
+    Ok(material.is_some_and(|document| document.data.contains_key(device)))
 }

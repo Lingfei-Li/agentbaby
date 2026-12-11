@@ -14,6 +14,6 @@ build-GuideHelpFunction:
 build-PipAgentFunction:
 	$(MAKE) -C pip-agent $@
 
-.PHONY: build-LifecycleFunction build-LifecycleEraseFunction build-LifecycleErasureWorker
-build-LifecycleFunction build-LifecycleEraseFunction build-LifecycleErasureWorker:
+.PHONY: build-LifecycleFunction build-LifecycleEraseFunction build-LifecycleErasureWorker build-ChangeDeliveryWorker
+build-LifecycleFunction build-LifecycleEraseFunction build-LifecycleErasureWorker build-ChangeDeliveryWorker:
 	$(MAKE) -C enrollment $@

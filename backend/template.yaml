@@ -6,6 +6,27 @@ Parameters:
     Type: String
     AllowedValues: ['true', 'false']
     Default: 'false'
+  EnablePushDelivery:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+  DevApnsSecretArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/apns-provider-[A-Za-z0-9]{6})?$'
+  DevPushTokenKey:
+    Type: String
+    NoEcho: true
+    Default: ''
+    AllowedPattern: '^([a-f0-9]{64})?$'
+  EnableSyntheticMemoryGeneration:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+  EnableSyntheticMemoryModel:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
   EnableErasureRestoreLedger:
     Type: String
     AllowedValues: ['true', 'false']
@@ -110,6 +131,21 @@ Conditions:
     - !Not [!Equals [!Ref DevLifecycleActors, '']]
     - !Not [!Equals [!Ref DevLifecycleActorsExpireAt, '']]
     - !Not [!Equals [!Ref DevLifecycleCursorKey, '']]
+  PushDeliveryEnabled: !And
+    - !Condition ProtectedLifecycleEnabled
+    - !Equals [!Ref EnablePushDelivery, 'true']
+    - !Not [!Equals [!Ref DevApnsSecretArn, '']]
+    - !Not [!Equals [!Ref DevPushTokenKey, '']]
+  SyntheticMemoryGenerationEnabled: !And
+    - !Condition ProtectedLifecycleEnabled
+    - !Equals [!Ref EnableSyntheticMemoryGeneration, 'true']
+  SyntheticMemoryModelEnabled: !And
+    - !Condition SyntheticMemoryGenerationEnabled
+    - !Equals [!Ref EnableSyntheticMemoryModel, 'true']
+    - !Not [!Equals [!Ref PipFireworksSecretArn, '']]
+  ChangeDeliveryEnabled: !Or
+    - !Condition PushDeliveryEnabled
+    - !Condition SyntheticMemoryGenerationEnabled
   GuideHelpEnabled: !And
     - !Equals [!Ref EnableGuideHelp, 'true']
     - !Equals [!Ref 'AWS::Region', us-west-2]
@@ -124,6 +160,27 @@ Conditions:
       - !Equals [!Ref 'AWS::StackName', agentbaby-health-dev]
       - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
 Rules:
+  PushDeliveryCredentials:
+    RuleCondition:
+      Fn::Equals: [!Ref EnablePushDelivery, 'true']
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Not:
+                - Fn::Equals: [!Ref DevApnsSecretArn, '']
+            - Fn::Not:
+                - Fn::Equals: [!Ref DevPushTokenKey, '']
+        AssertDescription: Configure a dev APNs secret ARN and token encryption key before enabling delivery.
+  SyntheticMemoryModelCredential:
+    RuleCondition:
+      Fn::Equals: [!Ref EnableSyntheticMemoryModel, 'true']
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Equals: [!Ref EnableSyntheticMemoryGeneration, 'true']
+            - Fn::Not:
+                - Fn::Equals: [!Ref PipFireworksSecretArn, '']
+        AssertDescription: Enable synthetic generation and configure the dev Fireworks secret before enabling the model.
   PipFireworksCredential:
     RuleCondition:
       Fn::Equals: [!Ref EnablePipAgent, 'true']
@@ -599,6 +656,10 @@ Resources:
           KeyType: HASH
         - AttributeName: sk
           KeyType: RANGE
+      StreamSpecification: !If
+        - ChangeDeliveryEnabled
+        - StreamViewType: KEYS_ONLY
+        - !Ref AWS::NoValue
       GlobalSecondaryIndexes:
         - IndexName: MembershipByUser
           KeySchema:
@@ -894,8 +955,56 @@ Resources:
           LIFECYCLE_CIPHERTEXT_BUCKET: !Ref LifecycleCiphertextBucket
           LIFECYCLE_CURSOR_KEY: !Ref DevLifecycleCursorKey
           LIFECYCLE_ORIGIN: !Ref DevLifecycleOrigin
+          LIFECYCLE_PUSH_ENABLED: !If [PushDeliveryEnabled, '1', '0']
+          LIFECYCLE_PUSH_TOKEN_KEY: !If [PushDeliveryEnabled, !Ref DevPushTokenKey, !Ref AWS::NoValue]
+          LIFECYCLE_GENERATION_ENABLED: !If [SyntheticMemoryGenerationEnabled, '1', '0']
           RATE_GUEST_PEPPER: !Ref RateGuestPepper
       Events:
+        RegisterPush:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: PUT
+            Path: /v1/users/me/devices/{deviceId}/push-registration
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        RemovePush:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: DELETE
+            Path: /v1/users/me/devices/{deviceId}/push-registration
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        RequestMemoryGeneration:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: POST
+            Path: /v1/memory/scopes/{scopeId}/generation-requests
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        ReadMemoryGeneration:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /v1/memory/scopes/{scopeId}/generation-requests/{jobId}
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        ReadMemoryGenerationResults:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /v1/memory/scopes/{scopeId}/generation-results
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
         GetHouseholdDevice:
           Type: HttpApi
           Properties:
@@ -1085,6 +1194,205 @@ Resources:
             PayloadFormatVersion: '2.0'
             Auth:
               Authorizer: EnrollmentJwt
+  ChangeDeliveryDeadLetters:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${AWS::StackName}-change-delivery-dlq
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 86400
+  ChangeDeliveryQueue:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${AWS::StackName}-change-delivery
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 360
+      MessageRetentionPeriod: 86400
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ChangeDeliveryDeadLetters.Arn
+        maxReceiveCount: 5
+  ChangeDeliveryPipeRole:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-ChangeDeliveryPipe
+      Path: /agentbaby/dev/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: pipes.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEquals:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:pipes:${AWS::Region}:${AWS::AccountId}:pipe/${AWS::StackName}-change-delivery
+      Policies:
+        - PolicyName: StreamToSqs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:DescribeStream, dynamodb:GetRecords, dynamodb:GetShardIterator, dynamodb:ListStreams]
+                Resource: !GetAtt EnrollmentTable.StreamArn
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: [!GetAtt ChangeDeliveryQueue.Arn, !GetAtt ChangeDeliveryDeadLetters.Arn]
+  ChangeDeliveryPipe:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::Pipes::Pipe
+    Properties:
+      Name: !Sub ${AWS::StackName}-change-delivery
+      RoleArn: !GetAtt ChangeDeliveryPipeRole.Arn
+      Source: !GetAtt EnrollmentTable.StreamArn
+      SourceParameters:
+        DynamoDBStreamParameters:
+          BatchSize: 1
+          StartingPosition: TRIM_HORIZON
+          MaximumRetryAttempts: 8
+          MaximumRecordAgeInSeconds: 3600
+          DeadLetterConfig:
+            Arn: !GetAtt ChangeDeliveryDeadLetters.Arn
+        FilterCriteria:
+          Filters:
+            - Pattern: '{"eventName":["INSERT"],"dynamodb":{"Keys":{"pk":{"S":["PUSH-INTENT","GENERATION-INTENT"]}}}}'
+      Target: !GetAtt ChangeDeliveryQueue.Arn
+      TargetParameters:
+        InputTemplate: '"<$.dynamodb.Keys.sk.S>"'
+  ChangeDeliveryLogs:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/change-delivery
+      RetentionInDays: 14
+  ChangeDeliveryWorkerRole:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-ChangeDeliveryWorker
+      Path: /agentbaby/dev/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: HandleChangeDelivery
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ChangeDeliveryLogs.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:ConditionCheckItem, dynamodb:Query]
+                Resource: !GetAtt EnrollmentTable.Arn
+              - Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !GetAtt ChangeDeliveryQueue.Arn
+              - !If
+                - ErasureRestoreLedgerEnabled
+                - Effect: Allow
+                  Action: dynamodb:GetItem
+                  Resource: !ImportValue AgentBabyDevErasureLedgerArn
+                  Condition:
+                    ForAllValues:StringEquals:
+                      dynamodb:LeadingKeys: RESTORE-SUPPRESSION
+                    'Null':
+                      dynamodb:LeadingKeys: 'false'
+                - !Ref AWS::NoValue
+              - !If
+                - SyntheticMemoryModelEnabled
+                - Effect: Allow
+                  Action: secretsmanager:GetSecretValue
+                  Resource: !Ref PipFireworksSecretArn
+                  Condition:
+                    StringEquals:
+                      aws:ResourceAccount: !Ref AWS::AccountId
+                      secretsmanager:VersionStage: AWSCURRENT
+                - !Ref AWS::NoValue
+              - !If
+                - PushDeliveryEnabled
+                - Effect: Allow
+                  Action: secretsmanager:GetSecretValue
+                  Resource: !Ref DevApnsSecretArn
+                  Condition:
+                    StringEquals:
+                      aws:ResourceAccount: !Ref AWS::AccountId
+                      secretsmanager:VersionStage: AWSCURRENT
+                - !Ref AWS::NoValue
+  ChangeDeliveryWorker:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      CodeUri: .
+      Role: !GetAtt ChangeDeliveryWorkerRole.Arn
+      MemorySize: 384
+      Timeout: 60
+      ReservedConcurrentExecutions: 3
+      LoggingConfig:
+        LogGroup: !Ref ChangeDeliveryLogs
+      Environment:
+        Variables:
+          ENROLLMENT_TABLE: !Ref EnrollmentTable
+          LIFECYCLE_ERASURE_LEDGER: !If [ErasureRestoreLedgerEnabled, !ImportValue AgentBabyDevErasureLedgerName, !Ref AWS::NoValue]
+          LIFECYCLE_DEV_ACTORS: !Ref DevLifecycleActors
+          LIFECYCLE_DEV_ACTORS_EXPIRE_AT: !Ref DevLifecycleActorsExpireAt
+          LIFECYCLE_PUSH_ENABLED: !If [PushDeliveryEnabled, '1', '0']
+          LIFECYCLE_PUSH_TOKEN_KEY: !If [PushDeliveryEnabled, !Ref DevPushTokenKey, !Ref AWS::NoValue]
+          LIFECYCLE_APNS_SECRET_ARN: !If [PushDeliveryEnabled, !Ref DevApnsSecretArn, !Ref AWS::NoValue]
+          LIFECYCLE_GENERATION_ENABLED: !If [SyntheticMemoryGenerationEnabled, '1', '0']
+          LIFECYCLE_GENERATION_FIREWORKS_ARN: !If [SyntheticMemoryModelEnabled, !Ref PipFireworksSecretArn, !Ref AWS::NoValue]
+          LIFECYCLE_PUSH_WORKER: '1'
+      Events:
+        ChangeDelivery:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ChangeDeliveryQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes: [ReportBatchItemFailures]
+  ChangeDeliveryQueueAge:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/SQS
+      MetricName: ApproximateAgeOfOldestMessage
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt ChangeDeliveryQueue.QueueName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 300
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+  ChangeDeliveryDeadLetterAlarm:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt ChangeDeliveryDeadLetters.QueueName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
   LifecycleEraseFunction:
     Condition: LifecycleErasureEnabled
     Type: AWS::Serverless::Function
