@@ -17,7 +17,7 @@ actor LocalPipModel: PipReplyProvider {
         try Task.checkCancellation()
         guard !request.conversation.isEmpty else { throw Failure.invalidOutput }
         let logActions = Dictionary(uniqueKeysWithValues: CareKind.allCases.map { ("log" + $0.rawValue.capitalized, $0) })
-        let choices = ["message", "logMultiple", "correct", "clarify"] + logActions.keys.sorted() + PipLookup.allCases.map(\.rawValue)
+        let choices = PipCapabilityCatalog.bundled?.routedActions ?? PipCapabilityCatalog.implementedActions
         let context = request.lastEntryKind.map { "The most recent correctable record is a \($0.rawValue)." } ?? "There is no single correctable record."
         let routeExamples: [(String, String)] = [
             ("Hello Pip", "message"),

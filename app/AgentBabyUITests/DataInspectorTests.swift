@@ -39,6 +39,11 @@ final class DataInspectorTests: XCTestCase {
         let page = app.staticTexts["inspectorPageNumber"]
         XCTAssertEqual(page.label, "Page 1 of 4")
         XCTAssertFalse(app.buttons["Previous"].isEnabled)
+        app.buttons["inspectorRecord-0"].tap()
+        let newestPayload = app.staticTexts["inspectorRecordData"].label
+        let newestDate = newestPayload.range(of: #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"#, options: .regularExpression)
+        let newest = newestDate.map { String(newestPayload[$0]) }
+        app.navigationBars.buttons["Sample week"].tap()
         for number in 2...4 {
             app.buttons["Next"].tap()
             XCTAssertEqual(page.label, "Page \(number) of 4")
@@ -50,7 +55,12 @@ final class DataInspectorTests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["inspectorRecord-79"].isHittable)
         app.buttons["inspectorRecord-79"].tap()
-        XCTAssertTrue(app.staticTexts["inspectorRecordData"].label.contains("\"isSample\" : true"))
+        let oldest = app.staticTexts["inspectorRecordData"].label
+        XCTAssertTrue(oldest.contains("\"isSample\" : true"))
+        let oldestDate = oldest.range(of: #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"#, options: .regularExpression)
+        XCTAssertNotNil(newest)
+        XCTAssertNotNil(oldestDate)
+        if let newest, let oldestDate { XCTAssertGreaterThan(newest, String(oldest[oldestDate])) }
     }
 
     @MainActor func testReadsStoredPreference() {

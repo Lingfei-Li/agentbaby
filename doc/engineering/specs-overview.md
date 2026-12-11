@@ -283,3 +283,11 @@ flowchart LR
 - Compare candidate and baseline replies with the same local weights and decoding settings.
 - Smoke-check sample greetings, an unused bottle, caregiver worry, unanswered care details, and a false save request.
 - The local comparison covered 14 synthetic turns. It did not include blinded ratings or physical-device timing.
+
+## Debug activity and capability catalog
+
+- Sort timestamped inspector records newest first before pagination. Use stable storage order when no timestamp exists.
+- Show app-originated HTTP requests and completed database writes in Debug → Activity Log. Include status, elapsed time, and pretty-printed structured values.
+- Redact account payloads, credentials, and signed URL query values. Keep the newest 100 entries in memory. Show a size summary for activity payloads over 32 KiB.
+- Store the implemented Pip tools and skills in the bundled `pip-capabilities.json` catalog and list them in Debug → Pip Tools & Skills.
+- Keep message action history separate from the capability catalog.

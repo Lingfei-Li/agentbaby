@@ -311,16 +311,30 @@ final class CareStore {
         if let newID {
             let encoder = PropertyListEncoder()
             encoder.outputFormat = .binary
-            try encoder.encode(photos).write(to: photoURL(newID), options: [.atomic, .completeFileProtection])
+            let url = photoURL(newID)
+            try encoder.encode(photos).write(to: url, options: [.atomic, .completeFileProtection])
+            #if DEBUG
+            DebugActivity.shared.record("Database", "Write profile photos", [
+                "file": url.lastPathComponent, "photoBytes": photos.map(\.count)
+            ])
+            #endif
         }
         next.photoFile = newID
         do { try persist(next) }
         catch {
-            if let newID { try? FileManager.default.removeItem(at: photoURL(newID)) }
+            if let newID { try? removeStoredPhoto(newID) }
             throw error
         }
         self.photos = photos
-        if let oldID { try? FileManager.default.removeItem(at: photoURL(oldID)) }
+        if let oldID { try? removeStoredPhoto(oldID) }
+    }
+
+    private func removeStoredPhoto(_ id: UUID) throws {
+        let url = photoURL(id)
+        try FileManager.default.removeItem(at: url)
+        #if DEBUG
+        DebugActivity.shared.record("Database", "Remove profile photos", ["file": url.lastPathComponent])
+        #endif
     }
 
     private func photoURL(_ id: UUID) -> URL {
@@ -467,6 +481,7 @@ final class CareStore {
         let directory = file.deletingLastPathComponent()
         if FileManager.default.fileExists(atPath: directory.path) {
             try FileManager.default.removeItem(at: directory)
+            DebugActivity.shared.record("Database", "Remove care store", ["store": directory.lastPathComponent])
         }
     }
     #endif
@@ -589,6 +604,21 @@ final class CareStore {
         guard !unavailable else { throw CocoaError(.fileWriteUnknown) }
         let data = try JSONEncoder().encode(next)
         try data.write(to: file, options: [.atomic, .completeFileProtection])
+        #if DEBUG
+        let old = (try? JSONEncoder().encode(state)).flatMap {
+            (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any]
+        } ?? [:]
+        let new = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        let keys = Set(old.keys).union(new.keys)
+        let changes = keys.reduce(into: [String: Any]()) { result, key in
+            if !NSArray(array: [old[key] ?? NSNull()]).isEqual(to: [new[key] ?? NSNull()]) {
+                result[key] = new[key] ?? NSNull()
+            }
+        }
+        DebugActivity.shared.record("Database", "Write care ledger", [
+            "file": file.lastPathComponent, "bytes": data.count, "changes": changes
+        ])
+        #endif
         state = next
     }
 }
@@ -609,8 +639,9 @@ extension CareStore {
         let chat = (saved.chat ?? []).map { line in
             InspectorRecord(line.caregiver ? "Caregiver" : "Pip", date: line.date, value: line)
         }
+        let messageDates = Dictionary((saved.chat ?? []).map { ($0.id, $0.date) }, uniquingKeysWith: { first, _ in first })
         let actions = (saved.messageActions ?? [:]).sorted { $0.key.uuidString < $1.key.uuidString }.map { id, action in
-            InspectorRecord("Message action", subtitle: id.uuidString, value: action)
+            InspectorRecord("Message action", subtitle: id.uuidString, date: messageDates[id], value: action)
         }
         let reminders = (saved.checkIns ?? []).map(InspectorRecord.init(reminder:))
         let handoffs = (saved.handoffs ?? []).map(InspectorRecord.init(handoff:))
@@ -653,7 +684,7 @@ extension CareStore {
         }
         let data = try Data(contentsOf: photoURL(id))
         let photos = try PropertyListDecoder().decode([Data].self, from: data)
-        return InspectorCollection("Profile photos", records: photos.enumerated().map { index, data in
+        return InspectorCollection("Profile photos", records: photos.enumerated().reversed().map { index, data in
             InspectorRecord(photoNumber: index + 1, data: data)
         })
     }

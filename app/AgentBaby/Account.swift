@@ -117,7 +117,11 @@ final class Account {
         request.setValue("application/x-amz-json-1.1", forHTTPHeaderField: "Content-Type")
         request.setValue("AWSCognitoIdentityProviderService." + action, forHTTPHeaderField: "X-Amz-Target")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        #if DEBUG
+        let (data, response) = try await DebugActivity.send(request, using: session, accountAction: action)
+        #else
         let (data, response) = try await session.data(for: request)
+        #endif
         try Task.checkCancellation()
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             let type = (try? JSONDecoder().decode([String: String].self, from: data))?["__type"]

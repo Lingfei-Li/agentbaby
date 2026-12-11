@@ -1,0 +1,44 @@
+import XCTest
+
+final class DebugCenterTests: XCTestCase {
+    @MainActor func testLogsDatabaseWriteAndLiveHealthRequest() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        app.buttons["More actions"].tap()
+        app.buttons["Manual entry"].tap()
+        app.buttons["Bottle"].tap()
+        app.buttons["Confirm entry"].tap()
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Dev API"].tap()
+        app.buttons["Check dev gateway"].tap()
+        XCTAssertTrue(app.staticTexts["Dev gateway is healthy."].waitForExistence(timeout: 20))
+        app.navigationBars.buttons["Settings"].tap()
+        app.buttons["Debug"].tap()
+        app.buttons["Activity Log"].tap()
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Debug Activity Log"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        app.buttons.containing(.staticText, identifier: "GET /health").firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "\"status\" : 200")).firstMatch.exists)
+        app.navigationBars.buttons["Activity Log"].tap()
+        app.buttons.containing(.staticText, identifier: "Write care ledger").firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "\"kind\" : \"bottle\"")).firstMatch.exists)
+    }
+
+    @MainActor func testListsPipToolsAndSkills() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"]
+        app.launch()
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Debug"].tap()
+        app.buttons["Pip Tools & Skills"].tap()
+        XCTAssertTrue(app.staticTexts["latestFeed"].exists)
+        let skills = app.staticTexts["careExtraction"]
+        for _ in 0..<8 where !skills.isHittable { app.swipeUp() }
+        XCTAssertTrue(skills.isHittable)
+    }
+}

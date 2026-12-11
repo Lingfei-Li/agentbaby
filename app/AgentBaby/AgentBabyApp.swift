@@ -191,6 +191,8 @@ struct CareHome: View {
                     #if DEBUG
                     NavigationLink("Debug") {
                         List {
+                            NavigationLink("Pip Tools & Skills") { PipCapabilityCatalogView() }.frame(minHeight: 48)
+                            NavigationLink("Activity Log") { DebugActivityView() }.frame(minHeight: 48)
                             NavigationLink("Data Inspector") { DataInspector(store: store) }.frame(minHeight: 48)
                         }
                         .navigationTitle("Debug")
@@ -203,6 +205,11 @@ struct CareHome: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
             .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
         }
+        #if DEBUG
+        .onChange(of: cameraPaused) { _, value in logPreference("cameraPaused", value) }
+        .onChange(of: nightAppearance) { _, value in logPreference("nightAppearance", value) }
+        .onChange(of: showSuggestions) { _, value in logPreference("showSuggestions", value) }
+        #endif
         .onDisappear { stopReply() }
         .preferredColorScheme(nightAppearance ? .dark : nil)
         .tint(appearance == .dark ? leaf : pine)
@@ -368,6 +375,12 @@ struct CareHome: View {
             }
         }
     }
+
+    #if DEBUG
+    private func logPreference(_ key: String, _ value: Bool) {
+        DebugActivity.shared.record("Database", "Update preferences", ["key": key, "value": value])
+    }
+    #endif
 
     private var shouldPreview: Bool {
         capturing && scene == .active && route == nil && !cameraPaused && !composing

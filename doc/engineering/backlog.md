@@ -36,3 +36,5 @@
 
 - **P1 · Implemented · Debug Data Inspector.** Simulator checks cover stored preferences, care details, and all 80 sample records across four pages. [On-device data inspection](specs-overview.md#on-device-data-inspection)
 - **P1 · Implemented · Apply Pip’s persona to iOS replies.** Compared 14 synthetic turns and checked that generated prose cannot confirm an unsaved entry. [Pip’s voice](../../mle/pip-voice.md)
+
+- **P1 · Implemented · Debug activity and capability catalog.** Simulator checks cover the catalog, inspector pagination, and live API and ledger activity. [Debug activity](specs-overview.md#debug-activity-and-capability-catalog)

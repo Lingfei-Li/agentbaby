@@ -1,0 +1,57 @@
+import Foundation
+
+struct PipCapabilityCatalog: Decodable, Sendable {
+    struct Capability: Decodable, Identifiable, Sendable {
+        let id: String
+        let name: String
+        let description: String
+    }
+
+    let tools: [Capability]
+    let skills: [Capability]
+
+    static let bundled: PipCapabilityCatalog? = {
+        guard let url = Bundle.main.url(forResource: "pip-capabilities", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: data)
+    }()
+
+    var routedActions: [String] {
+        let ids = Set(tools.map(\.id) + skills.map(\.id))
+        return Self.implementedActions.filter { ids.contains($0) }
+    }
+
+    static var implementedActions: [String] {
+        ["message", "logMultiple", "correct", "clarify"]
+            + CareKind.allCases.map { "log" + $0.rawValue.capitalized }.sorted()
+            + PipLookup.allCases.map(\.rawValue)
+    }
+}
+
+#if DEBUG
+import SwiftUI
+
+struct PipCapabilityCatalogView: View {
+    var body: some View {
+        List {
+            if let catalog = PipCapabilityCatalog.bundled {
+                Section("Tools") { capabilities(catalog.tools) }
+                Section("Skills") { capabilities(catalog.skills) }
+            } else {
+                ContentUnavailableView("Catalog unavailable", systemImage: "exclamationmark.triangle")
+            }
+        }
+        .navigationTitle("Pip Tools & Skills")
+    }
+
+    private func capabilities(_ entries: [PipCapabilityCatalog.Capability]) -> some View {
+        ForEach(entries) { entry in
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.name).font(CareTypography.headline)
+                Text(entry.id).font(.system(.caption, design: .monospaced))
+                Text(entry.description).foregroundStyle(.secondary)
+            }.padding(.vertical, 4)
+        }
+    }
+}
+#endif

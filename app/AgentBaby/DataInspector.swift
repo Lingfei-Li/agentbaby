@@ -7,7 +7,11 @@ struct InspectorCollection {
 
     init(_ title: LocalizedStringResource, records: [InspectorRecord]) {
         self.title = title
-        self.records = records
+        self.records = records.enumerated().sorted { first, second in
+            let a = first.element.date ?? .distantPast
+            let b = second.element.date ?? .distantPast
+            return a == b ? first.offset < second.offset : a > b
+        }.map(\.element)
     }
 
     static func preferences() -> Self {
@@ -41,7 +45,7 @@ struct InspectorRecord {
         self.date = date
         contents = .json {
             let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
             encoder.dateEncodingStrategy = .iso8601
             return try encoder.encode(value)
         }
@@ -219,7 +223,7 @@ private struct InspectorRecordDetail: View {
             case let .json(encode):
                 if let data = try? encode() {
                     ScrollView {
-                        Text(String(decoding: data, as: UTF8.self))
+                        Text((try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)).map { DebugActivity.pretty($0) } ?? String(decoding: data, as: UTF8.self))
                             .font(.system(.body, design: .monospaced))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()

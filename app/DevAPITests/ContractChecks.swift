@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-// Build with swiftc -DDEBUG app/AgentBaby/DevPipAPI.swift app/DevAPITests/ContractChecks.swift -o /tmp/dev-api-checks
+// Build with swiftc -DDEBUG app/AgentBaby/{DevPipAPI,DebugActivityLog}.swift app/DevAPITests/ContractChecks.swift -o /tmp/dev-api-checks
 @main
 struct ContractChecks {
     struct Failed: Error { let reason: String }

@@ -42,7 +42,7 @@ struct DevPipAPI {
         return URLSession(configuration: config, delegate: DevRedirectPolicy(), delegateQueue: nil)
     }()
     private let transport: Transport
-    init(transport: @escaping Transport = { try await Self.session.data(for: $0) }) {
+    init(transport: @escaping Transport = { try await DebugActivity.send($0, using: Self.session) }) {
         self.transport = transport
     }
 

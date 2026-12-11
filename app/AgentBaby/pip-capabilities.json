@@ -1,0 +1,26 @@
+{
+  "tools": [
+    {"id":"latestFeed","name":"Latest feed","description":"Read the latest confirmed bottle or nursing entry."},
+    {"id":"latestBottle","name":"Latest bottle","description":"Read the latest confirmed bottle entry."},
+    {"id":"latestNursing","name":"Latest nursing","description":"Read the latest confirmed nursing entry."},
+    {"id":"latestDiaper","name":"Latest diaper","description":"Read the latest confirmed diaper entry."},
+    {"id":"latestNap","name":"Latest nap","description":"Read the latest confirmed nap entry."},
+    {"id":"latestEvent","name":"Latest care event","description":"Read the latest confirmed care entry."},
+    {"id":"upcomingCheckIns","name":"Upcoming reminders","description":"Read reminders due in the next 30 minutes."},
+    {"id":"nextStep","name":"Next step","description":"Check for a relevant timer or approved routine."},
+    {"id":"babyName","name":"Baby name","description":"Read the saved baby name."},
+    {"id":"routine","name":"Approved routine","description":"Read the caregiver’s approved routine."},
+    {"id":"careTeam","name":"Care team guidance","description":"Direct medical questions to the caregiver’s care team."},
+    {"id":"logBottle","name":"Log bottle","description":"Propose a bottle entry for the app to validate and save."},
+    {"id":"logNursing","name":"Log nursing","description":"Propose a nursing entry for the app to validate and save."},
+    {"id":"logDiaper","name":"Log diaper","description":"Propose a diaper entry for the app to validate and save."},
+    {"id":"logNap","name":"Log nap","description":"Propose a nap entry for the app to validate and save."},
+    {"id":"logMultiple","name":"Log multiple events","description":"Propose a group of care entries that the app saves together."},
+    {"id":"correct","name":"Correct a care entry","description":"Propose an update to the last eligible saved care entry."}
+  ],
+  "skills": [
+    {"id":"message","name":"Conversation","description":"Generate a short response in Pip’s voice."},
+    {"id":"clarify","name":"Clarification","description":"Ask for missing care details."},
+    {"id":"careExtraction","name":"Care detail extraction","description":"Turn stated care details into typed arguments for a model-selected action."}
+  ]
+}
