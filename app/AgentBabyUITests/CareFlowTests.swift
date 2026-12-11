@@ -363,12 +363,12 @@ final class CareFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Start multimodal mode"].isHittable)
         let later = app.buttons["Later"]
         let overflow = app.scrollViews["trackPromptOverflow"]
-        if overflow.exists { overflow.swipeUp() }
+        if !later.isHittable && overflow.exists { overflow.swipeUp() }
         XCTAssertTrue(later.isHittable)
         XCTAssertLessThanOrEqual(later.frame.maxY, app.textFields["homeNote"].frame.minY)
         later.tap()
         XCTAssertTrue(app.buttons["Add details"].waitForNonExistence(timeout: 3))
-        let header = app.descendants(matching: .any)["trackHeader"].firstMatch
+        let header = app.descendants(matching: .any)["pipIdentity"].firstMatch
         let name = app.staticTexts["agentbaby"].firstMatch
         XCTAssertTrue(header.exists)
         XCTAssertTrue(name.exists)
