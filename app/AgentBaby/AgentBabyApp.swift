@@ -1147,7 +1147,7 @@ struct CareHome: View {
                     }.pickerStyle(.menu).frame(minHeight: 48).accessibilityIdentifier("careCategory")
                 }
                 if timeline {
-                    CareCalendar(period: period, date: calendarDate, entries: entries, compact: compact,
+                    CareCalendar(period: period, date: calendarDate, entries: entries, compact: compact, recentlySaved: store.undoIDs,
                                  checkIns: timelineCategory == nil ? store.checkIns : [], handoffs: timelineCategory == nil ? store.handoffs : [],
                                  openHandoff: { selectedSnapshot = $0 })
                     ForEach(store.handoffs.filter { timelineCategory == nil && interval.contains($0.date) }) { snapshot in

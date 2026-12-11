@@ -110,3 +110,7 @@
 - **P1 · Shorter composer and seven-day compact calendar · Done in prototype**
   - Check button alignment and touch targets. Swipe Day both ways and open an event in Compact Week.
   - [Design spec](specs.md#timeline-and-handoffs)
+
+- **P1 · Timeline night shading and quick filters · Done in prototype**
+  - Compare the night bands in Week and Compact Week. Toggle one event filter and clear it.
+  - [Design spec](specs.md#timeline-and-handoffs)

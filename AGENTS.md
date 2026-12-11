@@ -9,6 +9,12 @@
 - [Design](coding-agent-setup/design/agent.md)
 - [Product](coding-agent-setup/product/agent.md)
 
+## Delegated work
+
+- Whenever the user asks you to delegate work to a subagent, tell them who is taking it on and what the subagent will do.
+- Stay with the task until the subagent finishes. Keep the user posted in commentary as work progresses, including meaningful milestones, blockers, and changes in direction. If work continues without a milestone, send a brief status update about once a minute.
+- Ask the subagent to report progress during longer tasks. Verify the result and give the user the outcome when the subagent finishes.
+
 ## Work in this order
 
 - Read all three teams’ first principles before changing the product.

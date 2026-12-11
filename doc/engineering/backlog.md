@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P0 · Planned · Pip memory storage.** Verify local history and caregiver edits first, then resumable one-way migration and encrypted cloud sync. [Memory implementation plan](memory.md)
+
 - **P1 · Proposed · Evaluate Pip’s conversation voice.** Score baseline and candidate replies on the twelve synthetic fixtures. Record warmth, baby point of view, clarity, faithfulness, side effects, and latency. [Evaluation plan](../../mle/pip-ml-evaluation.md) · [Voice guide](../../mle/pip-voice.md)
 
 - **P1 · Verified · Dev API contract for iOS.** Checked OpenAPI 3.1 route and authentication coverage against the live gateway. [Dev API contract](openapi.yaml)
@@ -29,3 +31,5 @@
 - **P1 · Implemented · iOS dev API client.** Live public calls and simulator checks passed. Stubbed tests cover retries and cancellation. Authenticated live verification needs a dev Cognito access token. See the [native dev API checks](specs.md#ios-dev-api-verification).
 
 - **P1 · Implemented · Native account flow.** Verify the Settings entry point and form. Live sign-up and sign-in require the Cognito template rollout. [Account checks](specs.md#native-account-flow)
+
+- **P1 · Implemented · Reveal newly logged events on Timeline.** Check that the Day grid opens near the newly saved event. [Timeline spec](../design/specs.md#timeline-and-handoffs)

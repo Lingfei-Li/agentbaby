@@ -1,5 +1,11 @@
 # Product first principles
 
+## First principle · Always usable offline
+
+Parents can use agentbaby from first launch without a network connection. Capture, logging, history, timers, reminders, and Pip’s intelligence, including LLM inference, memory, and personalized guidance, run on-device. Make the model and core guidance available offline.
+
+Save changes locally as they happen. When connectivity returns, sync authorized shared changes end to end encrypted. Show pending changes and last sync, and reconcile retries or conflicts without losing or duplicating care records.
+
 ## Product vision
 
 - Help first-time parents who share bottle feeds take over the night shift while their partner sleeps.
@@ -8,6 +14,8 @@
 - **Be proactive.** When a confirmed event or approaching reminder makes a next step useful, surface it in the app before the caregiver asks.
 - **Be accurate.** Ground claims about the baby in confirmed records and guidance in reviewed sources. Say what is unknown and revise advice when its basis changes.
 - **Be personal.** Across visits, use this baby’s care history and this caregiver’s stated goals, approved routines, and active timers or reminders. Respect what each caregiver chose to share.
+
+- **Act when the user can undo it.** When intent is clear, choose a reversible action, show what changed, and offer Undo without a separate approval prompt. If meaning is unclear, ask a focused question or offer a draft. Use an explicit user choice for sharing or notification delivery.
 
 ## Product priorities
 

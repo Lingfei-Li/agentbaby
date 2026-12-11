@@ -47,14 +47,29 @@ function snapshotPage(){
     button("Copy handoff","copy")+button("Create reminder","add-reminder",{kind:"outline"})+sharedCareDemo();
 }
 const calendarLabels={All:"All events",feed:"Feeds",sleep:"Sleep",diaper:"Diapers",handoff:"Handoffs",checkin:"Reminders"};
+const quickCalendarFilters=["feed","sleep","diaper"];
+function calendarFilterControls(active){
+  const chips=quickCalendarFilters.map(category=>'<button type="button" class="cal-chip" data-do="cal-quick-filter" data-id="'+category+
+    '" aria-pressed="'+(active===category)+'">'+calendarLabels[category]+'</button>').join("");
+  const options=["All","handoff","checkin"].map(category=>'<option value="'+category+'"'+(active===category && category!=="All"?' selected':'')+'>'+
+    calendarLabels[category]+'</option>').join("");
+  return '<div class="cal-filters" role="group" aria-label="Filter calendar events">'+chips+
+    '<select id="cal-more-filter" aria-label="More event filters" class="'+(active==="handoff"||active==="checkin"?"active":"")+'">'+
+    '<option value="" disabled'+(active==="All"||quickCalendarFilters.includes(active)?' selected':'')+'>More</option>'+options+'</select></div>';
+}
+function nightBandStyle(date,end){
+  const position=hour=>(new Date(date).setHours(hour)-date)/(end-date)*100;
+  return ' style="--day-start:'+position(6)+'%;--day-end:'+position(18)+'%"';
+}
 function calendarDay(date,events){
   const end=calendarDate(date,1);
   const visible=events.filter(e=>e.at<end && (e.at>=date || e.end>date));
+  const band=nightBandStyle(date,end);
   const rows=visible.map(e=>{
     const left=Math.max(0,(e.at-date)/(end-date)*100);
     const width=Math.max(0,(Math.min(end,e.end||e.at)-Math.max(date,e.at))/(end-date)*100);
     const {name,action,detail}=eventDisplay(e);
-    return '<button class="cal-event" type="button" data-do="'+action+'" data-id="'+esc(e.id)+'"><span><b>'+esc(name)+'</b> · '+esc(clock(e.at))+(detail?' <small>'+esc(detail)+'</small>':'')+'</span><span class="cal-track" aria-hidden="true"><i class="cal-'+e.category+'" style="left:min('+left+'%,calc(100% - 6px));width:'+width+'%"></i></span></button>';
+    return '<button class="cal-event" type="button" data-do="'+action+'" data-id="'+esc(e.id)+'"><span><b>'+esc(name)+'</b> · '+esc(clock(e.at))+(detail?' <small>'+esc(detail)+'</small>':'')+'</span><span class="cal-track" aria-hidden="true"'+band+'><i class="cal-'+e.category+'" style="left:min('+left+'%,calc(100% - 6px));width:'+width+'%"></i></span></button>';
   }).join("");
   return '<section class="cal-day"><h2>'+esc(new Date(date).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+'</h2>'+(rows||'<p class="micro">No events</p>')+'</section>';
 }
@@ -74,7 +89,7 @@ function compactCalendarDay(date,events){
   const d=new Date(date);
   const label=d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
   return '<div class="week-lane"><button class="week-day" data-do="cal-open-day" data-id="'+date+'" aria-label="'+esc("Open "+label)+'"><strong>'+esc(d.toLocaleDateString(undefined,{weekday:"short"}))+'</strong><span>'+d.getDate()+'</span></button>'+
-    '<div class="week-bar" role="group" aria-label="'+esc(label)+'">'+markers+'</div></div>';
+    '<div class="week-bar" role="group" aria-label="'+esc(label)+'"'+nightBandStyle(date,end)+'>'+markers+'</div></div>';
 }
 function sampleCalendarEvents(){
   const events=[];
@@ -186,10 +201,8 @@ function careTimeline(){
   const isCurrent=start<=now() && now()<end;
   const displaySwitch=(id,label,checked)=>'<label class="cal-toggle"><input id="'+id+'" type="checkbox" '+(checked?'checked':'')+'><span>'+label+'</span></label>';
   const periodButtons=["Day","Week"].map(v=>'<button type="button" data-do="cal-span" data-id="'+v+'" aria-pressed="'+(c.span===v)+'">'+v+'</button>').join("");
-  const categories=Object.entries(calendarLabels).map(([k,v])=>'<option value="'+k+'"'+(c.category===k?' selected':'')+'>'+v+'</option>').join("");
   const toolbar='<div class="cal-controls"><div class="cal-switch" role="group" aria-label="Calendar view">'+periodButtons+'</div>'+
-    '<select aria-label="Show event category" id="cal-filter">'+categories+'</select>'+
-    '<div class="cal-options">'+displaySwitch("cal-compact","Compact",c.compact)+'</div></div>';
+    '<div class="cal-options">'+displaySwitch("cal-compact","Compact",c.compact)+'</div>'+calendarFilterControls(c.category)+'</div>';
   const period='<div class="cal-period"><div class="cal-date"><h1>'+esc(dateText)+'</h1>'+
     '</div><div class="cal-navigation">'+
     (!isCurrent?button("Today","cal-today",{kind:"quiet"}):'')+

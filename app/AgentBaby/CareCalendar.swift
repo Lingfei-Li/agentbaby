@@ -19,6 +19,7 @@ struct CareCalendar: View {
     let date: Date
     let entries: [CareEntry]
     let compact: Bool
+    var recentlySaved: Set<UUID> = []
     let checkIns: [AgreedCheckIn]
     let handoffs: [HandoffSnapshot]
 
@@ -138,7 +139,12 @@ struct CareCalendar: View {
         let step: CGFloat = compact ? 56 : 76
         let layout = blocks(in: day, step: step)
         let hours = Int(ceil(day.duration / 3600))
-        let focus = layout.first?.mark.date ?? (day.contains(.now) ? .now : day.start.addingTimeInterval(8 * 3600))
+        let recent = preview == .saved ? entries.first {
+            recentlySaved.contains($0.id) && day.contains($0.date)
+        } : nil
+        let focus = recent?.date ?? layout.first?.mark.date
+            ?? (day.contains(.now) ? .now : day.start.addingTimeInterval(8 * 3600))
+        let focusHour = min(hours - 1, max(0, Int(focus.timeIntervalSince(day.start) / 3600)))
         return ScrollViewReader { proxy in
             ScrollView {
                 GeometryReader { geo in
@@ -175,8 +181,8 @@ struct CareCalendar: View {
             }
             .frame(height: compact ? 200 : 270)
             .accessibilityLabel("Hourly calendar")
-            .task(id: "\(day.start)-\(step)-\(preview)") {
-                proxy.scrollTo(min(hours - 1, max(0, Int(focus.timeIntervalSince(day.start) / 3600))), anchor: .top)
+            .task(id: "\(day.start)-\(step)-\(preview)-\(focusHour)-\(recent?.id.uuidString ?? "")") {
+                proxy.scrollTo(focusHour, anchor: .top)
             }
         }
     }
