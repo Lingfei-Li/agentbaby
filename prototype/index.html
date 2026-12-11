@@ -139,7 +139,7 @@
 <aside class="rail" aria-label="Preview controls"><div class="brand"><span class="brandmark" aria-hidden="true"><span class="icon">graphic_eq</span></span>agentbaby</div><a class="notification-link" href="push-notifications.html">Push notifications</a><label class="preview-device" for="device-preset"><span>Preview device</span><select id="device-preset">
 <option value="max">iPhone 18 Pro Max</option><option value="pro">iPhone 18 Pro</option>
 <option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option>
-<option value="fit">Fit available space</option></select></label><label class="preview-appearance" for="preview-appearance"><span>Appearance</span><select id="preview-appearance"><option value="light">Light</option><option value="dark">Dark</option></select></label></aside>
+<option value="fit">Fit available space</option></select></label><label class="preview-appearance" for="preview-appearance"><span>Theme</span><select id="preview-appearance"><option value="forest">Forest</option><option value="dusk">Dusk</option></select></label></aside>
 <section class="stage" aria-label="Interactive app"><div class="stage-wrap"><div class="phone"><div class="phone-island" aria-hidden="true"></div><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><footer id="foot" class="appfoot"></footer><div class="home-indicator" aria-hidden="true"></div></div></div></section>
 <aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls"><h2>Test data</h2><label>Track and Timeline<select id="cal-data"><option value="mock">Mock data</option><option value="empty">No data</option><option value="saved">Saved care</option></select></label></section><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
 </main>
@@ -167,7 +167,7 @@ const glyphs = {feed:"water_drop",sleep:"bedtime",diaper:"check",memory:"graphic
 const icon = name => '<span class="icon" aria-hidden="true">'+name+'</span>';
 const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => globalThis.crypto?.randomUUID?.() || String(Date.now())+Math.random().toString(36).slice(2);
-const initial = () => ({started:false, memoryEnabled:true, suggestions:true, alerts:false, quiet:true, timeOffset:0, events:[], memory:[], reminders:[], messages:[], timer:null, ignoredMemory:null,calendarData:"mock"});
+const initial = () => ({theme:"forest",started:false, memoryEnabled:true, suggestions:true, alerts:false, quiet:true, timeOffset:0, events:[], memory:[], reminders:[], messages:[], timer:null, ignoredMemory:null,calendarData:"mock"});
 let messageTurn=null;
 let db = load(), view = "today", draft = null, editReturn = "history", categoryReturn = "today", filter = "all";
 const calendarDataControl=document.querySelector("#cal-data");
@@ -594,8 +594,9 @@ function paintShell(){
   document.querySelector("#panel").innerHTML=captureTestControls()+previewControls;
 }
 function paintAppearance(){
-  document.documentElement.classList.toggle("night",!!db.night);
-  document.querySelector("#preview-appearance").value=db.night?"dark":"light";
+  document.documentElement.classList.toggle("night",db.theme!=="dusk");
+  document.documentElement.dataset.theme=db.theme==="dusk"?"dusk":"forest";
+  document.querySelector("#preview-appearance").value=document.documentElement.dataset.theme;
 }
 function paintHeader(){
   const isMain=onCameraHome();
@@ -1209,7 +1210,7 @@ function settingsRows(entries){
   return entries.map(([key,label,desc])=>'<button type="button" class="row" role="switch" aria-checked="'+db[key]+'" data-do="setting" data-id="'+key+'"><span class="rowcopy"><strong>'+label+'</strong><span>'+desc+'</span></span><span class="trail">'+(db[key]?"On":"Off")+'</span></button>').join("");
 }
 function settings(){
-  return title("Settings","Control what the agent remembers and suggests.")+settingsRows([["night","Night appearance","Use a dim palette for overnight care."]])+settingsRows([
+  return title("Settings","Control what the agent remembers and suggests.")+settingsRows([
     ["memoryEnabled","Use saved context","Your routines can inform guide replies and Track."],
     ["suggestions","Proactive suggestions","Show one relevant Next up action on Track."]
   ])+row("Reminder settings","Delivery and quiet hours","notifications","nav-reminder-settings")+'<div class="actions">'+button("Reset everything","reset",{kind:"outline",glyph:"refresh"})+'</div>';
@@ -1597,7 +1598,7 @@ root.addEventListener("click",event=>{
     case "handoff-detail":selectedHandoff=id;route("handoff-detail");break;
     case "cal-sample":{
       const e=sampleCalendarEvents().find(item=>item.id===id);
-      if(e){const d=eventDisplay(e);const dialog=document.querySelector("#sample-event");dialog.querySelector("h2").textContent=d.name;dialog.querySelector("p").textContent=[day(e.at),clock(e.at)+(e.end?" – "+(calendarDate(e.end)!==calendarDate(e.at)?day(e.end)+" ":"")+clock(e.end):""),d.detail,e.note].filter(Boolean).join(" · ");dialog.showModal();}break;
+      if(e){const d=eventDisplay(e);const dialog=document.querySelector("#sample-event");dialog.querySelector("h2").textContent=d.name;dialog.querySelector("p").textContent=[day(e.at),clock(e.at)+(e.end?" – "+(calendarDate(e.end)!==calendarDate(e.at)?day(e.end)+" ":"")+clock(e.end):""),calendarRelativeTime(e.at),d.detail,e.note].filter(Boolean).join(" · ");dialog.showModal();}break;
     }
     case "cal-quick-filter":
       calendarView.category=calendarView.category===id?"All":id;
@@ -1621,7 +1622,7 @@ root.addEventListener("click",event=>{
     }
     case "copy":copyHandoff();break;
     case "filter":filter=id;render(true);screen.querySelector('[data-do="filter"][data-id="'+id+'"]').focus();break;
-    case "setting":if(["night","memoryEnabled","suggestions","alerts","quiet"].includes(id)){db[id]=!db[id];persist();render(true);screen.querySelector('[data-do="setting"][data-id="'+id+'"]').focus();}break;
+    case "setting":if(["memoryEnabled","suggestions","alerts","quiet"].includes(id)){db[id]=!db[id];persist();render(true);screen.querySelector('[data-do="setting"][data-id="'+id+'"]').focus();}break;
     case "chat-undo":runMessageTurn("Undo that.",uid(),now(),false,id);break;
     case "export":exportCSV();break;
   }
@@ -1646,7 +1647,7 @@ root.addEventListener("change",event=>{
 root.addEventListener("change",event=>{
   const control=event.target;
   if(control.id==="preview-appearance"){
-    db.night=control.value==="dark";
+    db.theme=control.value;
     persist();
     paintAppearance();
     if(view==="settings" && !multimodal)render(true);

@@ -64,8 +64,29 @@ function nightBandStyle(date,end){
 function calendarNowMarker(date,axis){
   return '<span class="calendar-now '+axis+'" data-now-date="'+date+'" hidden><time></time></span>';
 }
+function calendarRelativeTime(at,current=now()){
+  if(at>current)return countdown(at,current);
+  const minutes=Math.floor((current-at)/60000);
+  if(!minutes)return "just now";
+  const hours=Math.floor(minutes/60),rest=minutes%60;
+  const parts=[];
+  if(hours)parts.push(hours+(hours===1?" hour":" hours"));
+  if(rest)parts.push(rest+(rest===1?" minute":" minutes"));
+  return parts.join(" ")+" ago";
+}
+function calendarRelativeMarkup(at){
+  return '<span class="calendar-relative" data-relative-at="'+at+'">'+esc(calendarRelativeTime(at))+'</span>';
+}
 function refreshCalendarNow(){
   const current=now(),today=calendarDate(current);
+  for(const label of screen.querySelectorAll("[data-relative-at]")){
+    const relative=calendarRelativeTime(Number(label.dataset.relativeAt),current);
+    if(label.matches("button")){
+      const text=label.dataset.eventLabel+" · "+relative;
+      label.title=text;
+      label.setAttribute("aria-label",text);
+    }else label.textContent=relative;
+  }
   for(const label of screen.querySelectorAll("[data-reminder-countdown]"))label.textContent=countdown(Number(label.dataset.reminderCountdown),current);
   for(const marker of screen.querySelectorAll("[data-now-date]")){
     marker.hidden=Number(marker.dataset.nowDate)!==today;
@@ -89,7 +110,7 @@ function calendarDay(date,events){
     const left=Math.max(0,(e.at-date)/(end-date)*100);
     const width=Math.max(0,(Math.min(end,e.end||e.at)-Math.max(date,e.at))/(end-date)*100);
     const {name,action,detail}=eventDisplay(e);
-    return '<button class="cal-event" type="button" data-do="'+action+'" data-id="'+esc(e.id)+'"><span><b>'+(e.category==="checkin"?calendarBell():"")+esc(name)+'</b> · '+esc(clock(e.at))+(detail?' <small>'+esc(detail)+'</small>':'')+'</span><span class="cal-track" '+band+'>'+(index===0?calendarNowMarker(date,"across"):"")+'<i class="cal-'+e.category+'" style="left:min('+left+'%,calc(100% - 6px));width:'+width+'%"></i></span></button>';
+    return '<button class="cal-event" type="button" data-do="'+action+'" data-id="'+esc(e.id)+'"><span><b>'+(e.category==="checkin"?calendarBell():"")+esc(name)+'</b> · '+esc(clock(e.at))+' · '+calendarRelativeMarkup(e.at)+(detail?' <small>'+esc(detail)+'</small>':'')+'</span><span class="cal-track" '+band+'>'+(index===0?calendarNowMarker(date,"across"):"")+'<i class="cal-'+e.category+'" style="left:min('+left+'%,calc(100% - 6px));width:'+width+'%"></i></span></button>';
   }).join("");
   return '<section class="cal-day"><h2>'+esc(new Date(date).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+'</h2>'+(rows||'<p class="micro">No events</p><div class="cal-track"'+band+'>'+calendarNowMarker(date,"across")+'</div>')+'</section>';
 }
@@ -104,7 +125,7 @@ function compactCalendarDay(date,events){
     const {name,action,detail}=eventDisplay(e);
     const label=[name,day(e.at)+" "+clock(e.at),e.end?"until "+day(e.end)+" "+clock(e.end):"",detail].filter(Boolean).join(" · ");
     const style="--position:"+position+"%;--length:"+duration+"%";
-    return '<button type="button" class="week-mark block-'+esc(e.category)+(duration?" interval":" point")+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="'+style+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+(e.category==="checkin"?calendarBell():"")+'</button>';
+    return '<button type="button" class="week-mark block-'+esc(e.category)+(duration?" interval":" point")+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="'+style+'" data-relative-at="'+e.at+'" data-event-label="'+esc(label)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+(e.category==="checkin"?calendarBell():"")+'</button>';
   }).join("");
   const d=new Date(date);
   const label=d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
@@ -189,7 +210,7 @@ function verticalDay(date,events,compact){
     for(const {e,y,h,lane} of group){
       const {name,action,detail}=eventDisplay(e);
       const duration=clock(e.at)+(e.end?" – "+clock(e.end):"");
-      blocks.push('<button class="day-block block-'+e.category+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="top:'+y+'px;height:'+h+'px;left:'+lane/laneEnds.length*100+'%;width:calc('+100/laneEnds.length+'% - 3px)" title="'+esc([name,duration,detail].filter(Boolean).join(" · "))+'"><strong>'+(e.category==="checkin"?calendarBell():"")+esc(name)+'</strong><small>'+esc([duration,detail].filter(Boolean).join(" · "))+'</small></button>');
+      blocks.push('<button class="day-block block-'+e.category+'" data-do="'+action+'" data-id="'+esc(e.id)+'" style="top:'+y+'px;height:'+h+'px;left:'+lane/laneEnds.length*100+'%;width:calc('+100/laneEnds.length+'% - 3px)" title="'+esc([name,duration,detail].filter(Boolean).join(" · "))+'"><strong>'+(e.category==="checkin"?calendarBell():"")+esc(name)+'</strong><small>'+esc(duration)+' · '+calendarRelativeMarkup(e.at)+(detail?' · '+esc(detail):'')+'</small></button>');
     }
     group=[];laneEnds=[];
   }

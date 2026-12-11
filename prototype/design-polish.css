@@ -461,3 +461,39 @@
   .preview-device,.preview-appearance { grid-template-columns:minmax(0,1fr);margin:0 }
   .preview-device select,.preview-appearance select { width:100% }
 }
+
+/* Forest uses the original dark palette. Dusk is a lavender gradient. */
+:root[data-theme=dusk] .phone {
+  --app-atmosphere:radial-gradient(ellipse at 92% 0%,#d8caef,transparent 63%),linear-gradient(153deg,#fcf8ff,#eee5f7 62%,#dcd2ee);
+  --reminder-glass:rgb(221 207 242 / .74);--reminder-rim:#9879bc8c;--reminder-ink:#322044;--reminder-solid:#e8daf8;
+  --indicator-ink:#352447;
+  --composer-ink:#332643;--composer-hint:#5c4d6e;
+}
+:root[data-theme=dusk] .phone .tabs { background:linear-gradient(160deg,#f0e6fccf,#d8c7eddb) }
+:root[data-theme=dusk] .phone .tabs .tab[aria-current=page] { background:#a487c44d;color:#332447 }
+:root[data-theme=dusk] .phone #foot .ai-action { background:#dac4f2;color:#352447 }
+:root[data-theme=dusk] .phone:has(.camera-thread):not(.has-chat-photo) { --chat-scrim:#e1d4f45e }
+:root[data-theme=dusk] .phone .camera-thread .message.you { background:#dbc8f3;color:#332447 }
+.phone #screen .chat-turn .bubble-time {
+  background:none;padding:0 3px;color:#34443b;font-size:.82rem;font-weight:650;
+}
+.night .phone #screen .chat-turn .bubble-time,
+.phone.has-chat-photo #screen .chat-turn .bubble-time {
+  color:#f2f6ef;text-shadow:0 1px 3px #071a13,0 0 7px #071a13;
+}
+.phone #screen .camera-thread .chat-turn .message { border-radius:18px;font-size:1.1rem;line-height:1.5 }
+.phone #screen .track-prompts > section { font-size:1.05rem;line-height:1.45 }
+.phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) {
+  display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;
+}
+.phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) > .btn {
+  width:auto;min-height:48px;padding:4px 3px;margin:0;
+  background:transparent;border:0;box-shadow:none;color:inherit;font-weight:750;
+  text-decoration:none;
+}
+.phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) > .btn:first-child {
+  text-decoration:underline;text-underline-offset:.22em;
+}
+.calendar-relative { color:inherit;white-space:normal }
+
+.phone .screen { font-size:1.0625rem }

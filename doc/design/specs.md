@@ -21,7 +21,9 @@
 - Let oversized prompts scroll between Pip and the composer.
 - Use 80% opaque glass for message bubbles.
 - Place caregiver messages on the right and Pip’s replies on the left. Omit visible sender labels.
-- Place local time above each message. Add “Yesterday” or the month and day for older messages.
+- Place local time above each message. Use readable text without a filled background.
+- Use fully rounded message bubbles and larger conversation text.
+- Use bold text for bubble actions. Underline the primary action. Add “Yesterday” or the month and day for older messages.
 - Press Enter to send a message and show Pip’s reply in the conversation. Keep the composer available across tabs and detail pages. Preserve draft text when switching. Route a sent message to Track. Let the model interpret sent messages and choose an action. Save valid logging actions without a review step. Show a receipt and offer Undo. Ask a focused question when details are unclear. Keep uploads (+), typing, and the AI star in one bar.
 - Speak as the baby. “I spotted a bottle. Did I just have a feed?” Ask before logging.
 - Limit each screen to three inputs or questions. Use touch targets of at least 48 × 48 pt on iOS and 48 × 48 CSS px in the prototype.
@@ -110,6 +112,7 @@
 - Save the author, time, latest care details, timer, shared activity, routine, and scheduled reminders.
 - Reopening the same note keeps one snapshot. Later edits leave its contents intact.
 - Show day and Monday-to-Sunday week views. Use local dates.
+- Show relative time alongside event timestamps. Refresh it each minute.
 - Mark the current local time on today’s position in Day and Week. Refresh the marker every minute.
 - Swipe left in Day to see the next day. Swipe right for the previous day. Keep vertical scrolling and event taps available.
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
