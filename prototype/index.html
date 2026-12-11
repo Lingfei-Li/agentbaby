@@ -659,7 +659,7 @@ function render(keepScroll=false){
       '<section class="float-body" tabindex="0" aria-label="'+(view==="help"?"Care guide":view==="timeline"?"Care timeline":view==="memory"?"Memories from Pip":"Care history from Pip")+'">'+renderers[view]()+'</section></div>';
   }else screen.innerHTML=renderers[view]();
   screen.scrollTop=keepScroll?top:0;
-  if(view==="timeline")refreshCalendarNow();
+  if(view==="timeline"){refreshCalendarNow();revealCalendarDate();}
   paintFooter();paintShell();
   phone.classList.toggle("home-live",onCameraHome());
   measureChat();
@@ -1615,9 +1615,10 @@ root.addEventListener("click",event=>{
     case "cal-open-day":
       calendarView.span="Day";calendarView.anchor=Number(id);render();
       screen.querySelector(".day-scroll")?.focus({preventScroll:true});break;
-    case "cal-span":case "cal-prev":case "cal-next":case "cal-today":{
+    case "cal-span":case "cal-prev":case "cal-next":case "cal-today":case "cal-pick-date":{
       if(action==="cal-span")calendarView.span=id;
       else if(action==="cal-today")calendarView.anchor=null;
+      else if(action==="cal-pick-date")calendarView.anchor=Number(id);
       else {
         const days=calendarView.span==="Week"?7:1;
         calendarView.anchor=calendarDate(calendarView.anchor??now(),action==="cal-prev"?-days:days);

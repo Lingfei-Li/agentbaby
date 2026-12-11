@@ -545,3 +545,26 @@
 .phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) > .btn {
   flex:0 1 auto;justify-content:flex-start;max-width:100%;
 }
+
+/* The date strip stays with the floating Day controls. */
+.day-date-strip {
+  position:relative;display:flex;gap:4px;overflow-x:auto;pointer-events:auto;
+  scroll-snap-type:x proximity;scrollbar-width:thin;padding:4px 5px;
+  background:color-mix(in srgb,var(--paper) 64%,transparent);
+  border:1px solid var(--line);border-radius:16px;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.phone .day-date {
+  flex:0 0 48px;min-height:48px;display:grid;align-content:center;justify-items:center;
+  gap:2px;padding:3px 1px;scroll-snap-align:center;
+  border:1px solid transparent;border-radius:11px;background:transparent;
+  color:var(--ink);font:650 .72rem/1.1 Nunito,system-ui;
+}
+.day-date strong { font-size:1rem }
+.phone .day-date.is-today { border-color:var(--line) }
+.phone .day-date[aria-pressed=true] { background:#d8e9b7;color:#17382c }
+:root[data-theme=dusk] .phone .day-date[aria-pressed=true] { background:#dbc8f3;color:#332447 }
+.phone .day-date:focus-visible { outline:2px solid currentColor;outline-offset:-3px }
+@media(prefers-reduced-transparency:reduce) {
+  .day-date-strip { background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none }
+}
