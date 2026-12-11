@@ -56,7 +56,8 @@
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
 - Give Memory editable starter examples. Save them only with caregiver approval.
 - Use a vivid green gradient behind chat. Give the composer a translucent glass surface with a visible rim.
-- Use a 42–44 px glass bar. Align the round buttons to its ends and preserve 48 px touch targets.
+- Use the same 42–44 px glass shell for text and the waveform. Match the rim, translucency, and edge alignment.
+- Draw the plus, AI, and capture Back controls as 40 px circles. Align them to the bar edges and preserve 48 px touch areas.
 - Center the composer placeholder “ask or log anything”. Use Nunito Medium and a soft translucent gray. Align typed text at the start.
 - Provide Reset everything in the sidebar. Confirm before clearing the baby profile and all local prototype data.
 - Put the device selector in the left sidebar. Keep it reachable on small screens.

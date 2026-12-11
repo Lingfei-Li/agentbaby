@@ -122,3 +122,7 @@
 - **P1 · Copy and edit Track messages · Done in prototype**
   - Edit a logged feed and a confirmed memory after sending. Verify the revised inference applies once.
   - [Design spec](specs.md#editing-track-messages)
+
+- **P1 · Round composer controls and matching waveform shell · Done in prototype**
+  - Compare text, active microphone, and unavailable microphone at phone and desktop widths.
+  - [Design spec](specs.md#p2--presentation-and-prototyping)

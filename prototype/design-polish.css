@@ -319,24 +319,28 @@
   }
 }
 
-/* Keep the glass shell compact while preserving the end buttons' touch area. */
-.phone #foot .composer-wrap .capture-bar:not(.dictating) { padding:0 }
-.phone #foot #home-note { min-height:40px }
-.phone #foot .composer-wrap .capture-bar > button {
+/* Match text and waveform shells and extend the round controls' touch areas. */
+.phone #foot { --composer-diameter:40px }
+.phone #foot :is(.composer-wrap .capture-bar:not(.dictating),#multi-bar) { padding:0 }
+.phone #foot #home-note,.phone #foot #multi-bar { min-height:var(--composer-diameter) }
+.phone #foot :is(.composer-wrap .capture-bar > button,#multi-bar [data-do=multi-close]) {
   position:relative;
-  height:40px;
-  min-height:40px;
-  width:48px;
-  border-radius:999px;
+  width:var(--composer-diameter);height:var(--composer-diameter);
+  min-width:var(--composer-diameter);min-height:var(--composer-diameter);
+  flex:0 0 var(--composer-diameter);
+  padding:0;border-radius:50%;
 }
-.phone #foot .composer-wrap .capture-bar > button::before {
+.phone #foot :is(.composer-wrap .capture-bar > button,#multi-bar [data-do=multi-close])::before {
   position:absolute;
-  inset:-4px 0;
+  inset:-4px;
   content:"";
 }
 .phone #foot .composer-wrap .capture-bar > [data-do=attachments] {
   background:color-mix(in srgb,var(--composer-ink) 8%,transparent);
 }
+.phone #foot #multi-bar .voice-strip { color:var(--composer-ink) }
+.phone #foot #multi-bar :is(.voice-strip canvas,.silent-wave) { margin-inline-end:12px }
+.phone #foot #multi-bar .voice-strip canvas { height:30px }
 
 .timeline-reminders {
   position:absolute;z-index:2;inset-inline:16px 0;
