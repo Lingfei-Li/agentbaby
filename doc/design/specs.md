@@ -22,7 +22,7 @@
 - Use 80% opaque glass for message bubbles.
 - Place caregiver messages on the right and Pip’s replies on the left. Omit visible sender labels.
 - Place local time above each message. Add “Yesterday” or the month and day for older messages.
-- Press Enter to send a message and show Pip’s reply in the conversation. Keep the composer available. Offer draft review in the reply and open the editor when the caregiver chooses it. Keep uploads (+), typing, and the AI star in one bar.
+- Press Enter to send a message and show Pip’s reply in the conversation. Keep the composer available across tabs and detail pages. Preserve draft text when switching. Route a sent message to Track. Offer draft review in the reply and open the editor when the caregiver chooses it. Keep uploads (+), typing, and the AI star in one bar.
 - Speak as the baby. “I spotted a bottle. Did I just have a feed?” Ask before logging.
 - Limit each screen to three inputs or questions. Use touch targets of at least 48 × 48 pt on iOS and 48 × 48 CSS px in the prototype.
 - At p95, acknowledge in 100 ms. Target 500 ms for local results and 2 s for assisted replies.
@@ -55,7 +55,8 @@
 - Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Track conversation when switching tabs.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
 - Give Memory editable starter examples. Save them only with caregiver approval.
-- Use a vivid green gradient behind chat and frosted glass on its input bar.
+- Use a vivid green gradient behind chat. Use liquid glass with a visible rim on the composer and tabs.
+- Center the composer placeholder “ask or log anything”. Align typed text at the start.
 - Provide Reset everything in the sidebar. Confirm before clearing the baby profile and all local prototype data.
 - Put the device selector in the left sidebar. Keep it reachable on small screens.
 - Show a Dynamic Island on the iPhone 18 Pro and Pro Max previews. Keep app headers below it.
@@ -105,8 +106,10 @@
 - Show day and Monday-to-Sunday week views. Use local dates.
 - Swipe left in Day to see the next day. Swipe right for the previous day. Keep vertical scrolling and event taps available.
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
-- Switch Timeline data in the prototype sidebar to preview sample events, an empty calendar, or saved care. Samples are read-only.
-- Show seven days of sample care ending today. Include overnight sleep, bottle and nursing feeds, diaper changes, shift handoffs, and reminders.
+- Default to Mock data. Use the sidebar to switch to No data or Saved care. Remember the chosen mode after reload.
+- Keep samples separate from saved care. Open real handoffs in Saved care.
+- Omit the reminder creation button below the Timeline calendar.
+- Show seven days of sample care ending today. Include overnight sleep and varied short and long naps. Include bottle and nursing feeds, diaper changes, shift handoffs, and reminders.
 - Place point events on the time axis. Span sleep bars from start to end across days.
 - Group Day and Week beside the event filter. Use labeled switches for Recommendations and Compact.
 - Show the selected date or week range beside the navigation arrows. Offer Today when browsing another period.

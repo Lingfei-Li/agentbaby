@@ -96,3 +96,8 @@
 - **P1 · Track profile reminder · Done in prototype**
   - Ask for missing name and birth date only. Keep weight available in the profile.
   - [Design spec](specs.md#p1--everyday-use)
+
+- **P1 · Timeline samples and shared composer · Done in prototype**
+  - Launch Timeline with varied sample naps and overnight sleep. Verify the sidebar mode survives reload.
+  - Start an input draft in Track, switch tabs, and send it. Verify the sent message opens in Track.
+  - [Design spec](specs.md#timeline-and-handoffs)

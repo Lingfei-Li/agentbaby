@@ -141,7 +141,7 @@
 <option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option>
 <option value="fit">Fit available space</option></select></label><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
 <section class="stage" aria-label="Interactive app"><div class="stage-wrap"><div class="phone"><div class="phone-island" aria-hidden="true"></div><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
-<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls"><h2>Test calendar</h2><label>Timeline data<select id="cal-data"><option value="auto">Saved care or samples</option><option value="mock">Mock data</option><option value="empty">No data</option><option value="saved">Saved care</option></select></label></section><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
+<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls"><h2>Test calendar</h2><label>Timeline data<select id="cal-data"><option value="mock">Mock data</option><option value="empty">No data</option><option value="saved">Saved care</option></select></label></section><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
 </main><dialog id="sample-event" aria-labelledby="sample-event-title"><small>Sample event</small><h2 id="sample-event-title"></h2><p></p><form method="dialog"><button class="btn primary">Done</button></form></dialog>
 <dialog id="photo-picker" aria-labelledby="photo-heading"><h2 id="photo-heading">My photos</h2><p>Choose photos for our chat background. They stay on this device.</p><label class="fields">Baby photos (optional)<input type="file" accept="image/*" multiple></label><p role="status"></p><div class="actions"><button class="btn outline" data-clear hidden>Remove photos</button><button class="btn primary" data-done>Done</button></div></dialog>
 <script src="chat-photos.js"></script>
@@ -165,8 +165,10 @@ const glyphs = {feed:"water_drop",sleep:"bedtime",diaper:"check",memory:"graphic
 const icon = name => '<span class="icon" aria-hidden="true">'+name+'</span>';
 const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => globalThis.crypto?.randomUUID?.() || String(Date.now())+Math.random().toString(36).slice(2);
-const initial = () => ({started:false, memoryEnabled:true, suggestions:true, alerts:false, quiet:true, timeOffset:0, events:[], memory:[], reminders:[], messages:[], timer:null, ignoredMemory:null});
+const initial = () => ({started:false, memoryEnabled:true, suggestions:true, alerts:false, quiet:true, timeOffset:0, events:[], memory:[], reminders:[], messages:[], timer:null, ignoredMemory:null,calendarData:"mock"});
 let db = load(), view = "today", draft = null, editReturn = "history", categoryReturn = "today", filter = "all", notice = null, toastTimer;
+const calendarDataControl=document.querySelector("#cal-data");
+calendarDataControl.value=["mock","empty","saved"].includes(db.calendarData)?db.calendarData:"mock";
 function load(){try { const data = JSON.parse(localStorage.getItem(storage) ?? localStorage.getItem("littlewise-prototype-v1") ?? localStorage.getItem("little-days-prototype-v1")); return data ? {...initial(),...data} : initial(); } catch { return initial(); }}
 function persist(){try{ localStorage.setItem(storage,JSON.stringify(db)); }catch{} }
 function now(){return Date.now()+db.timeOffset;}
@@ -595,12 +597,8 @@ function bottomTabs(){
   return '<nav class="tabs" aria-label="App navigation">'+tabs.map(([key,label,path])=>'<button type="button" class="tab" data-do="nav-'+key+'"'+(view===key || (view==="handoff-detail" && key==="timeline") || (view==="guide" && key==="today")?' aria-current="page"':'')+'><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg><span>'+label+'</span></button>').join("")+'</nav>';
 }
 function paintFooter(){
-  const tabbar=bottomTabs();
-  let out="";
-  if(view==="today")out=sharedComposer()+tabbar;
-  else if(pageTabs.has(view) || bubbleTabs.has(view))out=tabbar;
-  else if(floatingConversation || ["settings","reminder-settings","handoff-detail"].includes(view))out=tabbar;
-  document.querySelector("#foot").innerHTML=out;
+  const hasTabs=view==="today" || pageTabs.has(view) || bubbleTabs.has(view) || floatingConversation || ["reminder-settings","handoff-detail"].includes(view);
+  document.querySelector("#foot").innerHTML=sharedComposer()+(hasTabs?bottomTabs():"");
 }
 let dueTimeout;
 function scheduleCarePrompt(){
@@ -801,7 +799,7 @@ function sharedComposer(){
     '<label class="attach-choice">Upload file or image<input type="file" id="composer-file" accept=".csv,text/csv,image/png,image/jpeg,image/webp"></label>'+
     button("More actions","home-more",{kind:"quiet",full:true})+'</div>'+
     '<form class="capture-bar" data-form="home-note" autocomplete="off"><button type="button" data-do="attachments" aria-label="Add attachment or action" aria-expanded="false" aria-controls="attachment-menu">'+icon("add")+'</button>'+
-    '<input name="text" id="home-note" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="'+esc(homeNote)+'" enterkeyhint="send" aria-label="Type a care note" placeholder="Ask or log…" maxlength="320">'+
+    '<input name="text" id="home-note" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="'+esc(homeNote)+'" enterkeyhint="send" aria-label="Type a care note" placeholder="ask or log anything" maxlength="320">'+
     '<button type="button" data-do="multi-open" class="ai-action" aria-label="Start multimodal mode"><span class="ai-star" aria-hidden="true">✦</span></button></form><div class="recommendations" role="group" aria-label="Pip’s suggested actions" hidden></div></div>';
 }
 function babyName(){
@@ -1300,7 +1298,15 @@ root.addEventListener("submit",event=>{
     db.baby={...db.baby,name:data.get("name").trim(),birth:data.get("birth"),weight:amount,unit};
     db.profileSeen=true;persist();route("today");return;
   }
-  if(action==="home-note"){const note=data.get("text").trim();if(note){homeNote="";sendChatMessage(note);}return;}
+  if(action==="home-note"){
+    const note=data.get("text").trim();
+    if(note){
+      homeNote="";
+      if(view!=="today")go("today",false);
+      sendChatMessage(note);
+    }
+    return;
+  }
 
   if(action==="event" && draft){
     if(draft.camera){draft.amount=data.get("amount");draft.unit=data.get("unit");data.set("kind","Bottle");}
@@ -1549,7 +1555,14 @@ root.addEventListener("change",event=>{
 });
 root.addEventListener("change",event=>{
   const control=event.target;
-  if(control.id==="cal-data"){if(view!=="timeline")route("timeline");else render();return;}
+  if(control===calendarDataControl){
+    db.calendarData=control.value;
+    persist();
+    if(multimodal)closeMultimodal("timeline");
+    else if(view!=="timeline")route("timeline");
+    else render();
+    return;
+  }
   if(control.id==="cal-filter")calendarView.category=control.value;
   else if(control.id==="cal-recs")calendarView.recommendations=control.checked;
   else if(control.id==="cal-compact")calendarView.compact=control.checked;

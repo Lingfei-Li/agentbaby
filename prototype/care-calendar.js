@@ -24,7 +24,7 @@ function handoffToTimeline(source){
   const record=rememberHandoff(source);
   calendarView.anchor=record.at;
   calendarView.category="All";
-  document.querySelector("#cal-data").value="saved";
+  calendarDataControl.value="saved";
   selectedHandoff=record.id;
   route("timeline");
   screen.querySelector('[data-do="handoff-detail"][data-id="'+CSS.escape(record.id)+'"]')?.focus();
@@ -71,10 +71,28 @@ function sampleCalendarEvents(){
     [["06:45",milk(65,"Expressed milk")],["07:08",diaper("Wet")],["08:10",sleep("09:28")],["11:15",nursing("Left")],["14:38",diaper("Dirty")],["19:05",handoff("Alex","Sam is taking the evening shift. The spare bottles are in the fridge.")]],
     [["02:18",milk(60,"Formula")],["06:52",diaper("Both")],["08:35",sleep("09:23")],["10:10",milk(75,"Expressed milk")],["13:40",sleep("15:02")],["17:25",reminder("Pack milk for tomorrow")]],
     [["07:12",nursing("Right")],["07:35",diaper("Wet")],["09:02",sleep("10:20")],["12:18",milk(80,"Expressed milk")],["15:06",diaper("Dirty")],["18:55",handoff("Sam","Alex is on overnight care. The afternoon bottle was expressed milk.")]],
-    [["05:46",milk(70,"Formula")],["06:05",diaper("Wet")],["08:42",sleep("09:17")],["10:25",nursing("Left then right")],["13:52",diaper("Both")],["22:48",sleep("02:12","Night sleep")]],
+    [["05:46",milk(70,"Formula")],["06:05",diaper("Wet")],["08:42",sleep("09:17")],["10:25",nursing("Left then right")],["13:52",diaper("Both")],["20:18",diaper("Wet")]],
     [["02:20",milk(55,"Expressed milk")],["02:42",diaper("Wet")],["07:30",nursing("Right")],["10:08",sleep("11:34")],["15:12",milk(75,"Formula")],["18:20",reminder("Restock the changing bag")]],
     [["06:38",diaper("Dirty")],["06:50",milk(70,"Expressed milk")],["08:54",sleep("10:06")],["12:03",nursing("Left")],["14:24",sleep("15:10")],["18:43",handoff("Alex","Sam has the evening shift. The changing bag is packed.")]],
     [["08:10",milk(65,"Expressed milk")],["08:45",diaper("Wet")],["09:15",sleep("10:40")],["11:15",reminder("Bottle reminder")],["11:26",milk(80,"Formula")],["12:08",diaper("Both")],["13:05",sleep("13:52")],["15:37",nursing("Right")],["17:50",diaper("Dirty")],["19:00",handoff("Sam","Alex is taking over. My last feed was nursing on the right.")]]
+  ];
+  const nights=[
+    [["00:10","03:30"],["03:55","06:31"],["19:48","23:11"],["23:42","02:07"]],
+    [["02:48","06:32"],["19:29","22:16"],["22:48","02:22"]],
+    [["03:02","06:38"],["20:22","23:33"],["23:58","04:55"]],
+    [["06:18","08:02"],["19:30","22:21"],["22:48","02:12"]],
+    [["03:04","07:10"],["19:57","23:20"],["23:46","03:51"]],
+    [["04:27","06:22"],["19:24","22:42"],["23:18","03:12"]],
+    [["03:51","07:35"],["19:56","23:24"],["23:56","03:39"]]
+  ];
+  const extraNaps=[
+    [["12:02","13:33"],["16:05","16:48"]],
+    [["16:13","16:48"]],
+    [["13:00","14:34"],["16:09","16:44"]],
+    [["11:18","12:44"],["15:40","16:33"]],
+    [["12:50","14:05"],["16:51","17:36"]],
+    [["11:06","11:37"]],
+    [["16:20","17:04"]]
   ];
   week.forEach((entries,index)=>{
     const midnight=calendarDate(now(),index-6);
@@ -83,7 +101,10 @@ function sampleCalendarEvents(){
       const [hour,minute]=time.split(":").map(Number);
       return d.setHours(hour,minute,0,0);
     };
-    for(const [time,{until,...fields}] of entries){
+    const schedule=[...entries,
+      ...nights[index].map(([start,end])=>[start,sleep(end,"Night sleep")]),
+      ...extraNaps[index].map(([start,end])=>[start,sleep(end)])];
+    for(const [time,{until,...fields}] of schedule){
       const start=at(time);
       const end=until?at(until,until<time?1:0):undefined;
       events.push({...fields,at:start,end,id:"sample-"+start+"-"+fields.category,sample:true});
@@ -93,7 +114,7 @@ function sampleCalendarEvents(){
 }
 function eventDisplay(e){
   return {
-    name:e.category==="handoff"?"Caregiver handoff":e.category==="checkin"?e.title:eventName(e),
+    name:e.category==="handoff"?"Caregiver handoff":e.category==="checkin"?e.title:e.category==="sleep"?e.kind||"Sleep":eventName(e),
     action:e.sample?"cal-sample":e.category==="handoff"?"handoff-detail":e.category==="checkin"?"reminder-detail":"edit-event",
     detail:e.category==="handoff"?e.caregiver:e.category==="checkin"?"Scheduled":eventNote(e)
   };
@@ -125,7 +146,10 @@ function verticalDay(date,events,compact){
     laneEnds[lane]=y+h;group.push({e,y,h,lane});
   }
   flush();
-  const focus=visible.length?Math.max(date,visible[0].at):calendarDate(now())===date?now():date+8*hour;
+  const morning=new Date(date).setHours(7,0,0,0);
+  const morningCare=visible.find(e=>e.sample && e.at>=morning && ["feed","diaper"].includes(e.category));
+  const focus=morningCare && calendarView.category==="All"?morningCare.at:
+    visible.length?Math.max(date,visible[0].at):calendarDate(now())===date?now():morning;
   return '<section class="day-sheet">'+(!visible.length?'<p class="day-empty">No events for this day.</p>':'')+
     '<div class="day-scroll" tabindex="0" aria-label="Hourly calendar" data-start="'+Math.max(0,(focus-date)/hour*step-step/2)+'"><div class="day-grid" style="height:'+height+'px">'+ticks.join("")+'<div class="day-blocks">'+blocks.join("")+'</div></div></div></section>';
 }
@@ -134,8 +158,8 @@ function careTimeline(){
   const start=dayMode?date:calendarDate(date,-((new Date(date).getDay()+6)%7));
   const days=dayMode?1:7,end=calendarDate(start,days);
   const saved=[...db.events,...(db.handoffs||[]),...activeReminders().map(r=>({...r,category:"checkin"}))];
-  const mode=document.querySelector("#cal-data").value;
-  const mock=mode==="mock" || (mode==="auto" && !saved.length);
+  const mode=calendarDataControl.value;
+  const mock=mode==="mock";
   const events=(mock?sampleCalendarEvents():mode==="empty"?[]:saved)
     .filter(e=>c.category==="All" || e.category===c.category).sort((a,b)=>a.at-b.at);
   const rec=!mock && mode!=="empty" && c.recommendations && c.category==="All" && start<=now() && now()<end?nextCard():"";
@@ -155,6 +179,5 @@ function careTimeline(){
   const content=dayMode?verticalDay(date,events,c.compact):
     '<div class="cal-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>'+
     Array.from({length:days},(_,i)=>calendarDay(calendarDate(start,i),events)).join("");
-  return toolbar+period+'<div class="calendar '+(c.compact?"compact":"")+'">'+content+'</div>'+rec+
-    '<div class="cal-footer">'+quiet("Schedule a reminder","add-reminder","add")+'</div>';
+  return toolbar+period+'<div class="calendar '+(c.compact?"compact":"")+'">'+content+'</div>'+rec;
 }
