@@ -610,6 +610,10 @@ function paintFooter(){
 let dueTimeout;
 function scheduleCarePrompt(){
   clearTimeout(dueTimeout);
+  if(view==="timeline"){
+    dueTimeout=setTimeout(()=>{refreshCalendarNow();scheduleCarePrompt();},60000-now()%60000);
+    return;
+  }
   if(view!=="today")return;
   const next=activeReminders().find(r=>careType(r) && r.at>now());
   if(next)dueTimeout=setTimeout(()=>{if(view==="today"){refreshPipPrompt();scheduleCarePrompt();}},Math.min(2147483647,Math.max(1,next.at-now())));
@@ -642,6 +646,7 @@ function render(keepScroll=false){
       '<section class="float-body" tabindex="0" aria-label="'+(view==="help"?"Care guide":view==="timeline"?"Care timeline":view==="memory"?"Memories from Pip":"Care history from Pip")+'">'+renderers[view]()+'</section></div>';
   }else screen.innerHTML=renderers[view]();
   screen.scrollTop=keepScroll?top:0;
+  if(view==="timeline")refreshCalendarNow();
   paintFooter();paintShell();paintToast();
   phone.classList.toggle("home-live",onCameraHome());
   measureChat();

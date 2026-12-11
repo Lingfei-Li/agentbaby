@@ -61,17 +61,33 @@ function nightBandStyle(date,end){
   const position=hour=>(new Date(date).setHours(hour)-date)/(end-date)*100;
   return ' style="--day-start:'+position(6)+'%;--day-end:'+position(18)+'%"';
 }
+function calendarNowMarker(date,axis){
+  return '<span class="calendar-now '+axis+'" data-now-date="'+date+'" hidden><time></time></span>';
+}
+function refreshCalendarNow(){
+  const current=now(),today=calendarDate(current);
+  for(const marker of screen.querySelectorAll("[data-now-date]")){
+    marker.hidden=Number(marker.dataset.nowDate)!==today;
+    if(marker.hidden)continue;
+    const progress=(current-today)/(calendarDate(today,1)-today);
+    marker.style.setProperty("--now-position",progress*100+"%");
+    const time=marker.querySelector("time");
+    time.textContent=clock(current);
+    time.dateTime=new Date(current).toISOString();
+    time.setAttribute("aria-label","Current time "+clock(current));
+  }
+}
 function calendarDay(date,events){
   const end=calendarDate(date,1);
   const visible=events.filter(e=>e.at<end && (e.at>=date || e.end>date));
   const band=nightBandStyle(date,end);
-  const rows=visible.map(e=>{
+  const rows=visible.map((e,index)=>{
     const left=Math.max(0,(e.at-date)/(end-date)*100);
     const width=Math.max(0,(Math.min(end,e.end||e.at)-Math.max(date,e.at))/(end-date)*100);
     const {name,action,detail}=eventDisplay(e);
-    return '<button class="cal-event" type="button" data-do="'+action+'" data-id="'+esc(e.id)+'"><span><b>'+esc(name)+'</b> · '+esc(clock(e.at))+(detail?' <small>'+esc(detail)+'</small>':'')+'</span><span class="cal-track" aria-hidden="true"'+band+'><i class="cal-'+e.category+'" style="left:min('+left+'%,calc(100% - 6px));width:'+width+'%"></i></span></button>';
+    return '<button class="cal-event" type="button" data-do="'+action+'" data-id="'+esc(e.id)+'"><span><b>'+esc(name)+'</b> · '+esc(clock(e.at))+(detail?' <small>'+esc(detail)+'</small>':'')+'</span><span class="cal-track" '+band+'>'+(index===0?calendarNowMarker(date,"across"):"")+'<i class="cal-'+e.category+'" style="left:min('+left+'%,calc(100% - 6px));width:'+width+'%"></i></span></button>';
   }).join("");
-  return '<section class="cal-day"><h2>'+esc(new Date(date).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+'</h2>'+(rows||'<p class="micro">No events</p>')+'</section>';
+  return '<section class="cal-day"><h2>'+esc(new Date(date).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+'</h2>'+(rows||'<p class="micro">No events</p><div class="cal-track"'+band+'>'+calendarNowMarker(date,"across")+'</div>')+'</section>';
 }
 function compactCalendarDay(date,events){
   const end=calendarDate(date,1);
@@ -89,7 +105,7 @@ function compactCalendarDay(date,events){
   const d=new Date(date);
   const label=d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
   return '<div class="week-lane"><button class="week-day" data-do="cal-open-day" data-id="'+date+'" aria-label="'+esc("Open "+label)+'"><strong>'+esc(d.toLocaleDateString(undefined,{weekday:"short"}))+'</strong><span>'+d.getDate()+'</span></button>'+
-    '<div class="week-bar" role="group" aria-label="'+esc(label)+'"'+nightBandStyle(date,end)+'>'+markers+'</div></div>';
+    '<div class="week-bar" role="group" aria-label="'+esc(label)+'"'+nightBandStyle(date,end)+'>'+calendarNowMarker(date,"across")+markers+'</div></div>';
 }
 function sampleCalendarEvents(){
   const events=[];
@@ -143,6 +159,9 @@ function sampleCalendarEvents(){
       events.push({...fields,at:start,end,id:"sample-"+start+"-"+fields.category,sample:true});
     }
   });
+  // Keep a future reminder available in the default preview even after today's samples pass.
+  const tomorrow=new Date(calendarDate(now(),1)).setHours(8,30,0,0);
+  events.push({...reminder("Pack a bottle for the morning"),id:"sample-upcoming-bottle",at:tomorrow,sample:true});
   return events;
 }
 function eventDisplay(e){
@@ -185,7 +204,7 @@ function verticalDay(date,events,compact){
     visible.length?Math.max(date,visible[0].at):calendarDate(now())===date?now():morning;
   const emptyMessage=visible.length?"":'<p class="day-empty">No events for this day.</p>';
   const start=Math.max(0,(focus-date)/hour*step-step/2);
-  return {emptyMessage,start,html:'<div class="day-grid" style="height:'+height+'px">'+ticks.join("")+'<div class="day-blocks">'+blocks.join("")+'</div></div>'};
+  return {emptyMessage,start,html:'<div class="day-grid" style="height:'+height+'px">'+ticks.join("")+'<div class="day-blocks">'+calendarNowMarker(date,"down")+blocks.join("")+'</div></div>'};
 }
 function timelineReminderCards(mode,samples){
   if(mode==="empty")return "";

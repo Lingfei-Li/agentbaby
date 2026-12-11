@@ -106,6 +106,7 @@
 - Save the author, time, latest care details, timer, shared activity, routine, and scheduled reminders.
 - Reopening the same note keeps one snapshot. Later edits leave its contents intact.
 - Show day and Monday-to-Sunday week views. Use local dates.
+- Mark the current local time on today’s position in Day and Week. Refresh the marker every minute.
 - Swipe left in Day to see the next day. Swipe right for the previous day. Keep vertical scrolling and event taps available.
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
 - Default to Mock data. Use the sidebar to switch to No data or Saved care. Remember the chosen mode after reload.
@@ -120,6 +121,8 @@
 - Keep sample selection in the prototype sidebar. Label sample event details when opened.
 - Show Next up on Track.
 - Float up to three upcoming reminder cards above the Timeline composer. Swipe sideways to browse.
+- In Mock data, include a labeled future sample when there are no upcoming saved reminders.
+- Use Nunito Medium for Track’s Next up description.
 - Open the reminder from its card. Hide the row when there are no upcoming reminders or the preview shows No data.
 - Scroll Timeline behind the top controls and bottom composer. Soften overlap with gradient blur and keep the first and last events reachable.
 - Show the selected date or week range beside the navigation arrows. Offer Today when browsing another period.

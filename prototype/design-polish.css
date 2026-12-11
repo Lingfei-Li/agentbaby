@@ -380,3 +380,26 @@
 #message-menu button:hover,#message-menu button:focus-visible { background:var(--wash) }
 #edit-message { width:min(360px,calc(100% - 32px));color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:18px }
 #edit-message textarea { width:100%;font:inherit }
+
+.phone .track-prompts > .next-turn { font-family:Nunito,system-ui,sans-serif }
+.phone .track-prompts > .next-turn p { font-weight:500 }
+.calendar-now {
+  --now-ink:#963d24;
+  position:absolute;z-index:3;color:var(--now-ink);pointer-events:none;
+}
+.night .calendar-now { --now-ink:#ffc2ad }
+.calendar-now time {
+  position:absolute;padding:1px 4px;border-radius:4px;
+  color:var(--paper);background:var(--now-ink);white-space:nowrap;
+  font:700 .68rem Nunito,system-ui;
+}
+.calendar-now.down {
+  inset:var(--now-position) 0 auto;border-top:2px solid var(--now-ink);
+}
+.calendar-now.down time { right:calc(100% + 3px);top:0;transform:translateY(-55%) }
+.calendar-now.across {
+  left:clamp(2px,var(--now-position),calc(100% - 2px));top:0;bottom:0;
+  border-left:2px solid var(--now-ink);
+}
+.calendar-now.across time { bottom:100%;right:0 }
+.cal-track .calendar-now time { clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden }
