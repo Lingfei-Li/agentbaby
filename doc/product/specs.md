@@ -13,6 +13,16 @@
 | Speak while my hands are full, or type while the baby sleeps. | Start voice only when I tap the mic. Show real input volume, a listening label, and Stop in the same bar. Stop foreground capture when interrupted. Preserve any available partial transcript and offer retry, text, or manual entry if local speech fails. Replies are silent unless enabled. |
 | Continue the same conversation after a camera observation. | In capture, combine the camera observation and spoken details in one pending record. Confirm once and keep capture active. Back stops the sensors and discards unconfirmed capture details. In chat, type follow-ups or review drafts in the thread. Put file and image selection under +. Canceling a picker leaves the chat draft intact. |
 
+### Floating prompts while entering care
+
+- **User story.** As I type or dictate a care event, I can choose the next relevant detail without leaving the composer or repeating what Pip already heard.
+- Show one compact row immediately above the text input or live speech waveform. Update it as text changes and as partial speech transcripts arrive, before Send or Stop. Clear it when the input is empty or unrelated. Keep the input focused and the transcript editable.
+- For “diaper,” offer Wet, Dirty, Both, and Dry check. “Checked and dry” keeps the observation separate from a change. Count a change only when the caregiver says or confirms a change happened.
+- For “feed,” offer Breast and Bottle. After Breast, offer nursing details such as side. After Bottle, ask for amount consumed and unit if unknown. If “breed” is ambiguous, ask “Did you mean feed?” before showing feed choices.
+- Offer a bottle amount such as 30 mL only when the caregiver supplied it or saved it as a template. Label a previous amount as “Last recorded” if shown. Never extrapolate a larger amount from feeding history or present a suggested amount as feeding advice.
+- Tapping a prompt fills only the chosen detail in the pending input or draft. Preserve other events and fields. If a later transcript conflicts with an explicit choice, ask which value to keep. Ignore stale suggestions and late transcript updates after leaving the turn. Sending chat still opens the conversation. Saving care requires separate confirmation.
+- **Acceptance check.** Type “diaper,” select Dry check, and confirm a check without a change. Expect zero diaper changes. In a fresh live transcript, revise “diaper” to “feed,” select Bottle, and choose a saved 30 mL template. A late “60 mL” transcript must ask which amount to keep. Choose 30 mL. Expect zero feeds before confirmation and one 30 mL feed after retrying confirmation.
+
 ## P0 · Record, correct, and recall care
 
 | As a caregiver, I want to… | Acceptance criteria |
