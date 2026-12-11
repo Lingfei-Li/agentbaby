@@ -3,6 +3,15 @@
 - Apply these rules across the repo.
 - Use the [team map](README.md#teams) to find the owners.
 
+## Agent setup
+
+- [Architecture](agent-setup/architecture/agent.md)
+- [Backend](agent-setup/backend/agent.md)
+- [Design](agent-setup/design/agent.md)
+- [Frontend](agent-setup/frontend/agent.md)
+- [Machine learning](agent-setup/ml/agent.md)
+- [Engineering subagent registry](doc/engineering/subagents.md)
+
 ## Work in this order
 
 - Read all three teams’ first principles before changing the product.
