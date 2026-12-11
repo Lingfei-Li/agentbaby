@@ -1,3 +1,4 @@
+mod input;
 mod model;
 mod receipts;
 
@@ -46,7 +47,7 @@ enum Failure {
     InvalidRequest,
     RequestTooLarge,
     UnsupportedMediaType,
-    InputNotApproved,
+    InputRejected,
     TurnConflict,
     TurnUnavailable,
 }
@@ -58,7 +59,7 @@ impl Failure {
             Self::InvalidRequest => (400, "invalid_request"),
             Self::RequestTooLarge => (413, "request_too_large"),
             Self::UnsupportedMediaType => (415, "unsupported_media_type"),
-            Self::InputNotApproved => (403, "input_not_approved"),
+            Self::InputRejected => (403, "input_rejected"),
             Self::TurnConflict => (409, "turn_conflict"),
             Self::TurnUnavailable => (503, "turn_unavailable"),
         };
@@ -69,7 +70,6 @@ impl Failure {
 async fn dispatch<Call, Reply>(
     event: &Value,
     issuer: &str,
-    approved_digest: &str,
     receipts: &impl Receipts,
     call: Call,
 ) -> Value
@@ -89,10 +89,8 @@ where
     };
     let id = Some(request.turn_id.as_str());
 
-    // Approval is a dev policy over the input, separate from its transport schema.
-    let canonical_input = request.input.to_string();
-    if digest(canonical_input.as_bytes()) != approved_digest {
-        return Failure::InputNotApproved.reply(id);
+    if !input::is_allowed(&request.input) {
+        return Failure::InputRejected.reply(id);
     }
 
     let key = digest(format!("{issuer}\0{subject}\0{}", request.turn_id).as_bytes());
@@ -124,7 +122,7 @@ where
             } else {
                 let input = match request.input {
                     Value::String(text) => text,
-                    _ => canonical_input,
+                    other => other.to_string(),
                 };
                 timeout(Duration::from_millis(remaining), call(request.model, input))
                     .await
@@ -245,10 +243,8 @@ async fn main() -> Result<(), Error> {
     let fireworks =
         model::Fireworks::new(credentials, region, env::var("PIP_FIREWORKS_SECRET_ARN")?)?;
     let issuer = env::var("PIP_ISSUER")?;
-    let approval = env::var("PIP_APPROVED_INPUT_SHA256")?;
     run(service_fn(|event: LambdaEvent<Value>| {
-        let (issuer, approval, receipts, fireworks, limiter) =
-            (&issuer, &approval, &receipts, &fireworks, &limiter);
+        let (issuer, receipts, fireworks, limiter) = (&issuer, &receipts, &fireworks, &limiter);
         async move {
             if let Err(error) = limiter.admit_verified(&event.payload, issuer).await {
                 return Ok::<_, Error>(
@@ -256,13 +252,9 @@ async fn main() -> Result<(), Error> {
                 );
             }
             Ok::<_, Error>(
-                dispatch(
-                    &event.payload,
-                    issuer,
-                    approval,
-                    receipts,
-                    |model, input| fireworks.respond(model, input),
-                )
+                dispatch(&event.payload, issuer, receipts, |model, input| {
+                    fireworks.respond(model, input)
+                })
                 .await,
             )
         }

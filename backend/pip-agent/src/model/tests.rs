@@ -77,7 +77,10 @@ async fn complete_against_fixture(status: &str, headers: &str, body: &str) -> Co
             serde_json::from_slice::<Value>(&request[header_size..]).unwrap(),
             json!({
                 "model":"accounts/fireworks/models/deepseek-v4p1-flash-1017",
-                "messages":[{"role":"user","content":SYNTHETIC_INPUT}],
+                "messages":[
+                    {"role":"system","content":SYSTEM_MESSAGE},
+                    {"role":"user","content":SYNTHETIC_INPUT}
+                ],
                 "max_tokens":512,
                 "reasoning_effort":"none"
             })
@@ -152,7 +155,10 @@ fn uses_allowlisted_fireworks_ids_and_model_specific_options() {
         kimi,
         json!({
             "model": "accounts/fireworks/models/kimi-k3p1-pro",
-            "messages": [{"role": "user", "content": SYNTHETIC_INPUT}],
+            "messages": [
+                {"role": "system", "content": SYSTEM_MESSAGE},
+                {"role": "user", "content": SYNTHETIC_INPUT}
+            ],
             "max_tokens": 512,
             "reasoning_effort": "none"
         })

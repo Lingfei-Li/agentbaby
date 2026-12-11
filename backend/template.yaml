@@ -112,13 +112,6 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
-  PipApprovedInputSha256:
-    Type: String
-    Default: ''
-    AllowedValues:
-      - ''
-      # SHA-256 of the JSON string "Explain how a prism separates white light."
-      - 1c660b8ddbe22323b6ed4c39827ddad662e70f437c7013e3c6eb091023cdde30
   PipFireworksSecretArn:
     Type: String
     Default: ''
@@ -164,7 +157,6 @@ Conditions:
     - !Condition DevelopmentDeployment
   PipAgentEnabled: !And
     - !Equals [!Ref EnablePipAgent, 'true']
-    - !Not [!Equals [!Ref PipApprovedInputSha256, '']]
     - !Equals [!Ref 'AWS::Region', us-west-2]
     - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
     - !Condition DevelopmentDeployment
@@ -709,7 +701,6 @@ Resources:
         Variables:
           RATE_ENTITLEMENTS_TABLE: !Ref RateEntitlements
           PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
-          PIP_APPROVED_INPUT_SHA256: !Ref PipApprovedInputSha256
           PIP_FIREWORKS_SECRET_ARN: !Ref PipFireworksSecretArn
           PIP_TURNS_TABLE: !Ref PipTurnReceipts
       Events:
