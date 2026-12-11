@@ -18,7 +18,7 @@
 - Swipe horizontally between prompts. Show 10 points of the second card at the trailing edge on iOS and 10 CSS pixels in the prototype.
 - Fit Pip and the pinned row within the top third when space permits.
 - Keep the animated character centered above the name, including when the keyboard is open or text is enlarged.
-- On every native screen and sheet, tap outside the active text input to dismiss the keyboard and keep the draft. Let the same tap activate its control. Tapping another text input moves focus. Composer suggestions keep the composer focused.
+- On every native screen and sheet, tap outside the active text input to dismiss the keyboard and keep the draft. Use a second tap to activate a control. Tapping another text input moves focus. Composer suggestions keep the composer focused.
 - Match the character’s visible size to the Track prototype.
 - Give each card enough height for its full border, text, and actions, including at large text sizes.
 - Let oversized prompts scroll between Pip and the composer.
