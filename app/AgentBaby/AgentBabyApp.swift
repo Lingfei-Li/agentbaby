@@ -1009,11 +1009,11 @@ struct CareHome: View {
                 guard !Task.isCancelled, respondingTo == placeholder.id else { return }
                 let outcome = try interpret(result, request: request, submitted: submitted, previous: store.lastChatEntry, now: line.date)
                 if let message = outcome.message {
-                    try store.updateReply(placeholder.id, text: message)
-                } else { try store.save(outcome.entries, replacingReply: placeholder.id) }
+                    try store.updateReply(placeholder.id, text: message, agentAction: result.actionName)
+                } else { try store.save(outcome.entries, replacingReply: placeholder.id, agentAction: result.actionName) }
             } catch {
                 guard !Task.isCancelled, respondingTo == placeholder.id else { return }
-                do { try store.updateReply(placeholder.id, text: String(localized: "I couldn’t complete that request. Try again or use Manual entry.")) }
+                do { try store.updateReply(placeholder.id, text: String(localized: "I couldn’t complete that request. Try again or use Manual entry."), agentAction: "turn", outcome: .failed) }
                 catch { feedback = "Couldn’t send your message. Try again." }
             }
         }
@@ -1022,7 +1022,7 @@ struct CareHome: View {
     private func interpret(_ result: PipReply, request: PipRequest, submitted: String, previous: CareEntry?,
                            now: Date, lookupEntries: [CareEntry]? = nil) throws -> (entries: [CareEntry], message: String?) {
         switch result {
-        case .message(let text):
+        case .message(let text), .clarification(let text):
             return ([], text)
         case .lookup(let topic):
             return ([], PipConversation.answer(topic, store: store, entries: lookupEntries, now: now))
@@ -1054,7 +1054,7 @@ struct CareHome: View {
             guard !Task.isCancelled, editLine?.id == line.id else { return }
             let outcome = try interpret(result, request: request, submitted: revised, previous: edit.previousEntry,
                                         now: edit.submittedAt, lookupEntries: edit.entries)
-            try store.commitEdit(edit, text: revised, entries: outcome.entries, reply: outcome.message)
+            try store.commitEdit(edit, text: revised, entries: outcome.entries, reply: outcome.message, agentAction: result.actionName)
             editLine = nil
         } catch {
             guard !Task.isCancelled, editLine?.id == line.id else { return }

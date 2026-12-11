@@ -38,3 +38,5 @@
 - **P1 · Implemented · Apply Pip’s persona to iOS replies.** Compared 14 synthetic turns and checked that generated prose cannot confirm an unsaved entry. [Pip’s voice](../../mle/pip-voice.md)
 
 - **P1 · Implemented · Debug activity and capability catalog.** Simulator checks cover the catalog, inspector pagination, and live API and ledger activity. [Debug activity](specs-overview.md#debug-activity-and-capability-catalog)
+
+- **P1 · Implemented · Agent actions journal.** Verify the inspector lists lookup, reply, and care actions separately from the capability catalog. [Debug activity](specs-overview.md#debug-activity-and-capability-catalog)

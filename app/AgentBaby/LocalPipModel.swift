@@ -159,12 +159,15 @@ actor LocalPipModel: PipReplyProvider {
         let turns = examples.flatMap { question, answer in
             [PipRequest.Turn(role: .caregiver, text: question), .init(role: .pip, text: answer)]
         }
+        func proseReply(_ text: String) -> PipReply {
+            routing == "clarify" ? .clarification(text) : .message(text)
+        }
         let reply = try generate(system: instructions, turns: turns + request.conversation, limit: 96)
         // Only app actions have receipts. Redirect completion wording to the local Timeline.
         if reply.contains(/(?i)\b(saved|logged|recorded|scheduled|(?:in|into|to|on) (?:my|your|the) (?:log|history|timeline))\b/) {
-            return .message(String(localized: "You can check my Timeline for that entry."))
+            return proseReply(String(localized: "You can check my Timeline for that entry."))
         }
-        return .message(reply)
+        return proseReply(reply)
     }
 
     private func loadWeights() throws -> OpaquePointer {

@@ -29,6 +29,32 @@ final class DebugCenterTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "\"kind\" : \"bottle\"")).firstMatch.exists)
     }
 
+    @MainActor func testAgentActionsIncludesReadOnlyLookup() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        let composer = app.textFields["homeNote"]
+        composer.tap()
+        composer.typeText("When was my last bottle?\n")
+        XCTAssertTrue(app.staticTexts["There’s no matching entry in History yet."].waitForExistence(timeout: 45))
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Debug"].tap()
+        app.buttons["Data Inspector"].tap()
+        app.buttons.containing(.staticText, identifier: "Care ledger").firstMatch.tap()
+        app.buttons.containing(.staticText, identifier: "Agent actions").firstMatch.tap()
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Agent actions journal"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["inspectorRecord-0"].tap()
+        let payload = app.staticTexts["inspectorRecordData"].label
+        XCTAssertTrue(payload.contains(#""latestBottle""#))
+        XCTAssertTrue(payload.contains(#""reactive""#))
+        XCTAssertTrue(payload.contains(#""completed""#))
+    }
+
     @MainActor func testListsPipToolsAndSkills() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting"]

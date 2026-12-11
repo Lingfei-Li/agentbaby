@@ -24,8 +24,20 @@ enum PipLookup: String, CaseIterable, Sendable {
 enum PipReply: Sendable {
     case lookup(PipLookup)
     case message(String)
+    case clarification(String)
     case log([PipCareDetails])
     case correct(PipCareDetails)
+
+    var actionName: String {
+        switch self {
+        case .message: "message"
+        case .clarification: "clarify"
+        case .lookup(let lookup): lookup.rawValue
+        case .log(let entries):
+            entries.count == 1 ? "log" + entries[0].kind.rawValue.capitalized : "logMultiple"
+        case .correct: "correct"
+        }
+    }
 }
 
 struct PipCareDetails: Decodable, Sendable {

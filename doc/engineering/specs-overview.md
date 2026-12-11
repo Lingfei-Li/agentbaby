@@ -290,4 +290,7 @@ flowchart LR
 - Show app-originated HTTP requests and completed database writes in Debug → Activity Log. Include status, elapsed time, and pretty-printed structured values.
 - Redact account payloads, credentials, and signed URL query values. Keep the newest 100 entries in memory. Show a size summary for activity payloads over 32 KiB.
 - Store the implemented Pip tools and skills in the bundled `pip-capabilities.json` catalog and list them in Debug → Pip Tools & Skills.
-- Keep message action history separate from the capability catalog.
+- Keep the Agent actions journal separate from the capability catalog.
+- Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.
+- Mark actions triggered by a caregiver message as reactive. Use proactive for an autonomous model action with no source message.
+- Write reactive journal rows atomically with their reply or care changes. Keep older edit history readable.

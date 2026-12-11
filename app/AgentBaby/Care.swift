@@ -182,6 +182,21 @@ struct AgreedCheckIn: Codable, Identifiable {
     }
 }
 
+struct AgentAction: Codable, Identifiable {
+    enum Trigger: String, Codable { case reactive, proactive }
+    enum Outcome: String, Codable { case completed, failed }
+
+    var id = UUID()
+    var date = Date()
+    let name: String
+    let trigger: Trigger
+    let outcome: Outcome
+    let messageID: UUID?
+    let replyID: UUID?
+    let revision: Int?
+    let recordIDs: [UUID]
+}
+
 @MainActor @Observable
 final class CareStore {
     private struct State: Codable {
@@ -199,6 +214,15 @@ final class CareStore {
         var lastChatEntry: UUID?
         var lastChatWriter: UUID?
         var messageActions: [UUID: MessageAction]?
+        var agentActions: [AgentAction]?
+
+        mutating func appendAgentAction(_ name: String, trigger: AgentAction.Trigger = .reactive,
+                                        outcome: AgentAction.Outcome = .completed, message: UUID? = nil,
+                                        reply: UUID? = nil, revision: Int? = nil, records: [UUID] = []) {
+            if agentActions == nil { agentActions = [] }
+            agentActions?.append(AgentAction(name: name, trigger: trigger, outcome: outcome,
+                                            messageID: message, replyID: reply, revision: revision, recordIDs: records))
+        }
     }
 
     private let file: URL
@@ -223,6 +247,7 @@ final class CareStore {
         next.lastChatEntry = nil
         next.chat = []
         next.messageActions = nil
+        next.agentActions = nil
         next.lastChatWriter = nil
         next.hiddenSuggestion = nil
         next.sampleWeek = week
@@ -278,12 +303,15 @@ final class CareStore {
         return snapshot
     }
 
-    func updateReply(_ id: UUID, text: String) throws {
+    func updateReply(_ id: UUID, text: String, agentAction: String? = nil, outcome: AgentAction.Outcome = .completed) throws {
         var next = state
         guard let index = next.chat?.firstIndex(where: { $0.id == id && !$0.caregiver }) else { return }
         if let owner = state.messageActions?.first(where: { $0.value.replyID == id })?.key {
             guard next.messageActions?[owner]?.finished == false else { return }
             next.messageActions?[owner]?.finished = true
+            if let agentAction {
+                next.appendAgentAction(agentAction, outcome: outcome, message: owner, reply: id)
+            }
         }
         next.chat?[index].text = text
         try persist(next)
@@ -412,7 +440,7 @@ final class CareStore {
     }
 
     func save(_ entries: [CareEntry], finishingNap: Bool = false, fromMessage id: UUID? = nil,
-              replacingReply: UUID? = nil) throws {
+              replacingReply: UUID? = nil, agentAction: String? = nil) throws {
         var next = state
         // A consumed chat proposal cannot be replayed after editing or Undo.
         if let id, chat.first(where: { $0.id == id })?.pendingEntries == nil { return }
@@ -435,6 +463,10 @@ final class CareStore {
             }
             next.messageActions?[owner]?.finished = true
             next.lastChatWriter = owner
+            if let agentAction {
+                next.appendAgentAction(agentAction, message: owner, reply: replacingReply,
+                                       records: (saved + originals).map(\.id))
+            }
         }
         if replacingReply != nil {
             next.lastChatEntry = entries.count == 1 ? entries.first?.id : nil
@@ -528,6 +560,12 @@ final class CareStore {
         try persist(next)
     }
 
+    func recordProactiveAgentAction(_ name: String, outcome: AgentAction.Outcome, recordIDs: [UUID] = []) throws {
+        var next = state
+        next.appendAgentAction(name, trigger: .proactive, outcome: outcome, records: recordIDs)
+        try persist(next)
+    }
+
     func canEditMessage(_ id: UUID) -> Bool { state.messageActions?[id] != nil }
     func wasMessageEdited(_ id: UUID) -> Bool { (state.messageActions?[id]?.revision ?? 0) > 0 }
 
@@ -545,7 +583,7 @@ final class CareStore {
     }
 
     /// Validate again after inference, then replace records, text, receipt and journal in one atomic write.
-    func commitEdit(_ edit: MessageEdit, text: String, entries: [CareEntry], reply: String?) throws {
+    func commitEdit(_ edit: MessageEdit, text: String, entries: [CareEntry], reply: String?, agentAction: String? = nil) throws {
         let fresh = try prepareEdit(edit.id)
         guard fresh.revision == edit.revision, fresh.finished == edit.finished, var action = state.messageActions?[edit.id],
               let lineIndex = chat.firstIndex(where: { $0.id == edit.id }),
@@ -593,6 +631,10 @@ final class CareStore {
         action.finished = true
         action.changes = changes
         next.messageActions?[edit.id] = action
+        if let agentAction {
+            next.appendAgentAction(agentAction, message: edit.id, reply: edit.replyID,
+                                   revision: action.revision, records: changes.map { $0.after.id })
+        }
         try persist(next)
         if !changes.isEmpty || !undoIDs.isDisjoint(with: oldIDs) {
             undoIDs = Set(changes.map { $0.after.id })
@@ -640,9 +682,15 @@ extension CareStore {
             InspectorRecord(line.caregiver ? "Caregiver" : "Pip", date: line.date, value: line)
         }
         let messageDates = Dictionary((saved.chat ?? []).map { ($0.id, $0.date) }, uniquingKeysWith: { first, _ in first })
-        let actions = (saved.messageActions ?? [:]).sorted { $0.key.uuidString < $1.key.uuidString }.map { id, action in
-            InspectorRecord("Message action", subtitle: id.uuidString, date: messageDates[id], value: action)
+        let journal = saved.agentActions ?? []
+        let recorded = Set(journal.compactMap(\.messageID))
+        let legacy = (saved.messageActions ?? [:]).sorted { $0.key.uuidString < $1.key.uuidString }.compactMap { id, action in
+            if recorded.contains(id) { return nil as InspectorRecord? }
+            return InspectorRecord("Legacy action history", subtitle: id.uuidString, date: messageDates[id], value: action)
         }
+        let actions = journal.map {
+            InspectorRecord("Agent action", subtitle: $0.name, date: $0.date, value: $0)
+        } + legacy
         let reminders = (saved.checkIns ?? []).map(InspectorRecord.init(reminder:))
         let handoffs = (saved.handoffs ?? []).map(InspectorRecord.init(handoff:))
         let samples = (saved.sampleWeek?.entries ?? []).map(InspectorRecord.init(care:))
@@ -658,7 +706,7 @@ extension CareStore {
         return [
             InspectorCollection("Care events", records: care),
             InspectorCollection("Conversation", records: chat),
-            InspectorCollection("Message actions", records: actions),
+            InspectorCollection("Agent actions", records: actions),
             InspectorCollection("Reminders", records: reminders),
             InspectorCollection("Active nap", records: saved.napStart.map {
                 [InspectorRecord("Nap started", date: $0, value: $0)]
