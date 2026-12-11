@@ -1,5 +1,11 @@
 # Product first principles
 
+## First principle · Always usable offline
+
+Parents can use agentbaby from first launch without a network connection. Capture, logging, history, timers, reminders, and Pip’s intelligence, including LLM inference, memory, and personalized guidance, run on-device. Make the model and core guidance available offline.
+
+Save changes locally as they happen. When connectivity returns, sync authorized shared changes end to end encrypted. Show pending changes and last sync, and reconcile retries or conflicts without losing or duplicating care records.
+
 ## Product vision
 
 - Help first-time parents who share bottle feeds take over the night shift while their partner sleeps.
