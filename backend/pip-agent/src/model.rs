@@ -92,7 +92,7 @@ impl FireworksCredentials {
             eprintln!("pip_model_error class=secret_unavailable");
             return None;
         };
-        let Some(authorization) = secret.secret_string().and_then(bearer) else {
+        let Some(authorization) = secret.secret_string().and_then(secret_bearer) else {
             eprintln!("pip_model_error class=invalid_secret");
             return None;
         };
@@ -108,8 +108,25 @@ impl FireworksCredentials {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FireworksSecret {
+    #[serde(rename = "api-key")]
+    api_key: String,
+}
+
+fn secret_bearer(secret: &str) -> Option<HeaderValue> {
+    let FireworksSecret { api_key } = serde_json::from_str(secret).ok()?;
+    bearer(&api_key)
+}
+
 fn bearer(key: &str) -> Option<HeaderValue> {
-    if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
+    let token = key.trim_end_matches('=');
+    if token.is_empty()
+        || !token
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-._~+/".contains(&byte))
+    {
         return None;
     }
     let mut header = HeaderValue::from_str(&format!("Bearer {key}")).ok()?;

@@ -18,6 +18,25 @@ const SUCCESS: &str = r#"{
     }]
 }"#;
 
+#[test]
+fn sends_only_the_key_from_the_existing_secret_schema() {
+    let header = secret_bearer(r#"{"api-key":"synthetic-key_1"}"#).unwrap();
+    assert_eq!(header, "Bearer synthetic-key_1");
+    assert!(header.is_sensitive());
+    for invalid in [
+        "synthetic-key",
+        r#"{"other":"synthetic-key"}"#,
+        r#"{"api-key":"synthetic-key","other":"ignored"}"#,
+        r#"{"api-key":"one","api-key":"two"}"#,
+        r#"{"api-key":false}"#,
+        r#"{"api-key":""}"#,
+        r#"{"api-key":"Bearer synthetic-key"}"#,
+        r#"{"api-key":"synthetic,key"}"#,
+    ] {
+        assert!(secret_bearer(invalid).is_none());
+    }
+}
+
 async fn complete_against_fixture(status: &str, headers: &str, body: &str) -> Completion {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let endpoint = format!(
