@@ -359,3 +359,20 @@
 @media (prefers-reduced-transparency:reduce) {
   .timeline-reminder { background:#203e33;backdrop-filter:none;-webkit-backdrop-filter:none }
 }
+
+.message[data-message-index] { -webkit-touch-callout:none }
+.message[data-message-index]:focus-visible { outline:2px solid #b9e297;outline-offset:3px }
+.edited-message { display:block;margin-top:4px;font-size:.72rem;color:#3b5948 }
+#message-menu {
+  position:fixed;inset:auto;margin:0;width:152px;padding:4px;
+  background:var(--paper);color:var(--ink);border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 8px 24px #0003;
+}
+#message-menu button {
+  display:block;width:100%;min-height:48px;text-align:start;padding:0 12px;
+  border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;
+}
+#message-menu button[hidden] { display:none }
+#message-menu button:hover,#message-menu button:focus-visible { background:var(--wash) }
+#edit-message { width:min(360px,calc(100% - 32px));color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:18px }
+#edit-message textarea { width:100%;font:inherit }

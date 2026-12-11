@@ -118,3 +118,7 @@
 - **P1 · Floating Timeline reminders · Done in prototype**
   - Open an upcoming reminder from above the composer. Verify the row clears when no reminders are due ahead.
   - [Design spec](specs.md#timeline-and-handoffs)
+
+- **P1 · Copy and edit Track messages · Done in prototype**
+  - Edit a logged feed and a confirmed memory after sending. Verify the revised inference applies once.
+  - [Design spec](specs.md#editing-track-messages)

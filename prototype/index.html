@@ -142,7 +142,9 @@
 <option value="fit">Fit available space</option></select></label><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
 <section class="stage" aria-label="Interactive app"><div class="stage-wrap"><div class="phone"><div class="phone-island" aria-hidden="true"></div><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
 <aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls"><h2>Test calendar</h2><label>Timeline data<select id="cal-data"><option value="mock">Mock data</option><option value="empty">No data</option><option value="saved">Saved care</option></select></label></section><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
-</main><dialog id="sample-event" aria-labelledby="sample-event-title"><small>Sample event</small><h2 id="sample-event-title"></h2><p></p><form method="dialog"><button class="btn primary">Done</button></form></dialog>
+</main>
+<div id="message-menu" popover="manual" aria-label="Message actions"><button type="button" data-message-action="copy">Copy</button><button type="button" data-message-action="edit">Edit</button></div>
+<dialog id="edit-message" aria-labelledby="edit-message-title"><form method="dialog"><h2 id="edit-message-title">Edit message</h2><textarea name="revised" aria-label="Message text" rows="4" maxlength="320" required></textarea><p role="alert"></p><div class="actions"><button value="cancel" formnovalidate class="btn quiet">Cancel</button><button value="save" class="btn primary">Save edit</button></div></form></dialog><dialog id="sample-event" aria-labelledby="sample-event-title"><small>Sample event</small><h2 id="sample-event-title"></h2><p></p><form method="dialog"><button class="btn primary">Done</button></form></dialog>
 <dialog id="photo-picker" aria-labelledby="photo-heading"><h2 id="photo-heading">My photos</h2><p>Choose photos for our chat background. They stay on this device.</p><label class="fields">Baby photos (optional)<input type="file" accept="image/*" multiple></label><p role="status"></p><div class="actions"><button class="btn outline" data-clear hidden>Remove photos</button><button class="btn primary" data-done>Done</button></div></dialog>
 <script src="chat-photos.js"></script>
 <script src="timeline.js"></script>
@@ -166,12 +168,13 @@ const icon = name => '<span class="icon" aria-hidden="true">'+name+'</span>';
 const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => globalThis.crypto?.randomUUID?.() || String(Date.now())+Math.random().toString(36).slice(2);
 const initial = () => ({started:false, memoryEnabled:true, suggestions:true, alerts:false, quiet:true, timeOffset:0, events:[], memory:[], reminders:[], messages:[], timer:null, ignoredMemory:null,calendarData:"mock"});
+let messageTurn=null;
 let db = load(), view = "today", draft = null, editReturn = "history", categoryReturn = "today", filter = "all", notice = null, toastTimer;
 const calendarDataControl=document.querySelector("#cal-data");
 calendarDataControl.value=["mock","empty","saved"].includes(db.calendarData)?db.calendarData:"mock";
 function load(){try { const data = JSON.parse(localStorage.getItem(storage) ?? localStorage.getItem("littlewise-prototype-v1") ?? localStorage.getItem("little-days-prototype-v1")); return data ? {...initial(),...data} : initial(); } catch { return initial(); }}
 function persist(){try{ localStorage.setItem(storage,JSON.stringify(db)); }catch{} }
-function now(){return Date.now()+db.timeOffset;}
+function now(){return messageTurn?.at??Date.now()+db.timeOffset;}
 function clock(ms){return new Intl.DateTimeFormat(undefined,{hour:"numeric",minute:"2-digit"}).format(ms);}
 function day(ms){return new Intl.DateTimeFormat(undefined,{weekday:"long",month:"long",day:"numeric"}).format(ms);}
 function dateValue(ms){const d=new Date(ms);return new Date(ms-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
@@ -370,7 +373,7 @@ function interpret(input){
     const item=/feed/i.test(raw)?"bottle":/change/i.test(raw)?"diaper":Array.from(itemOffers.keys()).at(-1);
     if(itemOffers.has(item)){respondToItem(item,!/^(no|not now)/i.test(raw),raw);return;}
   }
-  timeline.append({role:"you",text:raw});persist();
+  appendUserMessage(raw);persist();
   if(/not breathing|turned blue|unresponsive|emergency|cannot breathe|can.t breathe/.test(text)){say("If you think your baby is in immediate danger, contact local emergency services now. This guide cannot assess your baby.","urgent","View urgent help");return;}
   if(/fever|medication|dosage|dose|illness|rash|sick/.test(text)){say("A clinician should guide care for symptoms or medication. My care history includes the observations you’ve logged.","nav-history","Open history");return;}
   if(/^(?:what(?:’s|'s| is) (?:my baby[’']s|your) name|(?:set|edit|add) (?:my baby[’']s|your) name)[?!.]*$/i.test(raw)){
@@ -442,7 +445,7 @@ function continueConversationLog(note){
   if(start){
     const diaper=start[1].toLowerCase()==="diaper";
     db.conversationLog={category:diaper?"diaper":"feed",kind:diaper?"Unspecified":"Feed",at:now(),amount:"",unit:"",notes:[]};
-    timeline.append({role:"you",text:note});
+    appendUserMessage(note);
     say((diaper?"How was my diaper?":"How did my feed go?")+" Tell me in your own words, in any order. "+(diaper?"For example, “wet, about 10 minutes ago.”":"For example, “20 minutes ago, 60 mL of formula.”"));
     return true;
   }
@@ -456,7 +459,7 @@ function continueConversationLog(note){
     log={...previous,eventId:previous.id,notes:previous.note?[previous.note]:[]};
   }
   if(!log || /^(?:what|when|how|why|show|remind|remember|log |start )/i.test(note) || /emergency|not breathing|unresponsive|fever|medication/i.test(note))return false;
-  timeline.append({role:"you",text:note});
+  appendUserMessage(note);
   if(/^(cancel|discard|never mind|nevermind)[.!]?$/i.test(note)){
     delete db.conversationLog;say("I’ve discarded that draft.");return true;
   }
@@ -496,7 +499,7 @@ function sendChatMessage(note){
     if(bottles.length===1){
       bottles[0].amount=correction[1].replace(",",".");
       bottles[0].unit=correction[2].toLowerCase()==="oz"?"oz":"mL";
-      timeline.append({role:"you",text:note});
+      appendUserMessage(note);
       const id=uid();
       delete db.chatDrafts[latest.pending.chatDraftId];
       latest.pending.chatDraftId=id;db.chatDrafts[id]=latest;
@@ -521,10 +524,14 @@ function sendChatMessage(note){
   const pending=view==="batch"?batch:draft;
   if(!pending)return;
   if(view==="batch")interruptBatch();
-  (db.chatDrafts??={})[id]={view,pending:{...pending,chatDraftId:id}};
+  (db.chatDrafts??={})[id]={view,pending:{...pending,chatDraftId:id,messageSource:messageTurn?.id}};
   say(replies[view],"review-chat-draft","Review draft",id);
 }
 function finishChatDraft(pending){
+  if(pending?.messageSource && deferredMessageBefore){
+    const turn={id:pending.messageSource,before:deferredMessageBefore};
+    queueMicrotask(()=>journalMessage(turn));
+  }
   if(pending?.chatDraftId && db.chatDrafts)delete db.chatDrafts[pending.chatDraftId];
 }
 function reminderDetail(id,returnTo="reminders"){const r=db.reminders.find(x=>x.id===id);if(!r)return route("reminders");draft={type:"reminder-detail",id,returnTo};go("reminder-detail");}
@@ -858,7 +865,7 @@ function respondToItem(item,accept,reply){
   if(!itemOffers.has(item))return;
   const at=itemOffers.get(item);
   itemOffers.delete(item);
-  timeline.append({role:"you",text:reply || (accept?itemSuggestions[item].label:"Not now")});
+  appendUserMessage(reply || (accept?itemSuggestions[item].label:"Not now"));
   persist();
   if(!accept){refreshPipPrompt();return;}
   if(item==="bottle")draftEvent("feed",{camera:true,at},"today");
@@ -1069,15 +1076,18 @@ function chatText(text) {
   ).join("");
 }
 function guide(){
-  const messages=[...db.messages,...timeline.entries()];
+  const messages=[...db.messages,...timeline.entries().map((m,index)=>({...m,messageIndex:index}))];
   if(!messages.length)return "";
   const today=new Date();
   return messages.map(m=>{
     const sender=m.role==="you"?"You":m.role==="notification"?"Notification":"Pip";
     const offer=m.item && itemOffers.has(m.item) && announcedItems.get(m.item)===m.observation;
     const actions=offer?button(itemSuggestions[m.item].label,"item-yes",{id:m.item})+button("Not now","item-no",{kind:"quiet",id:m.item}):m.action && (m.action!=="save-conversation-log" || m.id===db.conversationLog?.revision) && (m.action!=="review-chat-draft" || db.chatDrafts?.[m.id])?button(m.label,m.action,{kind:"secondary",id:m.id}):"";
+    const own=m.role==="you" && m.messageIndex!==undefined;
+    const edited=db.messageEdits?.[m.messageId];
+    const menu=own?' data-message-index="'+m.messageIndex+'" tabindex="0" aria-haspopup="true" aria-label="Your message. Press Enter for actions."':"";
     return '<div class="chat-turn'+(m.role==="you"?' outgoing':'')+'" role="group" aria-label="'+sender+'">'+messageTime(m.time,today)+
-      '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'">'+chatText(m.text)+(actions?'<div class="actions">'+actions+'</div>':'')+'</div></div>';
+      '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'"'+menu+'>'+chatText(edited??m.text)+(edited?'<small class="edited-message">Edited</small>':"")+(actions?'<div class="actions">'+actions+'</div>':'')+'</div></div>';
   }).join("");
 }
 function eventType(){
@@ -1289,6 +1299,12 @@ screen.addEventListener("wheel",event=>{
     moveCalendarDay(wheelDay.distance>0);
   }
 },{passive:false});
+let deferredMessageBefore=null;
+for(const type of ["click","submit"])root.addEventListener(type,event=>{
+  if(!event.target.closest('[data-form="event"],[data-form="memory"],[data-form="reminder"],[data-do="batch-save"],[data-do="start-timer"]'))return;
+  if(draft?.messageSource || batch?.messageSource)deferredMessageBefore=messageState();
+  setTimeout(()=>{deferredMessageBefore=null;},0);
+},true);
 root.addEventListener("submit",event=>{
   if(event.target.id==="sample-speech"){
     event.preventDefault();
@@ -1326,7 +1342,7 @@ root.addEventListener("submit",event=>{
     if(note){
       homeNote="";
       if(view!=="today")go("today",false);
-      sendChatMessage(note);
+      runMessageTurn(note);
     }
     return;
   }
@@ -1892,6 +1908,9 @@ if(Object.hasOwn(careTypes,pushKind)){
 else if(pushKind==="timer")go("history");
 else if(pushKind==="reminder")go("reminders");
 }
+</script>
+<script src="message-edit.js"></script>
+<script>
 const incoming=new URLSearchParams(location.search);
 const pushKind=incoming.get("push");
 if(Object.hasOwn(timeline.samples,pushKind)){

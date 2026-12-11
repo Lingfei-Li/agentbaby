@@ -134,6 +134,14 @@
 - With one measured feed, reuse its amount and unit. With none, offer 30 mL.
 - Tapping a chip fills the draft. Sending text or confirming voice capture records the entry.
 
+## Editing Track messages
+
+- Long-press a sent message to open Copy and Edit. Right-click or press Enter on the focused message to open the same menu.
+- Cancel leaves the message and its actions intact.
+- Save an edit to undo the original action and rerun Pip with the revised text. Mark the message Edited.
+- Preserve unrelated care records. Ask the caregiver to edit the latest message or record if it changed later.
+- Offer Copy for older messages that have no action history.
+
 ## Track suggestions
 
 - Focus the Track text field to show Pip’s current recommendations.
