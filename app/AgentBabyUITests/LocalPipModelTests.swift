@@ -12,7 +12,7 @@ final class LocalPipModelTests: XCTestCase {
         let composer = app.textFields["homeNote"]
         composer.tap()
         composer.typeText("When was the last feed?\n")
-        XCTAssertTrue(app.staticTexts["There’s no matching entry in History yet."].waitForExistence(timeout: 40))
+        XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 40))
         composer.tap()
         composer.typeText("What can you do\n")
         let capability = "(?s).*(I can|I help|I’m here to).*(feed|diaper|nap|care).*"
@@ -37,7 +37,7 @@ final class LocalPipModelTests: XCTestCase {
         XCTAssertTrue(answer.waitForExistence(timeout: 40), "Expected a generated reply to the supplied word.")
         composer.tap()
         composer.typeText("Has she eaten recently?\n")
-        XCTAssertTrue(app.staticTexts["There’s no matching entry in History yet."].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 30))
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "On-device Pip conversation"
         shot.lifetime = .keepAlways
@@ -92,6 +92,10 @@ final class LocalPipModelTests: XCTestCase {
         XCTAssertEqual(composer.value as? String, "Log a feed Breast Right")
         composer.typeText("\n")
         XCTAssertTrue(app.staticTexts["Entry saved."].waitForExistence(timeout: 45))
+        composer.tap()
+        composer.typeText("When was my last feed?\n")
+        let recall = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "My last logged nursing session was ")).firstMatch
+        XCTAssertTrue(recall.waitForExistence(timeout: 45))
         app.tabBars.buttons["Timeline"].tap()
         let record = app.descendants(matching: .any)["careRecord-nursing"]
         XCTAssertTrue(record.exists)

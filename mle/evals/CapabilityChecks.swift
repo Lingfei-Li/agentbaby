@@ -10,6 +10,7 @@ extension CareSkillChecks {
             ("cap-fresh", intent, [], nil),
             ("cap-punctuation", intent + "?", [], nil),
             ("cap-history", intent, exchange("When was the last feed?", "There’s no matching entry in History yet."), nil),
+            ("cap-current-history", intent, exchange("When was the last feed?", "I don’t see an entry for that in my History yet."), nil),
             ("cap-nursing", intent, exchange("Nursed on the left.", "Entry saved."), .nursing),
             ("cap-past-amount", intent, exchange("60 mL bottle", "Entry saved."), .bottle),
             ("cap-help", "What can you help me with", [], nil),

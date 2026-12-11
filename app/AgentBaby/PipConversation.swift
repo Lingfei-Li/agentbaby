@@ -79,11 +79,21 @@ enum PipConversation {
         case .latestEvent: kinds = CareKind.allCases
         }
         guard let entry = (entries ?? store.entries).filter({ kinds.contains($0.kind) }).max(by: { $0.date < $1.date }) else {
-            return String(localized: "There’s no matching entry in History yet.")
+            return String(localized: "I don’t see an entry for that in my History yet.")
         }
-        if let amount = entry.amount {
-            return String(localized: "Last matching entry: \(entry.kind.label), \(amount.formatted()) \(entry.unit.rawValue), \(entry.date, format: .dateTime.month().day().hour().minute()).")
+        let dateFormat = Date.FormatStyle.dateTime.month().day().hour().minute()
+        switch entry.kind {
+        case .bottle:
+            if let amount = entry.amount {
+                return String(localized: "My last logged bottle was \(amount.formatted()) \(entry.unit.rawValue) on \(entry.date, format: dateFormat).")
+            }
+            return String(localized: "My last logged bottle was \(entry.date, format: dateFormat).")
+        case .nursing:
+            return String(localized: "My last logged nursing session was \(entry.date, format: dateFormat).")
+        case .diaper:
+            return String(localized: "My last logged diaper entry was \(entry.date, format: dateFormat).")
+        case .nap:
+            return String(localized: "My last logged nap was \(entry.date, format: dateFormat).")
         }
-        return String(localized: "Last matching entry: \(entry.kind.label), \(entry.date, format: .dateTime.month().day().hour().minute()).")
     }
 }

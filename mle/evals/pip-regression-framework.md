@@ -4,7 +4,7 @@
 
 - Xcode runs the Pip Regression Gate after bundling resources. It runs the model probes on macOS with the bundled weights, skills, and tools. It runs the same Swift validation and persistence code Track uses against a temporary store.
 - A gate failure fails the build. A successful run is reused only when the inputs have the same fingerprint. A clean build runs both suites.
-- Use `mle/evals/run-care-skills.sh` to run the same suites outside Xcode. The runner covers 22 care fixtures, eight capability probes, injected unsupported writes, retry, relaunch, interruption, storage failure, and grouped Undo.
+- Use `mle/evals/run-care-skills.sh` to run the same suites outside Xcode. The runner covers 22 care fixtures, nine capability probes, injected unsupported writes, retry, relaunch, interruption, storage failure, and grouped Undo.
 - Track validates extracted amounts and sides against the submitted message. Completed events in unrelated prior turns cannot supply missing values. Clear read-only questions and explicit denials cannot authorize a write.
 - The held-out cohort, release-device checks, and richer reporting below remain follow-ups.
 

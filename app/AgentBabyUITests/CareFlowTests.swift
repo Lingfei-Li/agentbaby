@@ -225,7 +225,7 @@ final class CareFlowTests: XCTestCase {
         let note = app.textFields["homeNote"]
         note.tap()
         note.typeText("When was my last bottle?\n")
-        XCTAssertTrue(app.staticTexts["There’s no matching entry in History yet."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 5))
         app.buttons["More actions"].tap()
         app.buttons["Sample bottle"].tap()
         let chat = XCTAttachment(screenshot: app.screenshot())

@@ -38,7 +38,7 @@ final class DebugCenterTests: XCTestCase {
         let composer = app.textFields["homeNote"]
         composer.tap()
         composer.typeText("When was my last bottle?\n")
-        XCTAssertTrue(app.staticTexts["There’s no matching entry in History yet."].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 45))
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Debug"].tap()
         app.buttons["Data Inspector"].tap()
