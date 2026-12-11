@@ -4,6 +4,12 @@
 - Build Rust APIs, storage, and AWS infrastructure. Verify releases against dev.
 - Handoff includes contract, tests, live verification, and labeled feature branch.
 
+## Roles
+
+- [Junior engineer](<junior engineer/agent.md>)
+- [Tech lead](<tech lead/agent.md>)
+- [ML engineer](<ml engineer/agent.md>)
+
 ## Backend exit criteria
 
 - Deploy every backend feature to AWS dev and verify the live endpoint with the intended authentication.

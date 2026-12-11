@@ -5,12 +5,9 @@
 
 ## Agent setup
 
-- [Architecture](agent-setup/architecture/agent.md)
 - [Backend](agent-setup/backend/agent.md)
 - [Design](agent-setup/design/agent.md)
-- [Frontend](agent-setup/frontend/agent.md)
-- [Machine learning](agent-setup/ml/agent.md)
-- [Engineering subagent registry](doc/engineering/subagents.md)
+- [Product](agent-setup/product/agent.md)
 
 ## Work in this order
 

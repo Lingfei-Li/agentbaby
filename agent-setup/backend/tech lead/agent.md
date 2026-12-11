@@ -1,4 +1,4 @@
-# Architecture agent
+# Tech lead
 
 - Subagent name `architect_review`.
 - Review system boundaries, data models, infrastructure, and API contracts. Resolve cross-team design questions.
