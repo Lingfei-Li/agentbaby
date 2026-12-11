@@ -19,6 +19,9 @@
 
 ## P1
 
+- **Hold to talk · Done**
+  - [Hold, release, cancel, and switch to typing](specs.md).
+
 - **Recover from denied capture permissions · Proposed**
   - Describe the available input. Offer “Type instead” and keep any captured details.
   - Test camera only, microphone only, and both denied.

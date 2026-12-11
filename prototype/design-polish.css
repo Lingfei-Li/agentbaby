@@ -545,3 +545,15 @@
 .phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) > .btn {
   flex:0 1 auto;justify-content:flex-start;max-width:100%;
 }
+
+.phone #foot .composer-wrap .capture-bar > .hold-target {
+  display:block;flex:1 1 0;width:0;min-width:0;border-radius:12px;background:transparent;
+  padding-inline:4px;color:var(--composer-ink);font:650 1rem Nunito,system-ui;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:none;user-select:none;-webkit-touch-callout:none;
+}
+.phone #foot .composer-wrap .capture-bar > .hold-target[data-active] { text-align:start;background:#82be9923 }
+.phone #foot .composer-wrap .capture-bar > .hold-target::before { content:none }
+.phone #foot .composer-wrap .capture-bar > [hidden] { display:none }
+.phone #foot .composer-wrap .voice-hint:not(:empty) {
+  padding:4px 12px;border-radius:12px;background:var(--paper);color:var(--ink);font:600 .83rem/1.35 Nunito,system-ui;
+}

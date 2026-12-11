@@ -62,7 +62,11 @@
 - Use the selected Forest or Dusk gradient behind chat. Give the composer a neutral, translucent glass surface with a visible rim.
 - Use the same 42–44 px glass shell for text and the waveform. Match the rim, translucency, and edge alignment.
 - Draw the plus, AI, and capture Back controls as 40 px circles. Align them to the bar edges and preserve 48 px touch areas.
-- Center the composer placeholder “ask or log anything”. Use Nunito Medium and a soft translucent gray. Align typed text at the start.
+- Open the shared composer on “Hold to talk”. Hold it to start on-device speech.
+- Show words as they arrive. Release to send finalized speech once. Slide off or press Escape to cancel.
+- Show a keyboard beside the AI star. In typing mode, show a microphone there. Keep typed drafts when switching.
+- Offer typing if local speech or microphone access is unavailable.
+- Center the typing placeholder “ask or log anything”. Use Nunito Medium and a soft translucent gray. Align typed text at the start.
 - Provide Reset everything in the sidebar. Confirm before clearing the baby profile and all local prototype data.
 - Keep preview device, Light or Dark appearance, and push notifications in the left sidebar. Keep device and appearance reachable on small screens.
 - Sync the sidebar theme with Settings and remember it after reload. Carry the theme gradient across tabs. Keep photos and live capture visible on their own backgrounds.
