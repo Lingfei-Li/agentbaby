@@ -14,7 +14,7 @@ final class DataInspectorTests: XCTestCase {
         add(overview)
 
         openFileStorage(in: app)
-        XCTAssertTrue(app.staticTexts["records.json"].exists)
+        XCTAssertTrue(app.staticTexts["records.sqlite"].exists)
         XCTAssertFalse(app.buttons["inspectorPhotoArchive"].exists)
         XCTAssertFalse(app.staticTexts["simulator-capture.json"].exists)
         app.navigationBars.buttons["Data Inspector"].tap()
@@ -126,7 +126,7 @@ final class DataInspectorTests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, original)
     }
 
-    @MainActor func testDatabaseResetRequiresConfirmationAndRestoresSampleWeek() {
+    @MainActor func testDatabaseResetReplacesCareWithSavedRecords() {
         let app = launchInspectorApp(profilePhoto: true)
         app.buttons["More actions"].tap()
         app.buttons["Manual entry"].tap()
@@ -144,17 +144,24 @@ final class DataInspectorTests: XCTestCase {
         app.tabBars.buttons["Settings"].tap()
         reset.tap()
         app.alerts.buttons["Replace care data"].tap()
-        XCTAssertTrue(app.staticTexts["Sample week restored."].waitForExistence(timeout: 5))
-        let sample = app.buttons.containing(.staticText, identifier: "Sample week").firstMatch
-        for _ in 0..<8 where !sample.isHittable { app.swipeDown() }
-        XCTAssertTrue(sample.isHittable)
-        XCTAssertTrue(sample.staticTexts["80"].exists)
-        sample.tap()
-        checkSamplePages(in: app, title: "Sample week")
-        app.navigationBars.buttons["Sample week"].tap()
-        app.navigationBars.buttons["Database"].tap()
+        XCTAssertTrue(app.staticTexts["Sample data restored."].waitForExistence(timeout: 5))
+        let care = app.buttons.containing(.staticText, identifier: "Care events").firstMatch
+        for _ in 0..<8 where !care.isHittable { app.swipeDown() }
+        XCTAssertFalse(app.staticTexts["Sample week"].exists)
+        for collection in ["Care events", "Conversation", "Reminders", "Handoffs"] {
+            let row = app.buttons.containing(.staticText, identifier: collection).firstMatch
+            row.tap()
+            let record = app.buttons["inspectorRecord-0"]
+            XCTAssertTrue(record.exists)
+            record.tap()
+            let payload = app.staticTexts["inspectorRecordData"].label
+            XCTAssertFalse(payload.contains("\"isSample\""))
+            if collection == "Handoffs" { XCTAssertTrue(payload.contains("\"kind\"")) }
+            app.navigationBars.buttons[collection].tap()
+            app.navigationBars.buttons["Database"].tap()
+        }
         app.tabBars.buttons["Timeline"].tap()
-        XCTAssertTrue(app.staticTexts["Sample calendar"].exists)
+        XCTAssertFalse(app.staticTexts["Sample calendar"].exists)
         app.tabBars.buttons["Settings"].tap()
         app.navigationBars.buttons["Data Inspector"].tap()
         openFileStorage(in: app)
