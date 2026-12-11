@@ -99,6 +99,7 @@
 - Swipe left in Day to see the next day. Swipe right for the previous day. Keep vertical scrolling and event taps available.
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
 - Switch Timeline data in the prototype sidebar to preview sample events, an empty calendar, or saved care. Samples are read-only.
+- Show seven days of sample care ending today. Include overnight sleep, bottle and nursing feeds, diaper changes, shift handoffs, and reminders.
 - Place point events on the time axis. Span sleep bars from start to end across days.
 - Group Day and Week beside the event filter. Use labeled switches for Recommendations and Compact.
 - Show the selected date or week range beside the navigation arrows. Offer Today when browsing another period.

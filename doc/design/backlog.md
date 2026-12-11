@@ -65,3 +65,7 @@
   - Verified day swipes, device selection, and capture controls in both modes.
   - Reviewed Track and Timeline with Impeccable.
   - [Design spec](specs.md#timeline-and-handoffs)
+
+- **P1 · Calendar sample week · Done in prototype**
+  - Browse seven days of example care. Open an overnight sleep and a shift handoff.
+  - [Design spec](specs.md#timeline-and-handoffs)

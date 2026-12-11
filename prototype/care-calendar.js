@@ -59,14 +59,37 @@ function calendarDay(date,events){
   return '<section class="cal-day"><h3>'+esc(new Date(date).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))+'</h3>'+(rows||'<p class="micro">No events</p>')+'</section>';
 }
 function sampleCalendarEvents(){
-  const midnight=calendarDate(now());
-  const at=(h,m=0)=>{const d=new Date(midnight);d.setHours(h,m);return +d;};
-  return [
-    {id:"sample-feed",category:"feed",kind:"Bottle",amount:"65",unit:"mL",at:at(8,10)},
-    {id:"sample-diaper",category:"diaper",kind:"Wet",at:at(8,45)},
-    {id:"sample-nap",category:"sleep",kind:"Nap",at:at(9,15),end:at(10,40)},
-    {id:"sample-check",category:"checkin",title:"Bottle reminder",at:at(11,15)}
-  ].map(e=>({...e,sample:true}));
+  const events=[];
+  const milk=(amount,detail)=>({category:"feed",kind:"Bottle",amount,unit:"mL",detail});
+  const nursing=side=>({category:"feed",kind:"Nursing",detail:side});
+  const diaper=kind=>({category:"diaper",kind});
+  const sleep=(until,kind="Nap")=>({category:"sleep",kind,until});
+  const handoff=(caregiver,note)=>({category:"handoff",caregiver,note});
+  const reminder=title=>({category:"checkin",title});
+  // Each row follows a different day across the last seven local dates.
+  const week=[
+    [["06:45",milk(65,"Expressed milk")],["07:08",diaper("Wet")],["08:10",sleep("09:28")],["11:15",nursing("Left")],["14:38",diaper("Dirty")],["19:05",handoff("Alex","Sam is taking the evening shift. The spare bottles are in the fridge.")]],
+    [["02:18",milk(60,"Formula")],["06:52",diaper("Both")],["08:35",sleep("09:23")],["10:10",milk(75,"Expressed milk")],["13:40",sleep("15:02")],["17:25",reminder("Pack milk for tomorrow")]],
+    [["07:12",nursing("Right")],["07:35",diaper("Wet")],["09:02",sleep("10:20")],["12:18",milk(80,"Expressed milk")],["15:06",diaper("Dirty")],["18:55",handoff("Sam","Alex is on overnight care. The afternoon bottle was expressed milk.")]],
+    [["05:46",milk(70,"Formula")],["06:05",diaper("Wet")],["08:42",sleep("09:17")],["10:25",nursing("Left then right")],["13:52",diaper("Both")],["22:48",sleep("02:12","Night sleep")]],
+    [["02:20",milk(55,"Expressed milk")],["02:42",diaper("Wet")],["07:30",nursing("Right")],["10:08",sleep("11:34")],["15:12",milk(75,"Formula")],["18:20",reminder("Restock the changing bag")]],
+    [["06:38",diaper("Dirty")],["06:50",milk(70,"Expressed milk")],["08:54",sleep("10:06")],["12:03",nursing("Left")],["14:24",sleep("15:10")],["18:43",handoff("Alex","Sam has the evening shift. The changing bag is packed.")]],
+    [["08:10",milk(65,"Expressed milk")],["08:45",diaper("Wet")],["09:15",sleep("10:40")],["11:15",reminder("Bottle reminder")],["11:26",milk(80,"Formula")],["12:08",diaper("Both")],["13:05",sleep("13:52")],["15:37",nursing("Right")],["17:50",diaper("Dirty")],["19:00",handoff("Sam","Alex is taking over. My last feed was nursing on the right.")]]
+  ];
+  week.forEach((entries,index)=>{
+    const midnight=calendarDate(now(),index-6);
+    const at=(time,offset=0)=>{
+      const d=new Date(calendarDate(midnight,offset));
+      const [hour,minute]=time.split(":").map(Number);
+      return d.setHours(hour,minute,0,0);
+    };
+    for(const [time,{until,...fields}] of entries){
+      const start=at(time);
+      const end=until?at(until,until<time?1:0):undefined;
+      events.push({...fields,at:start,end,id:"sample-"+start+"-"+fields.category,sample:true});
+    }
+  });
+  return events;
 }
 function eventDisplay(e){
   return {

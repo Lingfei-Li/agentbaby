@@ -1509,7 +1509,7 @@ root.addEventListener("click",event=>{
     case "handoff-detail":selectedHandoff=id;route("handoff-detail");break;
     case "cal-sample":{
       const e=sampleCalendarEvents().find(item=>item.id===id);
-      if(e){const d=eventDisplay(e);const dialog=document.querySelector("#sample-event");dialog.querySelector("h2").textContent=d.name;dialog.querySelector("p").textContent=[day(e.at),clock(e.at)+(e.end?" – "+clock(e.end):""),d.detail].filter(Boolean).join(" · ");dialog.showModal();}break;
+      if(e){const d=eventDisplay(e);const dialog=document.querySelector("#sample-event");dialog.querySelector("h2").textContent=d.name;dialog.querySelector("p").textContent=[day(e.at),clock(e.at)+(e.end?" – "+(calendarDate(e.end)!==calendarDate(e.at)?day(e.end)+" ":"")+clock(e.end):""),d.detail,e.note].filter(Boolean).join(" · ");dialog.showModal();}break;
     }
     case "cal-span":case "cal-prev":case "cal-next":case "cal-today":{
       if(action==="cal-span")calendarView.span=id;
