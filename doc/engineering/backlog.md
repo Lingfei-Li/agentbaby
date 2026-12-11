@@ -40,3 +40,5 @@
 - **P1 · Implemented · Debug activity and capability catalog.** Simulator checks cover the catalog, inspector pagination, and live API and ledger activity. [Debug activity](specs-overview.md#debug-activity-and-capability-catalog)
 
 - **P1 · Implemented · Agent actions journal.** Verify the inspector lists lookup, reply, and care actions separately from the capability catalog. [Debug activity](specs-overview.md#debug-activity-and-capability-catalog)
+
+- **P1 · Implemented · iOS launcher icon and name.** Verified the AgentBaby name and repository icon on the simulator Home Screen. [Presentation spec](../design/specs.md#p2--presentation-and-prototyping)

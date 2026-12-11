@@ -73,7 +73,8 @@
 - Use the [Pip app icon](../../assets/app-icon.png) for the launcher. Let the platform mask the square master.
 - Get shared artwork and typography from the [asset index](../../assets/README.md).
 
-- Use lowercase **agentbaby**.
+- Use **AgentBaby** as the iOS launcher name.
+- Use lowercase **agentbaby** in the interface.
 - Use leaf green `#D8E9B7`, deep pine `#17382C`, warm paper `#FBFBF5`, and night green `#18241E`.
 - Check large text, visible focus, dark mode, and reduced transparency.
 - Keep the camera in the foreground. Stop capture when hidden.
