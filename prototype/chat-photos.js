@@ -35,6 +35,7 @@ const chatPhotos = (() => {
     } finally {bitmap.close();}
   }
   function paint(){
+    phone.classList.toggle("has-chat-photo",urls.length>0);
     phone.style.setProperty("--chat-photo",urls.length?'url("'+urls[index]+'")':"none");
   }
   function schedule(){

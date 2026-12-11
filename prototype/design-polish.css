@@ -1,10 +1,9 @@
-/* Keep walkthrough controls in their own scroll regions on desktop. */
+/* Keep preview controls in their own scroll regions on desktop. */
 @media (min-width:891px) {
   .workspace { align-items:start }
   .stage { position:sticky;top:0;height:100dvh }
   .rail,.panel { height:100dvh;overflow-y:auto;scrollbar-width:thin }
 }
-.rail .step[aria-current=step] { box-shadow:none;border-color:#7f9888 }
 .panel {
   --field-bg:var(--paper);
   --field-line:#a6b3a6;
@@ -259,7 +258,7 @@
 .cal-track i { z-index:1 }
 
 /* Match the selected preview's top hardware clearance. */
-.stage-wrap { --native-safe-top: env(safe-area-inset-top, 0px) }
+.stage-wrap { --native-safe-top:env(safe-area-inset-top,0px);--native-safe-bottom:env(safe-area-inset-bottom,0px) }
 .phone-island { display:none }
 .stage-wrap[data-island] .phone-island {
   display:block;
@@ -278,7 +277,7 @@
 .stage-wrap[data-island] .phone #head { padding-block-start:54px }
 
 @media (max-width:660px) {
-  .workspace { padding-block-start:env(safe-area-inset-top, 0px) }
+  .workspace { padding-block:env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px) }
   .phone #head { padding-block-start:9px }
 }
 
@@ -286,7 +285,7 @@
   --composer-glass:rgb(242 251 246 / .42);
   --composer-ink:#142f24;--composer-hint:#344f43;--composer-edge:#ffffffba;
 }
-.night .phone,.phone.home-live {
+.night .phone,.phone.multi-active,.phone.has-chat-photo:has(.camera-thread) {
   --composer-glass:rgb(13 35 29 / .58);
   --composer-ink:#fff;--composer-hint:#e3ece7;--composer-edge:#e0f3e491;
 }
@@ -346,20 +345,22 @@
   display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;
   scrollbar-width:thin;padding:3px 16px 4px 2px;
 }
-.timeline-reminder {
+.phone .timeline-reminder {
   flex:0 0 min(80%,320px);min-width:0;scroll-snap-align:start;
-  display:grid;gap:2px;padding:8px 10px 4px;
-  background:#203e33ed;color:#fff;border:1px solid #e1f5e268;border-radius:18px;
+  display:grid;gap:5px;padding:9px 12px;
+  text-align:start;color:var(--reminder-ink);background:var(--reminder-glass);
+  border:1px solid var(--reminder-rim);border-radius:18px;
+  box-shadow:inset 0 1px 0 #ffffff55,0 2px 7px #11342920;
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
 }
-.timeline-reminder:only-child { flex-basis:100% }
-.timeline-reminder p { margin:0;font:650 .8rem Nunito,system-ui }
-.timeline-reminder .btn {
-  justify-content:flex-start;min-height:48px;margin:0;padding:4px 6px;
-  color:#18362b;background:#dcebdc;text-align:start;overflow-wrap:anywhere;
-}
+.phone .timeline-reminder:only-child { flex-basis:100% }
+.phone .timeline-reminder:focus-visible { outline:2px solid currentColor;outline-offset:2px }
+.reminder-title { font:750 .94rem Nunito,system-ui;overflow-wrap:anywhere }
+.timeline-reminder .reminder-kicker { display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:650 .8rem Nunito,system-ui }
+.timeline-reminder .reminder-kicker .calendar-bell { margin:0 }
+.timeline-reminder time { font:500 .75rem Nunito,system-ui }
 @media (prefers-reduced-transparency:reduce) {
-  .timeline-reminder { background:#203e33;backdrop-filter:none;-webkit-backdrop-filter:none }
+  .phone .timeline-reminder { background:var(--reminder-solid);backdrop-filter:none;-webkit-backdrop-filter:none }
 }
 
 .message[data-message-index] { -webkit-touch-callout:none }
@@ -411,8 +412,6 @@
 .week-mark.point.block-checkin { min-width:14px;left:clamp(0px,calc(var(--position) - 7px),calc(100% - 14px));color:var(--stripe) }
 .week-mark.point.block-checkin::after { content:none }
 .week-mark .calendar-bell { width:14px;height:14px;margin:0;vertical-align:top }
-.timeline-reminder .reminder-kicker { font:650 .8rem Nunito,system-ui }
-.timeline-reminder .btn small { display:block;font:500 .75rem Nunito,system-ui }
 
 .sample-thread { flex:none }
 .sample-thread .turn-meta { display:flex;align-items:center;gap:4px }
@@ -421,4 +420,44 @@
 .sample-tag {
   border-radius:8px;padding:1px 5px;background:#162922c9;color:#eff7ec;
   font:500 .69rem/1.4 Nunito,system-ui;
+}
+
+/* The theme follows the device across tabs; photos and live capture keep their own backdrop. */
+.phone {
+  --app-atmosphere:radial-gradient(ellipse at 95% 5%,#d3ead9,transparent 62%),linear-gradient(150deg,#f8faf2,#e8f3e8 64%,#cedfd1);
+  --indicator-ink:#19372b;
+  --reminder-glass:rgb(215 240 216 / .77);--reminder-rim:#83af908c;--reminder-ink:#18372a;--reminder-solid:#daefdb;
+}
+.night .phone {
+  --app-atmosphere:radial-gradient(ellipse at 14% 6%,#264b3c,transparent 65%),linear-gradient(152deg,#19382f,#132b24 65%,#11251e);
+  --indicator-ink:#e6f0e4;
+  --reminder-glass:rgb(31 70 52 / .78);--reminder-rim:#a4cfb377;--reminder-ink:#f0f8ec;--reminder-solid:#254b3a;
+}
+.phone:not(.multi-active):not(:has(.camera-thread)),.phone:has(.camera-thread):not(.has-chat-photo) {
+  background:var(--app-atmosphere);
+}
+.phone:has(.camera-thread):not(.has-chat-photo)::after { content:none }
+.phone:not(.multi-active) :is(#head,#foot) { background:transparent }
+.phone:has(.camera-thread):not(.has-chat-photo) { --chat-scrim:rgb(217 235 216 / .34) }
+.night .phone:has(.camera-thread):not(.has-chat-photo) { --chat-scrim:#13271e44 }
+.phone:has(.camera-thread):not(.has-chat-photo) :is(#head,#foot)::before { background:var(--chat-scrim) }
+:root:not(.night) .phone:has(.camera-thread):not(.has-chat-photo) .baby-label {
+  color:var(--ink);-webkit-text-stroke:0;text-shadow:none;
+}
+.phone.multi-active,.phone.has-chat-photo:has(.camera-thread) { --indicator-ink:#e6f0e4 }
+.home-indicator { display:none }
+.stage-wrap[data-home-indicator] .phone { --home-space:20px }
+.stage-wrap[data-home-indicator] .home-indicator {
+  display:block;position:absolute;z-index:4;pointer-events:none;
+  inset:auto auto 7px 50%;translate:-50% 0;width:min(35%,134px);height:4px;
+  border-radius:999px;background:var(--indicator-ink);
+}
+.phone #foot { padding-bottom:var(--home-space,6px) }
+.preview-appearance { display:grid;gap:6px;margin:0 8px 20px;font-size:.88rem;font-weight:650 }
+.preview-appearance select { width:100%;min-width:0;min-height:48px;border:1px solid #87998c;border-radius:10px;padding:0 8px;background:#fbfbf5;color:#17382c;font:inherit }
+@media(max-width:660px) {
+  .workspace>.rail { display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px }
+  .workspace>.rail>.preview-appearance { display:grid }
+  .preview-device,.preview-appearance { grid-template-columns:minmax(0,1fr);margin:0 }
+  .preview-device select,.preview-appearance select { width:100% }
 }

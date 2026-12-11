@@ -216,11 +216,10 @@ function timelineReminderCards(mode,samples){
   const upcoming=(scheduled.length?scheduled:samples.filter(event=>event.category==="checkin" && event.at>=now()))
     .slice(0,3);
   if(!upcoming.length)return "";
-  const cards=upcoming.map(reminder=>'<article class="timeline-reminder">'+
-    '<span class="reminder-kicker">Next up</span>'+
-    '<button type="button" class="btn" data-do="'+(reminder.sample?"cal-sample":"timeline-reminder")+'" data-id="'+esc(reminder.id)+'">'+calendarBell()+
-    '<span><strong>'+esc(reminder.title)+'</strong><small>'+esc(timeLabel(reminder.at))+' · '+
-    '<span data-reminder-countdown="'+reminder.at+'">'+esc(countdown(reminder.at))+'</span></small></span></button></article>');
+  const cards=upcoming.map(reminder=>
+    '<button type="button" class="timeline-reminder" data-do="'+(reminder.sample?"cal-sample":"timeline-reminder")+'" data-id="'+esc(reminder.id)+'">'+
+    '<span class="reminder-kicker">'+calendarBell()+'<strong>Next up</strong> <span data-reminder-countdown="'+reminder.at+'">'+esc(countdown(reminder.at))+'</span></span>'+
+    '<strong class="reminder-title">'+esc(reminder.title)+'</strong><time datetime="'+new Date(reminder.at).toISOString()+'">'+esc(timeLabel(reminder.at))+'</time></button>');
   return '<section class="timeline-reminders" aria-label="Upcoming reminders" tabindex="0">'+cards.join("")+'</section>';
 }
 function careTimeline(){

@@ -48,9 +48,9 @@
 
 - Offer an optional name alongside birth date and weight.
 - Offer baby photos in the profile. Store them on-device and rotate the chat background every ten seconds.
-- Use the green background before photos are added. Hold a single photo when reduced motion is enabled.
+- Use the shared green gradient before photos are added. Hold a single photo when reduced motion is enabled.
 - Keep the camera quiet while searching for items.
-- Center Pip at the top. Show the saved baby name underneath in white text with a dark outline and a transparent background. Default to “agentbaby”.
+- Center Pip at the top. Show the saved baby name underneath with contrast over the active background. Default to “agentbaby”.
 - Use five liquid-glass tabs in order: Track, Timeline, Guide, Memory, Settings.
 - Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Track conversation when switching tabs.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
@@ -60,10 +60,12 @@
 - Draw the plus, AI, and capture Back controls as 40 px circles. Align them to the bar edges and preserve 48 px touch areas.
 - Center the composer placeholder “ask or log anything”. Use Nunito Medium and a soft translucent gray. Align typed text at the start.
 - Provide Reset everything in the sidebar. Confirm before clearing the baby profile and all local prototype data.
-- Put the device selector in the left sidebar. Keep it reachable on small screens.
+- Keep preview device, Light or Dark appearance, and push notifications in the left sidebar. Keep device and appearance reachable on small screens.
+- Sync the sidebar theme with Settings and remember it after reload. Carry the theme gradient across tabs. Keep photos and live capture visible on their own backgrounds.
 - Show a Dynamic Island on the iPhone 18 Pro and Pro Max previews. Keep app headers below it.
 - Use the browser safe area on phones with a native inset. Skip the simulated island there.
-- Keep the Duo and Fit previews clear of simulated hardware.
+- Keep the Duo previews clear of a simulated island. Keep Fit clear of all simulated hardware.
+- Reserve space under the composer and tabs for the home indicator. Use the native safe area when available. Hide the simulated indicator while the keyboard is open.
 - Enable camera and voice test controls only during multimodal capture.
 - Replaying a detection must preserve the draft and avoid duplicate logs.
 - Each in-app reminder trigger adds one actionable message. Stack test pushes on a separate lock screen.
@@ -126,7 +128,8 @@
 - Show Next up on Track.
 - Float up to three upcoming reminder cards above the Timeline composer. Swipe sideways to browse.
 - In Mock data, include a future sample when there are no upcoming saved reminders. Identify samples in event details.
-- Show the reminder title, scheduled time, and time remaining in the card.
+- Use one tinted glass surface for the entire reminder card. Make the whole card a button.
+- Put the bell before Next up and the countdown beside it. Show the reminder title and scheduled time below.
 - Mark reminder events with a bell in Day and Week.
 - Format durations of an hour or more in hours and minutes.
 - Use Nunito Medium for Track’s Next up description.

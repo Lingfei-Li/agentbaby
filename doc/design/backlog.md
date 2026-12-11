@@ -138,3 +138,7 @@
 - **P1 · In-chat receipts and Undo prompts · Done in prototype**
   - Log a diaper and tap Undo in Pip’s reply. Verify a caregiver turn, a Pip reply, and removal of the correct entry.
   - [Design spec](specs.md#track-suggestions)
+
+- **P1 · Shared preview appearance and Timeline reminder cards · Done in prototype**
+  - Switch appearance across tabs and reload. Check the home indicator, keyboard clearance, and single reminder button.
+  - [Design spec](specs.md#p2--presentation-and-prototyping)
