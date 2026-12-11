@@ -143,7 +143,7 @@ flowchart LR
 - `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
 - The server owns provider credentials, model selection, system settings, token limits, and deadlines.
 - The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true`, an operator-approved `PipApprovedInputSha256`, and `PipFireworksSecretArn`.
-- Live Oregon dev stack `agentbaby-health-dev` last verified the GLM 5.3 Flash Fireworks adapter from `20f83e0`. An approved synthetic turn with a Cognito access token returned Fireworks text and `200`. Exact replay returned the same result. DeepSeek V4.1 Flash verification is pending. [Dev endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/v1/agent/turns)
+- Live Oregon dev stack `agentbaby-health-dev` runs the DeepSeek V4.1 Flash adapter from `10b7816`. An approved synthetic turn with a Cognito access token returned Fireworks text and `200`. Exact replay returned the same result. Live checks covered auth, input rejection, byte conflicts, health, content integrity, and household isolation. [Dev endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/v1/agent/turns)
 
 | Contract | Value |
 | --- | --- |

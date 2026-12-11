@@ -2,7 +2,7 @@
 
 - **P0 · Implemented · Local chat inference.** Simulator checks cover a generated reply, a confirmed-record lookup, grouped draft confirmation and Undo, and model unavailability. Physical-device performance is pending. [Chat inference spec](specs.md#chat-inference)
 
-- **P0 · Verified in dev · Pip Fireworks provider.** A real approved turn returned Fireworks text with `200`. Exact replay returned the same result. Live auth, input rejection, and conflict checks passed. [Spec](specs.md#pip-agent-turns)
+- **P0 · Verified in dev · Pip on DeepSeek V4.1 Flash.** A real approved turn through Fireworks returned `200`. Exact replay returned the same result. Live auth, input rejection, and conflict checks passed. [Spec](specs.md#pip-agent-turns)
 
 - **P1 · Implemented · Pinned Track prompts.** Verify horizontal paging, the 10-point preview, the one-third height limit, and dismissal at larger text sizes. [Track design](../design/specs.md)
 
