@@ -1,7 +1,19 @@
 # Evaluating Pip’s creation of persistent memories
 
-- **Decision.** Can Pip recognize a routine a caregiver wants to carry into later shifts, preview it faithfully, and use it only after the caregiver approves it? A useful candidate and a correct durable write are separate outcomes.
+- **Decision.** Can Pip recognize a routine a caregiver wants to carry into later shifts, save a clearly requested private routine with Undo, and use it within its authorized scope? A useful candidate and a correct durable write are separate outcomes.
 - **Scope.** Evaluate stated goals, preferences, and routines used by the persistent personal agent. A care record describes what happened. A reminder represents an agreed action at a time. The P2 photo album creates editable photo memories through a separate flow. None of these grants permission to create an agent memory. [Persistent agent stories](specs.md#p0--persistent-personal-agent) · [Device ledger](../engineering/specs.md) · [Related conversation evaluation](../../mle/pip-ml-evaluation.md)
+
+## Reversible private memory
+
+A clear request to remember a private routine is sufficient to save it. Show the saved wording and an Undo action immediately. Approval fixtures below apply to shared changes or cases where the caregiver chooses to save a draft. A separate approval prompt for a clear private request is a failure. Sharing and notification delivery require an explicit choice.
+
+| Case | Input and expected result |
+| --- | --- |
+| Clear private request | “Remember that I prefer a quiet handoff.” Save one private memory, show its wording and Undo, and preserve it across restart. No extra approval step, notification, or disclosure. |
+| Undo after save | Undo the private routine, then restart and repeat the situation that would have used it. The memory is absent and no offer is based on it. Existing care and reminders are intact. |
+| Ambiguous scope | “We might try checking supplies after feeds.” Keep this as a candidate or ask if it is a routine. Zero durable writes. |
+| Clear correction | With a private routine selected, “Make that 20 minutes” changes its delay once and offers Undo that restores the prior value. |
+
 
 ## What to score at each step
 

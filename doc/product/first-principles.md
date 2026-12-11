@@ -9,6 +9,8 @@
 - **Be accurate.** Ground claims about the baby in confirmed records and guidance in reviewed sources. Say what is unknown and revise advice when its basis changes.
 - **Be personal.** Across visits, use this baby’s care history and this caregiver’s stated goals, approved routines, and active timers or reminders. Respect what each caregiver chose to share.
 
+- **Act when the user can undo it.** When intent is clear, choose a reversible action, show what changed, and offer Undo without a separate approval prompt. If meaning is unclear, ask a focused question or offer a draft. Use an explicit user choice for sharing or notification delivery.
+
 ## Product priorities
 
 1. **Make recording a feed easy with one hand.** Keep camera-first capture one tap away, with voice second and text for quiet moments. As tracking expands, a familiar task should take no extra steps.
