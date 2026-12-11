@@ -107,7 +107,7 @@ flowchart LR
 | `GET /v1/households` | List the caller's households and current role. | Implemented locally |
 | `GET {H}` | Return the household ID and caller's role. | Implemented locally |
 | `GET {H}/caregivers` | List the household's active caregivers by opaque app user ID and role. | Implemented locally |
-| `POST /v1/agent/turns` | Run one buffered Pip turn with client-composed model input. | [Dev. Provider access blocked.](#pip-agent-turns) |
+| `POST /v1/agent/turns` | Run one buffered Pip turn with client-composed model input. | [Dev. Approved synthetic fixture.](#pip-agent-turns) |
 | `PATCH / DELETE /v1/users/me` | Update permitted profile fields or request confirmed erasure. | Proposed |
 | `PATCH / DELETE {H}` | Update allowed metadata or request authorized erasure. | Proposed |
 | `GET {H}/devices/{id}` · `POST {H}/devices/{id}/approve` · `DELETE {H}/devices/{id}/grant` | Read enrollment status, approve verified keys, revoke grant. Device protocol pending review. | Proposed |
@@ -143,7 +143,7 @@ flowchart LR
 - `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
 - The server owns provider credentials, model selection, system settings, token limits, and deadlines.
 - The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true`, an operator-approved `PipApprovedInputSha256`, and `PipFireworksSecretArn`.
-- Live Oregon dev stack `agentbaby-health-dev` runs the Fireworks adapter from `20f83e0`. An approved synthetic turn with a Cognito access token returned Fireworks text and `200`. Exact replay returned the same result. Live checks passed for auth, unapproved input, malformed envelopes, byte conflicts, health, content integrity, and household isolation. [Dev endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/v1/agent/turns)
+- Live Oregon dev stack `agentbaby-health-dev` last verified the GLM 5.3 Flash Fireworks adapter from `20f83e0`. An approved synthetic turn with a Cognito access token returned Fireworks text and `200`. Exact replay returned the same result. DeepSeek V4.1 Flash verification is pending. [Dev endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/v1/agent/turns)
 
 | Contract | Value |
 | --- | --- |
@@ -178,7 +178,7 @@ flowchart LR
 
 #### Provider adapter
 
-- Send one approved message to Fireworks Chat Completions over HTTPS. Pin the dev model to `accounts/fireworks/models/glm-5p3-flash`, the completion limit to 512 tokens, and the provider deadline to the remaining turn time. Use the provider's default single buffered result. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions) · [GLM 5.3 Flash model card](https://fireworks.ai/models/fireworks/glm-5p3-flash)
+- Send one approved message to Fireworks Chat Completions over HTTPS. Pin the dev model to `accounts/fireworks/models/deepseek-v4p1-flash-1017`, the completion limit to 512 tokens, and the provider deadline to the remaining turn time. Use the default single buffered result and set DeepSeek V4.1's reasoning effort to `none`. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
 - Return success after a completed assistant text result. Treat a provider error, including a provider limit, as `503 model_unavailable`. Keep HTTP retry and redirect disabled. Log a fixed error class and numeric HTTP status only.
 - Read the Fireworks API key from the `api-key` string in the `AWSCURRENT` JSON secret at the exact dev Secrets Manager ARN. Reuse the key in process for up to 60 seconds. Clear the cached key after a provider `401` or `403` so the next turn fetches the current key.
 - Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN, and the Lambda reads the key when needed.

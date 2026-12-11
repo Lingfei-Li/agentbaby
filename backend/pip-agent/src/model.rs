@@ -15,7 +15,7 @@ use tokio::{sync::Mutex, time::Instant};
 use crate::Outcome;
 
 const ENDPOINT: &str = "https://api.fireworks.ai/inference/v1/chat/completions";
-const MODEL_ID: &str = "accounts/fireworks/models/glm-5p3-flash";
+const MODEL_ID: &str = "accounts/fireworks/models/deepseek-v4p1-flash-1017";
 const MAX_RESPONSE_BYTES: usize = 64 * 1024;
 const MAX_OUTPUT_BYTES: usize = 16 * 1024;
 const CREDENTIAL_TTL: Duration = Duration::from_secs(60);
@@ -159,7 +159,8 @@ async fn complete(
         .json(&json!({
             "model": MODEL_ID,
             "messages": [{"role": "user", "content": input}],
-            "max_tokens": 512
+            "max_tokens": 512,
+            "reasoning_effort": "none"
         }))
         .send()
         .await

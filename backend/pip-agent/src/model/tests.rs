@@ -76,9 +76,10 @@ async fn complete_against_fixture(status: &str, headers: &str, body: &str) -> Co
         assert_eq!(
             serde_json::from_slice::<Value>(&request[header_size..]).unwrap(),
             json!({
-                "model":"accounts/fireworks/models/glm-5p3-flash",
+                "model":"accounts/fireworks/models/deepseek-v4p1-flash-1017",
                 "messages":[{"role":"user","content":SYNTHETIC_INPUT}],
-                "max_tokens":512
+                "max_tokens":512,
+                "reasoning_effort":"none"
             })
         );
         let wire = format!(
