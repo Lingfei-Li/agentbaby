@@ -60,3 +60,8 @@
   - Select a prompt and a detail. Verify the thread stays in place until Send.
   - Switch between mock and empty days. Verify saved care remains intact.
   - [Design spec](specs.md#timeline-and-handoffs)
+
+- **P1 · Calendar and prototype controls · Done in prototype**
+  - Verified day swipes, device selection, and capture controls in both modes.
+  - Reviewed Track and Timeline with Impeccable.
+  - [Design spec](specs.md#timeline-and-handoffs)

@@ -76,7 +76,7 @@ function eventDisplay(e){
   };
 }
 function verticalDay(date,events,compact){
-  const end=calendarDate(date,1),hour=3600000,step=compact?56:76;
+  const end=calendarDate(date,1),hour=3600000,step=compact?72:100;
   const height=(end-date)/hour*step;
   const visible=events.filter(e=>e.at<end && (e.at>=date || e.end>date));
   const ticks=[];
@@ -103,7 +103,7 @@ function verticalDay(date,events,compact){
   }
   flush();
   const focus=visible.length?Math.max(date,visible[0].at):calendarDate(now())===date?now():date+8*hour;
-  return '<section class="day-sheet"><h3>'+esc(day(date))+'</h3>'+(!visible.length?'<p class="micro">No events for this day.</p>':'')+
+  return '<section class="day-sheet">'+(!visible.length?'<p class="day-empty">No events for this day.</p>':'')+
     '<div class="day-scroll" tabindex="0" aria-label="Hourly calendar" data-start="'+Math.max(0,(focus-date)/hour*step-step/2)+'"><div class="day-grid" style="height:'+height+'px">'+ticks.join("")+'<div class="day-blocks">'+blocks.join("")+'</div></div></div></section>';
 }
 function careTimeline(){
@@ -116,8 +116,22 @@ function careTimeline(){
   const events=(mock?sampleCalendarEvents():mode==="empty"?[]:saved)
     .filter(e=>c.category==="All" || e.category===c.category).sort((a,b)=>a.at-b.at);
   const rec=!mock && mode!=="empty" && c.recommendations && c.category==="All" && start<=now() && now()<end?nextCard():"";
-  return '<div class="cal-controls"><div class="cal-switch">'+["Day","Week"].map(v=>'<button data-do="cal-span" data-id="'+v+'" aria-pressed="'+(c.span===v)+'">'+v+'</button>').join("")+'</div><select aria-label="Show event category" id="cal-filter">'+Object.entries(calendarLabels).map(([k,v])=>'<option value="'+k+'"'+(c.category===k?' selected':'')+'>'+v+'</option>').join("")+'</select><label><input type="checkbox" id="cal-recs" '+(c.recommendations?'checked':'')+'> Recommendations</label><label><input type="checkbox" id="cal-compact" '+(c.compact?'checked':'')+'> Compact</label></div>'+
-    '<div class="cal-period">'+ib("Previous "+c.span,"cal-prev","arrow_back")+button("Today","cal-today",{kind:"quiet"})+ib("Next "+c.span,"cal-next","arrow_forward")+'</div>'+
-    '<div class="calendar '+(c.compact?"compact":"")+'">'+(mock?'<small class="sample-label">Sample calendar</small>':'')+(dayMode?verticalDay(date,events,c.compact):'<div class="cal-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>'+
-    Array.from({length:days},(_,i)=>calendarDay(calendarDate(start,i),events)).join(""))+'</div>'+rec+quiet("Schedule a check-in","add-reminder","add");
+  const dateText=dayMode ? new Intl.DateTimeFormat(undefined,{weekday:"short",month:"long",day:"numeric"}).format(date)
+    : new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).formatRange(start,end-1);
+  const isCurrent=start<=now() && now()<end;
+  const displaySwitch=(id,label,checked)=>'<label class="cal-toggle"><input id="'+id+'" type="checkbox" '+(checked?'checked':'')+'><span>'+label+'</span></label>';
+  const periodButtons=["Day","Week"].map(v=>'<button type="button" data-do="cal-span" data-id="'+v+'" aria-pressed="'+(c.span===v)+'">'+v+'</button>').join("");
+  const categories=Object.entries(calendarLabels).map(([k,v])=>'<option value="'+k+'"'+(c.category===k?' selected':'')+'>'+v+'</option>').join("");
+  const toolbar='<div class="cal-controls"><div class="cal-switch" role="group" aria-label="Calendar view">'+periodButtons+'</div>'+
+    '<select aria-label="Show event category" id="cal-filter">'+categories+'</select>'+
+    '<div class="cal-options">'+displaySwitch("cal-recs","Recommendations",c.recommendations)+displaySwitch("cal-compact","Compact",c.compact)+'</div></div>';
+  const period='<div class="cal-period"><div class="cal-date"><h1>'+esc(dateText)+'</h1>'+
+    (mock?'<p class="sample-label">Sample calendar</p>':'')+'</div><div class="cal-navigation">'+
+    (!isCurrent?button("Today","cal-today",{kind:"quiet"}):'')+
+    ib("Previous "+c.span,"cal-prev","arrow_back")+ib("Next "+c.span,"cal-next","arrow_forward")+'</div></div>';
+  const content=dayMode?verticalDay(date,events,c.compact):
+    '<div class="cal-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>'+
+    Array.from({length:days},(_,i)=>calendarDay(calendarDate(start,i),events)).join("");
+  return toolbar+period+'<div class="calendar '+(c.compact?"compact":"")+'">'+content+'</div>'+rec+
+    '<div class="cal-footer">'+quiet("Schedule a check-in","add-reminder","add")+'</div>';
 }

@@ -53,7 +53,9 @@
 - Give Memory editable starter examples. Save them only with caregiver approval.
 - Use a vivid green gradient behind chat and frosted glass on its input bar.
 - Provide Reset everything in the sidebar. Confirm before clearing the baby profile and all local prototype data.
-- Let the sidebar replay a detection without duplicating its message or logging care.
+- Put the device selector in the left sidebar. Keep it reachable on small screens.
+- Enable camera and voice test controls only during multimodal capture.
+- Replaying a detection must preserve the draft and avoid duplicate logs.
 - Each in-app check-in trigger adds one actionable message. Stack test pushes on a separate lock screen.
 
 ## Handoff
@@ -92,10 +94,13 @@
 - Save the author, time, latest care details, timer, shared activity, routine, and scheduled check-ins.
 - Reopening the same note keeps one snapshot. Later edits leave its contents intact.
 - Show day and Monday-to-Sunday week views. Use local dates.
+- Swipe left in Day to see the next day. Swipe right for the previous day. Keep vertical scrolling and event taps available.
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
 - Switch Timeline data in the prototype sidebar to preview sample events, an empty calendar, or saved care. Samples are read-only.
 - Place point events on the time axis. Span sleep bars from start to end across days.
-- Put period, category, recommendation, and compact controls above the calendar.
+- Group Day and Week beside the event filter. Use labeled switches for Recommendations and Compact.
+- Show the selected date or week range beside the navigation arrows. Offer Today when browsing another period.
+- Open Day near its first event. Keep keyboard focus on the calendar controls when the period changes.
 - Label scheduled check-ins. Keep current suggestions separate from recorded events.
 
 ## Live care completions
