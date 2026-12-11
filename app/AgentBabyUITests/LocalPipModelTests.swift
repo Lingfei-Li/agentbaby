@@ -41,6 +41,31 @@ final class LocalPipModelTests: XCTestCase {
     }
 
     @MainActor
+    func testNursingChipsLogRightSide() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        let composer = app.textFields["homeNote"]
+        composer.tap()
+        app.buttons["suggest-Log a feed"].tap()
+        app.buttons["suggest-Breast"].tap()
+        app.buttons["suggest-Right"].tap()
+        XCTAssertEqual(composer.value as? String, "Log a feed Breast Right")
+        composer.typeText("\n")
+        XCTAssertTrue(app.staticTexts["Entry saved."].waitForExistence(timeout: 45))
+        app.tabBars.buttons["Timeline"].tap()
+        let record = app.descendants(matching: .any)["careRecord-nursing"]
+        XCTAssertTrue(record.exists)
+        XCTAssertTrue(record.label.contains("Right"))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Right-side nursing on Timeline"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor
     func testUnavailableModelDoesNotLogCare() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testUnavailableModel"]

@@ -126,3 +126,4 @@
 - **P1 · Round composer controls and matching waveform shell · Done in prototype**
   - Compare text, active microphone, and unavailable microphone at phone and desktop widths.
   - [Design spec](specs.md#p2--presentation-and-prototyping)
+- **P1 · Implemented · Native Track and Timeline refresh.** Simulator checks cover sample browsing, reset confirmation, and sending a shared composer draft across tabs. [Native timeline](../design/specs.md#timeline-and-handoffs)

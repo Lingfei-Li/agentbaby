@@ -2,17 +2,6 @@ import PhotosUI
 import SwiftUI
 import ImageIO
 
-struct ChatLine: Identifiable, Codable {
-    var id = UUID()
-    var date = Date()
-    let caregiver: Bool
-    var text: String
-    var offer: CareKind?
-    var resolved: Bool?
-    var addEntry: Bool?
-    var pendingEntries: [CareEntry]?
-}
-
 struct PipIdentity: View {
     let name: String
     let listening: Bool

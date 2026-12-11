@@ -1,0 +1,85 @@
+import Foundation
+
+// Compile with: swiftc -enable-bare-slash-regex app/AgentBaby/{Care,SampleCareWeek}.swift app/CareStoreTests/MessageEditChecks.swift -o /tmp/message-edit-checks
+@main
+struct MessageEditChecks {
+    struct Failure: Error { let message: String }
+
+    static func expect(_ value: Bool, _ message: String) throws {
+        if !value { throw Failure(message: message) }
+    }
+
+    @MainActor
+    static func main() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        // A pre-journal store with a historical caregiver message must still open.
+        struct Legacy: Encodable {
+            var entries: [CareEntry] = []
+            var chat: [ChatLine]
+            var sampleWeek = SampleCareWeek()
+        }
+        let historical = ChatLine(caregiver: true, text: "Earlier message")
+        try JSONEncoder().encode(Legacy(chat: [historical])).write(to: directory.appending(path: "records.json"))
+        let store = CareStore(storageDirectory: directory)
+        try expect(!store.unavailable && !store.canEditMessage(historical.id), "legacy messages are copy-only")
+
+        func start(_ text: String) throws -> (ChatLine, ChatLine) {
+            let line = ChatLine(caregiver: true, text: text)
+            let reply = ChatLine(caregiver: false, text: "")
+            try store.beginMessage(line, reply: reply)
+            return (line, reply)
+        }
+        let (feed, feedReply) = try start("60 mL and a wet diaper")
+        let bottle = CareEntry(kind: .bottle, date: feed.date, amount: 60)
+        let diaper = CareEntry(kind: .diaper, date: feed.date, diaper: .wet)
+        try store.save([bottle, diaper], replacingReply: feedReply.id)
+        try store.save([CareEntry(kind: .nap)], replacingReply: feedReply.id)
+        try expect(store.entries.count == 2, "repeated original completion must have one effect")
+        let (nap, napReply) = try start("Nap")
+        let napEntry = CareEntry(kind: .nap)
+        try store.save([napEntry], replacingReply: napReply.id)
+
+        let edit = try store.prepareEdit(feed.id)
+        try expect(edit.submittedAt == feed.date && edit.entries == [napEntry], "prepare retains anchor and unrelated care")
+        let revised = CareEntry(kind: .bottle, date: edit.submittedAt.addingTimeInterval(-600), amount: 75)
+        try store.commitEdit(edit, text: "75 mL ten minutes ago", entries: [revised], reply: nil)
+        try expect(store.entries.count == 2 && store.lastChatEntry?.id == napEntry.id, "preserve later care and correction target")
+        let saved = store.entries.first { $0.id == bottle.id }
+        try expect(saved?.amount == 75 && saved?.date == revised.date, "edit updates original bottle and occurrence")
+        try expect(store.wasMessageEdited(feed.id) && store.chat.filter { $0.id == feedReply.id }.count == 1, "receipt replaced in place")
+        do {
+            try store.commitEdit(edit, text: "stale", entries: [], reply: "stale")
+            throw Failure(message: "stale edit accepted")
+        } catch CareStore.EditFailure.changed {}
+
+        // A subsequent correction owns its change independently from the original message.
+        let (correction, correctionReply) = try start("Correct the last nap")
+        var updated = napEntry
+        updated.end = napEntry.date.addingTimeInterval(900)
+        try store.save([updated], replacingReply: correctionReply.id)
+        do {
+            _ = try store.prepareEdit(nap.id)
+            throw Failure(message: "editing a superseded record must conflict")
+        } catch CareStore.EditFailure.changed {}
+        let change = try store.prepareEdit(correction.id)
+        try expect(change.previousEntry == napEntry && change.entries.contains(napEntry), "restore pre-correction care")
+        try store.commitEdit(change, text: "Thank you", entries: [], reply: "You’re welcome.")
+        try expect(store.entries.contains(napEntry) && store.entries.contains(where: { $0.id == bottle.id }), "rollback correction independently")
+        let napEdit = try store.prepareEdit(nap.id)
+        let (lateChange, lateReply) = try start("Correct the nap")
+        try store.save([updated], replacingReply: lateReply.id)
+        do {
+            try store.commitEdit(napEdit, text: "delete", entries: [], reply: "Done")
+            throw Failure(message: "concurrent correction accepted")
+        } catch CareStore.EditFailure.changed {}
+        try expect(store.entries.contains(updated) && !store.wasMessageEdited(nap.id), "conflict is atomic")
+        let reopened = CareStore(storageDirectory: directory)
+        try expect(reopened.wasMessageEdited(feed.id) && reopened.canEditMessage(lateChange.id), "journal survives relaunch")
+        try expect(!reopened.canEditMessage(historical.id), "relaunch preserves legacy state")
+
+        print("Passed legacy loading, group replay, stable IDs, relative time, repeated replies, conflict rollback, and journal persistence.")
+    }
+}

@@ -2,11 +2,10 @@ import Foundation
 
 enum PipConversation {
     @MainActor
-    static func answer(_ topic: PipLookup, store: CareStore) -> String {
+    static func answer(_ topic: PipLookup, store: CareStore, entries: [CareEntry]? = nil, now: Date = .now) -> String {
         let kinds: [CareKind]
         switch topic {
         case .upcomingCheckIns:
-            let now = Date.now
             let upcoming = store.checkIns.filter { (now...now.addingTimeInterval(1800)).contains($0.due) }
             guard !upcoming.isEmpty else { return String(localized: "I have no check-ins scheduled for the next 30 minutes.") }
             let list = upcoming.map { String(localized: "\($0.title) at \($0.due, format: .dateTime.hour().minute())") }.joined(separator: " · ")
@@ -29,7 +28,7 @@ enum PipConversation {
         case .latestNap: kinds = [.nap]
         case .latestEvent: kinds = CareKind.allCases
         }
-        guard let entry = store.entries.filter({ kinds.contains($0.kind) }).max(by: { $0.date < $1.date }) else {
+        guard let entry = (entries ?? store.entries).filter({ kinds.contains($0.kind) }).max(by: { $0.date < $1.date }) else {
             return String(localized: "There’s no matching entry in History yet.")
         }
         if let amount = entry.amount {

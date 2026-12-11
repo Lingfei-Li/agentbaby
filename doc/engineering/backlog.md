@@ -29,3 +29,7 @@
 - **P1 · Implemented · Reveal newly logged events on Timeline.** Check that the Day grid opens near the newly saved event. [Timeline spec](../design/specs.md#timeline-and-handoffs)
 
 - **P1 · Implemented · Save care on Send.** Check model-selected actions, argument validation, grouped Undo, and failure when the model is unavailable. [Track conversation](../design/specs.md)
+
+- **P1 · Implemented · Nursing from composer suggestions.** Verify Log a feed → Breast → Right saves one right-side nursing entry. [Track suggestions](../design/specs.md#track-suggestions)
+
+- **P1 · Implemented · Native sample timeline.** Simulator checks cover sample browsing, reset confirmation, and sending a shared composer draft across tabs. [Native timeline](../design/specs.md#timeline-and-handoffs)

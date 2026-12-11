@@ -13,6 +13,7 @@ struct PipRequest: Sendable {
     }
     let conversation: [Turn]
     let lastEntryKind: CareKind?
+    var composerSelections: [String] = []
 }
 
 enum PipLookup: String, CaseIterable, Sendable {
@@ -46,6 +47,7 @@ struct PipCareDetails: Decodable, Sendable {
     func validatedEntry(in conversation: [PipRequest.Turn], correcting prior: CareEntry? = nil,
                         now: Date = .now) -> CareEntry? {
         let caregiverWords = conversation.filter { $0.role == .caregiver }.suffix(4).map(\.text).joined(separator: " ")
+        let words = caregiverWords.lowercased().split { !$0.isLetter }
         let explicitNumbers = Set(caregiverWords.matches(of: #/[-−]?\d+(?:[.,]\d+)?/#).compactMap { match in
             Decimal(string: String(match.0).replacingOccurrences(of: ",", with: "."),
                     locale: Locale(identifier: "en_US_POSIX"))
@@ -55,7 +57,7 @@ struct PipCareDetails: Decodable, Sendable {
               diaper.map({ _ in kind == .diaper }) ?? true,
               minutesAgo.map({ (0...10_080).contains($0) }) ?? true,
               nursingMinutes.map({ $0 > 0 && kind == .nursing }) ?? true,
-              side.map({ kind == .nursing && ["left", "right"].contains($0) }) ?? true,
+              side.map({ kind == .nursing && ["left", "right"].contains($0) && words.contains(Substring($0)) }) ?? true,
               milk.map({ kind == .bottle && ["Formula", "Breast milk"].contains($0) }) ?? true,
               prior != nil || kind != .bottle || amount != nil || milk != nil
         else { return nil }

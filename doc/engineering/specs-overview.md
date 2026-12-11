@@ -184,6 +184,7 @@ flowchart LR
 - Treat Send as confirmation when the model requests a valid care action for the Track composer. Commit the care record and its receipt together and offer Undo.
 - Resolve lookups against confirmed local records. Let the provider select typed actions and extract their arguments. Validate arguments before the app writes care data.
 - Run SmolLM2-360M-Instruct Q4_K_M in the app process with llama.cpp. The build preparation script verifies the public model and runtime checksums. Bundle both for offline use. Show an error if inference fails. Discard late results when the caregiver interrupts.
+- Pass selected composer chips to the provider as context. Clear selections when the caregiver edits the text directly.
 - Keep the provider contract independent of SwiftUI, model tokens, storage and transport. A future service adapter needs its own privacy design before receiving care data.
 
 ## Native prototype checks
@@ -247,3 +248,21 @@ flowchart LR
 - Create an account with a username, email, and password. Verify the email code before signing in.
 - Store refresh tokens in the device-only Keychain. Clear the local session on sign-out.
 - Deploy the updated Cognito settings before testing live signup or native password sign-in.
+
+## Native sample calendar
+
+- Store the prototype’s seven local dates as a separate sample week on the device.
+- Anchor the week to the installation or confirmed reset date.
+- Keep the next-morning sample reminder visible after the original date passes.
+- Check all 80 fixture rows with `node app/CalendarTests/check-fixture.mjs`.
+- Keep samples out of caregiver history, Pip lookups, and notification scheduling.
+- Replace care records, timers, handoffs, reminders, and chat in one local write after confirmation in Settings.
+- Verify that canceling preserves records and that relaunching preserves the stored dates.
+
+## Native message edits
+
+- Save the records changed by each new Track message alongside its reply.
+- Replay edited text at the original message time.
+- Replace the message, reply, and care changes in one write after local inference succeeds.
+- Keep the original records when inference fails or a later change conflicts.
+- Offer Copy for messages saved before the action journal.

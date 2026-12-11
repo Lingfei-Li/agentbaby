@@ -142,7 +142,7 @@ These categories define potential records for later prioritization.
 
 ## P1 · Optional baby details
 
-- **User story.** I can fill in my baby’s profile a little at a time. Ask only for the missing birth date or weight. “Later” lasts one launch and leaves the composer available. If I save only the birth date, the next launch asks only for weight. I can edit either under +.
+- **User story.** I can fill in my baby’s profile a little at a time. Ask for the missing name or birth date on Track. “Later” lasts one launch. Keep weight editable in Baby details.
 
 ## P1 · Newborn care tutorials
 

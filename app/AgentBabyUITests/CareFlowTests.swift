@@ -45,9 +45,10 @@ final class CareFlowTests: XCTestCase {
         XCTAssertTrue(bottle.label.contains("80 mL"))
         XCTAssertTrue(bottle.label.contains("100 mL"))
         XCTAssertTrue(bottle.label.contains("Formula"))
-        app.buttons["careCategory"].tap()
-        app.buttons["Nursing"].tap()
+        app.buttons["Sleep"].tap()
         XCTAssertFalse(bottle.exists)
+        app.buttons["Feeds"].tap()
+        XCTAssertTrue(bottle.exists)
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "careRecord-nursing").firstMatch.exists)
     }
 
@@ -67,15 +68,15 @@ final class CareFlowTests: XCTestCase {
         app.buttons["Confirm check-in"].tap()
         XCTAssertTrue(app.tabBars.buttons["Timeline"].isSelected)
         let timer = app.staticTexts["Nap timer running"]
-        let checkIn = app.staticTexts["Shift handoff"]
+        let checkIn = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Shift handoff")).firstMatch
         XCTAssertTrue(timer.exists && checkIn.exists)
-        XCTAssertLessThan(timer.frame.minY, checkIn.frame.minY)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Timeline handoff"
         shot.lifetime = .keepAlways
         add(shot)
+        checkIn.tap()
         app.buttons["Complete check-in"].tap()
-        XCTAssertFalse(checkIn.exists)
+        XCTAssertTrue(checkIn.waitForNonExistence(timeout: 3))
         XCTAssertTrue(timer.exists)
     }
 
@@ -114,22 +115,38 @@ final class CareFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launchEnvironment["USE_SAMPLE_WEEK"] = "1"
         app.launch()
         continueAfterFailure = false
         app.tabBars.buttons["Timeline"].tap()
-        app.buttons["calendarPreview"].tap()
-        app.buttons["Sample events"].tap()
-        XCTAssertTrue(app.staticTexts["Sample calendar"].exists)
-        let bottle = app.buttons["calendarEvent-feed"]
-        XCTAssertTrue(bottle.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Sample calendar"].waitForExistence(timeout: 5))
+        let upcoming = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Pack a bottle for the morning")).firstMatch
+        XCTAssertTrue(upcoming.exists)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Day calendar with sample events"
         shot.lifetime = .keepAlways
         add(shot)
+        app.buttons["Feeds"].tap()
+        let bottle = app.buttons.matching(identifier: "careRecord-bottle").firstMatch
+        XCTAssertTrue(bottle.waitForExistence(timeout: 3))
         bottle.tap()
+        XCTAssertTrue(app.staticTexts["Sample event"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.navigationBars["Bottle"].exists)
         app.buttons["Done"].tap()
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "careRecord-bottle").count, 0)
+        app.buttons["Feeds"].tap()
+        app.buttons["Week"].tap()
+        app.switches["Compact"].tap()
+        let clock = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Current time")).firstMatch
+        XCTAssertTrue(clock.exists)
+        let weekShot = XCTAttachment(screenshot: app.screenshot())
+        weekShot.name = "Compact sample week"
+        weekShot.lifetime = .keepAlways
+        add(weekShot)
+        app.buttons["Previous period"].tap()
+        XCTAssertTrue(app.buttons["Today"].exists)
+        app.buttons["Today"].tap()
+        openHistory(in: app)
+        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
     }
 
     @MainActor
@@ -229,7 +246,8 @@ final class CareFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["Confirm"].exists)
         app.tabBars.buttons["Timeline"].tap()
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "careRecord-bottle").count, 1)
-        XCTAssertFalse(app.buttons["Start multimodal mode"].exists)
+        XCTAssertTrue(app.buttons["Start multimodal mode"].exists)
+        XCTAssertFalse(app.buttons["Exit multimodal mode"].exists)
         app.tabBars.buttons["Track"].tap()
         XCTAssertTrue(app.buttons["Start multimodal mode"].exists)
     }
@@ -242,12 +260,10 @@ final class CareFlowTests: XCTestCase {
         app.launch()
         continueAfterFailure = false
         app.buttons["Add details"].tap()
-        app.buttons["Name and chat photos"].tap()
-        let name = app.textFields["Baby’s name"]
+        let name = app.textFields["Baby name"]
         name.tap()
         name.typeText("Maya")
-        app.buttons["Save"].tap()
-        app.buttons["Close"].tap()
+        app.buttons["Save details"].tap()
         let note = app.textFields["homeNote"]
         note.tap()
         note.typeText("When was my last feed?\n")

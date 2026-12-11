@@ -109,7 +109,9 @@
 - Mark the current local time on today’s position in Day and Week. Refresh the marker every minute.
 - Swipe left in Day to see the next day. Swipe right for the previous day. Keep vertical scrolling and event taps available.
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
-- Default to Mock data. Use the sidebar to switch to No data or Saved care. Remember the chosen mode after reload.
+- In the prototype, default to Mock data. Use the sidebar to switch to No data or Saved care. Remember the chosen mode after reload.
+- On iOS, show the stored sample week while the device has no personal timeline records, handoffs, reminders, or running timer.
+- In Settings, offer Reset to sample data. Confirm before replacing local care, chat, timers, reminders, and handoffs. Preserve the profile, photos, routines, preferences, and account.
 - Keep samples separate from saved care. Open real handoffs in Saved care.
 - Omit the reminder creation button below the Timeline calendar.
 - Show seven days of sample care ending today. Include overnight sleep and varied short and long naps. Include bottle and nursing feeds, diaper changes, shift handoffs, and reminders.

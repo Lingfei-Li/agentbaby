@@ -42,15 +42,40 @@ actor LocalPipModel: PipReplyProvider {
         let demonstrations = routeExamples.flatMap { question, action in
             [PipRequest.Turn(role: .caregiver, text: question), .init(role: .pip, text: action)]
         }
-        let routing = try generate(system: """
-        Classify the last caregiver message. Choose exactly one label: \(choices.joined(separator: ", ")).
-        logBottle, logDiaper, logNursing, logNap = one actual completed care event. logMultiple = two or more actual events.
-        correct = explicit change to the previous saved record. \(context)
-        clarify = a logging request without enough information, such as "log a feed" or an unclear past time.
-        message = greetings, speculation, negation, plans, and ordinary conversation.
-        Use latestBottle/latestFeed/latestDiaper/latestNap for questions about past records, upcomingCheckIns for upcoming reminders,
-        nextStep for what to do now, and careTeam for medical questions. Never treat a question as a record.
-        """, turns: demonstrations + request.conversation.suffix(4), limit: 16, choices: choices)
+        func selectAction() throws -> String {
+            try generate(system: """
+            Classify the last caregiver message. Choose exactly one label: \(choices.joined(separator: ", ")).
+            logBottle, logDiaper, logNursing, logNap = one actual completed care event. logMultiple = two or more actual events.
+            correct = explicit change to the previous saved record. \(context)
+            clarify = a logging request without enough information, such as "log a feed" or an unclear past time.
+            message = greetings, speculation, negation, plans, and ordinary conversation.
+            Use latestBottle/latestFeed/latestDiaper/latestNap for questions about past records, upcomingCheckIns for upcoming reminders,
+            nextStep for what to do now, and careTeam for medical questions. Never treat a question as a record.
+            """, turns: demonstrations + request.conversation.suffix(4), limit: 16, choices: choices)
+        }
+        var routing: String
+        if request.composerSelections.contains("Log a feed") {
+            let feedActions = ["logNursing", "logBottle", "clarify", "message"]
+            let labels = request.composerSelections.joined(separator: ", ")
+            let selectionExamples: [(String, String)] = [
+                ("Selections: Log a feed, Bottle. Message: Log a feed Bottle.", "clarify"),
+                ("Selections: Log a feed. Message: Log a feed.", "clarify"),
+                ("Selections: Log a feed, Bottle, 65 mL. Message: Log a feed Bottle 65 mL.", "logBottle"),
+                ("Selections: Log a feed, Breast, Left. Message: Log a feed Breast Left.", "logNursing"),
+                ("Selections: Log a feed, Breast. Message: Log a feed Breast.", "logNursing")
+            ]
+            let examples = selectionExamples.flatMap { text, action in
+                [PipRequest.Turn(role: .caregiver, text: text), .init(role: .pip, text: action)]
+            }
+            if let latest = request.conversation.last {
+                routing = try generate(system: """
+                Choose one action for the caregiver's final message: \(feedActions.joined(separator: ", ")).
+                The caregiver actively chose the listed composer chips. Breast with a side describes completed nursing.
+                A bottle without an amount needs clarification. Questions do not save care records.
+                """, turns: examples + [.init(role: .caregiver, text: "Selections: \(labels). Message: \(latest.text)")],
+                                       limit: 16, choices: feedActions)
+            } else { throw Failure.invalidOutput }
+        } else { routing = try selectAction() }
         if let lookup = PipLookup(rawValue: routing) { return .lookup(lookup) }
         let logKind = logActions[routing]
         if logKind != nil || routing == "logMultiple" || routing == "correct" {
@@ -98,6 +123,7 @@ actor LocalPipModel: PipReplyProvider {
             Example: 65 mL bottle -> [{"kind":"bottle","amount":65,"unit":"mL"}]
             Example: wet diaper -> [{"kind":"diaper","diaper":"wet"}]
             Example: log a feed -> []
+            \(logKind == .nursing ? #"For a direct nursing feed, omit unknown duration. Example: Log a feed Breast Left -> [{"kind":"nursing","side":"left"}]. Example: Nursed on the right -> [{"kind":"nursing","side":"right"}]."# : "")
             """, turns: Array(request.conversation.suffix(4)), limit: 192, grammar: grammar)
             let data = Data(value.utf8)
             let details = try JSONDecoder().decode([PipCareDetails].self, from: data)
