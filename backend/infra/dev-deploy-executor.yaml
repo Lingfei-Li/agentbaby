@@ -82,11 +82,23 @@ Resources:
             - DevChangeDeliveryInfrastructure
             - Sid: DevChangeDeliveryStreams
               Effect: Allow
-              Action: [dynamodb:DescribeStream, dynamodb:GetRecords, dynamodb:GetShardIterator, dynamodb:ListStreams]
+              Action: [dynamodb:DescribeStream, dynamodb:GetRecords, dynamodb:GetShardIterator]
               Resource: !Sub arn:${AWS::Partition}:dynamodb:us-west-2:${AWS::AccountId}:table/agentbaby-health-dev-EnrollmentTable-*/stream/*
               Condition:
                 ArnEquals:
                   aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-health-dev-ChangeDeliveryPipe
+            - !Ref AWS::NoValue
+          - !If
+            - DevChangeDeliveryInfrastructure
+            - Sid: ListOregonStreamsFromDeliveryPipe
+              Effect: Allow
+              Action: dynamodb:ListStreams
+              Resource: '*'
+              Condition:
+                ArnEquals:
+                  aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-health-dev-ChangeDeliveryPipe
+                StringEquals:
+                  aws:RequestedRegion: us-west-2
             - !Ref AWS::NoValue
           - !If
             - DevChangeDeliveryInfrastructure
