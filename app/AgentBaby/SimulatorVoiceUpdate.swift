@@ -6,6 +6,8 @@ struct SimulatorVoiceUpdate: Codable {
     let transcript: String
     let level: Double
     let final: Bool
+    enum Failure: String, Codable { case permission, language, input, transcription }
     let failed: Bool
+    var failure: Failure? = nil
 }
 #endif

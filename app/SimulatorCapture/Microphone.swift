@@ -16,9 +16,13 @@ final class Microphone {
     func start(locale requestedLocale: Locale, update: @escaping (SimulatorVoiceUpdate) -> Void) {
         work = Task { [self] in
             do {
-                guard await AVCaptureDevice.requestAccess(for: .audio),
-                      let locale = await SpeechTranscriber.supportedLocale(equivalentTo: requestedLocale) else {
-                    throw CocoaError(.featureUnsupported)
+                guard await AVCaptureDevice.requestAccess(for: .audio) else {
+                    if !Task.isCancelled { fail(update, reason: .permission) }
+                    return
+                }
+                guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: requestedLocale) else {
+                    if !Task.isCancelled { fail(update, reason: .language) }
+                    return
                 }
                 try Task.checkCancellation()
                 let module = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
@@ -33,7 +37,7 @@ final class Microphone {
                 let node = engine.inputNode
                 let source = node.outputFormat(forBus: 0)
                 guard source.sampleRate > 0, source.channelCount > 0,
-                      let converter = AVAudioConverter(from: source, to: format) else { throw CocoaError(.featureUnsupported) }
+                      let converter = AVAudioConverter(from: source, to: format) else { fail(update, reason: .input); return }
                 let analyzer = SpeechAnalyzer(modules: [module])
                 self.analyzer = analyzer
                 let (stream, input) = AsyncStream.makeStream(of: AnalyzerInput.self, bufferingPolicy: .bufferingNewest(32))
@@ -85,8 +89,8 @@ final class Microphone {
         }
     }
 
-    private func fail(_ update: (SimulatorVoiceUpdate) -> Void) {
-        update(.init(recording: false, transcript: transcript, level: 0, final: false, failed: true))
+    private func fail(_ update: (SimulatorVoiceUpdate) -> Void, reason: SimulatorVoiceUpdate.Failure = .transcription) {
+        update(.init(recording: false, transcript: transcript, level: 0, final: false, failed: true, failure: reason))
         stop()
     }
 

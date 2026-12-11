@@ -5,7 +5,16 @@ import SwiftUI
 enum CareTypography {
     static let medium = "NunitoExtraLight-Medium"
     static let bold = "NunitoExtraLight-Bold"
-    static let chat = Font.custom(medium, size: 17, relativeTo: .body)
+    static let body = Font.custom(medium, size: 17, relativeTo: .body)
+    static let headline = Font.custom(bold, size: 17, relativeTo: .headline)
+    static let subheadlineBold = Font.custom(bold, size: 15, relativeTo: .subheadline)
+    static let footnote = Font.custom(medium, size: 13, relativeTo: .footnote)
+    static let caption = Font.custom(medium, size: 12, relativeTo: .caption)
+    static let captionBold = Font.custom(bold, size: 12, relativeTo: .caption)
+    static let caption2 = Font.custom(medium, size: 11, relativeTo: .caption2)
+    static let title = Font.custom(bold, size: 28, relativeTo: .title)
+    static let title2 = Font.custom(bold, size: 22, relativeTo: .title2)
+    static let largeTitle = Font.custom(bold, size: 34, relativeTo: .largeTitle)
 
     static func install() {
         for name in [medium, bold] {
@@ -13,26 +22,28 @@ enum CareTypography {
                 CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
             }
         }
+        func attributes(_ face: String, size: CGFloat, style: UIFont.TextStyle) -> [NSAttributedString.Key: Any] {
+            guard let font = UIFont(name: face, size: size) else { return [:] }
+            return [.font: UIFontMetrics(forTextStyle: style).scaledFont(for: font)]
+        }
+
+        let navigation = UINavigationBar.appearance()
+        navigation.titleTextAttributes = attributes(bold, size: 17, style: .headline)
+        navigation.largeTitleTextAttributes = attributes(bold, size: 34, style: .largeTitle)
+        let segment = UISegmentedControl.appearance()
+        segment.setTitleTextAttributes(attributes(medium, size: 13, style: .footnote), for: .normal)
+        segment.setTitleTextAttributes(attributes(bold, size: 13, style: .footnote), for: .selected)
+        UIBarButtonItem.appearance().setTitleTextAttributes(attributes(medium, size: 17, style: .body), for: .normal)
+
         let appearance = UITabBarAppearance()
         appearance.configureWithDefaultBackground()
         for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
             for (state, name) in [(layout.normal, medium), (layout.selected, bold)] {
-                if let font = UIFont(name: name, size: 11) { state.titleTextAttributes = [.font: font] }
+                state.titleTextAttributes = attributes(name, size: 11, style: .caption2)
             }
         }
         UITabBar.appearance().standardAppearance = appearance
         UITabBar.appearance().scrollEdgeAppearance = appearance
-    }
-
-    static func message(_ text: String) -> AttributedString {
-        var result = AttributedString(text)
-        result.font = chat
-        for match in text.matches(of: /(?i)\b\d+(?:[.,]\d+)?\s*(?:ml|l|fl oz|oz|kg|g|lbs?|cm|mm|minutes?|mins?|hours?|hrs?)\b/) {
-            if let range = Range(match.range, in: result) {
-                result[range].font = .body.monospacedDigit()
-            }
-        }
-        return result
     }
 }
 

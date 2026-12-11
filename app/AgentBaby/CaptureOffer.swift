@@ -28,7 +28,7 @@ struct CaptureReview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(entry.kind == .bottle ? "Log a bottle feed?" : "Log a diaper change?").font(.headline)
+            Text(entry.kind == .bottle ? "Log a bottle feed?" : "Log a diaper change?").font(CareTypography.headline)
             DatePicker("Occurred", selection: $entry.date).frame(minHeight: 48)
             if entry.kind == .bottle {
                 TextField("Amount (optional)", text: $amount)

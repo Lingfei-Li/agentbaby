@@ -9,11 +9,13 @@ bundle="$HOME/Library/Application Support/agentbaby/SimulatorCapture.app"
 exe="$bundle/Contents/MacOS/SimulatorCapture"
 mkdir -p "$bundle/Contents/MacOS" "$(dirname "$cache")"
 sources=("$src/main.swift" "$src/Microphone.swift" "$src/../AgentBaby/SimulatorVoiceUpdate.swift")
-for source in "${sources[@]}" "$src/Info.plist"; do
+for source in "${sources[@]}" "$src/Info.plist" "$src/start.sh"; do
     if [[ ! -x "$exe" || "$source" -nt "$exe" ]]; then
-        MACOSX_DEPLOYMENT_TARGET=26.0 xcrun --sdk macosx swiftc "${sources[@]}" -o "$exe"
+        MACOSX_DEPLOYMENT_TARGET=26.0 xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" "${sources[@]}" -o "$exe"
         cp "$src/Info.plist" "$bundle/Contents/"
-        codesign --force --sign - "$bundle"
+        # A development signature lets macOS remember consent across rebuilds.
+        identity=$(security find-identity -v -p codesigning | awk '/"Apple Development:/ && !found {print $2; found=1}')
+        codesign --force --sign "${identity:--}" "$bundle"
         break
     fi
 done

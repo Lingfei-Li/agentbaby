@@ -260,3 +260,14 @@ flowchart LR
 - Resolve lookups against confirmed local records. Keep drafts, timer changes and writes under app control. A generated reply has no write capability.
 - Run SmolLM2-360M-Instruct Q4_K_M in the app process with llama.cpp. The build preparation script verifies the public model and runtime checksums. Bundle both for offline use. Keep the existing local reply when inference fails or the caregiver interrupts.
 - Keep the provider contract independent of SwiftUI, model tokens, storage and transport. A future service adapter needs its own privacy design before receiving care data.
+
+## Native prototype checks
+
+- Resume listening when an interrupted foreground capture becomes active again.
+- Show the capture error and allow retry from the waveform bar.
+- Verify a spoken bottle and diaper through the Mac bridge.
+- Use the [Track and Timeline design](../design/specs.md#timeline-and-handoffs) for native navigation and recommendations.
+- Use the [Product care-entry rules](../product/specs.md#floating-prompts-while-entering-care) for bottle amounts, ambiguous speech, and write confirmation.
+- Tap a Track shortcut to fill the focused composer. Add details, send, and confirm from the conversation.
+- Show a vertical hourly grid for Day. Place concurrent events in separate columns. Keep simulator preview events read-only.
+- Correct a saved entry and confirm. Verify one record and the original handoff snapshot.

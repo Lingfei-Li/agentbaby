@@ -14,7 +14,7 @@
 - Extend the scrollable chat behind Pip and the composer. Fade and blur its top and bottom edges.
 - Pin Next up and the baby-details reminder beneath Pip on Track.
 - Swipe horizontally between prompts. Show 10 points of the second card at the trailing edge on iOS and 10 CSS pixels in the prototype.
-- Keep Pip and the pinned row within the top third of the device. Allow long cards to scroll inside.
+- Fit Pip and the pinned row within the top third when space permits. Compact Pip first. Give each card enough height for its full border, text, and actions, including at large text sizes.
 - Use 80% opaque glass for message bubbles.
 - Place caregiver messages on the right and Pip’s replies on the left. Omit visible sender labels.
 - Place local time above each message. Add “Yesterday” or the month and day for older messages.
@@ -39,8 +39,8 @@
 
 ## P2 · Presentation and prototyping
 
-- Use Nunito Medium for chat and Nunito Bold for the baby’s name. Use Nunito for tab labels.
-- Use system type with equal-width digits for timestamps and care measurements.
+- Use Nunito throughout the native interface, including the composer, suggestions, tab labels, forms, and sheets. Use Medium for regular text and Bold for emphasis.
+- Keep timestamps and measurements aligned with Nunito’s equal-width digits.
 
 - Offer an optional name alongside birth date and weight.
 - Offer baby photos in the profile. Store them on-device and rotate the chat background every ten seconds.
@@ -53,7 +53,9 @@
 - Give Memory editable starter examples. Save them only with caregiver approval.
 - Use a vivid green gradient behind chat and frosted glass on its input bar.
 - Provide Reset everything in the sidebar. Confirm before clearing the baby profile and all local prototype data.
-- Let the sidebar replay a detection without duplicating its message or logging care.
+- Put the device selector in the left sidebar. Keep it reachable on small screens.
+- Enable camera and voice test controls only during multimodal capture.
+- Replaying a detection must preserve the draft and avoid duplicate logs.
 - Each in-app check-in trigger adds one actionable message. Stack test pushes on a separate lock screen.
 
 ## Handoff
@@ -92,8 +94,13 @@
 - Save the author, time, latest care details, timer, shared activity, routine, and scheduled check-ins.
 - Reopening the same note keeps one snapshot. Later edits leave its contents intact.
 - Show day and Monday-to-Sunday week views. Use local dates.
+- Swipe left in Day to see the next day. Swipe right for the previous day. Keep vertical scrolling and event taps available.
+- Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
+- Switch Timeline data in the prototype sidebar to preview sample events, an empty calendar, or saved care. Samples are read-only.
 - Place point events on the time axis. Span sleep bars from start to end across days.
-- Put period, category, recommendation, and compact controls above the calendar.
+- Group Day and Week beside the event filter. Use labeled switches for Recommendations and Compact.
+- Show the selected date or week range beside the navigation arrows. Offer Today when browsing another period.
+- Open Day near its first event. Keep keyboard focus on the calendar controls when the period changes.
 - Label scheduled check-ins. Keep current suggestions separate from recorded events.
 
 ## Live care completions
@@ -112,13 +119,14 @@
 - Hide the row when focus leaves the input and suggestions, or when Pip returns no actions.
 - In the prototype sidebar, choose a care context and a maximum of one to four suggestions.
 - Automatic mode uses a running timer, scheduled check-ins, or the latest recorded feed to pick the context.
-- Tap “Log a feed” or “Log a diaper” for a message from Pip. Keep Track selected and its composer visible.
+- Tap a suggested action to fill the focused composer. Keep the conversation and scroll position intact.
+- Refresh the chips immediately. Tap “Log a diaper” then “Wet” to compose “Log a diaper Wet”. Press Enter to send.
 - Invite free-form replies in any order. Keep details across messages and accept corrections.
 - Ask for unclear times. Sending the details saves the entry. Show a short receipt and offer Undo.
 - Apply later corrections to the same entry. Keep earlier messages in chat.
 - Turn off browser autocomplete, autocorrect, and spellcheck in the Track composer.
-- Tap “What should I do now?” for a next step from Pip.
-- Tap “What’s in the next 30 minutes?” to see active check-ins due within that window.
+- Send “What should I do now?” for a next step from Pip.
+- Send “What’s in the next 30 minutes?” to see active check-ins due within that window.
 - Say when the window is empty. Keep each question and answer in chat.
 
 ## Acceptance checks
