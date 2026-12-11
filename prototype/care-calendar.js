@@ -1,5 +1,5 @@
 // Calendar days follow the caregiver's local timezone, including clock changes.
-const calendarView={anchor:null,span:"Day",category:"All",compact:false,recommendations:true};
+const calendarView={anchor:null,span:"Day",category:"All",compact:false};
 let selectedHandoff="";
 function calendarDate(value,offset=0){
   const date=new Date(value);
@@ -150,8 +150,9 @@ function verticalDay(date,events,compact){
   const morningCare=visible.find(e=>e.sample && e.at>=morning && ["feed","diaper"].includes(e.category));
   const focus=morningCare && calendarView.category==="All"?morningCare.at:
     visible.length?Math.max(date,visible[0].at):calendarDate(now())===date?now():morning;
-  return '<section class="day-sheet">'+(!visible.length?'<p class="day-empty">No events for this day.</p>':'')+
-    '<div class="day-scroll" tabindex="0" aria-label="Hourly calendar" data-start="'+Math.max(0,(focus-date)/hour*step-step/2)+'"><div class="day-grid" style="height:'+height+'px">'+ticks.join("")+'<div class="day-blocks">'+blocks.join("")+'</div></div></div></section>';
+  const emptyMessage=visible.length?"":'<p class="day-empty">No events for this day.</p>';
+  const start=Math.max(0,(focus-date)/hour*step-step/2);
+  return {emptyMessage,start,html:'<div class="day-grid" style="height:'+height+'px">'+ticks.join("")+'<div class="day-blocks">'+blocks.join("")+'</div></div>'};
 }
 function careTimeline(){
   const c=calendarView, dayMode=c.span==="Day",date=calendarDate(c.anchor??now());
@@ -162,7 +163,6 @@ function careTimeline(){
   const mock=mode==="mock";
   const events=(mock?sampleCalendarEvents():mode==="empty"?[]:saved)
     .filter(e=>c.category==="All" || e.category===c.category).sort((a,b)=>a.at-b.at);
-  const rec=!mock && mode!=="empty" && c.recommendations && c.category==="All" && start<=now() && now()<end?nextCard():"";
   const dateText=dayMode ? new Intl.DateTimeFormat(undefined,{weekday:"short",month:"long",day:"numeric"}).format(date)
     : new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).formatRange(start,end-1);
   const isCurrent=start<=now() && now()<end;
@@ -171,13 +171,17 @@ function careTimeline(){
   const categories=Object.entries(calendarLabels).map(([k,v])=>'<option value="'+k+'"'+(c.category===k?' selected':'')+'>'+v+'</option>').join("");
   const toolbar='<div class="cal-controls"><div class="cal-switch" role="group" aria-label="Calendar view">'+periodButtons+'</div>'+
     '<select aria-label="Show event category" id="cal-filter">'+categories+'</select>'+
-    '<div class="cal-options">'+displaySwitch("cal-recs","Recommendations",c.recommendations)+displaySwitch("cal-compact","Compact",c.compact)+'</div></div>';
+    '<div class="cal-options">'+displaySwitch("cal-compact","Compact",c.compact)+'</div></div>';
   const period='<div class="cal-period"><div class="cal-date"><h1>'+esc(dateText)+'</h1>'+
     (mock?'<p class="sample-label">Sample calendar</p>':'')+'</div><div class="cal-navigation">'+
     (!isCurrent?button("Today","cal-today",{kind:"quiet"}):'')+
     ib("Previous "+c.span,"cal-prev","arrow_back")+ib("Next "+c.span,"cal-next","arrow_forward")+'</div></div>';
-  const content=dayMode?verticalDay(date,events,c.compact):
+  const dayGrid=dayMode?verticalDay(date,events,c.compact):null;
+  const content=dayMode?dayGrid.html:
     '<div class="cal-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>'+
     Array.from({length:days},(_,i)=>calendarDay(calendarDate(start,i),events)).join("");
-  return toolbar+period+'<div class="calendar '+(c.compact?"compact":"")+'">'+content+'</div>'+rec;
+  const calendarClass=["calendar",dayMode?"day-scroll":"week-scroll",c.compact?"compact":""].join(" ");
+  return '<div class="timeline-toolbar">'+toolbar+period+(dayGrid?.emptyMessage||"")+'</div>'+
+    '<section class="'+calendarClass+'" tabindex="0" aria-label="'+(dayMode?"Hourly":"Weekly")+' calendar"'+
+    (dayMode?' data-start="'+dayGrid.start+'"':"")+'>'+content+'</section>';
 }

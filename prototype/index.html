@@ -611,6 +611,7 @@ function measureChat(){
   const phone=document.querySelector(".phone");
   phone.style.setProperty("--float-top",document.querySelector("#head").offsetHeight+"px");
   phone.style.setProperty("--float-bottom",document.querySelector("#foot").offsetHeight+"px");
+  phone.style.setProperty("--timeline-tools",(phone.querySelector(".timeline-toolbar")?.offsetHeight||0)+"px");
   phone.style.setProperty("--float-prompt",(phone.querySelector(".track-prompts")?.offsetHeight||0)+"px");
 }
 const chromeObserver=new ResizeObserver(measureChat);
@@ -1564,7 +1565,6 @@ root.addEventListener("change",event=>{
     return;
   }
   if(control.id==="cal-filter")calendarView.category=control.value;
-  else if(control.id==="cal-recs")calendarView.recommendations=control.checked;
   else if(control.id==="cal-compact")calendarView.compact=control.checked;
   else return;
   render(true);document.getElementById(control.id)?.focus();

@@ -101,3 +101,8 @@
   - Launch Timeline with varied sample naps and overnight sleep. Verify the sidebar mode survives reload.
   - Start an input draft in Track, switch tabs, and send it. Verify the sent message opens in Track.
   - [Design spec](specs.md#timeline-and-handoffs)
+
+- **P1 · Full-height Timeline and compact glass composer · Done in prototype**
+  - Browse both calendar views behind the controls. Check the first and last events.
+  - Verify the compact composer in light and night themes.
+  - [Design spec](specs.md#timeline-and-handoffs)
