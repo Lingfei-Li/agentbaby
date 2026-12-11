@@ -202,3 +202,36 @@ flowchart LR
 - Provide a dev Cognito access token for protected tests. Keep it in memory and out of logs.
 - Resend the same request bytes when the server returns a pending turn. Cancel retry work when the caller leaves or starts a new turn.
 - Check successful output, unauthorized access, and cancellation. Report live checks separately from tests with stubbed responses.
+
+### Cognito sign-in for iOS dev
+
+| Setting | Oregon dev value |
+| --- | --- |
+| AWS Region | `us-west-2` |
+| Cognito user pool | `us-west-2_L5vC9vKwd` |
+| Public app client ID and gateway audience | `uitiajod8jvlp1n2bm43itppd` |
+| Token issuer | `https://cognito-idp.us-west-2.amazonaws.com/us-west-2_L5vC9vKwd` |
+| API base URL | `https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com` |
+| Cognito client settings | No client secret. Username SRP sign-in. Refresh-token authentication. Token revocation enabled. |
+| Gateway authentication | Send `Authorization: Bearer <access token>`. Access tokens last 15 minutes. ID tokens fail on protected routes. |
+
+#### Provision a personal dev tester
+
+- An authorized Cognito administrator opens **Amazon Cognito → User pools → us-west-2_L5vC9vKwd → Users → Create user** in Oregon.
+- Choose a unique dev username for the engineer. Enter their verified delivery email, select **Send an email invitation**, and let Cognito generate a temporary password. The pool allows administrator-created users only.
+- Use the invitation privately. The tester completes the password-change challenge at first sign-in. Keep passwords and tokens out of chat, tickets, shell history, shared Xcode schemes, and Git.
+- Keep disposable smoke identities separate. Disable each after its test. Sign-in creates a Cognito session. Use `PUT /v1/users/me` explicitly when the app needs an app profile.
+
+#### Sign in, refresh, and call the API
+
+- Configure a Cognito-capable Swift SDK for the existing user pool and public client above. Use pool authentication directly. The gateway needs a user-pool access token.
+- Start `InitiateAuth(USER_SRP_AUTH)` with the username and SDK-generated SRP value. Let the SDK answer `PASSWORD_VERIFIER`. If Cognito returns `NEW_PASSWORD_REQUIRED`, complete it with the new password, required attributes if requested, and the returned session. [Cognito authentication flows](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-authentication-flow-methods.html)
+- Supply the issued **access token** to the protected request. Keep the refresh token in the SDK’s device-only Keychain storage. Avoid logging headers, challenge responses, or token values.
+- Before expiry, refresh through the SDK using `InitiateAuth(REFRESH_TOKEN_AUTH)` with the app client ID and `REFRESH_TOKEN`. Use the new access token. On an expired or revoked refresh token, require sign-in. Clear local session material on sign-out. [Cognito refresh tokens](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html)
+- For a gateway check without household writes, call `GET /v1/users/me`. An unprovisioned signed-in user gets `404 user_profile_unavailable`. An absent or invalid access token gets `401`. [HTTP contract](openapi.yaml)
+
+#### Current debug client
+
+- The **Dev API** screen reads `AGENTBABY_DEV_ACCESS_TOKEN` from the local debug process environment. For a one-off run, inject a short-lived access token from a private local launcher. A refresh token, ID token, or AWS access key cannot be used here.
+- Native sign-in and automatic refresh are pending. Wire an authenticated session provider into [DevPipView](../../app/AgentBaby/DevPipView.swift) and obtain a current access token before [DevPipAPI.run](../../app/AgentBaby/DevPipAPI.swift). After refreshing, a turn retry must reuse the same ID and body.
+- Keep public health and manifest reads, first-open capture, and personal Pip interactions independent of sign-in.
