@@ -107,7 +107,7 @@ flowchart LR
 | `GET /v1/households` | List the caller's households and current role. | Implemented locally |
 | `GET {H}` | Return the household ID and caller's role. | Implemented locally |
 | `GET {H}/caregivers` | List the household's active caregivers by opaque app user ID and role. | Implemented locally |
-| `POST /v1/agent/turns` | Run one buffered Pip turn with client-composed model input. | [Local dev implementation](#pip-agent-turns) |
+| `POST /v1/agent/turns` | Run one buffered Pip turn with client-composed model input. | [Dev. Provider access blocked.](#pip-agent-turns) |
 | `PATCH / DELETE /v1/users/me` | Update permitted profile fields or request confirmed erasure. | Proposed |
 | `PATCH / DELETE {H}` | Update allowed metadata or request authorized erasure. | Proposed |
 | `GET {H}/devices/{id}` · `POST {H}/devices/{id}/approve` · `DELETE {H}/devices/{id}/grant` | Read enrollment status, approve verified keys, revoke grant. Device protocol pending review. | Proposed |
@@ -143,6 +143,7 @@ flowchart LR
 - `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
 - The server owns provider credentials, model selection, system settings, token limits, and deadlines.
 - The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true` and an operator-approved `PipApprovedInputSha256`.
+- Live dev checks passed for Cognito access tokens, input approval, exact replay, and turn conflicts. The approved turn returned `503 model_unavailable`, and its exact retry returned the same result.
 
 | Contract | Value |
 | --- | --- |
@@ -180,7 +181,7 @@ flowchart LR
 - Use Bedrock Runtime Converse with Nova Lite in Oregon. Set the default Runtime project explicitly. Scope `bedrock:InvokeModel` to the exact foundation model and project ARNs. [Converse API](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)
 - Return success only after receiving usable provider text. Keep diagnostic logs to the provider error class and AWS request ID.
 - Review a versioned Bedrock Guardrail before enabling wider dev input. A future Knowledge Base can retrieve curated, public, reviewed sources. Keep private retrieval on-device.
-- Live Bedrock invocation remains blocked by AWS Error 002 for the dev account. The local checks use a test provider.
+- Live Bedrock invocation remains blocked by AWS Error 002 for the dev account. A direct Oregon Converse call with the verified Runtime project returned the same account denial. Local tests cover a successful result with a test provider.
 
 ## Low-level design
 
