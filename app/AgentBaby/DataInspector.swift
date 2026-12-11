@@ -13,19 +13,6 @@ struct InspectorCollection {
             return a == b ? first.offset < second.offset : a > b
         }.map(\.element)
     }
-
-    static func preferences() -> Self {
-        let domain = Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) } ?? [:]
-        let keys: [(String, LocalizedStringResource)] = [
-            ("cameraPaused", "Camera paused"),
-            ("nightAppearance", "Night appearance"),
-            ("showSuggestions", "Proactive suggestions")
-        ]
-        let records = keys.compactMap { key, title in
-            (domain[key] as? Bool).map { InspectorRecord(title, subtitle: key, value: $0) }
-        }
-        return InspectorCollection("App preferences", records: records)
-    }
 }
 
 struct InspectorRecord {
@@ -82,15 +69,28 @@ struct DataInspector: View {
                     storeLabel("Care ledger", file: "records.json")
                 }
                 NavigationLink {
-                    InspectorCollectionReader(title: "Profile photos", load: store.inspectPhotos)
+                    FileStorageInspector(store: store)
                 } label: {
-                    storeLabel("Profile photos", file: "Protected photo file")
+                    storeLabel("File storage", file: "On-device and pre-installed files")
                 }
-                NavigationLink {
-                    InspectorCollectionReader(title: "App preferences", load: InspectorCollection.preferences)
-                } label: {
-                    storeLabel("App preferences", file: "UserDefaults")
+            }
+            Section {
+                ForEach(AppPreference.allCases, id: \.self) { preference in
+                    let enabled = UserDefaults.standard.object(forKey: preference.rawValue) as? Bool
+                        ?? preference.defaultValue
+                    let value: LocalizedStringResource = enabled ? "On" : "Off"
+                    LabeledContent {
+                        Text(value).foregroundStyle(.secondary)
+                    } label: {
+                        Text(preference.inspectorLabel)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(preference.inspectorLabel))
+                    .accessibilityValue(Text(value))
+                    .accessibilityIdentifier("inspectorPreference-\(preference.rawValue)")
                 }
+            } header: {
+                Text("App preferences")
             } footer: {
                 Text("Read-only data stored on this device.")
             }
@@ -103,6 +103,116 @@ struct DataInspector: View {
             Text(title).font(CareTypography.headline)
             Text(file).font(CareTypography.footnote).foregroundStyle(.secondary)
         }.frame(minHeight: 48)
+    }
+}
+
+private extension AppPreference {
+    var inspectorLabel: LocalizedStringResource {
+        switch self {
+        case .cameraPaused: "Camera paused"
+        case .nightAppearance: "Night appearance"
+        case .showSuggestions: "Proactive suggestions"
+        }
+    }
+}
+
+struct InspectorFile: Identifiable {
+    let url: URL
+    let path: String
+    let size: Int?
+
+    var id: String { path }
+
+    var isPhotoArchive: Bool {
+        let name = url.deletingPathExtension().lastPathComponent
+        return url.pathExtension == "plist" && name.hasPrefix("photos-")
+            && UUID(uuidString: String(name.dropFirst("photos-".count))) != nil
+    }
+
+    static func list(in root: URL, excluding names: Set<String> = []) throws -> [Self] {
+        let manager = FileManager.default
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
+        var enumerationError: Error?
+        guard let files = manager.enumerator(at: root, includingPropertiesForKeys: Array(keys),
+                                             options: [.skipsHiddenFiles], errorHandler: { _, error in
+            enumerationError = error
+            return false
+        }) else { throw CocoaError(.fileReadUnknown) }
+        var result: [Self] = []
+        let rootDepth = root.pathComponents.count
+        for case let url as URL in files {
+            let components = url.pathComponents.dropFirst(rootDepth)
+            if let top = components.first, names.contains(top) {
+                files.skipDescendants()
+                continue
+            }
+            let values = try url.resourceValues(forKeys: keys)
+            if values.isSymbolicLink == true {
+                files.skipDescendants()
+                continue
+            }
+            if values.isRegularFile == true {
+                result.append(Self(url: url, path: components.joined(separator: "/"), size: values.fileSize))
+            }
+        }
+        if let enumerationError { throw enumerationError }
+        return result.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+    }
+
+    static func bundled() throws -> [Self] {
+        guard let root = Bundle.main.resourceURL else { return [] }
+        let executable = Bundle.main.executableURL?.lastPathComponent ?? ""
+        return try list(in: root, excluding: [
+            executable, executable + ".debug.dylib", "__preview.dylib", "Info.plist",
+            "_CodeSignature", "embedded.mobileprovision", "PkgInfo", "Frameworks", "PlugIns", "Watch"
+        ])
+    }
+}
+
+private struct FileStorageInspector: View {
+    let store: CareStore
+
+    var body: some View {
+        InspectorReader(load: { try (store.inspectStoredFiles(), InspectorFile.bundled()) }) { files in
+            List {
+                Section("On this device") {
+                    if files.0.isEmpty {
+                        Text("No files stored yet.").foregroundStyle(.secondary)
+                    }
+                    ForEach(files.0) { file in
+                        if file.isPhotoArchive {
+                            NavigationLink {
+                                InspectorCollectionReader(title: "Profile photos", load: { try store.inspectPhotos(file) })
+                            } label: {
+                                fileLabel(file, titled: "Profile photos")
+                            }.accessibilityIdentifier("inspectorPhotoArchive")
+                        } else {
+                            fileLabel(file).accessibilityIdentifier("inspectorStoredFile-\(file.id)")
+                        }
+                    }
+                }
+                Section("Pre-installed") {
+                    ForEach(files.1) { file in
+                        fileLabel(file).accessibilityIdentifier("inspectorBundleFile-\(file.id)")
+                    }
+                }
+            }
+        }.navigationTitle("File storage")
+    }
+
+    private func fileLabel(_ file: InspectorFile, titled title: LocalizedStringResource? = nil) -> some View {
+        LabeledContent {
+            if let size = file.size {
+                Text(size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                if let title { Text(title) }
+                Text(verbatim: file.path)
+                    .foregroundStyle(title == nil ? .primary : .secondary)
+            }
+        }
+        .frame(minHeight: 48)
     }
 }
 

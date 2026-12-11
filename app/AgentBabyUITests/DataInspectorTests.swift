@@ -1,7 +1,7 @@
 import XCTest
 
 final class DataInspectorTests: XCTestCase {
-    @MainActor func testReadsConfirmedCareAndEmptyPhotoStore() {
+    @MainActor func testListsLedgerFileAndReadsConfirmedCare() {
         let app = launchInspectorApp()
         app.buttons["More actions"].tap()
         app.buttons["Manual entry"].tap()
@@ -13,8 +13,10 @@ final class DataInspectorTests: XCTestCase {
         overview.lifetime = .keepAlways
         add(overview)
 
-        app.buttons.containing(.staticText, identifier: "Profile photos").firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["No records"].exists)
+        openFileStorage(in: app)
+        XCTAssertTrue(app.staticTexts["records.json"].exists)
+        XCTAssertFalse(app.buttons["inspectorPhotoArchive"].exists)
+        XCTAssertFalse(app.staticTexts["simulator-capture.json"].exists)
         app.navigationBars.buttons["Data Inspector"].tap()
         app.buttons.containing(.staticText, identifier: "Care ledger").firstMatch.tap()
         app.buttons.containing(.staticText, identifier: "Care events").firstMatch.tap()
@@ -27,6 +29,28 @@ final class DataInspectorTests: XCTestCase {
         record.name = "Data Inspector bottle record"
         record.lifetime = .keepAlways
         add(record)
+    }
+
+    @MainActor func testFileInventoryShowsBundledFilesAndStoredPhotos() {
+        let app = launchInspectorApp(profilePhoto: true)
+        openInspector(in: app)
+        openFileStorage(in: app)
+        XCTAssertTrue(app.staticTexts["On this device"].exists)
+        XCTAssertTrue(app.staticTexts["Pre-installed"].exists)
+
+        let archive = app.buttons["inspectorPhotoArchive"]
+        XCTAssertTrue(archive.exists)
+        archive.tap()
+        XCTAssertTrue(app.navigationBars["Profile photos"].exists)
+        app.buttons["inspectorRecord-0"].tap()
+        XCTAssertTrue(app.images["Photo 1"].exists)
+        app.navigationBars.buttons["Profile photos"].tap()
+        app.navigationBars.buttons["File storage"].tap()
+
+        let seed = app.staticTexts["sample-care-week.json"]
+        for _ in 0..<4 where !seed.isHittable { app.swipeUp() }
+        XCTAssertTrue(seed.isHittable)
+        XCTAssertFalse(app.staticTexts["embedded.mobileprovision"].exists)
     }
 
     @MainActor func testPagesEverySampleRecord() {
@@ -70,29 +94,35 @@ final class DataInspectorTests: XCTestCase {
         let original = toggle.value as? String
         XCTAssertNotNil(original)
         toggle.tap()
-        let expected = toggle.value as? String == "1" ? "true" : "false"
+        let expected = toggle.value as? String == "1" ? "On" : "Off"
 
         openInspector(in: app)
-        app.buttons.containing(.staticText, identifier: "App preferences").firstMatch.tap()
-        app.buttons.containing(.staticText, identifier: "Proactive suggestions").firstMatch.tap()
-        XCTAssertEqual(app.staticTexts["inspectorRecordData"].label, expected)
+        let preference = app.descendants(matching: .any)["inspectorPreference-showSuggestions"]
+        XCTAssertEqual(preference.label, "Proactive suggestions")
+        XCTAssertEqual(preference.value as? String, expected)
+        XCTAssertFalse(app.buttons["inspectorPreference-showSuggestions"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["inspectorPreference-cameraPaused"].exists)
 
-        app.navigationBars.buttons["App preferences"].tap()
-        app.navigationBars.buttons["Data Inspector"].tap()
         app.navigationBars.buttons["Debug"].tap()
         app.navigationBars.buttons["Settings"].tap()
         toggle.tap()
         XCTAssertEqual(toggle.value as? String, original)
     }
 
-    @MainActor private func launchInspectorApp(sampleWeek: Bool = false) -> XCUIApplication {
+    @MainActor private func launchInspectorApp(sampleWeek: Bool = false, profilePhoto: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         if sampleWeek { app.launchEnvironment["USE_SAMPLE_WEEK"] = "1" }
+        if profilePhoto { app.launchEnvironment["USE_INSPECTOR_TEST_PHOTO"] = "1" }
         app.launch()
         return app
+    }
+
+    @MainActor private func openFileStorage(in app: XCUIApplication) {
+        app.buttons.containing(.staticText, identifier: "File storage").firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["File storage"].exists)
     }
 
     @MainActor private func openInspector(in app: XCUIApplication) {

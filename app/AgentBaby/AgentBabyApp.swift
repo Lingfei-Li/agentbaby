@@ -73,7 +73,7 @@ struct CareHome: View {
     @State private var feedback: LocalizedStringResource?
     @State private var inputFeedback: LocalizedStringResource?
     @State private var camera = LiveCamera()
-    @AppStorage("cameraPaused") private var cameraPaused = false
+    @AppStorage(AppPreference.cameraPaused.rawValue) private var cameraPaused = AppPreference.cameraPaused.defaultValue
     @FocusState private var composing: Bool
     @State private var missingDetailsOnly = false
     @State private var profileBirth: Date?
@@ -99,8 +99,8 @@ struct CareHome: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var routine = ""
     @State private var showingHistory = false
-    @AppStorage("nightAppearance") private var nightAppearance = false
-    @AppStorage("showSuggestions") private var showSuggestions = true
+    @AppStorage(AppPreference.nightAppearance.rawValue) private var nightAppearance = AppPreference.nightAppearance.defaultValue
+    @AppStorage(AppPreference.showSuggestions.rawValue) private var showSuggestions = AppPreference.showSuggestions.defaultValue
     private let starterMemories: [LocalizedStringResource] = [
         "Sam takes over the evening handoff.",
         "We keep spare diapers in the hallway basket.",

@@ -424,6 +424,13 @@ final class CareStore {
                     photos = (try? PropertyListDecoder().decode([Data].self, from: Data(contentsOf: photoURL(id)))) ?? []
                 }
             }
+            #if DEBUG
+            if directoryName == "LocalCareTests", self.photos.isEmpty,
+               ProcessInfo.processInfo.environment["USE_INSPECTOR_TEST_PHOTO"] == "1",
+               let fixture = Bundle.main.url(forResource: "home-clear", withExtension: "gif") {
+                try setAppearance(name: profile.name ?? "", photos: [Data(contentsOf: fixture)])
+            }
+            #endif
             if state.sampleWeek == nil {
                 // UI tests can explicitly request a blank care store.
                 let env = ProcessInfo.processInfo.environment
@@ -726,11 +733,21 @@ extension CareStore {
         ]
     }
 
-    func inspectPhotos() throws -> InspectorCollection {
-        guard let id = try persistedStateForInspection().photoFile else {
-            return InspectorCollection("Profile photos", records: [])
+    func inspectStoredFiles() throws -> [InspectorFile] {
+        try InspectorFile.list(in: file.deletingLastPathComponent())
+    }
+
+    func inspectPhotos(_ archive: InspectorFile) throws -> InspectorCollection {
+        guard archive.isPhotoArchive,
+              archive.url.deletingLastPathComponent().standardizedFileURL
+                == file.deletingLastPathComponent().standardizedFileURL else {
+            throw CocoaError(.fileReadUnknown)
         }
-        let data = try Data(contentsOf: photoURL(id))
+        let values = try archive.url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard values.isRegularFile == true, values.isSymbolicLink != true else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        let data = try Data(contentsOf: archive.url)
         let photos = try PropertyListDecoder().decode([Data].self, from: data)
         return InspectorCollection("Profile photos", records: photos.enumerated().reversed().map { index, data in
             InspectorRecord(photoNumber: index + 1, data: data)

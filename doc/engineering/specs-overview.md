@@ -369,7 +369,11 @@ flowchart LR
 ## On-device data inspection
 
 - Open Settings → Debug → Data Inspector in debug builds.
-- List the local care ledger, its photo store, and the app’s preferences.
+- List the local care ledger and File storage.
+- In File storage, show on-device care files and pre-installed app resources with relative names and sizes.
+- Show profile photo previews when the caregiver opens a stored photo archive.
+- Show effective App preferences in the inspector with read-only On or Off values.
+- Keep inspection inside the care storage directory and the app’s bundled resources. Skip symbolic links, app packaging, and simulator connection credentials.
 - Show the records and their fields in pages. Display empty and unreadable stores clearly.
 - Read stores on-device. Keep inspection read-only and exclude Keychain and session credentials.
 - Verify that a recorded care entry is visible through the inspector on the simulator.
