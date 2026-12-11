@@ -25,7 +25,7 @@
 - Use fully rounded message bubbles and larger conversation text.
 - Bold stated amounts, units, and durations in conversation.
 - Use bold text for bubble actions. Underline the primary action. Add “Yesterday” or the month and day for older messages.
-- Press Enter to send a message and show Pip’s reply in the conversation. Keep the composer available across tabs and detail pages. Preserve draft text when switching. Route a sent message to Track. Let the model interpret sent messages and choose an action. Save valid logging actions without a review step. Show a receipt and offer Undo. Ask a focused question when details are unclear. Keep uploads (+), typing, and the AI star in one bar.
+- Press Enter to send a message and show Pip’s reply in the conversation. Keep the composer available across tabs and detail pages. Preserve draft text when switching. Route a sent message to Chat. Let the model interpret sent messages and choose an action. Save valid logging actions without a review step. Show a receipt and offer Undo. Ask a focused question when details are unclear. Keep uploads (+), typing, and the AI star in one bar.
 - Speak as the baby. “I spotted a bottle. Did I just have a feed?” Ask before logging.
 - Limit each screen to three inputs or questions. Use touch targets of at least 48 × 48 pt on iOS and 48 × 48 CSS px in the prototype.
 - At p95, acknowledge in 100 ms. Target 500 ms for local results and 2 s for assisted replies.
@@ -54,8 +54,8 @@
 - Use the shared green gradient before photos are added. Hold a single photo when reduced motion is enabled.
 - Keep the camera quiet while searching for items.
 - Center Pip at the top. Show the saved baby name underneath with contrast over the active background. Default to “agentbaby”.
-- Use five liquid-glass tabs in order: Track, Timeline, Guide, Memory, Settings.
-- Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Track conversation when switching tabs.
+- Use five liquid-glass tabs in order: Chat, Timeline, Guide, Memory, Settings.
+- Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Chat conversation when switching tabs.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
 - Give Memory editable starter examples. Save them only with caregiver approval.
 - Use the selected Forest or Dusk gradient behind chat. Give the composer a neutral, translucent glass surface with a visible rim.
