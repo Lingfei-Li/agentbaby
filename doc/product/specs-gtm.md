@@ -1,5 +1,11 @@
 # Go-to-market specs
 
+## Proposed positioning
+
+- agentbaby is a research-backed, privacy-first AI personal agent for sleep-deprived parents.
+- Ground “research-backed” in professionally reviewed caregiving sources matched to the baby’s age and care region. Cite the source in the guidance. Make outcome claims only with evidence from the product. [Guidance requirements](specs.md#p0--timers-reminders-and-personal-guidance)
+- Ground “privacy-first” in saving care records on the device first and requiring explicit authorization for eligible cloud processing. Verify what leaves the device and who can access it before publishing the claim. [Data sync and privacy](specs-data-sync.md#cloud-generation-and-privacy-decision)
+
 ## First pilot
 
 - Recruit 24 first-time US families who share bottle feeds through postpartum doulas and parent groups for a free four-week pilot.
