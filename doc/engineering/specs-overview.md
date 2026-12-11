@@ -160,15 +160,16 @@ flowchart LR
 ### Pip agent turns
 
 - `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
-- The server owns provider credentials, model selection, system settings, token limits, and deadlines.
+- The server owns provider credentials, the model allowlist, system settings, token limits, and deadlines. The client may select a model from the allowlist.
 - The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true`, an operator-approved `PipApprovedInputSha256`, and `PipFireworksSecretArn`.
 - Live Oregon dev stack `agentbaby-health-dev` runs the DeepSeek V4.1 Flash adapter from `10b7816`. An approved synthetic turn with a Cognito access token returned Fireworks text and `200`. Exact replay returned the same result. Live checks covered auth, input rejection, byte conflicts, health, content integrity, and household isolation. [Dev endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/v1/agent/turns)
 
 | Contract | Value |
 | --- | --- |
 | Authentication | HTTPS with `Authorization: Bearer <Cognito access token>` from the configured pool and client. Scope each turn to the verified issuer and subject. |
-| Request | `Content-Type: application/json`. Send a UTF-8 JSON object of at most 16 KiB with two fields, `turnId` and `input`. The client generates a unique `turnId` of 1–64 ASCII letters, digits, underscores, or hyphens. |
+| Request | `Content-Type: application/json`. Send a UTF-8 JSON object of at most 16 KiB with `turnId`, `input`, and an optional `model`. The client generates a unique `turnId` of 1–64 ASCII letters, digits, underscores, or hyphens. |
 | Model input | `input` is a client-composed JSON value. The client owns its shape and contents. Strings pass to the model as text. Other JSON values pass as compact JSON text. |
+| Model selector | `api_deepseek_v4.1_flash` uses `accounts/fireworks/models/deepseek-v4p1-flash`. `kimi_k3.1_pro` uses `accounts/fireworks/models/kimi-k3p1-pro`. Omission uses the existing pinned `accounts/fireworks/models/deepseek-v4p1-flash-1017`. Unknown selectors and null return `400 invalid_request`. |
 | Result | `200` with `{"turnId":"...","output":"..."}`. The server normalizes the model's text response to `output`. Use `Cache-Control: no-store`. |
 | In progress | `202` with `{"turnId":"..."}` and `Retry-After: 1` when an exact retry arrives during processing. |
 | Error body | `{"turnId":"...","error":{"code":"..."}}`. Set `turnId` to null when the service cannot validate it. Gateway-generated responses may contain only a status and generic message. |
@@ -183,7 +184,7 @@ flowchart LR
 #### Retries and cancellation
 
 - Reserve the authenticated turn ID in the separate dev DynamoDB receipt table before calling the model. Allow one provider attempt for that ID within a ten-minute retry window starting at reservation.
-- After a dropped response or a `202`, retry the same request bytes with the same ID. During the retry window, return the recorded terminal status and body when available.
+- After a dropped response or a `202`, retry the same request bytes with the same ID. During the retry window, return the recorded terminal status and body when available. Changing or adding a model selector requires a fresh turn ID.
 - Close an indeterminate attempt at the server deadline with `504`. A later explicit attempt uses a new ID. Start a new ID after the retry window.
 - Cancel the HTTP request locally. A disconnect may leave the provider running. Discard any result for a cancelled or superseded turn and generate a new ID for the replacement turn.
 - Keep the five-second server deadline separate from the two-second p95 target for the first useful assisted response. Measure from text submission to the first useful response.
@@ -197,7 +198,7 @@ flowchart LR
 
 #### Provider adapter
 
-- Send one approved message to Fireworks Chat Completions over HTTPS. Pin the dev model to `accounts/fireworks/models/deepseek-v4p1-flash-1017`, the completion limit to 512 tokens, and the provider deadline to the remaining turn time. Use the default single buffered result and set DeepSeek V4.1's reasoning effort to `none`. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
+- Send one approved message to the selected Fireworks model over HTTPS. Set the completion limit to 512 tokens and the provider deadline to the remaining turn time. Use one buffered result and set reasoning effort to `none` for both model families. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
 - Return success after a completed assistant text result. Treat a provider error, including a provider limit, as `503 model_unavailable`. Keep HTTP retry and redirect disabled. Log a fixed error class and numeric HTTP status only.
 - Read the Fireworks API key from the `api-key` string in the `AWSCURRENT` JSON secret at the exact dev Secrets Manager ARN. Reuse the key in process for up to 60 seconds. Clear the cached key after a provider `401` or `403` so the next turn fetches the current key.
 - Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN, and the Lambda reads the key when needed.
