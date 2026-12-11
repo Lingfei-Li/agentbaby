@@ -1237,8 +1237,14 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
-                Action: [dynamodb:DescribeStream, dynamodb:GetRecords, dynamodb:GetShardIterator, dynamodb:ListStreams]
+                Action: [dynamodb:DescribeStream, dynamodb:GetRecords, dynamodb:GetShardIterator]
                 Resource: !GetAtt EnrollmentTable.StreamArn
+              - Effect: Allow
+                Action: dynamodb:ListStreams
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
               - Effect: Allow
                 Action: sqs:SendMessage
                 Resource: [!GetAtt ChangeDeliveryQueue.Arn, !GetAtt ChangeDeliveryDeadLetters.Arn]
