@@ -17,15 +17,21 @@ struct PipIdentity: View {
     let name: String
     let listening: Bool
 
+    let compact: Bool
+
     var body: some View {
-        VStack(spacing: 2) {
+        let layout = compact ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 2))
+        return layout {
             PipArtwork(listening: listening)
-                .frame(width: 70, height: 56)
+                .frame(width: compact ? 35 : 70, height: compact ? 28 : 56)
                 .accessibilityHidden(true)
             Text(name).font(CareTypography.subheadlineBold).foregroundStyle(.white)
                 .shadow(color: .black, radius: 1, x: 1, y: 1).shadow(color: .black, radius: 1, x: -1, y: -1)
                 .lineLimit(2)
-        }.accessibilityAddTraits(.isHeader)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pipIdentity")
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -40,29 +46,82 @@ private struct PipArtwork: UIViewRepresentable {
         return view
     }
 
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIImageView, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 70, height: 56))
+    }
+
     func updateUIView(_ view: UIImageView, context: Context) {
         let image = listening ? Self.listeningImage : Self.homeImage
-        view.image = reduceMotion || phase != .active ? image?.images?.first : image
+        guard let image, let first = image.frames.first else {
+            view.stopAnimating()
+            view.animationImages = nil
+            view.image = nil
+            return
+        }
+        if view.image !== first {
+            view.stopAnimating()
+            view.image = first
+            view.animationImages = image.frames
+            view.animationDuration = image.duration
+        }
+        if reduceMotion || phase != .active {
+            view.stopAnimating()
+        } else if !view.isAnimating {
+            view.startAnimating()
+        }
     }
 
     private static let homeImage = load("home-clear")
     private static let listeningImage = load("listening-clear")
 
-    private static func load(_ name: String) -> UIImage? {
+    private struct Animation {
+        let frames: [UIImage]
+        let duration: TimeInterval
+    }
+
+    private static func load(_ name: String) -> Animation? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "gif"),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        var frames: [UIImage] = []
+        var thumbnails: [CGImage] = []
+        var bounds = CGRect.null
         var duration = 0.0
         for index in 0..<CGImageSourceGetCount(source) {
             let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                             kCGImageSourceThumbnailMaxPixelSize: 210]
             guard let frame = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else { continue }
-            frames.append(UIImage(cgImage: frame))
+            thumbnails.append(frame)
+            bounds = bounds.union(visibleBounds(of: frame))
             let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
             let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
             duration += gif?[kCGImagePropertyGIFDelayTime] as? Double ?? 0.1
         }
-        return UIImage.animatedImage(with: frames, duration: duration)
+        // Use one crop for the whole loop so Pip stays aligned as the pose changes.
+        let frames = thumbnails.compactMap { image -> UIImage? in
+            let cropped = bounds.isNull ? image : image.cropping(to: bounds) ?? image
+            return UIImage(cgImage: cropped)
+        }
+        return Animation(frames: frames, duration: duration)
+    }
+
+    private static func visibleBounds(of frame: CGImage) -> CGRect {
+        let width = frame.width, height = frame.height
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data else { return .null }
+        context.draw(frame, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let pixels = data.assumingMemoryBound(to: UInt8.self)
+        var left = width, right = -1, top = height, bottom = -1
+        for y in 0..<height {
+            for x in 0..<width where pixels[(y * width + x) * 4 + 3] > 5 {
+                left = min(left, x)
+                right = max(right, x)
+                top = min(top, y)
+                bottom = max(bottom, y)
+            }
+        }
+        guard right >= left else { return .null }
+        return CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
     }
 }
 

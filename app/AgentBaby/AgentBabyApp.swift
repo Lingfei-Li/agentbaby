@@ -429,22 +429,15 @@ struct CareHome: View {
         let screenHeight = geometry.size.height + insets.top + insets.bottom
         let identityBudget = screenHeight / 3 - insets.top - promptHeight
         return VStack(spacing: 0) {
-            ViewThatFits(in: .vertical) {
-                identity.fixedSize(horizontal: false, vertical: true)
-                Text(store.profile.name ?? "agentbaby").font(CareTypography.headline)
-                    .lineLimit(1).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                Color.clear.frame(height: 0)
-            }
-            .frame(maxHeight: max(0, identityBudget))
-            .fixedSize(horizontal: false, vertical: true)
+            pipIdentity(compact: identityBudget < 86 || typeSize.isAccessibilitySize)
             promptStrip(width: geometry.size.width)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { promptHeight = $0 }
         }
     }
 
-    private var identity: some View {
-        PipIdentity(name: store.profile.name.flatMap { $0.isEmpty ? nil : $0 } ?? "agentbaby", listening: capturing)
+    private func pipIdentity(compact: Bool = false) -> some View {
+        PipIdentity(name: store.profile.name.flatMap { $0.isEmpty ? nil : $0 } ?? "agentbaby", listening: capturing, compact: compact)
             .frame(maxWidth: .infinity).padding(.vertical, 4)
     }
 
@@ -493,7 +486,7 @@ struct CareHome: View {
 
     private var captureSession: some View {
         VStack(spacing: 8) {
-            identity
+            pipIdentity()
             bubble { Text("Speak or show me a care item. I’ll pick out the details for you to confirm.").font(CareTypography.headline) }
             Text(cameraLabel).font(CareTypography.caption)
             Spacer()

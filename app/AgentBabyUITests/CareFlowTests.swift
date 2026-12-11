@@ -310,6 +310,26 @@ final class CareFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testCompactPipStaysVisibleAndAnimates() async throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        let identity = app.descendants(matching: .any)["pipIdentity"].firstMatch
+        XCTAssertTrue(identity.waitForExistence(timeout: 5))
+        let first = try XCTUnwrap(identity.screenshot().image.pngData())
+        if !UIAccessibility.isReduceMotionEnabled {
+            let moves = NSPredicate { _, _ in identity.screenshot().image.pngData() != first }
+            let movement = XCTNSPredicateExpectation(predicate: moves, object: nil)
+            await fulfillment(of: [movement], timeout: 6)
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Compact Pip on Track"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor
     func testCaptureAtAccessibilityTextSize() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
