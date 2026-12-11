@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | Cognito User Pool | Credentials and verified token claims. | Dev · identity |
 | DynamoDB enrollment | String pk/sk. USER#{userId} → PROFILE. HOUSEHOLD#{id} → METADATA, MEMBER#{userId}, INVITE#{digest}, DEVICE#{deviceId}. | Dev · strong access reads. Epoch-second expiry checked on write. TTL cleans up later. |
-| Roster and household list | Roster: query household pk and MEMBER# prefix. My households: MembershipByUser index by user, ordered by household. | Dev list APIs. Page results. Recheck base membership before protected reads. |
+| Roster and household list | Query the base table for the household's MEMBER# prefix. Query MembershipByUser by MEMBER#userId and order by household. This keys-only index reverses pk and sk. | Page results and recheck base membership. The index uses existing keys, so DynamoDB builds it from existing records. |
 | DynamoDB relay | Household feed by sequence. Atomically check grant/epoch and write envelope, sequence and receipt. | Proposed · bounded pages and offline retry window. |
 | Versioned S3 | Private bucket. Immutable bundles/{sha256}.json + object version. | Dev · checksum-verified public content |
 | Device storage | Web prototype: browser localStorage. Swift prototype: atomic, backup-excluded JSON with iOS file protection. | Native target: encrypted SQLite ledger + OS-protected keys. |
@@ -117,6 +117,16 @@ flowchart LR
 
 ### Enrollment API details
 
+- Reads require a Cognito access token. An unprovisioned caller gets `404 user_profile_unavailable` from `GET /v1/users/me`.
+- Household detail and roster return `404 household_unavailable` for a missing household or missing active membership.
+- Household and roster lists accept `limit` from 1 to 25 and an opaque, scoped `cursor`. The default page size is 20.
+- Household pages return `households`. Roster pages return `caregivers`. Follow `nextCursor` until it is null, even after an empty page.
+- The keys-only index also contains other table keys. The service queries only the caller's membership key and the household prefix.
+- A household item has `householdId` and `role`. A roster item has `userId` and `role`. Responses exclude Cognito subjects, profile details, invites and device keys.
+- Household list uses the index for discovery and rechecks each candidate with a transactional base-table read. Newly created households can take time to appear in the list. Household detail reads the base table.
+- Roster uses a strong base-table query. The service rechecks the caller's membership before returning the page.
+- Wait for `MembershipByUser` to reach `ACTIVE` before verifying a deploy. Household list can return `503 enrollment_unavailable` until the in-place index is ready.
+
 | Route | JSON request | JSON response |
 | --- | --- | --- |
 | `PUT /v1/users/me` | Empty body or `{}` | `userId` |
@@ -130,7 +140,77 @@ flowchart LR
 - First writes return `201`. Exact replays return `200`. Retry the same request on `503`.
 - Malformed input returns `400`. Missing or invalid authentication returns `401`. Inaccessible resources return `404`. Conflicting reuse returns `409`.
 
+### Pip agent turns
+
+- `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
+- The server owns provider credentials, model selection, system settings, token limits, and deadlines.
+- The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true`, an operator-approved `PipApprovedInputSha256`, and `PipFireworksSecretArn`.
+- Live Oregon dev stack `agentbaby-health-dev` runs the DeepSeek V4.1 Flash adapter from `10b7816`. An approved synthetic turn with a Cognito access token returned Fireworks text and `200`. Exact replay returned the same result. Live checks covered auth, input rejection, byte conflicts, health, content integrity, and household isolation. [Dev endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/v1/agent/turns)
+
+| Contract | Value |
+| --- | --- |
+| Authentication | HTTPS with `Authorization: Bearer <Cognito access token>` from the configured pool and client. Scope each turn to the verified issuer and subject. |
+| Request | `Content-Type: application/json`. Send a UTF-8 JSON object of at most 16 KiB with two fields, `turnId` and `input`. The client generates a unique `turnId` of 1–64 ASCII letters, digits, underscores, or hyphens. |
+| Model input | `input` is a client-composed JSON value. The client owns its shape and contents. Strings pass to the model as text. Other JSON values pass as compact JSON text. |
+| Result | `200` with `{"turnId":"...","output":"..."}`. The server normalizes the model's text response to `output`. Use `Cache-Control: no-store`. |
+| In progress | `202` with `{"turnId":"..."}` and `Retry-After: 1` when an exact retry arrives during processing. |
+| Error body | `{"turnId":"...","error":{"code":"..."}}`. Set `turnId` to null when the service cannot validate it. Gateway-generated responses may contain only a status and generic message. |
+| Invalid request | `400 invalid_request` for malformed JSON or an invalid envelope. `413 request_too_large` for an oversized body. `415 unsupported_media_type` for other media types. |
+| Auth and rate limits | `401 authentication_required` for missing or invalid access credentials. `429 rate_limited` when throttled. Follow `Retry-After` when present. |
+| Dev input approval | `403 input_not_approved` when the input does not match the configured synthetic fixture. Approval checks the SHA-256 of the compact JSON encoding, with object keys sorted. |
+| Turn conflict | `409 turn_conflict` when the same account reuses a turn ID with different approved request bytes during the retry window. |
+| Provider or receipt failure | `502 invalid_model_response` for an unusable result. `503 model_unavailable` for provider unavailability. `503 turn_unavailable` for receipt-store failures. `504 turn_timeout` at the inference deadline. |
+| Example request | `{"turnId":"synthetic-turn-01","input":"Explain how a prism separates white light."}` |
+| Example result | `{"turnId":"synthetic-turn-01","output":"A prism bends each wavelength by a different amount, spreading white light into colors."}` |
+
+#### Retries and cancellation
+
+- Reserve the authenticated turn ID in the separate dev DynamoDB receipt table before calling the model. Allow one provider attempt for that ID within a ten-minute retry window starting at reservation.
+- After a dropped response or a `202`, retry the same request bytes with the same ID. During the retry window, return the recorded terminal status and body when available.
+- Close an indeterminate attempt at the server deadline with `504`. A later explicit attempt uses a new ID. Start a new ID after the retry window.
+- Cancel the HTTP request locally. A disconnect may leave the provider running. Discard any result for a cancelled or superseded turn and generate a new ID for the replacement turn.
+- Keep the five-second server deadline separate from the two-second p95 target for the first useful assisted response. Measure from text submission to the first useful response.
+
+#### Client privacy boundary
+
+- Apply the [product privacy rules](../product/specs.md) before building any network request. Keep private caregiver text, care records, attachments, and personal context on-device. Use on-device inference for personal turns.
+- Keep the dev approval check separate from the envelope. The dev deployment accepts only the approved synthetic prism example. The digest is `printf '%s' '"Explain how a prism separates white light."' | sha256sum`.
+- Keep request bodies, access tokens, and model results out of logs. Store request fingerprints and transient results in the encrypted receipt table. Enforce expiry on reads and writes, and use DynamoDB TTL to remove expired items.
+- Gate remote verification on the privacy review and use synthetic inputs for it. The endpoint runs inference only. Care writes and reminders still use local confirmation.
+
+#### Provider adapter
+
+- Send one approved message to Fireworks Chat Completions over HTTPS. Pin the dev model to `accounts/fireworks/models/deepseek-v4p1-flash-1017`, the completion limit to 512 tokens, and the provider deadline to the remaining turn time. Use the default single buffered result and set DeepSeek V4.1's reasoning effort to `none`. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
+- Return success after a completed assistant text result. Treat a provider error, including a provider limit, as `503 model_unavailable`. Keep HTTP retry and redirect disabled. Log a fixed error class and numeric HTTP status only.
+- Read the Fireworks API key from the `api-key` string in the `AWSCURRENT` JSON secret at the exact dev Secrets Manager ARN. Reuse the key in process for up to 60 seconds. Clear the cached key after a provider `401` or `403` so the next turn fetches the current key.
+- Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN, and the Lambda reads the key when needed.
+- Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The app stack creates a new bounded runtime role and updates the existing Lambda in place. Keep the legacy runtime role under CloudFormation during rollout. Verify the app change set preserves the route, receipts, and other deployed resources.
+- Keep the external provider dev-only. Fireworks documents default prompt and generation handling for open models and separately explains volatile caching and operations metadata. Verify the account's applicable controls before changing the input approval policy. Keep private retrieval on-device. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
+
 ## Low-level design
+
+### Optional app-help model check
+
+- This separate dev experiment serves predefined app-help replies. The proposed [Pip agent turn contract](#pip-agent-turns) covers the core agent.
+- The dev route is deployed. Live tests passed for auth, free-text rejection, and the unavailable response. AWS Bedrock runtime returned Error 002 for this account. Successful model selection remains pending.
+
+| Contract | Value |
+| --- | --- |
+| Route | `POST /v1/guide/help`. Enable with `EnableGuideHelp=true` on `agentbaby-health-dev` or `agentbaby-dev` in `us-west-2`. The default is off. |
+| Authentication | `Authorization: Bearer <access-token>`. Use the configured Cognito pool and client. ID tokens are rejected. |
+| Request | A JSON object up to 160 bytes containing only integer `schemaVersion: 1` and `topic`. Topics are `track_overview` and `draft_confirmation`. Submit JSON as `Content-Type: application/json` with an empty query string. |
+| Success | `200` with `schemaVersion: 1`, `replyId`, and prewritten English `text`. Track IDs are `track_capture` and `track_review`. Draft IDs are `draft_review` and `draft_edit`. Responses use `Cache-Control: no-store`. |
+| Invalid request | `400` with `{"error":"invalid_request"}` for malformed JSON, an unsupported value, extra fields, duplicate fields, or query parameters. |
+| Authentication failure | `401` for missing or invalid credentials. The handler returns `{"error":"authentication_required"}`. API Gateway can supply its own error body. |
+| Unavailable | `503` with `{"error":"guide_unavailable"}` for model timeouts, failures, or unfamiliar output. API Gateway can return `429` when throttled. The route is absent when disabled. |
+| Example request | `{"schemaVersion":1,"topic":"track_overview"}` |
+| Example success | `{"schemaVersion":1,"replyId":"track_capture","text":"Open Track and use the camera, voice, or text to show Pip what happened."}` |
+
+- Use this check for explicit generic app help. Keep typed messages, personal inference, reminders, and care records on the device.
+- Send one server-written app-help prompt to Amazon Nova Lite in `us-west-2`. The model may select one of two IDs for the topic. The response uses only the matching static copy. [AWS model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html)
+- Keep account claims and request bodies out of model prompts. The handler logs neither request bodies nor model results. It stores no data, makes no care decisions, and performs no writes.
+- Allow one model attempt with a 1.6-second deadline and a 16-token output limit. The Lambda times out after four seconds. Measure end-to-end latency separately. Use local help if the check is unavailable.
+- Verify both topics, a rejected request carrying free text, and the Cognito access-token gate. Check that existing household reads and public content still work.
 
 ### Stack and deployment
 
@@ -163,6 +243,8 @@ flowchart LR
 - Build all functions with `sam build --template-file backend/template.yaml`.
 - Start the pinned integration database with `docker run --rm -p 127.0.0.1:8440:8000 amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 -jar DynamoDBLocal.jar -inMemory -sharedDb`.
 - Run the enrollment tests with `cargo test --locked --manifest-path backend/enrollment/Cargo.toml -- --include-ignored`.
+- Run the Pip transport tests with `cargo test --locked --manifest-path backend/pip-agent/Cargo.toml`.
+- For the Pip receipt integration test, start DynamoDB Local on port `8441` and add `-- --include-ignored` to the Pip test command.
 - Verify Cognito with a dev access token against the deployed API.
 
 ## Pilot delivery

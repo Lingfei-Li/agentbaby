@@ -6,7 +6,11 @@
 
 - **P0 · Implemented · Local chat inference.** Simulator checks cover a generated reply, a confirmed-record lookup, grouped draft confirmation and Undo, and model unavailability. Physical-device performance is pending. [Chat inference spec](specs.md#chat-inference)
 
+- **P0 · Verified in dev · Pip on DeepSeek V4.1 Flash.** A real approved turn through Fireworks returned `200`. Exact replay returned the same result. Live auth, input rejection, and conflict checks passed. [Spec](specs.md#pip-agent-turns)
+
 - **P1 · Implemented · Pinned Track prompts.** Verify horizontal paging, the 10-point preview, the one-third height limit, and dismissal at larger text sizes. [Track design](../design/specs.md)
+
+- **P2 · Deployed to dev · App-help model check.** Input rejection, auth, and fallback passed. Direct Converse returned Error 002. Verify both topics after AWS grants runtime access. [Spec](specs.md#optional-app-help-model-check)
 
 - **P0 · Implemented · Simulator capture and native prototype update.** Live Mac audio produced a bottle and diaper draft. Simulator checks cover contextual chips, dedicated tabs, a saved correction, and its dated handoff. Physical iPhone verification is pending. [Native checks](specs.md#native-prototype-checks)
 

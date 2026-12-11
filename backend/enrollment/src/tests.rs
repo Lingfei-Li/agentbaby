@@ -1,7 +1,8 @@
 use super::*;
 use aws_sdk_dynamodb::types::{
-    AttributeDefinition, AttributeValue, BillingMode, KeySchemaElement, KeyType,
-    ScalarAttributeType,
+    AttributeDefinition, AttributeValue, BillingMode, CreateGlobalSecondaryIndexAction,
+    GlobalSecondaryIndex, GlobalSecondaryIndexUpdate, KeySchemaElement, KeyType, Projection,
+    ProjectionType, ScalarAttributeType,
 };
 
 const OWNER: &str = "00000000-0000-7000-8000-000000000001";
@@ -14,6 +15,10 @@ const DEVICE: &str = "00000000-0000-4000-8000-000000000030";
 const OTHER_DEVICE: &str = "00000000-0000-4000-8000-000000000040";
 const NOW: u64 = 2_000_000_000;
 const ISSUER: &str = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_fixture";
+const PROFILE_READ: &str = "GET /v1/users/me";
+const HOUSEHOLDS_READ: &str = "GET /v1/households";
+const HOUSEHOLD_READ: &str = "GET /v1/households/{householdId}";
+const CAREGIVERS_READ: &str = "GET /v1/households/{householdId}/caregivers";
 
 fn local_client() -> Client {
     let config = aws_sdk_dynamodb::Config::builder()
@@ -35,6 +40,13 @@ fn event(route: &str, household: &str, subject: &str, body: Value) -> Value {
             "authorizer": {"jwt": {"claims": {"iss": ISSUER, "sub": subject, "token_use": "access"}}}
         }
     })
+}
+
+fn read_event(route: &str, household: &str, subject: &str, query: Value) -> Value {
+    let mut request = event(route, household, subject, Value::Null);
+    request.as_object_mut().unwrap().remove("body");
+    request["queryStringParameters"] = query;
+    request
 }
 
 fn token(byte: u8) -> String {
@@ -125,26 +137,40 @@ async fn requires_an_access_token_and_rejects_body_identity() {
     assert!(digest("short-token").is_err());
 }
 
-#[tokio::test]
-#[ignore = "requires the DynamoDB Local emulator at 127.0.0.1:8440"]
-async fn enrollment_with_dynamodb_transactions() {
-    let client = local_client();
+async fn create_table(client: &Client, indexed: bool) -> String {
     let test_run = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
     let table = format!("agentbaby-enrollment-{}", test_run);
-    client
+    let mut request = client
         .create_table()
         .table_name(&table)
         .billing_mode(BillingMode::PayPerRequest)
         .attribute_definitions(attribute("pk"))
         .attribute_definitions(attribute("sk"))
         .key_schema(key_schema("pk", KeyType::Hash))
-        .key_schema(key_schema("sk", KeyType::Range))
-        .send()
-        .await
-        .unwrap();
+        .key_schema(key_schema("sk", KeyType::Range));
+    if indexed {
+        request = request.global_secondary_indexes(
+            GlobalSecondaryIndex::builder()
+                .index_name("MembershipByUser")
+                .key_schema(key_schema("sk", KeyType::Hash))
+                .key_schema(key_schema("pk", KeyType::Range))
+                .projection(keys_only())
+                .build()
+                .unwrap(),
+        );
+    }
+    request.send().await.unwrap();
+    table
+}
+
+#[tokio::test]
+#[ignore = "requires the DynamoDB Local emulator at 127.0.0.1:8440"]
+async fn enrollment_with_dynamodb_transactions() {
+    let client = local_client();
+    let table = create_table(&client, false).await;
     let store = Store::new(client.clone(), table.clone());
     let owner_create = event(CREATE, HOUSEHOLD, OWNER, json!({"householdId": HOUSEHOLD}));
     let owner_id = user_id(ISSUER, OWNER);
@@ -489,4 +515,268 @@ fn key_schema(name: &str, kind: KeyType) -> KeySchemaElement {
         .key_type(kind)
         .build()
         .unwrap()
+}
+
+async fn read_call(
+    store: &Store,
+    route: &str,
+    household: &str,
+    subject: &str,
+    query: Value,
+) -> (u64, Value) {
+    call(&read_event(route, household, subject, query), store, NOW).await
+}
+
+#[tokio::test]
+#[ignore = "requires the DynamoDB Local emulator at 127.0.0.1:8440"]
+async fn household_reads_paginate_and_keep_access_scoped() {
+    let client = local_client();
+    let table = create_table(&client, true).await;
+    let store = Store::new(client.clone(), table.clone());
+    let read =
+        |route, household, subject, query| read_call(&store, route, household, subject, query);
+    let owner_id = user_id(ISSUER, OWNER);
+    let other_id = user_id(ISSUER, OTHER_OWNER);
+
+    assert_eq!(
+        read(PROFILE_READ, "", OWNER, Value::Null).await,
+        (404, json!({"error": "user_profile_unavailable"}))
+    );
+    for subject in [OWNER, OTHER_OWNER] {
+        let provision = event(PROVISION, "", subject, json!({}));
+        assert_eq!(call(&provision, &store, NOW).await.0, 201);
+        assert_eq!(call(&provision, &store, NOW).await.0, 200);
+    }
+    assert_eq!(
+        read(PROFILE_READ, "", OWNER, Value::Null).await,
+        (200, json!({"userId": owner_id}))
+    );
+    for (household, subject) in [
+        (HOUSEHOLD, OWNER),
+        (BLOCKED_HOUSEHOLD, OWNER),
+        (OTHER_HOUSEHOLD, OTHER_OWNER),
+    ] {
+        let create = event(
+            CREATE,
+            household,
+            subject,
+            json!({"householdId": household}),
+        );
+        assert_eq!(call(&create, &store, NOW).await.0, 201);
+        assert_eq!(call(&create, &store, NOW).await.0, 200);
+    }
+    let first_household = json!({"householdId": HOUSEHOLD, "role": "owner"});
+    assert_eq!(
+        read(HOUSEHOLD_READ, HOUSEHOLD, OWNER, Value::Null).await,
+        (200, first_household.clone())
+    );
+    let (code, first) = read(HOUSEHOLDS_READ, "", OWNER, json!({"limit": "1"})).await;
+    assert_eq!(code, 200);
+    assert_eq!(first["households"], json!([first_household]));
+    let cursor = first["nextCursor"].as_str().unwrap();
+    assert_eq!(
+        read(HOUSEHOLDS_READ, "", OWNER, json!({"limit": "1"})).await,
+        (200, first.clone())
+    );
+    let (code, second) = read(
+        HOUSEHOLDS_READ,
+        "",
+        OWNER,
+        json!({"limit": "2", "cursor": cursor}),
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert_eq!(
+        second,
+        json!({"households": [{"householdId": BLOCKED_HOUSEHOLD, "role": "owner"}], "nextCursor": null})
+    );
+    assert_eq!(
+        read(HOUSEHOLDS_READ, "", OTHER_OWNER, json!({"cursor": cursor}))
+            .await
+            .0,
+        400
+    );
+    assert_eq!(
+        read(HOUSEHOLDS_READ, "", OWNER, json!({"limit": "26"}))
+            .await
+            .0,
+        400
+    );
+    assert_eq!(
+        read(HOUSEHOLDS_READ, "", OWNER, json!({"cursor": "% malformed"}))
+            .await
+            .0,
+        400
+    );
+    assert_eq!(
+        read(PROFILE_READ, "", OWNER, json!({"userId": other_id}))
+            .await
+            .0,
+        400
+    );
+    assert_eq!(
+        read(HOUSEHOLDS_READ, "", OTHER_OWNER, Value::Null).await,
+        (
+            200,
+            json!({"households": [{"householdId": OTHER_HOUSEHOLD, "role": "owner"}], "nextCursor": null})
+        )
+    );
+    for route in [HOUSEHOLD_READ, CAREGIVERS_READ] {
+        assert_eq!(
+            read(route, HOUSEHOLD, OTHER_OWNER, Value::Null).await,
+            (404, json!({"error": "household_unavailable"}))
+        );
+    }
+    assert_eq!(
+        read(CAREGIVERS_READ, HOUSEHOLD, OWNER, Value::Null).await,
+        (
+            200,
+            json!({"caregivers": [{"userId": owner_id, "role": "owner"}], "nextCursor": null})
+        )
+    );
+
+    // The writable API currently creates owner memberships. Seed a caregiver to exercise multi-page roster reads.
+    client
+        .put_item()
+        .table_name(&table)
+        .item("pk", AttributeValue::S(format!("HOUSEHOLD#{HOUSEHOLD}")))
+        .item("sk", AttributeValue::S(format!("MEMBER#{other_id}")))
+        .item("memberRole", AttributeValue::S("caregiver".into()))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        read(HOUSEHOLD_READ, HOUSEHOLD, OTHER_OWNER, Value::Null).await,
+        (200, json!({"householdId": HOUSEHOLD, "role": "caregiver"}))
+    );
+    let (code, first) = read(CAREGIVERS_READ, HOUSEHOLD, OWNER, json!({"limit": "1"})).await;
+    assert_eq!(code, 200);
+    let roster_cursor = first["nextCursor"].as_str().unwrap();
+    let (code, second) = read(
+        CAREGIVERS_READ,
+        HOUSEHOLD,
+        OWNER,
+        json!({"cursor": roster_cursor}),
+    )
+    .await;
+    assert_eq!(code, 200);
+    assert!(second["nextCursor"].is_null());
+    let mut caregivers = first["caregivers"].as_array().unwrap().clone();
+    caregivers.extend(second["caregivers"].as_array().unwrap().clone());
+    assert_eq!(caregivers.len(), 2);
+    assert!(caregivers.contains(&json!({"userId": owner_id, "role": "owner"})));
+    assert!(caregivers.contains(&json!({"userId": other_id, "role": "caregiver"})));
+    assert_eq!(
+        read(
+            CAREGIVERS_READ,
+            BLOCKED_HOUSEHOLD,
+            OWNER,
+            json!({"cursor": roster_cursor})
+        )
+        .await
+        .0,
+        400
+    );
+    assert_eq!(
+        read(
+            CAREGIVERS_READ,
+            HOUSEHOLD,
+            OTHER_OWNER,
+            json!({"cursor": roster_cursor})
+        )
+        .await
+        .0,
+        400
+    );
+
+    client
+        .update_item()
+        .table_name(&table)
+        .key("pk", AttributeValue::S(format!("HOUSEHOLD#{HOUSEHOLD}")))
+        .key("sk", AttributeValue::S(format!("MEMBER#{other_id}")))
+        .update_expression("SET memberRole = :role")
+        .expression_attribute_values(":role", AttributeValue::S("revoked".into()))
+        .send()
+        .await
+        .unwrap();
+    // The GSI still has the same key. The base-table check must suppress the stale authorization.
+    assert_eq!(
+        read(HOUSEHOLDS_READ, "", OTHER_OWNER, Value::Null).await,
+        (
+            200,
+            json!({"households": [{"householdId": OTHER_HOUSEHOLD, "role": "owner"}], "nextCursor": null})
+        )
+    );
+    assert_eq!(
+        read(CAREGIVERS_READ, HOUSEHOLD, OTHER_OWNER, Value::Null)
+            .await
+            .0,
+        404
+    );
+
+    client
+        .delete_table()
+        .table_name(&table)
+        .send()
+        .await
+        .unwrap();
+}
+
+fn keys_only() -> Projection {
+    Projection::builder()
+        .projection_type(ProjectionType::KeysOnly)
+        .build()
+}
+
+#[tokio::test]
+#[ignore = "requires the DynamoDB Local emulator at 127.0.0.1:8440"]
+async fn household_index_discovers_memberships_created_before_it() {
+    let client = local_client();
+    let table = create_table(&client, false).await;
+    let store = Store::new(client.clone(), table.clone());
+    let provision = event(PROVISION, "", OWNER, json!({}));
+    assert_eq!(call(&provision, &store, NOW).await.0, 201);
+    let create = event(CREATE, HOUSEHOLD, OWNER, json!({"householdId": HOUSEHOLD}));
+    assert_eq!(call(&create, &store, NOW).await.0, 201);
+    assert_eq!(
+        read_call(&store, HOUSEHOLDS_READ, "", OWNER, Value::Null)
+            .await
+            .0,
+        503
+    );
+
+    // Backfill an existing table, as in an in-place dev update.
+    client
+        .update_table()
+        .table_name(&table)
+        .attribute_definitions(attribute("pk"))
+        .attribute_definitions(attribute("sk"))
+        .global_secondary_index_updates(
+            GlobalSecondaryIndexUpdate::builder()
+                .create(
+                    CreateGlobalSecondaryIndexAction::builder()
+                        .index_name("MembershipByUser")
+                        .key_schema(key_schema("sk", KeyType::Hash))
+                        .key_schema(key_schema("pk", KeyType::Range))
+                        .projection(keys_only())
+                        .build()
+                        .unwrap(),
+                )
+                .build(),
+        )
+        .send()
+        .await
+        .unwrap();
+    let expected =
+        json!({"households": [{"householdId": HOUSEHOLD, "role": "owner"}], "nextCursor": null});
+    assert_eq!(
+        read_call(&store, HOUSEHOLDS_READ, "", OWNER, Value::Null).await,
+        (200, expected)
+    );
+    client
+        .delete_table()
+        .table_name(&table)
+        .send()
+        .await
+        .unwrap();
 }

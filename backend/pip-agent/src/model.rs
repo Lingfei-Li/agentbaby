@@ -1,0 +1,244 @@
+use std::time::Duration;
+
+use aws_sdk_secretsmanager::{
+    Client as SecretsManager,
+    config::{Credentials, Region, retry::RetryConfig, timeout::TimeoutConfig},
+};
+use reqwest::{
+    Client, ClientBuilder, StatusCode,
+    header::{AUTHORIZATION, HeaderValue},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::{sync::Mutex, time::Instant};
+
+use crate::Outcome;
+
+const ENDPOINT: &str = "https://api.fireworks.ai/inference/v1/chat/completions";
+const MODEL_ID: &str = "accounts/fireworks/models/deepseek-v4p1-flash-1017";
+const MAX_RESPONSE_BYTES: usize = 64 * 1024;
+const MAX_OUTPUT_BYTES: usize = 16 * 1024;
+const CREDENTIAL_TTL: Duration = Duration::from_secs(60);
+
+pub struct Fireworks {
+    http: Client,
+    credentials: FireworksCredentials,
+}
+
+impl Fireworks {
+    pub fn new(
+        credentials: Credentials,
+        region: Region,
+        secret_arn: String,
+    ) -> Result<Self, reqwest::Error> {
+        let config = aws_sdk_secretsmanager::Config::builder()
+            .behavior_version_latest()
+            .region(region)
+            .credentials_provider(credentials)
+            .retry_config(RetryConfig::disabled())
+            .timeout_config(
+                TimeoutConfig::builder()
+                    .operation_timeout(Duration::from_secs(1))
+                    .build(),
+            )
+            .build();
+        Ok(Self {
+            http: client_builder().https_only(true).build()?,
+            credentials: FireworksCredentials {
+                secrets: SecretsManager::from_conf(config),
+                secret_arn,
+                cached: Mutex::new(None),
+            },
+        })
+    }
+
+    pub async fn respond(&self, input: String) -> Outcome {
+        let Some(authorization) = self.credentials.current().await else {
+            return Outcome::ModelUnavailable;
+        };
+        match complete(&self.http, ENDPOINT, &authorization, &input).await {
+            Completion::Result(outcome) => outcome,
+            Completion::CredentialRejected => {
+                self.credentials.invalidate(&authorization).await;
+                Outcome::ModelUnavailable
+            }
+        }
+    }
+}
+
+struct FireworksCredentials {
+    secrets: SecretsManager,
+    secret_arn: String,
+    cached: Mutex<Option<(Instant, HeaderValue)>>,
+}
+
+impl FireworksCredentials {
+    async fn current(&self) -> Option<HeaderValue> {
+        let mut cached = self.cached.lock().await;
+        if let Some((expires, value)) = cached.as_ref()
+            && Instant::now() < *expires
+        {
+            return Some(value.clone());
+        }
+        *cached = None;
+        let Ok(secret) = self
+            .secrets
+            .get_secret_value()
+            .secret_id(&self.secret_arn)
+            .version_stage("AWSCURRENT")
+            .send()
+            .await
+        else {
+            eprintln!("pip_model_error class=secret_unavailable");
+            return None;
+        };
+        let Some(authorization) = secret.secret_string().and_then(secret_bearer) else {
+            eprintln!("pip_model_error class=invalid_secret");
+            return None;
+        };
+        *cached = Some((Instant::now() + CREDENTIAL_TTL, authorization.clone()));
+        Some(authorization)
+    }
+
+    async fn invalidate(&self, rejected: &HeaderValue) {
+        let mut cached = self.cached.lock().await;
+        if cached.as_ref().is_some_and(|(_, value)| value == rejected) {
+            *cached = None;
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FireworksSecret {
+    #[serde(rename = "api-key")]
+    api_key: String,
+}
+
+fn secret_bearer(secret: &str) -> Option<HeaderValue> {
+    let FireworksSecret { api_key } = serde_json::from_str(secret).ok()?;
+    bearer(&api_key)
+}
+
+fn bearer(key: &str) -> Option<HeaderValue> {
+    let token = key.trim_end_matches('=');
+    if token.is_empty()
+        || !token
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-._~+/".contains(&byte))
+    {
+        return None;
+    }
+    let mut header = HeaderValue::from_str(&format!("Bearer {key}")).ok()?;
+    header.set_sensitive(true);
+    Some(header)
+}
+
+fn client_builder() -> ClientBuilder {
+    Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+}
+
+#[derive(Debug, PartialEq)]
+enum Completion {
+    Result(Outcome),
+    CredentialRejected,
+}
+
+async fn complete(
+    client: &Client,
+    endpoint: &str,
+    authorization: &HeaderValue,
+    input: &str,
+) -> Completion {
+    let Ok(mut response) = client
+        .post(endpoint)
+        .header(AUTHORIZATION, authorization.clone())
+        .json(&json!({
+            "model": MODEL_ID,
+            "messages": [{"role": "user", "content": input}],
+            "max_tokens": 512,
+            "reasoning_effort": "none"
+        }))
+        .send()
+        .await
+    else {
+        eprintln!("pip_model_error class=provider_transport");
+        return Completion::Result(Outcome::ModelUnavailable);
+    };
+    let status = response.status();
+    if status != StatusCode::OK {
+        eprintln!(
+            "pip_model_error class=provider_http status={}",
+            status.as_u16()
+        );
+        if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
+            return Completion::CredentialRejected;
+        }
+        return Completion::Result(Outcome::ModelUnavailable);
+    }
+    let mut body = Vec::new();
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) if body.len() + chunk.len() <= MAX_RESPONSE_BYTES => {
+                body.extend_from_slice(&chunk);
+            }
+            Ok(None) => return Completion::Result(normalize(&body)),
+            Ok(Some(_)) => return Completion::Result(Outcome::InvalidModelResponse),
+            Err(_) => {
+                eprintln!("pip_model_error class=provider_transport");
+                return Completion::Result(Outcome::ModelUnavailable);
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct ChatReply {
+    choices: Vec<Choice>,
+}
+
+#[derive(Deserialize)]
+struct Choice {
+    finish_reason: String,
+    message: AssistantMessage,
+}
+
+#[derive(Deserialize)]
+struct AssistantMessage {
+    role: String,
+    content: Option<String>,
+    refusal: Option<Value>,
+    tool_calls: Option<Vec<Value>>,
+    function_call: Option<Value>,
+}
+
+fn normalize(body: &[u8]) -> Outcome {
+    let Ok(ChatReply { mut choices }) = serde_json::from_slice(body) else {
+        return Outcome::InvalidModelResponse;
+    };
+    if choices.len() != 1 {
+        return Outcome::InvalidModelResponse;
+    }
+    let choice = choices.remove(0);
+    let message = choice.message;
+    if choice.finish_reason != "stop"
+        || message.role != "assistant"
+        || message.refusal.is_some()
+        || message.tool_calls.is_some_and(|calls| !calls.is_empty())
+        || message.function_call.is_some()
+    {
+        return Outcome::InvalidModelResponse;
+    }
+    match message.content {
+        Some(output) if !output.trim().is_empty() && output.len() <= MAX_OUTPUT_BYTES => {
+            Outcome::Output(output)
+        }
+        _ => Outcome::InvalidModelResponse,
+    }
+}
+
+#[cfg(test)]
+mod tests;

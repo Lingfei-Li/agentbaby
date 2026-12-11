@@ -10,7 +10,48 @@ Parameters:
     Type: String
     Default: ''
     MaxLength: 1024
+  EnableGuideHelp:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  EnablePipAgent:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  PipApprovedInputSha256:
+    Type: String
+    Default: ''
+    AllowedValues:
+      - ''
+      # SHA-256 of the JSON string "Explain how a prism separates white light."
+      - 1c660b8ddbe22323b6ed4c39827ddad662e70f437c7013e3c6eb091023cdde30
+  PipFireworksSecretArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/fireworks-api-key-[A-Za-z0-9]{6})?$'
+Conditions:
+  GuideHelpEnabled: !And
+    - !Equals [!Ref EnableGuideHelp, 'true']
+    - !Equals [!Ref 'AWS::Region', us-west-2]
+    - !Or
+      - !Equals [!Ref 'AWS::StackName', agentbaby-health-dev]
+      - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
+  PipAgentEnabled: !And
+    - !Equals [!Ref EnablePipAgent, 'true']
+    - !Not [!Equals [!Ref PipApprovedInputSha256, '']]
+    - !Equals [!Ref 'AWS::Region', us-west-2]
+    - !Or
+      - !Equals [!Ref 'AWS::StackName', agentbaby-health-dev]
+      - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
 Rules:
+  PipFireworksCredential:
+    RuleCondition:
+      Fn::Equals: [!Ref EnablePipAgent, 'true']
+    Assertions:
+      - Assert:
+          Fn::Not:
+            - Fn::Equals: [!Ref PipFireworksSecretArn, '']
+        AssertDescription: Configure the complete dev Fireworks secret ARN before enabling Pip.
   ContentBundlePointer:
     Assertions:
       - Assert:
@@ -30,6 +71,25 @@ Resources:
   HealthApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      RouteSettings: !If
+        - PipAgentEnabled
+        - !If
+          - GuideHelpEnabled
+          - 'POST /v1/guide/help':
+              ThrottlingBurstLimit: 2
+              ThrottlingRateLimit: 1
+            'POST /v1/agent/turns':
+              ThrottlingBurstLimit: 2
+              ThrottlingRateLimit: 1
+          - 'POST /v1/agent/turns':
+              ThrottlingBurstLimit: 2
+              ThrottlingRateLimit: 1
+        - !If
+          - GuideHelpEnabled
+          - 'POST /v1/guide/help':
+              ThrottlingBurstLimit: 2
+              ThrottlingRateLimit: 1
+          - !Ref 'AWS::NoValue'
       Auth:
         Authorizers:
           EnrollmentJwt:
@@ -169,6 +229,15 @@ Resources:
           KeyType: HASH
         - AttributeName: sk
           KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: MembershipByUser
+          KeySchema:
+            - AttributeName: sk
+              KeyType: HASH
+            - AttributeName: pk
+              KeyType: RANGE
+          Projection:
+            ProjectionType: KEYS_ONLY
       TimeToLiveSpecification:
         AttributeName: deleteAt
         Enabled: true
@@ -179,6 +248,158 @@ Resources:
     Properties:
       LogGroupName: !Sub /agentbaby/${AWS::StackName}/enrollment
       RetentionInDays: 14
+  GuideHelpLogs:
+    Condition: GuideHelpEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/guide-help
+      RetentionInDays: 14
+  GuideHelpFunction:
+    Condition: GuideHelpEnabled
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      CodeUri: guide-help/
+      MemorySize: 256
+      Timeout: 4
+      ReservedConcurrentExecutions: 2
+      LoggingConfig:
+        LogGroup: !Ref GuideHelpLogs
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
+      Environment:
+        Variables:
+          GUIDE_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
+      Events:
+        ChooseAppHelp:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: POST
+            Path: /v1/guide/help
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+  PipAgentLogs:
+    Condition: PipAgentEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/pip-agent
+      RetentionInDays: 14
+  PipTurnReceipts:
+    Condition: PipAgentEnabled
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: deleteAt
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+  PipAgentFunctionRole:
+    Condition: PipAgentEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PipAgentExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+                Resource: !GetAtt PipTurnReceipts.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt PipAgentLogs.Arn
+  PipFireworksFunctionRole:
+    Condition: PipAgentEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-PipFireworksRuntime
+      Path: /agentbaby/dev/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PipFireworksExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref PipFireworksSecretArn
+                Condition:
+                  StringEquals:
+                    aws:ResourceAccount: !Ref AWS::AccountId
+                    secretsmanager:VersionStage: AWSCURRENT
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+                Resource: !GetAtt PipTurnReceipts.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt PipAgentLogs.Arn
+  PipAgentFunction:
+    Condition: PipAgentEnabled
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      CodeUri: pip-agent/
+      Role: !GetAtt PipFireworksFunctionRole.Arn
+      MemorySize: 256
+      Timeout: 8
+      ReservedConcurrentExecutions: 2
+      LoggingConfig:
+        LogGroup: !Ref PipAgentLogs
+      Environment:
+        Variables:
+          PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
+          PIP_APPROVED_INPUT_SHA256: !Ref PipApprovedInputSha256
+          PIP_FIREWORKS_SECRET_ARN: !Ref PipFireworksSecretArn
+          PIP_TURNS_TABLE: !Ref PipTurnReceipts
+      Events:
+        RunPipTurn:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: POST
+            Path: /v1/agent/turns
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
   EnrollmentFunction:
     Type: AWS::Serverless::Function
     Metadata:
@@ -201,11 +422,52 @@ Resources:
                 - dynamodb:UpdateItem
                 - dynamodb:ConditionCheckItem
               Resource: !GetAtt EnrollmentTable.Arn
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource:
+                - !GetAtt EnrollmentTable.Arn
+                - !Sub ${EnrollmentTable.Arn}/index/MembershipByUser
       Environment:
         Variables:
           ENROLLMENT_TABLE: !Ref EnrollmentTable
           ENROLLMENT_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
       Events:
+        GetUser:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /v1/users/me
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        ListHouseholds:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /v1/households
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        GetHousehold:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /v1/households/{householdId}
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        ListCaregivers:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HealthApi
+            Method: GET
+            Path: /v1/households/{householdId}/caregivers
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
         ProvisionUser:
           Type: HttpApi
           Properties:
