@@ -124,13 +124,6 @@ Parameters:
     Type: String
     Default: development
     AllowedValues: [development, production]
-  PipApprovedInputSha256:
-    Type: String
-    Default: ''
-    AllowedValues:
-      - ''
-      # SHA-256 of the JSON string "Explain how a prism separates white light."
-      - 1c660b8ddbe22323b6ed4c39827ddad662e70f437c7013e3c6eb091023cdde30
   PipFireworksSecretArn:
     Type: String
     Default: ''
@@ -176,7 +169,6 @@ Conditions:
     - !Condition DevelopmentDeployment
   PipAgentEnabled: !And
     - !Equals [!Ref EnablePipAgent, 'true']
-    - !Not [!Equals [!Ref PipApprovedInputSha256, '']]
     - !Equals [!Ref 'AWS::Region', us-west-2]
     - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
     - !Condition DevelopmentDeployment
@@ -750,7 +742,6 @@ Resources:
         Variables:
           RATE_ENTITLEMENTS_TABLE: !Ref RateEntitlements
           PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
-          PIP_APPROVED_INPUT_SHA256: !Ref PipApprovedInputSha256
           PIP_FIREWORKS_SECRET_ARN: !Ref PipFireworksSecretArn
           PIP_TURNS_TABLE: !Ref PipTurnReceipts
           RATE_GUEST_PEPPER: !If [GuestIdentityEnabled, !Ref RateGuestPepper, !Ref 'AWS::NoValue']
@@ -801,7 +792,7 @@ Resources:
       MemorySize: 256
       Timeout: 12
       ReservedConcurrentExecutions: 4
-      Role: !GetAtt GuestIdentityRole.Arn
+      Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-GuestIdentityRuntime
       LoggingConfig:
         LogGroup: !Ref GuestIdentityLogs
       Environment:
@@ -825,38 +816,6 @@ Resources:
             Method: POST
             Path: /v1/guest/sessions
             PayloadFormatVersion: '2.0'
-  GuestIdentityRole:
-    Condition: GuestIdentityEnabled
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: !Sub ${AWS::StackName}-GuestIdentityRuntime
-      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal: {Service: lambda.amazonaws.com}
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: GuestIdentityExecution
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
-                Resource: !GetAtt GuestIdentityTable.Arn
-              - Effect: Allow
-                Action: dynamodb:UpdateItem
-                Resource: !GetAtt RateCounters.Arn
-                Condition:
-                  ForAllValues:StringLike:
-                    dynamodb:LeadingKeys: ['request#guest#*']
-                  'Null':
-                    dynamodb:LeadingKeys: 'false'
-              - Effect: Allow
-                Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt GuestIdentityLogs.Arn
   PipGuestAuthorizerFunction:
     Condition: GuestIdentityEnabled
     Type: AWS::Serverless::Function
@@ -867,7 +826,7 @@ Resources:
       Handler: authorize.handler
       MemorySize: 256
       Timeout: 6
-      Role: !GetAtt PipGuestAuthorizerRole.Arn
+      Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-PipGuestAuthorizerRuntime
       LoggingConfig:
         LogGroup: !Ref PipGuestAuthorizerLogs
       Environment:
@@ -875,35 +834,6 @@ Resources:
           GUEST_IDENTITY_TABLE: !Ref GuestIdentityTable
           PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
           PIP_CLIENT_ID: !Ref EnrollmentUserPoolClient
-  PipGuestAuthorizerRole:
-    Condition: GuestIdentityEnabled
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: !Sub ${AWS::StackName}-PipGuestAuthorizerRuntime
-      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal: {Service: lambda.amazonaws.com}
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: PipGuestAuthorizerExecution
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: dynamodb:GetItem
-                Resource: !GetAtt GuestIdentityTable.Arn
-                Condition:
-                  ForAllValues:StringLike:
-                    dynamodb:LeadingKeys: ['session#*']
-                  'Null':
-                    dynamodb:LeadingKeys: 'false'
-              - Effect: Allow
-                Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt PipGuestAuthorizerLogs.Arn
   PipGuestAuthorizerInvokePermission:
     Condition: GuestIdentityEnabled
     Type: AWS::Lambda::Permission

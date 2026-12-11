@@ -3,7 +3,7 @@
 ## Scope
 
 - First launch, tracking, history, and regular Pip chat remain available offline. Keep personal care data on-device in this rollout.
-- Guest cloud access is an opt-in Oregon dev flow for the approved synthetic Pip sample. Signed-in callers continue to use their Cognito access tokens.
+- Guest cloud access is an opt-in Oregon dev flow for synthetic or public Pip prompts. Guests and signed-in callers use the same prompt format, input screening, and model options. Signed-in callers continue to use Cognito access tokens.
 - A guest identity represents an attested app installation. It carries no account, device enrollment, household, profile, or sync permission.
 - Use the active dev stack's `ApiUrl` for all calls. App Attest must be enabled in the signed app and the entitlement environment must match the stack. Use the development environment for development-signed builds and production for TestFlight or distribution builds. Test on a physical iPhone.
 
@@ -22,7 +22,7 @@
 - Send `keyId` exactly as returned by DeviceCheck. Encode proof bytes as standard padded Base64 without line breaks. Set `Content-Type: application/json` on the session exchange. The request body limit is 16 KiB.
 - Store the attested key ID and whether the registration exchange succeeded in device-only Keychain storage scoped to the API origin. Keep the access token in memory. Treat it as opaque and use the server's expiry.
 - If the registration response is lost, try an assertion with a fresh challenge and the candidate key ID. If the server returns `key_not_registered`, generate a replacement key and register it with a fresh challenge. Serialize assertions because App Attest counters must increase.
-- On a dropped exchange or an invalid or spent challenge, get a fresh challenge and generate a fresh proof. On an expired turn token, renew once and retry the original turn ID and request bytes. Inspect the response body to distinguish a generic gateway denial from `input_not_approved`. Keep signed-in and guest retries in their original session type.
+- On a dropped exchange or an invalid or spent challenge, get a fresh challenge and generate a fresh proof. On an expired turn token, renew once and retry the original turn ID and request bytes. Inspect the response body to distinguish a generic gateway denial from `input_rejected`. Keep signed-in and guest retries in their original session type.
 - On `429`, honor `Retry-After` when present. On a missing header or a temporary `503`, use bounded backoff. Keep local Pip available on network loss or attestation failure. During disabled rollout, treat missing guest routes as local-only.
 
 ## API failures
@@ -32,7 +32,7 @@
 | `400` | `invalid_request` | Check the request shape and encoding. |
 | `401` | `invalid_proof` | Use a fresh challenge and proof. Stop retrying if proof validation keeps failing. |
 | `401` | `authentication_required` on turns | Renew a guest token once. Gateway denials may have a generic body. |
-| `403` | Generic gateway denial on turns | Renew a guest token once. A structured `input_not_approved` response means the sample payload must be fixed. |
+| `403` | Generic gateway denial on turns | Renew a guest token once. A structured `input_rejected` response means the submitted input failed screening. |
 | `409` | `challenge_unavailable` | Get a new challenge. |
 | `409` | `key_not_registered` | Start registration with a replacement key. |
 | `409` | `key_already_registered` | Switch to assertion with a new challenge and the same key. |
@@ -45,6 +45,7 @@
 - Make challenge consumption, key enrollment or counter advancement, and session insertion one conditional transaction. Enforce logical expiry at reads. DynamoDB TTL is cleanup.
 - Store only a hash of the random bearer token. Use a separate guest installation scope for HTTP quotas and model replay. Retain the existing global inference budget across guests and accounts.
 - Share the public network budget across health, content manifest, guest bootstrap, and authenticated guest turns. Apply a per-installation request budget and the basic per-minute and daily model caps to each guest. Exact retries consume request quota only.
-- Apply the scoped [dev deployment IAM changes](../../backend/infra/dev-deploy-executor.yaml) through the authorized infrastructure stack before enabling `EnableGuestIdentity` on Oregon dev. Keep Pip inference enabled. Set `GuestAppAttestAppId` and `GuestAppAttestEnvironment` for the signed build. Check the change set for guest-only IAM, DynamoDB, and route authorization changes. Verify health, manifest, and Cognito-only routes after rollout.
+- Before enabling `EnableGuestIdentity`, an IAM administrator provisions the two guest Lambda runtime roles and scoped rollback permissions in the IAM console. The application stack references the existing roles. Keep Pip inference enabled. Set `GuestAppAttestAppId` and `GuestAppAttestEnvironment` for the signed build. Check the change set for guest-only IAM, DynamoDB, and route authorization changes. Verify health, manifest, and Cognito-only routes after rollout.
+- Use the `agentbaby-dev-GuestIdentityRuntime` and `agentbaby-dev-PipGuestAuthorizerRuntime` roles under `/agentbaby/dev/runtime/`. The application change set should add no IAM roles or policies.
 - In dev, verify registration and renewal on a physical device, expired and repeated challenges, invalid proofs, Cognito access and ID token behavior, guest denial on account routes, quota behavior, and byte-identical turn replay after renewal.
 - [Apple server verification](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server)

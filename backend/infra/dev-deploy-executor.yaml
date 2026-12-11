@@ -249,10 +249,7 @@ Resources:
               - Sid: RemoveDisposableAgentFunction
                 Effect: Allow
                 Action: lambda:DeleteFunction
-                Resource:
-                  - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-PipAgentFunction-*
-                  - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-GuestIdentityFunction-*
-                  - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-PipGuestAuthorizerFunction-*
+                Resource: !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-PipAgentFunction-*
               - !If
                 - HasDevHttpApi
                 - Sid: DevHttpApi
@@ -383,7 +380,6 @@ Resources:
                 Resource:
                   - !Sub arn:${AWS::Partition}:dynamodb:us-west-2:${AWS::AccountId}:table/agentbaby-dev-RateCounters-*
                   - !Sub arn:${AWS::Partition}:dynamodb:us-west-2:${AWS::AccountId}:table/agentbaby-dev-RateEntitlements-*
-                  - !Sub arn:${AWS::Partition}:dynamodb:us-west-2:${AWS::AccountId}:table/agentbaby-dev-GuestIdentityTable-*
               - Sid: DevLogGroups
                 Effect: Allow
                 Action:
@@ -397,10 +393,7 @@ Resources:
               - Sid: RemoveDisposableAgentLogs
                 Effect: Allow
                 Action: logs:DeleteLogGroup
-                Resource:
-                  - !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-dev/pip-agent
-                  - !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-dev/guest-identity
-                  - !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-dev/pip-guest-authorizer
+                Resource: !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-dev/pip-agent
               - !If
                 - DevLifecycleInfrastructure
                 - Sid: RemoveFailedErasureWorkerLog
@@ -436,12 +429,6 @@ Resources:
                 Effect: Allow
                 Action: iam:GetRole
                 Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-dev-PipFireworksRuntime
-              - Sid: CheckGuestIdentityRoleNames
-                Effect: Allow
-                Action: iam:GetRole
-                Resource:
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-dev-GuestIdentityRuntime
-                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-dev-PipGuestAuthorizerRuntime
               - Sid: CheckRateRuntimeRoleNames
                 Effect: Allow
                 Action: iam:GetRole

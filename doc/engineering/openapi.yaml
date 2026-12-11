@@ -755,7 +755,7 @@ paths:
                   contentEncoding: base64
       responses:
         '201':
-          description: A guest credential for synthetic Pip turns.
+          description: A guest credential for dev Pip turns.
           content:
             application/json:
               schema:
@@ -787,15 +787,15 @@ paths:
       operationId: createAgentTurn
       tags:
       - Pip
-      summary: Run or replay one buffered synthetic Pip turn
+      summary: Run or replay one buffered dev Pip turn
       security:
       - CognitoAccessToken: []
       - GuestAccessToken: []
       description: Dev only. Send UTF-8 application/json (16 KiB maximum), no query parameters. The server
-        checks SHA-256 of compact, key-sorted input JSON against the approved fixture before reserving a turn.
+        screens input for common prompt-injection patterns before reserving a turn.
         Set model to choose an allowlisted Fireworks model. Omit it to retain the pinned DeepSeek default.
         One provider attempt per caller and turnId for ten minutes. Retry with byte-identical request bodies.
-        Changed bytes for an already reserved ID conflict after input approval. Terminal provider results
+        Changed bytes for an already reserved ID conflict after input validation. Terminal provider results
         replay. Use a fresh ID after expiry or for an explicit new attempt. Five-second inference deadline.
         A disconnect can leave the turn running. Client cancellation must discard late results.
         Guest credentials are accepted when guest identity is enabled.
@@ -807,7 +807,7 @@ paths:
               $ref: '#/components/schemas/TurnInput'
       responses:
         '200':
-          description: Completed synthetic turn or its recorded output.
+          description: Completed turn or its recorded output.
           content:
             application/json:
               schema:
@@ -839,7 +839,7 @@ paths:
                 - $ref: '#/components/schemas/TurnError'
                 - $ref: '#/components/schemas/GatewayError'
         '403':
-          description: input_not_approved or the gateway rejected a supplied bearer credential.
+          description: input_rejected for blocked input, or the gateway rejected a supplied bearer credential.
           content:
             application/json:
               schema:
@@ -2463,8 +2463,8 @@ components:
         turnId:
           $ref: '#/components/schemas/TurnId'
         input:
-          description: Any JSON value. Dev accepts only the configured synthetic/public fixture after canonicalization.
-            Never send care data, private prompts, or personal context.
+          description: Client-composed synthetic or public text as any JSON value. Strings are sent as text.
+            Other values are sent as compact JSON text. Never send care data, private prompts, or personal context.
         model:
           type: string
           enum:
@@ -2539,7 +2539,7 @@ components:
               enum:
               - invalid_request
               - authentication_required
-              - input_not_approved
+              - input_rejected
               - turn_conflict
               - request_too_large
               - unsupported_media_type
