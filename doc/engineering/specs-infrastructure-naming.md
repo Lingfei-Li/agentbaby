@@ -41,4 +41,11 @@
 - Matched the authentication mode on all 44 active legacy routes. Verified liveness and the approved content bundle on both APIs. The replacement bundle has the same digest and its own S3 version ID.
 - Passed 47 live smoke requests. Verified household isolation, key wraps, encrypted generation, replay, suppression, revoked access and the existing Fireworks dependency.
 - Removed both temporary Cognito accounts and their scoped test records. Cleared the synthetic actor allowlist. Verified the active membership index, enabled point-in-time recovery on the erasure ledger, running stream pipe and enabled worker mapping.
-- The legacy application, deployment executor and erasure state remain active. Retain the shared deployment-access stack and managed SAM artifact bucket during cutover. Remove the old application permissions from the shared deploy role after retirement is approved.
+- Retain the shared deployment-access stack and managed SAM artifact bucket during cutover. Remove old application permissions from the shared deploy role after approved retirement.
+
+## Legacy dev retirement
+
+- Retired the old Oregon application, deployment executor and erasure-state stacks after verifying that all 66 Cognito records were disabled smoke-test fixtures.
+- Removed the legacy Cognito pool, databases, both versioned buckets, runtime roles, queues and logs. AWS retains one automatic system backup of the old erasure ledger until January 15, 2027.
+- Kept the shared deployment role, artifact bucket and Fireworks secret. Removed five old-resource grants and verified replacement deployment and artifact access with `agentbaby-deploy`.
+- Use the `agentbaby-dev` API and its Cognito app client. The replacement supports the iOS temporary-password challenge, password sign-in, refresh and authenticated profile requests. [Active dev API](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com/health)

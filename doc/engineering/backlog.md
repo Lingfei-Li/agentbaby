@@ -1,6 +1,6 @@
 # Engineering backlog
 
-- **P0 · Parallel dev verified · Recreate the dev infrastructure under AgentBaby names.** Plan identity and encrypted state migration before client cutover and legacy retirement. [Naming and cutover](specs-infrastructure-naming.md)
+- **P0 · Dev verified · Recreate the dev infrastructure under AgentBaby names.** Use the new API and Cognito client. The legacy stacks and synthetic fixtures were retired. [Naming and cutover](specs-infrastructure-naming.md)
 
 - **P0 · Synthetic dev verified · Push-based memory and household delivery.** Configure APNs and wire the native flows. Measure physical-device handoff and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
 
