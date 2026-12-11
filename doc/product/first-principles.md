@@ -3,11 +3,11 @@
 ## Product vision
 
 - Help first-time parents who share bottle feeds take over the night shift while their partner sleeps.
-- Give the incoming caregiver a clear answer to three questions. What care was confirmed? Which timer is running? What check-in did we agree to?
+- Give the incoming caregiver a clear answer to three questions. What care was confirmed? Which timer is running? What reminder did we set?
 - Pip is the family’s persistent personal agent. Parents can show Pip a bottle, say what happened, or type in the same conversation.
-- **Be proactive.** When a confirmed event or approaching check-in makes a next step useful, surface it in the app before the caregiver asks.
+- **Be proactive.** When a confirmed event or approaching reminder makes a next step useful, surface it in the app before the caregiver asks.
 - **Be accurate.** Ground claims about the baby in confirmed records and guidance in reviewed sources. Say what is unknown and revise advice when its basis changes.
-- **Be personal.** Across visits, use this baby’s care history and this caregiver’s stated goals, approved routines, and active timers or check-ins. Respect what each caregiver chose to share.
+- **Be personal.** Across visits, use this baby’s care history and this caregiver’s stated goals, approved routines, and active timers or reminders. Respect what each caregiver chose to share.
 
 ## Product priorities
 
