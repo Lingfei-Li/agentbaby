@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Verified locally · Set up the iOS Chat Engineer.** Built and launched AgentBaby from the dedicated worktree on the named simulator. [Chat role guide](../../coding-agent-setup/ios/chat/agent.md)
+
 - **P0 · Proposed · Push-based memory and household delivery.** Verify synthetic generation, two-device handoff latency and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
 
 - **P1 · Implemented · Refresh native Track and Timeline.** Checked the Forest and Dusk glass surfaces, Track prompts and sample chat, and real reminder acceptance across relaunch on the simulator. [Design spec](../design/specs.md#timeline-and-handoffs)

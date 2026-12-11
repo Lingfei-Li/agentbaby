@@ -1,6 +1,4 @@
-Subagents (TODO populate their roles):
+# iOS agents
 
-Chat
-Timeline
-Theming
-Developer
+- [Chat Engineer](chat/agent.md) owns native Chat implementation and simulator checks.
+- Timeline, Theming, and Developer role guides are pending.
