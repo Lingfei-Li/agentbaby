@@ -67,6 +67,10 @@ final class DataInspectorTests: XCTestCase {
         let sample = app.buttons["inspectorBundleFile-sample-care-week.json"]
         for _ in 0..<4 where !sample.isHittable { app.swipeUp() }
         sample.tap()
+        checkSamplePages(in: app, title: "Sample data")
+    }
+
+    @MainActor private func checkSamplePages(in app: XCUIApplication, title: String) {
         let page = app.staticTexts["inspectorPageNumber"]
         XCTAssertEqual(page.label, "Page 1 of 4")
         XCTAssertFalse(app.buttons["Previous"].isEnabled)
@@ -74,7 +78,7 @@ final class DataInspectorTests: XCTestCase {
         let newestPayload = app.staticTexts["inspectorRecordData"].label
         let newestDate = newestPayload.range(of: #"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"#, options: .regularExpression)
         let newest = newestDate.map { String(newestPayload[$0]) }
-        app.navigationBars.buttons["Sample data"].tap()
+        app.navigationBars.buttons[title].tap()
         for number in 2...4 {
             app.buttons["Next"].tap()
             XCTAssertEqual(page.label, "Page \(number) of 4")
@@ -141,6 +145,14 @@ final class DataInspectorTests: XCTestCase {
         reset.tap()
         app.alerts.buttons["Replace care data"].tap()
         XCTAssertTrue(app.staticTexts["Sample week restored."].waitForExistence(timeout: 5))
+        let sample = app.buttons.containing(.staticText, identifier: "Sample week").firstMatch
+        for _ in 0..<8 where !sample.isHittable { app.swipeDown() }
+        XCTAssertTrue(sample.isHittable)
+        XCTAssertTrue(sample.staticTexts["80"].exists)
+        sample.tap()
+        checkSamplePages(in: app, title: "Sample week")
+        app.navigationBars.buttons["Sample week"].tap()
+        app.navigationBars.buttons["Database"].tap()
         app.tabBars.buttons["Timeline"].tap()
         XCTAssertTrue(app.staticTexts["Sample calendar"].exists)
         app.tabBars.buttons["Settings"].tap()

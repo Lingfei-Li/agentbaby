@@ -801,7 +801,7 @@ extension CareStore {
             saved.photoFile.map { InspectorRecord("Photo file ID", value: $0) }
         ].compactMap { $0 }
 
-        return [
+        var collections = [
             InspectorCollection("Care events", records: care),
             InspectorCollection("Conversation", records: chat),
             InspectorCollection("Agent actions", records: actions),
@@ -824,6 +824,10 @@ extension CareStore {
                 InspectorRecord("Reminder suggestion", subtitle: $0.title, date: $0.due, value: $0)
             })
         ]
+        if let week = calendarSample {
+            collections.insert(sampleCollection(week, title: "Sample week"), at: 0)
+        }
+        return collections
     }
 
     func inspectStoredFiles() throws -> [InspectorFile] {
@@ -831,11 +835,14 @@ extension CareStore {
     }
 
     func inspectSampleFile() throws -> InspectorCollection {
-        let week = try samplePreview ?? SampleCareWeek.load()
+        try sampleCollection(samplePreview ?? SampleCareWeek.load(), title: "Sample data")
+    }
+
+    private func sampleCollection(_ week: SampleCareWeek, title: LocalizedStringResource) -> InspectorCollection {
         let records = week.entries.map(InspectorRecord.init(care:))
             + week.checkIns.map(InspectorRecord.init(reminder:))
             + week.handoffs.map(InspectorRecord.init(handoff:))
-        return InspectorCollection("Sample data", records: records)
+        return InspectorCollection(title, records: records)
     }
 
     func inspectPhotos(_ archive: InspectorFile) throws -> InspectorCollection {

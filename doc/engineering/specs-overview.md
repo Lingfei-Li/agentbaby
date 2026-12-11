@@ -378,7 +378,7 @@ flowchart LR
 - In File storage, show on-device care files and pre-installed app resources with relative names and sizes.
 - Show profile photo previews when the caregiver opens a stored photo archive.
 - List local reminder proposals and their decisions under Database.
-- Open the bundled sample file under File storage to browse its rows. Keep those rows out of Database.
+- Open the bundled sample file under File storage to browse its rows. While the sample preview is active after reset, show the same 80 rows under Database → Sample week. Keep the fixture payload in the bundled file.
 - Open App Preferences from Data Inspector to see effective values inline. Display the theme by name and toggles as On or Off.
 - Keep inspection inside the care storage directory and the app’s bundled resources. Skip symbolic links, app packaging, and simulator connection credentials.
 - Show the records and their fields in pages. Display empty and unreadable stores clearly.
