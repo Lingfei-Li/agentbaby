@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Verified locally · Set up the iOS Integration Engineer.** Checked the dedicated worktree, simulator boot, and routing links. [Integration role guide](../../coding-agent-setup/ios/integration/agent.md)
+
 - **P1 · Verified locally · Set up the iOS Chat Engineer.** Built and launched AgentBaby from the dedicated worktree on the named simulator. [Chat role guide](../../coding-agent-setup/ios/chat/agent.md)
 
 - **P0 · Proposed · Push-based memory and household delivery.** Verify synthetic generation, two-device handoff latency and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
