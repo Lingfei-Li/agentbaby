@@ -141,7 +141,7 @@
 <option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option>
 <option value="fit">Fit available space</option></select></label><h2>Walkthrough</h2><nav id="steps" class="steps" aria-label="Walkthrough stages"></nav><div class="railfoot"><button data-do="reset"><span class="icon" aria-hidden="true">refresh</span> Restart walkthrough</button></div></aside>
 <section class="stage" aria-label="Interactive app"><div class="stage-wrap"><div class="phone"><div class="phone-island" aria-hidden="true"></div><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
-<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls"><h2>Test calendar</h2><label>Timeline data<select id="cal-data"><option value="mock">Mock data</option><option value="empty">No data</option><option value="saved">Saved care</option></select></label></section><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
+<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls"><h2>Test data</h2><label>Track and Timeline<select id="cal-data"><option value="mock">Mock data</option><option value="empty">No data</option><option value="saved">Saved care</option></select></label></section><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
 </main>
 <div id="message-menu" popover="manual" aria-label="Message actions"><button type="button" data-message-action="copy">Copy</button><button type="button" data-message-action="edit">Edit</button></div>
 <dialog id="edit-message" aria-labelledby="edit-message-title"><form method="dialog"><h2 id="edit-message-title">Edit message</h2><textarea name="revised" aria-label="Message text" rows="4" maxlength="320" required></textarea><p role="alert"></p><div class="actions"><button value="cancel" formnovalidate class="btn quiet">Cancel</button><button value="save" class="btn primary">Save edit</button></div></form></dialog><dialog id="sample-event" aria-labelledby="sample-event-title"><small>Sample event</small><h2 id="sample-event-title"></h2><p></p><form method="dialog"><button class="btn primary">Done</button></form></dialog>
@@ -1055,9 +1055,30 @@ root.addEventListener("keydown",event=>{
   }
   if(event.key==="Escape" && event.target.closest(".composer-wrap"))event.target.blur();
 });
+function sampleConversation(){
+  if(calendarDataControl.value!=="mock")return "";
+  const yesterday=calendarDate(now(),-1);
+  const at=(hour,minute)=>new Date(yesterday).setHours(hour,minute);
+  const examples=[
+    [6,51,"you","70 mL expressed milk just now."],
+    [6,51,"guide","I logged 70 mL of expressed milk at "+clock(at(6,50))+"."],
+    [7,2,"you","Changed a dirty diaper at "+clock(at(6,38))+"."],
+    [7,2,"guide","I logged the dirty diaper at "+clock(at(6,38))+"."],
+    [10,7,"you","She woke from her nap. It started at "+clock(at(8,54))+"."],
+    [10,7,"guide","I logged my nap from "+clock(at(8,54))+" to "+clock(at(10,6))+". 1 hour 12 minutes."],
+    [17,25,"you","Remind me in 30 minutes to pack milk for tomorrow."],
+    [17,25,"guide","I’ll remind you at "+clock(at(17,55))+" to pack my milk."],
+    [18,43,"you","What should Sam know for the evening shift?"],
+    [18,43,"guide","My last nap ended at "+clock(at(15,10))+". My changing bag is packed."]
+  ];
+  return '<section class="sample-thread" aria-label="Sample conversation">'+examples.map(([hour,minute,role,text])=>{
+    const time=at(hour,minute);
+    return chatTurn({role,text,time},new Date(now()),{sample:true});
+  }).join("")+'</section>';
+}
 function today(review=""){
   return '<div class="track-prompts" role="region" aria-label="Care prompts" tabindex="0">'+trackPrompts()+'</div>'+
-    '<section class="camera-thread" tabindex="0" aria-label="Conversation with Pip"><div id="pip-prompt" aria-live="polite">'+threadMessages()+'</div>'+
+    '<section class="camera-thread" tabindex="0" aria-label="Conversation with Pip">'+sampleConversation()+'<div id="pip-prompt" aria-live="polite">'+threadMessages()+'</div>'+
     (review?'<section class="thread-review">'+button("Back","back",{kind:"quiet"})+review+'</section>':'')+'</section>';
 }
 function countdown(at,current=now()){
@@ -1087,19 +1108,23 @@ function chatText(text) {
     i % 2 ? '<span class="care-value">' + esc(part) + '</span>' : esc(part)
   ).join("");
 }
+function chatTurn(m,today,{sample=false,offer=false,menu="",edited,actions=""}={}){
+  const sender=m.role==="you"?"You":m.role==="notification"?"Notification":"Pip";
+  return '<div class="chat-turn'+(m.role==="you"?' outgoing':'')+'" role="group" aria-label="'+(sample?"Sample from ":"")+sender+'">'+
+    '<div class="turn-meta">'+(sample?'<span class="sample-tag">Sample</span>':'')+messageTime(m.time,today)+'</div>'+
+    '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'"'+menu+'>'+chatText(edited??m.text)+(edited?'<small class="edited-message">Edited</small>':"")+(actions?'<div class="actions">'+actions+'</div>':"")+'</div></div>';
+}
 function guide(){
   const messages=[...db.messages,...timeline.entries().map((m,index)=>({...m,messageIndex:index}))];
   if(!messages.length)return "";
   const today=new Date();
   return messages.map(m=>{
-    const sender=m.role==="you"?"You":m.role==="notification"?"Notification":"Pip";
     const offer=m.item && itemOffers.has(m.item) && announcedItems.get(m.item)===m.observation;
     const actions=offer?button(itemSuggestions[m.item].label,"item-yes",{id:m.item})+button("Not now","item-no",{kind:"quiet",id:m.item}):m.action && (m.action!=="save-conversation-log" || m.id===db.conversationLog?.revision) && (m.action!=="review-chat-draft" || db.chatDrafts?.[m.id])?button(m.label,m.action,{kind:"secondary",id:m.id}):"";
     const own=m.role==="you" && m.messageIndex!==undefined;
     const edited=db.messageEdits?.[m.messageId];
     const menu=own?' data-message-index="'+m.messageIndex+'" tabindex="0" aria-haspopup="true" aria-label="Your message. Press Enter for actions."':"";
-    return '<div class="chat-turn'+(m.role==="you"?' outgoing':'')+'" role="group" aria-label="'+sender+'">'+messageTime(m.time,today)+
-      '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'"'+menu+'>'+chatText(edited??m.text)+(edited?'<small class="edited-message">Edited</small>':"")+(actions?'<div class="actions">'+actions+'</div>':'')+'</div></div>';
+    return chatTurn(m,today,{offer,menu,edited,actions});
   }).join("");
 }
 function eventType(){
@@ -1619,7 +1644,6 @@ root.addEventListener("change",event=>{
     db.calendarData=control.value;
     persist();
     if(multimodal)closeMultimodal("timeline");
-    else if(view!=="timeline")route("timeline");
     else render();
     return;
   }

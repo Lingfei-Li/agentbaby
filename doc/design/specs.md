@@ -152,6 +152,13 @@
 - Preserve unrelated care records. Ask the caregiver to edit the latest message or record if it changed later.
 - Offer Copy for older messages that have no action history.
 
+## Sample conversations
+
+- In Mock data, show sample Track exchanges about a feed, diaper, nap, reminder, and handoff.
+- Label each sample turn. Place the examples above real conversations.
+- Keep sample turns read-only and out of the care log. Hide them in Saved care and No data.
+- Switch sample modes in the prototype sidebar without leaving Track.
+
 ## Track suggestions
 
 - Focus the Track text field to show Pip’s current recommendations.

@@ -130,3 +130,7 @@
   - Compare text, active microphone, and unavailable microphone at phone and desktop widths.
   - [Design spec](specs.md#p2--presentation-and-prototyping)
 - **P1 · Implemented · Native Track and Timeline refresh.** Simulator checks cover sample browsing, reset confirmation, and sending a shared composer draft across tabs. [Native timeline](../design/specs.md#timeline-and-handoffs)
+
+- **P1 · Sample Track conversations · Done in prototype**
+  - Switch data modes and reload. Verify examples come and go while saved messages and care records stay available.
+  - [Design spec](specs.md#sample-conversations)
