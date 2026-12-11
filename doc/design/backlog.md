@@ -51,3 +51,7 @@
 - **P1 · Pinned Track prompts · Done**
   - Scroll chat and swipe between Next up and baby details. Check the one-third cap and 10 px peek.
   - [Design spec](specs.md#p0--core-interactions)
+
+- **P1 · Live care completions · Done in prototype**
+  - Type or speak a care cue. Tap a detail and verify the draft updates before saving.
+  - [Design spec](specs.md#live-care-completions)

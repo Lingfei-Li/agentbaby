@@ -96,12 +96,21 @@
 - Put period, category, recommendation, and compact controls above the calendar.
 - Label scheduled check-ins. Keep current suggestions separate from recorded events.
 
+## Live care completions
+
+- Update chips as a caregiver types or speaks. Use partial speech when available.
+- For a diaper, offer Wet, Dry, Dirty, and Mixed. For a feed, offer a volume, Breast, and Bottle.
+- Treat “breed” as a feed cue in the prototype.
+- Estimate a logging shortcut from the last two measured feeds. Add the last positive difference to the latest amount.
+- With one measured feed, reuse its amount and unit. With none, offer 30 mL.
+- Tapping a chip fills the draft. Sending text or confirming voice capture records the entry.
+
 ## Track suggestions
 
 - Focus the Track text field to show Pip’s current recommendations.
 - Place a scrollable row of pill buttons directly above the composer and keyboard.
 - Hide the row when focus leaves the input and suggestions, or when Pip returns no actions.
-- In the prototype sidebar, choose a care context and a maximum of one to three suggestions.
+- In the prototype sidebar, choose a care context and a maximum of one to four suggestions.
 - Automatic mode uses a running timer, scheduled check-ins, or the latest recorded feed to pick the context.
 - Tap “Log a feed” or “Log a diaper” for a message from Pip. Keep Track selected and its composer visible.
 - Invite free-form replies in any order. Keep details across messages and accept corrections.

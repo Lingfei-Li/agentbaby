@@ -133,7 +133,7 @@
 <option value="max">iPhone 18 Pro Max</option><option value="pro">iPhone 18 Pro</option>
 <option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option>
 <option value="fit">Fit available space</option></select></label><div class="phone"><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><div id="toast" class="toast" role="status" aria-live="polite"></div><footer id="foot" class="appfoot"></footer></div></div></section>
-<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
+<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
 </main>
 <dialog id="photo-picker" aria-labelledby="photo-heading"><h2 id="photo-heading">My photos</h2><p>Choose photos for our chat background. They stay on this device.</p><label class="fields">Baby photos (optional)<input type="file" accept="image/*" multiple></label><p role="status"></p><div class="actions"><button class="btn outline" data-clear hidden>Remove photos</button><button class="btn primary" data-done>Done</button></div></dialog>
 <script src="chat-photos.js"></script>
@@ -249,6 +249,8 @@ async function startDictation(bar,target,onFinal,sessionMode=false){
       if(target){target.value=[turn.prefix,words].filter(Boolean).join(" ").slice(0,target.maxLength>0?target.maxLength:Infinity);target.dispatchEvent(new Event("input",{bubbles:true}));}
       if(sessionMode){
         for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)onFinal(e.results[i][0].transcript);
+        const partial=e.results[e.results.length-1];
+        if(!partial.isFinal)showCompletions(partial[0].transcript,true);
       }else if(onFinal && e.results[e.results.length-1].isFinal)onFinal(words);
     };
     engine.onerror=e=>{if(sessionMode && speechTurn===turn){if(e.error!=="no-speech"){turn.failed=true;status.textContent="Mic on · meter only";}return;}if(speechTurn===turn){stopSpeech();changedWithoutRender("On-device dictation unavailable. You can type instead.");}};
@@ -353,7 +355,7 @@ function correctBatch(text) {
 function interpret(input){
   const raw=input.trim();if(!raw)return;
   markStarted();
-  const text=raw.toLowerCase();
+  const text=raw.toLowerCase().replace(/\bbreed\b/g,"feed");
   if(view==="today" && itemOffers.size && /^(yes|yes please|log it|log a feed|log a change|no|no thanks|not now)[.!]?$/i.test(raw)){
     const item=/feed/i.test(raw)?"bottle":/change/i.test(raw)?"diaper":Array.from(itemOffers.keys()).at(-1);
     if(itemOffers.has(item)){respondToItem(item,!/^(no|not now)/i.test(raw),raw);return;}
@@ -402,7 +404,7 @@ function interpret(input){
     const amount=text.match(/(\d+(?:\.\d+)?)\s*(ml|milliliters?|oz|ounces?)\b/i);
     const vague=category==="feed"&&!amount&&text.match(/\b(?:had|drank|bottle(?: of)?)\s+(\d+(?:\.\d+)?)\b(?!\s+min)/);
     const ago=text.match(/(\d+)\s*(?:minutes?|mins?)\s+ago/);
-    const kind=category==="feed"?/nurs|breast/.test(text)?"Nursing":"Bottle":category==="diaper"?/both/.test(text)?"Both":/dirty|poop/.test(text)?"Dirty":/wet|pee/.test(text)?"Wet":"Unspecified":"Nap";
+    const kind=category==="feed"?/nurs|breast/.test(text)?"Nursing":"Bottle":category==="diaper"?/both|mixed/.test(text)?"Both":/dirty|poop/.test(text)?"Dirty":/wet|pee/.test(text)?"Wet":/dry|clean/.test(text)?"Dry":"Unspecified":"Nap";
     draftEvent(category,{transcript:raw,kind,at:((view==="camera-text" || view==="camera-fallback")?cameraAt:now())-(ago?Number(ago[1])*60000:0),amount:amount?.[1]||vague?.[1]||"",unit:vague?"":amount&&/oz|ounce/i.test(amount[2])?"oz":"mL",uncertain:!!vague},"guide");return;
   }
   say("What would you like to remember about my day? A feed, nap or diaper change can go in my log.","show-help","See common tasks");
@@ -464,7 +466,7 @@ function continueConversationLog(note){
     if(amount){log.amount=amount[1].replace(",",".");log.unit=/^o/i.test(amount[2])?"oz":"mL";}
     if(/\b(formula|breast milk|expressed milk)\b/i.test(note))log.detail=note.match(/\b(formula|breast milk|expressed milk)\b/i)[0];
     if(/bottle|formula|expressed/i.test(note))log.kind="Bottle";
-    if(/nurs(?:ed|ing)|breastfed/i.test(note))log.kind="Nursing";
+    if(/nurs(?:ed|ing)|breastfed|\bbreast\b(?! milk)/i.test(note))log.kind="Nursing";
   }
   const clockText=note.replace(/(?:\bat\s+)?\b(\d{1,2}(?::\d{2})?\s*[ap]m|\d{1,2}:\d{2})\b/i,"at $1");
   if(/\bago\b|\bat\s+\d|yesterday|last night/i.test(clockText))log.at=careTime(clockText).at;
@@ -718,7 +720,7 @@ function openMultimodal(){
   video.setAttribute("aria-label","Live capture preview");phone.prepend(video);
   document.querySelector("#head").innerHTML='<div class="baby-identity">'+pipMark(true)+'<strong class="baby-label">'+esc(db.baby?.name||"agentbaby")+'</strong></div>';
   screen.innerHTML='<div class="listening-hint">Speak or show me a care item. I’ll pick out the details for you to confirm.</div><p id="scene-status" role="status">Starting camera…</p><div id="capture-drafts" aria-live="polite"></div>';
-  document.querySelector("#foot").innerHTML='<div class="capture-bar" id="multi-bar">'+exitModeButton()+'<span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span></div>'+bottomTabs();
+  document.querySelector("#foot").innerHTML='<div class="recommendations" id="voice-completions" role="group" aria-label="Spoken care details" hidden></div><div class="capture-bar" id="multi-bar">'+exitModeButton()+'<span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span></div>'+bottomTabs();
   document.querySelector("#panel").innerHTML=captureTestControls();
   document.querySelector("#multi-bar button").focus({preventScroll:true});
   chatPhotos.schedule();
@@ -745,20 +747,21 @@ function captureObject(item,manual=false){
 }
 function captureWords(words){
   if(!multimodal)return;
-  const text=words.toLowerCase();
+  const text=words.toLowerCase().replace(/\bbreed\b/g,"feed");
   const category=/diaper|nappy|wet|dirty/.test(text)?"diaper":/\bnap\b|\bsleep\b/.test(text)?"sleep":/milk|bottle|feed|nurs|breast|pump|\bml\b|milliliter|millilitre|\boz\b/.test(text)?"feed":multimodal.lastCategory;
   if(!category)return;
   const pending=multimodal.drafts.get(category);
   const d=pending||{id:uid(),at:now(),category,kind:category==="feed"?"Feed":category==="sleep"?"Nap":"Unspecified",amount:"",unit:"",detail:""};
   if(category==="feed"){
     if(/breast\s?milk|expressed|pump/.test(text))d.kind="Breast milk";
-    else if(/nurs|breastfeed/.test(text))d.kind="Nursing";
+    else if(/nurs|breast/.test(text))d.kind="Nursing";
     else if(/bottle/.test(text))d.kind="Bottle";
     const amount=text.match(/(\d+(?:[.,]\d+)?)\s*(ml|millilit(?:er|re)s?|oz|ounces?)\b/i);
     if(amount){d.amount=amount[1].replace(",",".");d.unit=/oz|ounce/.test(amount[2])?"oz":"mL";}
     const side=text.match(/\b(left|right)\b/);if(side)d.detail=side[1];
-  }else if(/wet|dirty/.test(text)){d.kind=/wet/.test(text)&&/dirty/.test(text)?"Both":/wet/.test(text)?"Wet":"Dirty";}
+  }else if(category==="diaper" && /wet|dirty|dry|mixed|both/.test(text)){d.kind=/mixed|both/.test(text)||(/wet/.test(text)&&/dirty/.test(text))?"Both":/wet/.test(text)?"Wet":/dry/.test(text)?"Dry":"Dirty";}
   multimodal.lastCategory=category;multimodal.drafts.set(category,d);paintCaptureDrafts();
+  showCompletions([category,d.kind,d.amount+d.unit,d.detail].join(" "),true);
 }
 function captureLabel(d){
   return [d.category==="diaper"?"Diaper change":eventName(d),eventNote(d)].filter(Boolean).join(" · ");
@@ -774,7 +777,7 @@ function confirmCapture(id){
   multimodal.drafts.delete(d.category);
   multimodal.lastCategory=Array.from(multimodal.drafts.keys()).at(-1)||"";
   const entry={...d,caregiver:demoCaregiver,note:""};
-  db.events.push(entry);multimodal.saved=entry;persist();
+  db.events.push(entry);multimodal.saved=entry;showCompletions("",true);persist();
   timeline.append({role:"guide",text:"Logged "+captureLabel(entry)+".",action:"edit-event",label:"Review entry",id});
   paintCaptureDrafts();
 }
@@ -978,18 +981,45 @@ function recommendedActions(){
   }
   return recommendationProfiles[profile].slice(0,Number(document.querySelector("#recommendation-count").value));
 }
+function feedAmountCompletion(){
+  const feeds=ordered(db.events).filter(e=>e.category==="feed" && Number(e.amount)>0 && /^(ml|oz)$/i.test(e.unit));
+  if(!feeds.length)return "30 mL";
+  const last=feeds[0],unit=last.unit.toLowerCase(),previous=feeds[1];
+  const convert=e=>Number(e.amount)*(e.unit.toLowerCase()===unit?1:unit==="ml"?29.5735:1/29.5735);
+  const increase=previous?Math.max(0,convert(last)-convert(previous)):0;
+  const amount=Number((convert(last)+increase).toFixed(unit==="ml"?0:1));
+  return amount+" "+(unit==="ml"?"mL":"oz");
+}
+function completionCategory(text,fallback){
+  const matches=text.match(/\b(?:diap\w*|napp\w*|wet|dry|dirty|mixed|feed\w*|bree(?:d|ds)?|breast\w*|bott\w*|milk|formula|nurs\w*)\b/gi);
+  const word=matches?.at(-1);
+  return word?(/^(diap|napp|wet|dry|dirty|mixed)/i.test(word)?"diaper":"feed"):fallback;
+}
+function showCompletions(text,voice=false){
+  const strip=document.querySelector(voice?"#voice-completions":".composer-wrap .recommendations");
+  if(!strip)return;
+  const category=completionCategory(text,voice?multimodal?.lastCategory:db.conversationLog?.category);
+  let offered=[],action="compose-detail";
+  if(category==="diaper" && !/\b(wet|dry|dirty|both|mixed)\b/i.test(text))offered=["Wet","Dry","Dirty","Mixed"];
+  if(category==="feed"){
+    if(!/\d\s*(ml|oz|milliliters?|ounces?)\b/i.test(text))offered.push(feedAmountCompletion());
+    if(!/\b(breast|nursing|bottle)\b/i.test(text))offered.push("Breast","Bottle");
+  }
+  if(!voice && !text.trim() && !category){offered=recommendedActions();action="home-suggestion";}
+  if(document.querySelector("#recommendation-context").value==="None")offered=[];
+  const markup=offered.slice(0,Number(document.querySelector("#recommendation-count").value)).map(label=>button(label,action,{id:label})).join("");
+  if(strip.innerHTML!==markup)strip.innerHTML=markup;
+  strip.hidden=!markup;
+  if(voice)strip.dataset.category=category||"";
+}
 root.addEventListener("pointerdown",event=>{
   if(event.target.closest(".recommendations button"))event.preventDefault();
 });
 root.addEventListener("focusin",event=>{
-  if(event.target.id!=="home-note")return;
-  const strip=root.querySelector(".recommendations");
-  const labels=db.conversationLog?[]:recommendedActions();
-  strip.innerHTML=labels.map(label=>button(label,"home-suggestion",{id:label})).join("");
-  strip.hidden=!labels.length;
+  if(event.target.id==="home-note")showCompletions(event.target.value);
 });
 root.addEventListener("focusout",event=>{
-  const strip=root.querySelector(".recommendations");
+  const strip=root.querySelector(".composer-wrap .recommendations");
   if(strip && event.relatedTarget?.id!=="home-note" && !strip.contains(event.relatedTarget))strip.hidden=true;
 });
 root.addEventListener("keydown",event=>{
@@ -1259,6 +1289,7 @@ root.addEventListener("click",event=>{
   if(action==="multi-open"){openMultimodal();return;}
   if(multimodal){
     if(el.closest(".tabs") && action.startsWith("nav-")){closeMultimodal(action.slice(4));return;}
+    if(action==="compose-detail")captureWords(el.closest(".recommendations").dataset.category+" "+id);
     if(action==="multi-confirm")confirmCapture(id);
     if(action==="multi-undo")undoCapture();
     if(action==="test-detection")captureObject(document.querySelector("#test-object").value.toLowerCase(),true);
@@ -1400,6 +1431,12 @@ root.addEventListener("click",event=>{
       editReturn="guide";go(request.view);break;
     }
     case "save-conversation-log":if(db.conversationLog?.revision===id)writeConversationLog(db.conversationLog);break;
+    case "compose-detail":{
+      const input=document.querySelector("#home-note");
+      homeNote=(input.value.trimEnd()+" "+id).trim().slice(0,input.maxLength);
+      if(speechTurn?.bar===input.closest("form"))stopSpeech();
+      input.value=homeNote;input.focus();showCompletions(homeNote);break;
+    }
     case "home-suggestion":if(recommendedActions().includes(id))sendChatMessage(id);break;
     case "manual":draftEvent("feed",{},view,true);break;
     case "event-type":captureEventBasics();categoryReturn="event";go("event-type");break;
@@ -1478,7 +1515,7 @@ root.addEventListener("change",event=>{
   else return;
   render(true);document.getElementById(control.id)?.focus();
 });
-root.addEventListener("input",e=>{if(e.target.id==="home-note")homeNote=e.target.value;});
+root.addEventListener("input",e=>{if(e.target.id==="home-note"){homeNote=e.target.value;showCompletions(homeNote);}});
 window.addEventListener("pagehide",()=>{stopPreview();stopSpeech();});
 window.addEventListener("pageshow",resumeMultimodal);
 document.addEventListener("visibilitychange",()=>{if(multimodal){if(document.hidden)stopPreview();else resumeMultimodal();}if(document.hidden && view==="camera-scenes")go("camera");if(document.hidden)stopSpeech();});
