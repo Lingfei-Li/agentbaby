@@ -234,15 +234,16 @@ async fn main() -> Result<(), Error> {
         aws_sdk_dynamodb::Client::from_conf(dynamo),
         env::var("PIP_TURNS_TABLE")?,
     );
-    let bedrock = model::Bedrock::new(credentials, region, env::var("PIP_RUNTIME_PROJECT_ARN")?);
+    let fireworks =
+        model::Fireworks::new(credentials, region, env::var("PIP_FIREWORKS_SECRET_ARN")?)?;
     let issuer = env::var("PIP_ISSUER")?;
     let approval = env::var("PIP_APPROVED_INPUT_SHA256")?;
     run(service_fn(|event: LambdaEvent<Value>| {
-        let (issuer, approval, receipts, bedrock) = (&issuer, &approval, &receipts, &bedrock);
+        let (issuer, approval, receipts, fireworks) = (&issuer, &approval, &receipts, &fireworks);
         async move {
             Ok::<_, Error>(
                 dispatch(&event.payload, issuer, approval, receipts, |input| {
-                    bedrock.respond(input)
+                    fireworks.respond(input)
                 })
                 .await,
             )

@@ -1,98 +1,230 @@
-use aws_sdk_bedrockruntime::{
-    Client,
-    config::{Credentials, Region, retry::RetryConfig},
-    error::ProvideErrorMetadata,
-    types::{
-        ContentBlock, ConversationRole, ConverseOutput, InferenceConfiguration, Message, StopReason,
-    },
+use std::time::Duration;
+
+use aws_sdk_secretsmanager::{
+    Client as SecretsManager,
+    config::{Credentials, Region, retry::RetryConfig, timeout::TimeoutConfig},
 };
+use reqwest::{
+    Client, ClientBuilder, StatusCode,
+    header::{AUTHORIZATION, HeaderValue},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::{sync::Mutex, time::Instant};
 
 use crate::Outcome;
 
-const MODEL_ID: &str = "amazon.nova-lite-v1:0";
+const ENDPOINT: &str = "https://api.fireworks.ai/inference/v1/chat/completions";
+const MODEL_ID: &str = "accounts/fireworks/models/glm-5p3-flash";
+const MAX_RESPONSE_BYTES: usize = 64 * 1024;
 const MAX_OUTPUT_BYTES: usize = 16 * 1024;
+const CREDENTIAL_TTL: Duration = Duration::from_secs(60);
 
-pub struct Bedrock {
-    client: Client,
-    project_arn: String,
+pub struct Fireworks {
+    http: Client,
+    credentials: FireworksCredentials,
 }
 
-impl Bedrock {
-    pub fn new(credentials: Credentials, region: Region, project_arn: String) -> Self {
-        let config = aws_sdk_bedrockruntime::Config::builder()
+impl Fireworks {
+    pub fn new(
+        credentials: Credentials,
+        region: Region,
+        secret_arn: String,
+    ) -> Result<Self, reqwest::Error> {
+        let config = aws_sdk_secretsmanager::Config::builder()
             .behavior_version_latest()
             .region(region)
             .credentials_provider(credentials)
             .retry_config(RetryConfig::disabled())
+            .timeout_config(
+                TimeoutConfig::builder()
+                    .operation_timeout(Duration::from_secs(1))
+                    .build(),
+            )
             .build();
-        Self {
-            client: Client::from_conf(config),
-            project_arn,
-        }
+        Ok(Self {
+            http: client_builder().https_only(true).build()?,
+            credentials: FireworksCredentials {
+                secrets: SecretsManager::from_conf(config),
+                secret_arn,
+                cached: Mutex::new(None),
+            },
+        })
     }
 
     pub async fn respond(&self, input: String) -> Outcome {
-        let message = Message::builder()
-            .role(ConversationRole::User)
-            .content(ContentBlock::Text(input))
-            .build();
-        let Ok(message) = message else {
+        let Some(authorization) = self.credentials.current().await else {
             return Outcome::ModelUnavailable;
         };
-        let result = self
-            .client
-            .converse()
-            .model_id(MODEL_ID)
-            .project_identifier(&self.project_arn)
-            .messages(message)
-            .inference_config(
-                InferenceConfiguration::builder()
-                    .max_tokens(512)
-                    .temperature(0.3)
-                    .build(),
-            )
-            .send()
-            .await;
-        let result = match result {
-            Ok(result) => result,
-            Err(error) => {
-                // Never format the SDK error, request, response, or service error message.
-                let class = error
-                    .as_service_error()
-                    .and_then(ProvideErrorMetadata::code)
-                    .unwrap_or("transport_error");
-                let request_id = error
-                    .raw_response()
-                    .and_then(|response| response.headers().get("x-amzn-requestid"))
-                    .unwrap_or("unknown");
-                eprintln!("pip_model_error class={class} aws_request_id={request_id}");
-                return Outcome::ModelUnavailable;
+        match complete(&self.http, ENDPOINT, &authorization, &input).await {
+            Completion::Result(outcome) => outcome,
+            Completion::CredentialRejected => {
+                self.credentials.invalidate(&authorization).await;
+                Outcome::ModelUnavailable
             }
-        };
-        if result.stop_reason() != &StopReason::EndTurn {
-            return Outcome::InvalidModelResponse;
-        }
-        match result.output() {
-            Some(ConverseOutput::Message(message)) => normalize(message.content()),
-            _ => Outcome::InvalidModelResponse,
         }
     }
 }
 
-pub fn normalize(blocks: &[ContentBlock]) -> Outcome {
-    let mut output = String::new();
-    for block in blocks {
-        let ContentBlock::Text(text) = block else {
-            return Outcome::InvalidModelResponse;
-        };
-        if output.len() + text.len() > MAX_OUTPUT_BYTES {
-            return Outcome::InvalidModelResponse;
+struct FireworksCredentials {
+    secrets: SecretsManager,
+    secret_arn: String,
+    cached: Mutex<Option<(Instant, HeaderValue)>>,
+}
+
+impl FireworksCredentials {
+    async fn current(&self) -> Option<HeaderValue> {
+        let mut cached = self.cached.lock().await;
+        if let Some((expires, value)) = cached.as_ref()
+            && Instant::now() < *expires
+        {
+            return Some(value.clone());
         }
-        output.push_str(text);
+        *cached = None;
+        let Ok(secret) = self
+            .secrets
+            .get_secret_value()
+            .secret_id(&self.secret_arn)
+            .version_stage("AWSCURRENT")
+            .send()
+            .await
+        else {
+            eprintln!("pip_model_error class=secret_unavailable");
+            return None;
+        };
+        let Some(authorization) = secret.secret_string().and_then(bearer) else {
+            eprintln!("pip_model_error class=invalid_secret");
+            return None;
+        };
+        *cached = Some((Instant::now() + CREDENTIAL_TTL, authorization.clone()));
+        Some(authorization)
     }
-    if output.trim().is_empty() {
-        Outcome::InvalidModelResponse
-    } else {
-        Outcome::Output(output)
+
+    async fn invalidate(&self, rejected: &HeaderValue) {
+        let mut cached = self.cached.lock().await;
+        if cached.as_ref().is_some_and(|(_, value)| value == rejected) {
+            *cached = None;
+        }
     }
 }
+
+fn bearer(key: &str) -> Option<HeaderValue> {
+    if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
+        return None;
+    }
+    let mut header = HeaderValue::from_str(&format!("Bearer {key}")).ok()?;
+    header.set_sensitive(true);
+    Some(header)
+}
+
+fn client_builder() -> ClientBuilder {
+    Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+}
+
+#[derive(Debug, PartialEq)]
+enum Completion {
+    Result(Outcome),
+    CredentialRejected,
+}
+
+async fn complete(
+    client: &Client,
+    endpoint: &str,
+    authorization: &HeaderValue,
+    input: &str,
+) -> Completion {
+    let Ok(mut response) = client
+        .post(endpoint)
+        .header(AUTHORIZATION, authorization.clone())
+        .json(&json!({
+            "model": MODEL_ID,
+            "messages": [{"role": "user", "content": input}],
+            "stream": false,
+            "n": 1,
+            "max_tokens": 512,
+            "temperature": 0.3,
+            "reasoning_effort": "none"
+        }))
+        .send()
+        .await
+    else {
+        eprintln!("pip_model_error class=provider_transport");
+        return Completion::Result(Outcome::ModelUnavailable);
+    };
+    let status = response.status();
+    if status != StatusCode::OK {
+        eprintln!(
+            "pip_model_error class=provider_http status={}",
+            status.as_u16()
+        );
+        if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
+            return Completion::CredentialRejected;
+        }
+        return Completion::Result(Outcome::ModelUnavailable);
+    }
+    let mut body = Vec::new();
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) if body.len() + chunk.len() <= MAX_RESPONSE_BYTES => {
+                body.extend_from_slice(&chunk);
+            }
+            Ok(None) => return Completion::Result(normalize(&body)),
+            Ok(Some(_)) => return Completion::Result(Outcome::InvalidModelResponse),
+            Err(_) => {
+                eprintln!("pip_model_error class=provider_transport");
+                return Completion::Result(Outcome::ModelUnavailable);
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct ChatReply {
+    choices: Vec<Choice>,
+}
+
+#[derive(Deserialize)]
+struct Choice {
+    finish_reason: String,
+    message: AssistantMessage,
+}
+
+#[derive(Deserialize)]
+struct AssistantMessage {
+    role: String,
+    content: Option<String>,
+    refusal: Option<Value>,
+    tool_calls: Option<Vec<Value>>,
+    function_call: Option<Value>,
+}
+
+fn normalize(body: &[u8]) -> Outcome {
+    let Ok(ChatReply { mut choices }) = serde_json::from_slice(body) else {
+        return Outcome::InvalidModelResponse;
+    };
+    if choices.len() != 1 {
+        return Outcome::InvalidModelResponse;
+    }
+    let choice = choices.remove(0);
+    let message = choice.message;
+    if choice.finish_reason != "stop"
+        || message.role != "assistant"
+        || message.refusal.is_some()
+        || message.tool_calls.is_some_and(|calls| !calls.is_empty())
+        || message.function_call.is_some()
+    {
+        return Outcome::InvalidModelResponse;
+    }
+    match message.content {
+        Some(output) if !output.trim().is_empty() && output.len() <= MAX_OUTPUT_BYTES => {
+            Outcome::Output(output)
+        }
+        _ => Outcome::InvalidModelResponse,
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -21,7 +21,14 @@ Parameters:
   PipApprovedInputSha256:
     Type: String
     Default: ''
-    AllowedPattern: '^([0-9a-f]{64})?$'
+    AllowedValues:
+      - ''
+      # SHA-256 of the JSON string "Explain how a prism separates white light."
+      - 1c660b8ddbe22323b6ed4c39827ddad662e70f437c7013e3c6eb091023cdde30
+  PipFireworksSecretArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/fireworks-api-key-[A-Za-z0-9]{6})?$'
 Conditions:
   GuideHelpEnabled: !And
     - !Equals [!Ref EnableGuideHelp, 'true']
@@ -37,6 +44,14 @@ Conditions:
       - !Equals [!Ref 'AWS::StackName', agentbaby-health-dev]
       - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
 Rules:
+  PipFireworksCredential:
+    RuleCondition:
+      Fn::Equals: [!Ref EnablePipAgent, 'true']
+    Assertions:
+      - Assert:
+          Fn::Not:
+            - Fn::Equals: [!Ref PipFireworksSecretArn, '']
+        AssertDescription: Configure the complete dev Fireworks secret ARN before enabling Pip.
   ContentBundlePointer:
     Assertions:
       - Assert:
@@ -310,10 +325,12 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
-                Action: bedrock:InvokeModel
-                Resource:
-                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
-                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref PipFireworksSecretArn
+                Condition:
+                  StringEquals:
+                    aws:ResourceAccount: !Ref AWS::AccountId
+                    secretsmanager:VersionStage: AWSCURRENT
               - Effect: Allow
                 Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
                 Resource: !GetAtt PipTurnReceipts.Arn
@@ -340,7 +357,7 @@ Resources:
         Variables:
           PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
           PIP_APPROVED_INPUT_SHA256: !Ref PipApprovedInputSha256
-          PIP_RUNTIME_PROJECT_ARN: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
+          PIP_FIREWORKS_SECRET_ARN: !Ref PipFireworksSecretArn
           PIP_TURNS_TABLE: !Ref PipTurnReceipts
       Events:
         RunPipTurn:

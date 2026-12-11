@@ -1,7 +1,5 @@
 use std::{collections::HashMap, sync::Mutex};
 
-use aws_sdk_bedrockruntime::types::ContentBlock;
-
 use super::*;
 use crate::receipts::Lease;
 
@@ -161,14 +159,6 @@ async fn accepts_generic_client_json_and_preserves_bounded_normalized_errors() {
         })
         .await,
         reply
-    );
-    assert_eq!(
-        model::normalize(&[ContentBlock::Text("provider text".into())]),
-        Outcome::Output("provider text".into())
-    );
-    assert_eq!(
-        model::normalize(&[ContentBlock::Text(" ".into())]),
-        Outcome::InvalidModelResponse
     );
 }
 

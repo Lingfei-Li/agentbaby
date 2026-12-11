@@ -142,8 +142,8 @@ flowchart LR
 
 - `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
 - The server owns provider credentials, model selection, system settings, token limits, and deadlines.
-- The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true` and an operator-approved `PipApprovedInputSha256`.
-- Live dev checks passed for Cognito access tokens, input approval, exact replay, and turn conflicts. The approved turn returned `503 model_unavailable`, and its exact retry returned the same result.
+- The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true`, an operator-approved `PipApprovedInputSha256`, and `PipFireworksSecretArn`.
+- The last live Bedrock deployment verified Cognito access tokens, fixture approval, exact replay, and conflicts. Bedrock returned Error 002 for the approved turn. Fireworks verification is pending.
 
 | Contract | Value |
 | --- | --- |
@@ -155,7 +155,7 @@ flowchart LR
 | Error body | `{"turnId":"...","error":{"code":"..."}}`. Set `turnId` to null when the service cannot validate it. Gateway-generated responses may contain only a status and generic message. |
 | Invalid request | `400 invalid_request` for malformed JSON or an invalid envelope. `413 request_too_large` for an oversized body. `415 unsupported_media_type` for other media types. |
 | Auth and rate limits | `401 authentication_required` for missing or invalid access credentials. `429 rate_limited` when throttled. Follow `Retry-After` when present. |
-| Dev input approval | `403 input_not_approved` when the input does not match the configured synthetic or public fixture. Approval checks the SHA-256 of the compact JSON encoding, with object keys sorted. |
+| Dev input approval | `403 input_not_approved` when the input does not match the configured synthetic fixture. Approval checks the SHA-256 of the compact JSON encoding, with object keys sorted. |
 | Turn conflict | `409 turn_conflict` when the same account reuses a turn ID with different approved request bytes during the retry window. |
 | Provider or receipt failure | `502 invalid_model_response` for an unusable result. `503 model_unavailable` for provider unavailability. `503 turn_unavailable` for receipt-store failures. `504 turn_timeout` at the inference deadline. |
 | Example request | `{"turnId":"synthetic-turn-01","input":"Explain how a prism separates white light."}` |
@@ -172,16 +172,18 @@ flowchart LR
 #### Client privacy boundary
 
 - Apply the [product privacy rules](../product/specs.md) before building any network request. Keep private caregiver text, care records, attachments, and personal context on-device. Use on-device inference for personal turns.
-- Keep the dev approval check separate from the envelope. Approve only synthetic or public input. For the example string, compute the digest with `printf '%s' '"Explain how a prism separates white light."' | sha256sum`.
+- Keep the dev approval check separate from the envelope. The dev deployment accepts only the approved synthetic prism example. The digest is `printf '%s' '"Explain how a prism separates white light."' | sha256sum`.
 - Keep request bodies, access tokens, and model results out of logs. Store request fingerprints and transient results in the encrypted receipt table. Enforce expiry on reads and writes, and use DynamoDB TTL to remove expired items.
 - Gate remote verification on the privacy review and use synthetic inputs for it. The endpoint runs inference only. Care writes and reminders still use local confirmation.
 
 #### Provider adapter
 
-- Use Bedrock Runtime Converse with Nova Lite in Oregon. Set the default Runtime project explicitly. Scope `bedrock:InvokeModel` to the exact foundation model and project ARNs. [Converse API](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html)
-- Return success only after receiving usable provider text. Keep diagnostic logs to the provider error class and AWS request ID.
-- Review a versioned Bedrock Guardrail before enabling wider dev input. A future Knowledge Base can retrieve curated, public, reviewed sources. Keep private retrieval on-device.
-- Live Bedrock invocation remains blocked by AWS Error 002 for the dev account. A direct Oregon Converse call with the verified Runtime project returned the same account denial. Local tests cover a successful result with a test provider.
+- Send one approved message to Fireworks Chat Completions over HTTPS. Pin the dev model to `accounts/fireworks/models/glm-5p3-flash`, the completion limit to 512 tokens, and the provider deadline to the remaining turn time. Request a single buffered result with reasoning disabled. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions) · [GLM 5.3 Flash model card](https://fireworks.ai/models/fireworks/glm-5p3-flash)
+- Return success after a completed assistant text result. Treat a provider error, including a provider limit, as `503 model_unavailable`. Keep HTTP retry and redirect disabled. Log a fixed error class and numeric HTTP status only.
+- Read the raw Fireworks API key from `AWSCURRENT` of the exact dev Secrets Manager ARN. Reuse it in process for up to 60 seconds. Clear the cached key after a provider `401` or `403` so the next turn fetches the current key.
+- Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN, and the Lambda reads the key when needed.
+- If the app stack uses the bounded CloudFormation executor, first approve the legacy Pip Lambda role's boundary and allow `secretsmanager:GetSecretValue` for this exact secret and `AWSCURRENT` in the boundary. Verify the app change set preserves the route, receipts, and other deployed resources.
+- Keep the external provider dev-only. Fireworks documents default prompt and generation handling for open models and separately explains volatile caching and operations metadata. Verify the account's applicable controls before changing the input approval policy. Keep private retrieval on-device. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
 
 ## Low-level design
 
