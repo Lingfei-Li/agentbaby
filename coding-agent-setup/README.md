@@ -1,0 +1,24 @@
+# Coding agent setup
+
+- This folder defines how agentbaby’s coding agents work together. Start with the [repository-wide rules](../AGENTS.md).
+
+| Guide | What it covers |
+| --- | --- |
+| [Backend](backend/agent.md) | Routes architecture, implementation, and model work. Defines backend release checks. |
+| [Design](design/agent.md) | Routes prototype implementation and design review. |
+| [Product](product/agent.md) | Routes product direction, prioritization, and launch work. |
+
+## Use the guides
+
+- Start with the function’s `agent.md`. It explains who coordinates the work and which role to assign.
+- Open the role’s `agent.md` for its model, reasoning effort, responsibilities, exit criteria, and rules.
+- Give the assigned agent a clear scope and acceptance checks. Use the role’s exit criteria to verify its handoff.
+
+## Maintain the guides
+
+- Add roles at `coding-agent-setup/<function>/<role>/agent.md`. Link each role from its function guide.
+- When ownership or responsibilities change, update the role guide and its routing entry in the same change.
+- When a model or reasoning effort changes, update the role guide and its [Codex definition](../.codex/agents/) where one exists.
+- When adding or renaming a function, update the [root agent guide](../AGENTS.md).
+- Keep product behavior and acceptance checks in [team specs](../doc/). Keep task status in each team’s backlog.
+- Ask the owning function to review changes to its guides. Check that links resolve and that model settings match their Codex definitions.
