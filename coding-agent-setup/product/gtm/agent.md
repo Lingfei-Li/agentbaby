@@ -4,7 +4,7 @@
 
 | Model | Reasoning effort | Setup |
 | --- | --- | --- |
-| `gpt-6.2-sol` | medium | Proposed default. No repository model configuration established for this role. |
+| `gpt-6.2-sol` | medium | Use this setting when launching the role. |
 
 ## Responsibilities
 

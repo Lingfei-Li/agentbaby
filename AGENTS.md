@@ -5,6 +5,8 @@
 
 ## Agent setup
 
+- Use the [coding agent setup guide](coding-agent-setup/README.md) for subagent launch settings.
+
 - [Backend](coding-agent-setup/backend/agent.md)
 - [Design](coding-agent-setup/design/agent.md)
 - [Product](coding-agent-setup/product/agent.md)

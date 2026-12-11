@@ -10,6 +10,8 @@
 
 ## Use the guides
 
+- Launch every subagent with GPT-6.2 Sol (`gpt-6.2-sol`) and medium reasoning effort, including roles launched from a guide without a Codex definition.
+
 - Start with the function’s `agent.md`. It explains who coordinates the work and which role to assign.
 - Open the role’s `agent.md` for its model, reasoning effort, responsibilities, exit criteria, and rules.
 - Give the assigned agent a clear scope and acceptance checks. Use the role’s exit criteria to verify its handoff.
