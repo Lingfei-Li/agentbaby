@@ -304,6 +304,15 @@ Resources:
                 - !Ref AWS::NoValue
               - !If
                 - DevChangeDeliveryInfrastructure
+                - Sid: RemoveFailedDeliveryResources
+                  Effect: Allow
+                  Action: [lambda:DeleteFunction, logs:DeleteLogGroup]
+                  Resource:
+                    - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-health-dev-ChangeDeliveryWorker-*
+                    - !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-health-dev/change-delivery
+                - !Ref AWS::NoValue
+              - !If
+                - DevChangeDeliveryInfrastructure
                 - Sid: DevChangeDeliveryWorkerMapping
                   Effect: Allow
                   Action: [lambda:CreateEventSourceMapping, lambda:GetEventSourceMapping, lambda:UpdateEventSourceMapping, lambda:DeleteEventSourceMapping]
