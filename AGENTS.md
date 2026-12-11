@@ -5,9 +5,9 @@
 
 ## Agent setup
 
-- [Backend](agent-setup/backend/agent.md)
-- [Design](agent-setup/design/agent.md)
-- [Product](agent-setup/product/agent.md)
+- [Backend](coding-agent-setup/backend/agent.md)
+- [Design](coding-agent-setup/design/agent.md)
+- [Product](coding-agent-setup/product/agent.md)
 
 ## Work in this order
 
