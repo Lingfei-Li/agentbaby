@@ -43,6 +43,9 @@
 
 ## P2
 
+- **Pip app icon artwork · Done**
+  - Check the [icon](../../assets/app-icon.png) at 29, 40, and 60 px.
+
 - **Personal shortcuts · Proposed**
   - Let caregivers pin up to three frequent Track actions.
   - Offer customization after launch. Verify the chosen shortcuts persist on return.

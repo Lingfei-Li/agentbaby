@@ -70,6 +70,7 @@
 
 ## Handoff
 
+- Use the [Pip app icon](../../assets/app-icon.png) for the launcher. Let the platform mask the square master.
 - Get shared artwork and typography from the [asset index](../../assets/README.md).
 
 - Use lowercase **agentbaby**.
