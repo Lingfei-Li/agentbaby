@@ -85,7 +85,7 @@ struct CareCalendar: View {
                 ForEach(PreviewMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.menu).accessibilityIdentifier("calendarPreview")
             #endif
-            if preview == .sample { Text("Sample calendar").font(.caption.bold()) }
+            if preview == .sample { Text("Sample calendar").font(CareTypography.captionBold) }
             if period == .day { dayGrid } else { weekGrid }
         }
         .sheet(item: $detail) { item in
@@ -147,7 +147,7 @@ struct CareCalendar: View {
                             ForEach(0..<hours, id: \.self) { hour in
                                 HStack(alignment: .top) {
                                     Text(day.start.addingTimeInterval(Double(hour) * 3600), format: .dateTime.hour().minute())
-                                        .font(.caption2.monospacedDigit()).frame(width: 57, alignment: .trailing)
+                                        .font(CareTypography.caption2).frame(width: 57, alignment: .trailing)
                                     Rectangle().fill(.secondary.opacity(0.22)).frame(height: 1)
                                 }
                                 .frame(height: step, alignment: .top)
@@ -160,9 +160,9 @@ struct CareCalendar: View {
                                 if let snapshot = block.mark.snapshot { openHandoff(snapshot) } else { detail = block.mark }
                             } label: {
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(block.mark.title).font(.caption.bold())
-                                    Text(block.mark.date, format: .dateTime.hour().minute()).font(.caption2.monospacedDigit())
-                                    if !block.mark.detail.isEmpty { Text(block.mark.detail).font(.caption2) }
+                                    Text(block.mark.title).font(CareTypography.captionBold)
+                                    Text(block.mark.date, format: .dateTime.hour().minute()).font(CareTypography.caption2)
+                                    if !block.mark.detail.isEmpty { Text(block.mark.detail).font(CareTypography.caption2) }
                                 }.lineLimit(1).padding(.horizontal, 5)
                                 .frame(width: max(1, laneWidth - 3), height: block.height, alignment: .leading)
                                 .background(block.mark.color.opacity(0.2), in: .rect(cornerRadius: 5))
@@ -209,6 +209,6 @@ struct CareCalendar: View {
                     }
                 }
             }
-        }.font(.caption2.monospacedDigit()).accessibilityHidden(true)
+        }.font(CareTypography.caption2).accessibilityHidden(true)
     }
 }

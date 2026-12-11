@@ -19,7 +19,7 @@ struct AgentBabyApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { CareHomeRoot(replies: replies) }
+        WindowGroup { CareHomeRoot(replies: replies).font(CareTypography.body) }
     }
 }
 
@@ -227,7 +227,7 @@ struct CareHome: View {
 
     @ViewBuilder private func tabPanel<Content: View>(_ title: LocalizedStringResource, @ViewBuilder content: @escaping () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.largeTitle.bold()).padding(.horizontal, 20).padding(.vertical, 8)
+            Text(title).font(CareTypography.largeTitle).padding(.horizontal, 20).padding(.vertical, 8)
             content().scrollContentBackground(.hidden)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -242,7 +242,7 @@ struct CareHome: View {
                     case .checkIn:
                         TextField("Check-in name", text: $checkIn.title).frame(minHeight: 48)
                         DatePicker("Check-in time", selection: $checkIn.due, in: Date.now...).frame(minHeight: 48)
-                        Text("This check-in appears on Timeline.").font(.footnote)
+                        Text("This check-in appears on Timeline.").font(CareTypography.footnote)
                         action("Confirm check-in", icon: "checkmark", primary: true) {
                             checkIn.title = checkIn.title.trimmingCharacters(in: .whitespacesAndNewlines)
                             guard !checkIn.title.isEmpty, checkIn.due > Date.now else {
@@ -331,7 +331,7 @@ struct CareHome: View {
                                         VStack(alignment: line.caregiver ? .trailing : .leading, spacing: 4) {
                                             ChatStamp(date: line.date)
                                             VStack(alignment: .leading, spacing: 2) {
-                                                Text(CareTypography.message(pendingProse == line.id ? String(localized: "Pip is replying…") : line.text))
+                                                Text(pendingProse == line.id ? String(localized: "Pip is replying…") : line.text)
 
                                                 if let pending = line.pendingEntries, line.id != reviewMessageID {
                                                     chatAction("Review draft") { openReview(pending, messageID: line.id) }
@@ -402,7 +402,7 @@ struct CareHome: View {
                     let words = voice.transcript.isEmpty ? voiceCue : voice.transcript
                     let labels = completionLabels(words, fallback: pendingCapture.entries.last?.kind)
                     if let chosenAmount, let disputedAmount {
-                        Text("Which amount should I keep?").font(.caption.bold())
+                        Text("Which amount should I keep?").font(CareTypography.captionBold)
                         chips([chosenAmount.label, disputedAmount.label]) { chooseVoiceChip($0) }
                     } else if !labels.isEmpty {
                         chips(labels) { label in
@@ -431,7 +431,7 @@ struct CareHome: View {
         return VStack(spacing: 0) {
             ViewThatFits(in: .vertical) {
                 identity.fixedSize(horizontal: false, vertical: true)
-                Text(store.profile.name ?? "agentbaby").font(.headline)
+                Text(store.profile.name ?? "agentbaby").font(CareTypography.headline)
                     .lineLimit(1).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 Color.clear.frame(height: 0)
             }
@@ -494,16 +494,16 @@ struct CareHome: View {
     private var captureSession: some View {
         VStack(spacing: 8) {
             identity
-            bubble { Text("Speak or show me a care item. I’ll pick out the details for you to confirm.").bold() }
-            Text(cameraLabel).font(.caption)
+            bubble { Text("Speak or show me a care item. I’ll pick out the details for you to confirm.").font(CareTypography.headline) }
+            Text(cameraLabel).font(CareTypography.caption)
             Spacer()
             ScrollView {
                 if !pendingCapture.entries.isEmpty {
                     bubble {
-                        Text("Ready to log?").font(.caption)
+                        Text("Ready to log?").font(CareTypography.caption)
                         ForEach(pendingCapture.entries) { entry in
                             HStack {
-                                Text(entry.milk ?? String(localized: entry.kind.label)).bold()
+                                Text(entry.milk ?? String(localized: entry.kind.label)).font(CareTypography.headline)
                                 entryDetail(entry)
                             }
                         }
@@ -526,14 +526,14 @@ struct CareHome: View {
         HStack {
             composerButton("Exit multimodal mode", icon: "arrow.backward", primary: true, action: endCapture)
             if voice.recording {
-                Text("Listening").font(.caption)
+                Text("Listening").font(CareTypography.caption)
                 MicWave(levels: levels)
             } else {
                 if voice.starting {
                     ProgressView()
-                    Text("Starting microphone…").font(.caption)
+                    Text("Starting microphone…").font(CareTypography.caption)
                 } else {
-                    Text(voice.message ?? "Microphone paused.").font(.caption)
+                    Text(voice.message ?? "Microphone paused.").font(CareTypography.caption)
                     Button("Retry") { voice.start() }.frame(minHeight: 44)
                 }
                 Spacer(minLength: 0)
@@ -616,15 +616,15 @@ struct CareHome: View {
     private func nextPrompt(_ key: String) -> some View {
         card(onPreview: true) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Next up").font(.caption.weight(.semibold))
+                Text("Next up").font(CareTypography.captionBold)
                 if let start = store.napStart {
-                    Text("Nap timer running").font(.headline)
+                    Text("Nap timer running").font(CareTypography.headline)
                     HStack {
                         Text("Started at \(start, format: .dateTime.hour().minute()).")
                         Text(start, style: .timer).monospacedDigit()
                     }
                 } else if let latest = store.entries.first {
-                    Text("Catch up on care").font(.headline)
+                    Text("Catch up on care").font(CareTypography.headline)
                     Text("Your last entry was at \(latest.date, format: .dateTime.hour().minute()).")
                 }
                 bubbleActions {
@@ -659,7 +659,7 @@ struct CareHome: View {
 
     private func bubble<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 2, content: content)
-            .font(CareTypography.chat).fixedSize(horizontal: false, vertical: true).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .font(CareTypography.body).fixedSize(horizontal: false, vertical: true).padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(pine)
             .background(Color(red: 0.984, green: 0.984, blue: 0.961).opacity(reduceTransparency ? 1 : 0.80), in: .rect(cornerRadius: 16))
             .background(.ultraThinMaterial, in: .rect(cornerRadius: 16))
@@ -675,13 +675,13 @@ struct CareHome: View {
 
     private func chatAction(_ title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.subheadline.bold()).frame(minWidth: 48, maxWidth: .infinity, minHeight: 48)
+            Text(title).font(CareTypography.subheadlineBold).frame(minWidth: 48, maxWidth: .infinity, minHeight: 48)
                 .background(Color.white.opacity(0.66), in: .rect(cornerRadius: 10))
         }.buttonStyle(.plain)
     }
 
     private func link(_ title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).bold().underline().frame(minWidth: 48, minHeight: 48) }
+        Button(action: action) { Text(title).font(CareTypography.headline).underline().frame(minWidth: 48, minHeight: 48) }
             .buttonStyle(.plain)
     }
 
@@ -759,7 +759,9 @@ struct CareHome: View {
 
     private var composerField: some View {
         TextField("Ask or log…", text: Binding(get: { text }, set: { voice.stop(); stopReply(); text = $0 }), prompt: Text("Ask or log…")
+            .font(CareTypography.body)
             .foregroundStyle(Color(red: 0.78, green: 0.82, blue: 0.79)))
+            .font(CareTypography.body)
             .accessibilityLabel("Type a care note")
             .accessibilityIdentifier("homeNote")
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 48)
@@ -773,7 +775,7 @@ struct CareHome: View {
     private func composerButton(_ title: LocalizedStringResource, icon: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.body.weight(.semibold))
+                .font(CareTypography.headline)
                 .frame(width: 48, height: 48)
                 .foregroundStyle(primary ? pine : Color.primary)
                 .background(primary ? leaf : .primary.opacity(0.08), in: .circle)
@@ -824,6 +826,7 @@ struct CareHome: View {
                     Button(label) {
                         choose(label)
                     }
+                    .font(CareTypography.body)
                     .padding(.horizontal, 13).frame(minHeight: 44)
                     .background(.regularMaterial, in: .capsule)
                     .accessibilityIdentifier("suggest-" + label)
@@ -1097,14 +1100,14 @@ struct CareHome: View {
                     HStack {
                         Toggle("Recommendations", isOn: $calendarSuggestions)
                         Toggle("Compact", isOn: $compact)
-                    }.font(.caption)
+                    }.font(CareTypography.caption)
 
                 }
-                if !timeline { Text("History").font(.title.bold()).accessibilityAddTraits(.isHeader) }
+                if !timeline { Text("History").font(CareTypography.title).accessibilityAddTraits(.isHeader) }
                 if timeline, let start = store.napStart {
                     card {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Nap timer running").font(.headline)
+                            Text("Nap timer running").font(CareTypography.headline)
                             Text(start, style: .timer).monospacedDigit()
                             action("Finish nap", icon: "stop.fill") { finishNap(start) }
                         }
@@ -1114,7 +1117,7 @@ struct CareHome: View {
                     ForEach(store.checkIns.filter { category.wrappedValue == nil && interval.contains($0.due) }) { check in
                         card {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(check.title).font(.headline)
+                                Text(check.title).font(CareTypography.headline)
                                 Text(check.due, format: .dateTime.month().day().hour().minute()).monospacedDigit()
                                 action("Complete check-in", icon: "checkmark") {
                                     perform("Check-in completed.") { try store.completeCheckIn(check.id) }
@@ -1139,7 +1142,7 @@ struct CareHome: View {
                         }
                     }
                 }
-                if timeline && !entries.isEmpty { Text("Confirmed").font(.headline) }
+                if timeline && !entries.isEmpty { Text("Confirmed").font(CareTypography.headline) }
                 if store.unavailable { Text("Care history is unavailable on this device.").foregroundStyle(.secondary) }
                 if let feedback { Text(feedback).accessibilityAddTraits(.updatesFrequently) }
                 if !store.undoIDs.isEmpty {
@@ -1156,7 +1159,7 @@ struct CareHome: View {
                         HStack(alignment: .top, spacing: 12) {
                             Image(systemName: entry.kind.icon).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(entry.kind.label).font(.headline)
+                                Text(entry.kind.label).font(CareTypography.headline)
                                 if let milk = entry.milk { Text(milk) }
                                 entryDetail(entry)
                                 if let offered = entry.amountOffered {
@@ -1186,7 +1189,7 @@ struct CareHome: View {
                 List {
                     Text(snapshot.author + " · " + snapshot.date.formatted())
                     ForEach(snapshot.entries) { entry in
-                        VStack(alignment: .leading) { Text(entry.kind.label).bold(); entryDetail(entry); Text(entry.date.formatted()) }
+                        VStack(alignment: .leading) { Text(entry.kind.label).font(CareTypography.headline); entryDetail(entry); Text(entry.date.formatted()) }
                     }
                     if let start = snapshot.napStart { Text("Nap started \(start.formatted())") }
                     if let routine = snapshot.routine { Text(routine) }
@@ -1204,7 +1207,7 @@ struct CareHome: View {
     private var typeEntry: some View {
         Group {
             if voice.recording {
-                Label("Listening", systemImage: "waveform").font(.headline)
+                Label("Listening", systemImage: "waveform").font(CareTypography.headline)
                 action("Stop recording", icon: "stop.fill") { voice.stop() }
             }
             if let message = voice.message ?? inputFeedback {
@@ -1297,7 +1300,7 @@ struct CareHome: View {
             card {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(entry.kind.label).font(.headline)
+                        Text(entry.kind.label).font(CareTypography.headline)
                         if entry.kind == .bottle, let amount = amountInputs[entry.id], !amount.isEmpty {
                             Text("\(amount) \(entry.unit.rawValue)")
                         } else {
@@ -1376,7 +1379,7 @@ struct CareHome: View {
 
     private func editor(_ entry: Binding<CareEntry>) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(entry.wrappedValue.kind.label).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(entry.wrappedValue.kind.label).font(CareTypography.title2).accessibilityAddTraits(.isHeader)
             DatePicker("Occurred", selection: entry.date).frame(minHeight: 48)
             switch entry.wrappedValue.kind {
             case .bottle:
@@ -1507,7 +1510,7 @@ struct CareHome: View {
             } icon: {
                 Image(systemName: icon).accessibilityHidden(true)
             }
-            .font(.body.weight(.semibold))
+            .font(CareTypography.headline)
             .frame(minWidth: 48, maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .padding(.horizontal, 12)
             .foregroundStyle(primary ? (appearance == .dark ? pine : .white) : .primary)

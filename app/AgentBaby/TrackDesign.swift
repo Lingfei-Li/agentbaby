@@ -22,7 +22,7 @@ struct PipIdentity: View {
             PipArtwork(listening: listening)
                 .frame(width: 70, height: 56)
                 .accessibilityHidden(true)
-            Text(name).font(.custom(CareTypography.bold, size: 15, relativeTo: .subheadline)).foregroundStyle(.white)
+            Text(name).font(CareTypography.subheadlineBold).foregroundStyle(.white)
                 .shadow(color: .black, radius: 1, x: 1, y: 1).shadow(color: .black, radius: 1, x: -1, y: -1)
                 .lineLimit(2)
         }.accessibilityAddTraits(.isHeader)
@@ -75,7 +75,7 @@ struct ChatStamp: View {
             } else if Calendar.current.isDateInYesterday(date) {
                 Text("Yesterday, \(date, format: .dateTime.hour().minute())")
             } else { Text(date, format: .dateTime.month().day().hour().minute()) }
-        }.font(.caption2.weight(.medium).monospacedDigit()).foregroundStyle(.white)
+        }.font(CareTypography.caption2).foregroundStyle(.white)
     }
 }
 

@@ -39,8 +39,8 @@
 
 ## P2 · Presentation and prototyping
 
-- Use Nunito Medium for chat and Nunito Bold for the baby’s name. Use Nunito for tab labels.
-- Use system type with equal-width digits for timestamps and care measurements.
+- Use Nunito throughout the native interface, including the composer, suggestions, tab labels, forms, and sheets. Use Medium for regular text and Bold for emphasis.
+- Keep timestamps and measurements aligned with Nunito’s equal-width digits.
 
 - Offer an optional name alongside birth date and weight.
 - Offer baby photos in the profile. Store them on-device and rotate the chat background every ten seconds.
