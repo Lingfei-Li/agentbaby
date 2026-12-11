@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P0 · In progress · Recreate the dev infrastructure under AgentBaby names.** Verify the parallel stack and record the remaining state migration and cutover decisions. [Naming and cutover](specs-infrastructure-naming.md)
+
 - **P0 · Synthetic dev verified · Push-based memory and household delivery.** Configure APNs and wire the native flows. Measure physical-device handoff and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
 
 - **P1 · Implemented · Refresh native Track and Timeline.** Checked the Forest and Dusk glass surfaces, Track prompts and sample chat, and real reminder acceptance across relaunch on the simulator. [Design spec](../design/specs.md#timeline-and-handoffs)

@@ -1,5 +1,5 @@
-.PHONY: build-HealthFunction build-ContentManifestFunction build-EnrollmentFunction build-GuideHelpFunction build-PipAgentFunction
-build-HealthFunction:
+.PHONY: build-ProbeFunction build-ContentManifestFunction build-EnrollmentFunction build-GuideHelpFunction build-PipAgentFunction
+build-ProbeFunction:
 	$(MAKE) -C health $@
 
 build-ContentManifestFunction:

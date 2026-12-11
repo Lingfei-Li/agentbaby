@@ -213,7 +213,7 @@ flowchart LR
 
 | Contract | Value |
 | --- | --- |
-| Route | `POST /v1/guide/help`. Enable with `EnableGuideHelp=true` on `agentbaby-health-dev` or `agentbaby-dev` in `us-west-2`. The default is off. |
+| Route | `POST /v1/guide/help`. Enable with `EnableGuideHelp=true` on `agentbaby-dev` in `us-west-2`. The default is off. |
 | Authentication | `Authorization: Bearer <access-token>`. Use the configured Cognito pool and client. ID tokens are rejected. |
 | Request | A JSON object up to 160 bytes containing only integer `schemaVersion: 1` and `topic`. Topics are `track_overview` and `draft_confirmation`. Submit JSON as `Content-Type: application/json` with an empty query string. |
 | Success | `200` with `schemaVersion: 1`, `replyId`, and prewritten English `text`. Track IDs are `track_capture` and `track_review`. Draft IDs are `draft_review` and `draft_edit`. Responses use `Cache-Control: no-store`. |
