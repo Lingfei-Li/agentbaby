@@ -78,11 +78,7 @@ async fn complete_against_fixture(status: &str, headers: &str, body: &str) -> Co
             json!({
                 "model":"accounts/fireworks/models/glm-5p3-flash",
                 "messages":[{"role":"user","content":SYNTHETIC_INPUT}],
-                "stream":false,
-                "n":1,
-                "max_tokens":512,
-                "temperature":0.3,
-                "reasoning_effort":"none"
+                "max_tokens":512
             })
         );
         let wire = format!(

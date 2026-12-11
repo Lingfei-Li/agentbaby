@@ -159,11 +159,7 @@ async fn complete(
         .json(&json!({
             "model": MODEL_ID,
             "messages": [{"role": "user", "content": input}],
-            "stream": false,
-            "n": 1,
-            "max_tokens": 512,
-            "temperature": 0.3,
-            "reasoning_effort": "none"
+            "max_tokens": 512
         }))
         .send()
         .await

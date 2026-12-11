@@ -178,7 +178,7 @@ flowchart LR
 
 #### Provider adapter
 
-- Send one approved message to Fireworks Chat Completions over HTTPS. Pin the dev model to `accounts/fireworks/models/glm-5p3-flash`, the completion limit to 512 tokens, and the provider deadline to the remaining turn time. Request a single buffered result with reasoning disabled. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions) · [GLM 5.3 Flash model card](https://fireworks.ai/models/fireworks/glm-5p3-flash)
+- Send one approved message to Fireworks Chat Completions over HTTPS. Pin the dev model to `accounts/fireworks/models/glm-5p3-flash`, the completion limit to 512 tokens, and the provider deadline to the remaining turn time. Use the provider's default single buffered result. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions) · [GLM 5.3 Flash model card](https://fireworks.ai/models/fireworks/glm-5p3-flash)
 - Return success after a completed assistant text result. Treat a provider error, including a provider limit, as `503 model_unavailable`. Keep HTTP retry and redirect disabled. Log a fixed error class and numeric HTTP status only.
 - Read the Fireworks API key from the `api-key` string in the `AWSCURRENT` JSON secret at the exact dev Secrets Manager ARN. Reuse the key in process for up to 60 seconds. Clear the cached key after a provider `401` or `403` so the next turn fetches the current key.
 - Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN, and the Lambda reads the key when needed.
