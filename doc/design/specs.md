@@ -168,7 +168,7 @@
 ## Sample conversations
 
 - In Mock data, show sample Track exchanges about a feed, diaper, nap, reminder, and handoff.
-- Label each sample turn. Place the examples above real conversations.
+- Place examples above real conversations. Label the sample group for assistive technology.
 - Keep sample turns read-only and out of the care log. Hide them in Saved care and No data.
 - Switch sample modes in the prototype sidebar without leaving Track.
 

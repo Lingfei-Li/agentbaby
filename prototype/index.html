@@ -1116,7 +1116,7 @@ function chatText(text) {
 }
 function chatTurn(m,today,{sample=false,offer=false,menu="",edited,actions="",showTime=true}={}){
   const sender=m.role==="you"?"You":m.role==="notification"?"Notification":"Pip";
-  const metadata=(sample?'<span class="sample-tag">Sample</span>':"")+(showTime?messageTime(m.time,today):"");
+  const metadata=showTime?messageTime(m.time,today):"";
   return '<div class="chat-turn'+(m.role==="you"?' outgoing':'')+'" role="group" aria-label="'+(sample?"Sample from ":"")+sender+'">'+
     '<div class="message '+(offer?"detection-message ":"")+(m.role==="you"?"you":"guide")+'"'+menu+'>'+chatText(edited??m.text)+(edited?'<small class="edited-message">Edited</small>':"")+(actions?'<div class="actions">'+actions+'</div>':'')+'</div>'+
     (metadata?'<div class="turn-meta">'+metadata+'</div>':'')+'</div>';

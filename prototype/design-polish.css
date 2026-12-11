@@ -417,10 +417,6 @@
 .sample-thread .turn-meta { display:flex;align-items:center;gap:4px }
 .sample-thread .outgoing .turn-meta { flex-direction:row-reverse }
 .sample-thread .bubble-time { margin:0 }
-.sample-tag {
-  border-radius:8px;padding:1px 5px;background:#162922c9;color:#eff7ec;
-  font:500 .69rem/1.4 Nunito,system-ui;
-}
 
 /* The theme follows the device across tabs; photos and live capture keep their own backdrop. */
 .phone {
