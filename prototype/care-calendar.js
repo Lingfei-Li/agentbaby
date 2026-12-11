@@ -187,6 +187,17 @@ function verticalDay(date,events,compact){
   const start=Math.max(0,(focus-date)/hour*step-step/2);
   return {emptyMessage,start,html:'<div class="day-grid" style="height:'+height+'px">'+ticks.join("")+'<div class="day-blocks">'+blocks.join("")+'</div></div>'};
 }
+function timelineReminderCards(mode,samples){
+  if(mode==="empty")return "";
+  const scheduled=activeReminders().filter(reminder=>reminder.at>=now());
+  const upcoming=(scheduled.length?scheduled:samples.filter(event=>event.category==="checkin" && event.at>=now()))
+    .slice(0,3);
+  if(!upcoming.length)return "";
+  const cards=upcoming.map(reminder=>'<article class="timeline-reminder">'+
+    '<p>Next up'+(reminder.sample?' · Sample':'')+' · '+esc(timeLabel(reminder.at))+'</p>'+
+    button(reminder.title,reminder.sample?"cal-sample":"timeline-reminder",{id:reminder.id,glyph:"notifications"})+'</article>');
+  return '<section class="timeline-reminders" aria-label="Upcoming reminders" tabindex="0">'+cards.join("")+'</section>';
+}
 function careTimeline(){
   const c=calendarView, dayMode=c.span==="Day",date=calendarDate(c.anchor??now());
   const start=dayMode?date:calendarDate(date,-((new Date(date).getDay()+6)%7));
@@ -194,7 +205,8 @@ function careTimeline(){
   const saved=[...db.events,...(db.handoffs||[]),...activeReminders().map(r=>({...r,category:"checkin"}))];
   const mode=calendarDataControl.value;
   const mock=mode==="mock";
-  const events=(mock?sampleCalendarEvents():mode==="empty"?[]:saved)
+  const samples=mock?sampleCalendarEvents():[];
+  const events=(mock?samples:mode==="empty"?[]:saved)
     .filter(e=>c.category==="All" || e.category===c.category).sort((a,b)=>a.at-b.at);
   const dateText=dayMode ? new Intl.DateTimeFormat(undefined,{weekday:"short",month:"long",day:"numeric"}).format(date)
     : new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).formatRange(start,end-1);
@@ -219,5 +231,5 @@ function careTimeline(){
   const calendarClass=["calendar",dayMode?"day-scroll":"week-scroll",c.compact?"compact":""].join(" ");
   return '<div class="timeline-toolbar">'+toolbar+period+(dayGrid?.emptyMessage||"")+'</div>'+
     '<section class="'+calendarClass+'" tabindex="0" aria-label="'+(dayMode?"Hourly":"Weekly")+' calendar"'+
-    (dayMode?' data-start="'+dayGrid.start+'"':"")+'>'+content+key+'</section>';
+    (dayMode?' data-start="'+dayGrid.start+'"':"")+'>'+content+key+'</section>'+timelineReminderCards(mode,samples);
 }

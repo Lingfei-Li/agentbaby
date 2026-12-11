@@ -117,7 +117,9 @@
 - In Compact Week, fill the calendar area with seven day bars. Plot events on a shared time axis.
 - Shade 6 PM to 6 AM on the Week time bars. Keep grid lines and event colors visible.
 - Keep sample selection in the prototype sidebar. Label sample event details when opened.
-- Show Next up on Track. Keep Timeline focused on scheduled and recorded events.
+- Show Next up on Track.
+- Float up to three upcoming reminder cards above the Timeline composer. Swipe sideways to browse.
+- Open the reminder from its card. Hide the row when there are no upcoming reminders or the preview shows No data.
 - Scroll Timeline behind the top controls and bottom composer. Soften overlap with gradient blur and keep the first and last events reachable.
 - Show the selected date or week range beside the navigation arrows. Offer Today when browsing another period.
 - Open Day near its first event. Bring a newly confirmed event into view when it falls within the selected day and filter. Keep keyboard focus on the calendar controls when the period changes.

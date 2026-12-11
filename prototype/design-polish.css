@@ -165,7 +165,7 @@
 .timeline-toolbar .day-empty { margin:0;padding:0 0 8px }
 .phone #screen > .calendar {
   --clear-top:calc(var(--float-top) + var(--timeline-tools) + 12px);
-  --clear-bottom:calc(var(--float-bottom) + 16px);
+  --clear-bottom:calc(var(--float-bottom) + var(--timeline-reminders,0px) + 16px);
   position:absolute;inset:0;height:auto;overflow:auto;
   box-sizing:border-box;border:0;
   padding:var(--clear-top) 18px var(--clear-bottom);
@@ -336,4 +336,26 @@
 }
 .phone #foot .composer-wrap .capture-bar > [data-do=attachments] {
   background:color-mix(in srgb,var(--composer-ink) 8%,transparent);
+}
+
+.timeline-reminders {
+  position:absolute;z-index:2;inset-inline:16px 0;
+  bottom:calc(var(--float-bottom) + 6px);
+  display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;
+  scrollbar-width:thin;padding:3px 16px 4px 2px;
+}
+.timeline-reminder {
+  flex:0 0 min(80%,320px);min-width:0;scroll-snap-align:start;
+  display:grid;gap:2px;padding:8px 10px 4px;
+  background:#203e33ed;color:#fff;border:1px solid #e1f5e268;border-radius:18px;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+.timeline-reminder:only-child { flex-basis:100% }
+.timeline-reminder p { margin:0;font:650 .8rem Nunito,system-ui }
+.timeline-reminder .btn {
+  justify-content:flex-start;min-height:48px;margin:0;padding:4px 6px;
+  color:#18362b;background:#dcebdc;text-align:start;overflow-wrap:anywhere;
+}
+@media (prefers-reduced-transparency:reduce) {
+  .timeline-reminder { background:#203e33;backdrop-filter:none;-webkit-backdrop-filter:none }
 }

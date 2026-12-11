@@ -527,7 +527,7 @@ function sendChatMessage(note){
 function finishChatDraft(pending){
   if(pending?.chatDraftId && db.chatDrafts)delete db.chatDrafts[pending.chatDraftId];
 }
-function reminderDetail(id){const r=db.reminders.find(x=>x.id===id);if(!r)return route("reminders");draft={type:"reminder-detail",id};go("reminder-detail");}
+function reminderDetail(id,returnTo="reminders"){const r=db.reminders.find(x=>x.id===id);if(!r)return route("reminders");draft={type:"reminder-detail",id,returnTo};go("reminder-detail");}
 function activeStep(){if(view.startsWith("batch"))return 2;if(view.startsWith("import-"))return 8;return ({welcome:0,event:2,"event-type":2,"event-details":2,"timer-review":2,today:3,timeline:3,guide:3,help:3,"sleep-guide":3,"feed-guide":3,urgent:3,memory:4,"memory-edit":4,"reminder-edit":5,reminders:5,"reminder-detail":6,history:7,handoff:7,settings:7,"reminder-settings":5})[view]??0;}
 const steps=[
  ["First open","A starting point for an overwhelmed parent","Open the camera to prepare a bottle draft. You can also speak, type, or ask for help before your first log.",["Ask for help before logging anything","Find text and manual routes without searching"],"Try first open","jump-welcome"],
@@ -611,6 +611,7 @@ function measureChat(){
   const phone=document.querySelector(".phone");
   phone.style.setProperty("--float-top",document.querySelector("#head").offsetHeight+"px");
   phone.style.setProperty("--float-bottom",document.querySelector("#foot").offsetHeight+"px");
+  phone.style.setProperty("--timeline-reminders",(phone.querySelector(".timeline-reminders")?.offsetHeight||0)+"px");
   phone.style.setProperty("--timeline-tools",(phone.querySelector(".timeline-toolbar")?.offsetHeight||0)+"px");
   phone.style.setProperty("--float-prompt",(phone.querySelector(".track-prompts")?.offsetHeight||0)+"px");
 }
@@ -1245,7 +1246,7 @@ function goBack(){
   if(view==="reminder-settings"){go("settings");return;}
   if(view==="event-type"){if(categoryReturn!=="event")draft=null;go(categoryReturn);return;}
   if(["event","memory-edit","reminder-edit","timer-review"].includes(view)){draft=null;go(editReturn);return;}
-  if(view==="reminder-detail"){route("reminders");return;}
+  if(view==="reminder-detail"){route(draft?.returnTo||"reminders");return;}
   if(["sleep-guide","feed-guide","urgent"].includes(view)){route("help");return;}
   route("today");
 }
@@ -1520,6 +1521,7 @@ root.addEventListener("click",event=>{
     case "forget":{const m=db.memory.find(x=>x.id===id);if(!m)break;db.memory=db.memory.filter(x=>x.id!==id);if(db.ignoredMemory===id)db.ignoredMemory=null;draft=null;go("memory");changed("Removed from saved context.",()=>db.memory.push(m));break;}
     case "add-reminder":draftReminder(view.startsWith("handoff")?"Review caregiver handoff":"");break;
     case "edit-reminder":{const r=db.reminders.find(x=>x.id===id);if(r){draftReminder(r.title,r.at,r.id);draft.notify=r.notify;editReturn="reminders";render(true);}break;}
+    case "timeline-reminder":reminderDetail(id,"timeline");break;
     case "reminder-detail":reminderDetail(id);break;
     case "simulate":simulate();break;
 
