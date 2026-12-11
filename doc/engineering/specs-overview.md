@@ -297,7 +297,7 @@ flowchart LR
 - Use the [Track and Timeline design](../design/specs.md#timeline-and-handoffs) for native navigation and recommendations.
 - Use the [Product care-entry rules](../product/specs.md#floating-prompts-while-entering-care) for bottle amounts, ambiguous speech, and write confirmation.
 - Tap a Track shortcut to fill the focused composer. Add details, send, and confirm from the conversation.
-- Open the keyboard in Chat and a form sheet. Tap outside to dismiss it and check that drafts stay intact. Verify that tapping a second field moves focus and tapping a button still performs its action.
+- Open the keyboard in Chat and a form sheet. Tap outside to dismiss it and check that drafts stay intact. Verify that tapping a second field moves focus. Tap a button outside the field once to dismiss the keyboard and again to perform its action.
 - Show a vertical hourly grid for Day. Place concurrent events in separate columns. Keep simulator preview events read-only.
 - Correct a saved entry and confirm. Verify one record and the original handoff snapshot.
 

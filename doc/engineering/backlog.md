@@ -4,7 +4,7 @@
 
 - **P1 · Verified locally · Lock the iOS app to portrait.** Chat and a sheet stayed upright as the simulator rotated left and right. [Presentation spec](../design/specs.md#p2--presentation-and-prototyping)
 
-- **P1 · Verified locally · Dismiss the keyboard on outside taps.** Checked Chat, a modal form, and Account. Drafts, field switching, button actions, and composer suggestions passed. [Native checks](specs-overview.md#native-prototype-checks)
+- **P1 · Verified locally · Dismiss the keyboard on outside taps.** The first tap dismisses the keyboard and the second activates the control. Checked Chat, a sheet, Account, and composer suggestions. [Native checks](specs-overview.md#native-prototype-checks)
 
 - **P1 · Verified locally · Match the Chat header blur to the prototype.** Checked the variable blur at standard and accessibility text sizes. Chat history, pinned prompts, and both large-text UI checks passed. [Chat design](../design/specs.md#p0--core-interactions)
 
