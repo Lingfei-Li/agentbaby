@@ -1,6 +1,6 @@
 # Product specs
 
-- [Product vision and priorities](first-principles.md) · [Interaction design](../design/specs.md) · [Engineering and release checks](../engineering/specs.md)
+- [Product vision and priorities](first-principles.md) · [Interaction design](../design/specs.md) · [Engineering and release checks](../engineering/specs-overview.md)
 - P0 covers the core care loop from first log to shared handoff. P1 and P2 additions are identified below. The stories describe expected behavior. The browser demonstrates flows with synthetic data. Hardware checks are still required for native capture, notification delivery, and encrypted sharing.
 
 ## P0 · First use and capture

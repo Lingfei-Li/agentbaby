@@ -1,7 +1,7 @@
 # Pip memory implementation plan
 
-- **Status:** Proposed iOS and backend design. The current iOS prototype saves care and chat in a protected local file. Cloud memory, migration, and the APIs below are planned. [Current care store](../../app/AgentBaby/Care.swift) · [Deployed HTTP API](openapi.yaml)
-- Start on-device without an account. Offer one explicit move to end-to-end encrypted cloud storage. Keep the same records, IDs, history, and app screens after the move.
+- **Status:** Proposed iOS and backend design. The current iOS prototype saves care and chat in a protected local file. Cloud memory sync and the APIs below are planned. [Current care store](../../app/AgentBaby/Care.swift) · [Deployed HTTP API](openapi.yaml)
+- Start on-device without an account. Offer a one-way opt-in to end-to-end encrypted cloud sync. Keep the same records, IDs, history, and app screens when sync is enabled.
 - Cloud mode changes where encrypted records persist. Approved devices still generate summaries, resolve care lookups, and assemble Pip’s context locally. Cloud inference over readable personal data would require a separate product and privacy decision.
 
 ## What to store
@@ -37,35 +37,43 @@
 - **Delete message/thread** removes the selected content, cached search entries and dependent summaries. Recompute from remaining sources. Separately confirmed care entries retain their own history and deletion controls.
 - **Pause personalization** keeps history and timers accessible while excluding saved memory from Pip’s personalized suggestions. A change to an accepted reminder needs caregiver confirmation before rescheduling.
 
-## One-way move to cloud
+## Enable cloud sync
 
 | State | User experience | Safe persistence and recovery |
 | --- | --- | --- |
-| On-device | Capture and history work offline. Settings offers **Move memory to cloud**. | A stable private local scope exists before sign-in. Linking it to the authenticated caregiver preserves record and thread IDs. |
-| Preparing | Show which records will move, who can decrypt, how recovery works, and that the move is one-way. Require explicit consent and a verified device. | Bind preparation to the caregiver, approved device, scope and migration ID. Create an encrypted snapshot at local revision S. Continue recording later writes in a durable ordered outbox. |
-| Copying and verifying | Show progress. Keep chat and edits available. Allow cancellation before commitment. | Upload resumable encrypted chunks and deltas through a fenced high-water mark. Verify ciphertext hashes, then fetch, decrypt and verify the authenticated manifest against local record IDs, revisions, tombstones and counts on-device. A retry reuses the migration ID. |
-| Committing | Show completion only after the server acknowledges the verified manifest and the device saves its committed state. | Conditional commit publishes one active generation for the scope. Persist the intent before sending. If the response is lost, read migration status first. Finish a successful cutover after restart. Abort only when the server confirms it has not committed. Queue writes beyond the fence for normal sync. |
-| Cloud-backed | Same history and controls. Show queued offline changes and last sync. Cloud mode has no switch back to on-device mode. | Persist the mode decision on server and device. Apply queue receipts idempotently. Reinstallation or local cache repair restores the committed mode after authorization. Erasure is a separate confirmed operation. |
+| On-device | Capture and history work offline. Settings offers **Enable cloud sync**. | A stable private local scope exists before sign-in. Linking it to the authenticated caregiver preserves record and thread IDs. |
+| Preparing initial sync | Show which records will sync, who can decrypt, how recovery works, and that enabling cloud sync is one-way. Require explicit consent and a verified device. | Bind preparation to the caregiver, approved device, scope and initial sync ID. Create an encrypted snapshot at local revision S. Continue recording later writes in a durable ordered outbox. |
+| Uploading and verifying | Show progress. Keep chat and edits available. Allow cancellation before commitment. | Upload resumable encrypted chunks and deltas through a fenced high-water mark. Verify ciphertext hashes, then fetch, decrypt and verify the authenticated manifest against local record IDs, revisions, tombstones and counts on-device. A retry reuses the initial sync ID. |
+| Committing | Show completion only after the server acknowledges the verified manifest and the device saves its committed state. | Conditional commit publishes one active generation for the scope. Persist the intent before sending. If the response is lost, read initial sync status first. Restore the committed sync setting after restart. Abort only when the server confirms it has not committed. Queue writes beyond the fence for normal sync. |
+| Cloud sync enabled | Same history and controls. Show queued offline changes and last sync. Cloud sync remains enabled while offline. | Persist the mode decision on server and device. Apply queue receipts idempotently. Reinstallation or local cache repair restores the committed mode after authorization. Erasure is a separate confirmed operation. |
 
-- Authenticate the migration status read. While commit is in doubt, keep local edits durable and show verification pending. A stale device cannot create another active generation by replaying an old migration.
-- Before cutover, cancellation conditionally aborts the migration, expires staged objects and leaves the original ledger authoritative. An abort racing commit must resolve to one terminal state.
-- Personal scope belongs to the caregiver. Moving it never shares conversation history with another household member. A separate explicit grant selects child records or caregiver-managed memories for household sharing.
+- Authenticate the initial sync status read. While commit is in doubt, keep local edits durable and show verification pending. A stale device cannot create another active generation by replaying an old initial sync session.
+- Before cloud sync is committed, cancellation conditionally aborts the initial sync session, expires staged objects and leaves the original ledger authoritative. An abort racing commit must resolve to one terminal state.
+- Personal scope belongs to the caregiver. Enabling cloud sync keeps the caregiver’s conversation history private. A separate explicit grant selects child records or caregiver-managed memories for household sharing.
 - Authenticate each cloud request with caregiver identity plus proof of possession from an approved device. Bind encrypted records to scope, key epoch and revision. Store private keys locally. AWS sees opaque routing metadata and ciphertext.
 - A new device needs trusted approval or a separately reviewed recovery mechanism to obtain keys. Cognito sign-in alone cannot decrypt history. Explain the risk of losing the last usable key before consent.
 - Revocation blocks future transfers and rotates the scope key. A household member may retain previously downloaded content. Erasure removes live ciphertext, staged objects, indexes and eligible caches. Keep opaque erasure markers through backup expiry and reapply them before a restore serves users.
+
+## Ongoing sync
+
+- Commit edits to local storage first. Save the domain write and its outbox entry atomically so chat, logging, and edits work offline.
+- When connectivity returns, send queued encrypted operations with stable IDs and pull changes since the last cursor. Also sync on foreground and while the app is active when the OS permits.
+- Advance the download cursor only after applying the page locally. Keep queued writes until the server acknowledges them. Retry interrupted transfers without duplicating records.
+- Show pending changes, conflicts, and last successful sync. A failed transfer leaves local changes available and queued. The cloud sync setting stays enabled.
+- Reconcile edits by record revision. Preserve concurrent caregiver edits for review. Apply deletions on all approved devices and invalidate summaries that use deleted sources.
 
 ## Proposed AWS transport
 
 | Routes | Server responsibility |
 | --- | --- |
-| `PUT /v1/memory/migrations/{migrationId}` · `GET` on the same path | Start idempotently or read state. Bind the migration to its authorized private scope and base generation. |
-| `PUT /v1/memory/migrations/{migrationId}/chunks/{chunkId}` | Accept an immutable encrypted chunk and digest. Identical retries succeed. Conflicting digests fail. |
-| `POST /v1/memory/migrations/{migrationId}/commit` · `DELETE /v1/memory/migrations/{migrationId}` | Commit the verified encrypted manifest or abort staging. Enforce expected generation and state. |
+| `PUT /v1/memory/sync-sessions/{syncId}` · `GET` on the same path | Start idempotently or read state. Bind the initial sync session to its authorized private scope and base generation. |
+| `PUT /v1/memory/sync-sessions/{syncId}/chunks/{chunkId}` | Accept an immutable encrypted chunk and digest. Identical retries succeed. Conflicting digests fail. |
+| `POST /v1/memory/sync-sessions/{syncId}/commit` · `DELETE /v1/memory/sync-sessions/{syncId}` | Commit the verified encrypted manifest or abort staging. Enforce expected generation and state. |
 | `POST /v1/memory/scopes/{scopeId}/changes` · `GET` on the same path | Append opaque encrypted operations or pull bounded cursor pages. Recheck grants and key epoch. Commit sequence, envelope and retry receipt atomically. |
 | `DELETE /v1/memory/scopes/{scopeId}` | Confirm authorized erasure, deny access immediately and track asynchronous cleanup. |
 
 - Proposed Rust handlers on API Gateway and Lambda. CloudFormation manages storage and permissions. Apply shared API limits to every route; put byte, chunk, and total staging limits on uploads.
-- DynamoDB holds scope generation, migration status, grants/epochs, ordered envelope references and receipts. Private, versioned S3 holds encrypted snapshot chunks. Bind each manifest entry to an immutable object version and digest.
+- DynamoDB holds scope generation, initial sync status, grants/epochs, ordered envelope references and receipts. Private, versioned S3 holds encrypted snapshot chunks. Bind each manifest entry to an immutable object version and digest.
 - For each sync write, persist an opaque operation ID, scope ID, authorizing device, epoch, sequence and ciphertext digest. The device decrypts the domain mutation and checks its expected record revision. An upload receipt confirms server storage only.
 - Keep care facts, message text, source references, stable child IDs and keys that decrypt memory outside AWS-readable fields. Shared edits use encrypted envelopes. Build search indexes and summaries on approved devices.
 
@@ -76,5 +84,5 @@
 | 1 · On-device first | Import existing chat once. Save a caregiver message, interrupt Pip, relaunch and verify order and status. Confirm a bottle twice under one operation ID and verify one care event and one derived update. |
 | 2 · Caregiver controls | Add a note, approve a routine, correct a bottle time, Undo and delete a conversation. Check citations and suggestions after each change. Verify manual edits and forget/pause survive rebuilding. [Memory evaluation](../product/eval-memory-creation.md) |
 | 3 · Adapter parity | Run the same domain contract tests on the protected file adapter, encrypted SQLite and cloud-backed cache. Cover scoped pagination, duplicate operations, stale revisions, cross-child access, crash recovery and bounded retrieval. |
-| 4 · Cloud opt-in | Interrupt each upload phase. Edit during migration. Lose the commit response. Race cancellation with commit. Reopen offline and verify identical IDs, content, tombstones and one terminal mode. |
+| 4 · Cloud opt-in | Interrupt each upload phase. Edit during initial sync. Lose the commit response. Race cancellation with commit. Reopen offline, make an edit, reconnect, and verify automatic sync with stable IDs, preserved deletions, and no duplicates. |
 | 5 · Cloud release gates | Verify new-device key approval, revocation, erasure after restore, offline edits and conflict resolution. Inspect synthetic traffic and storage for private plaintext. Release cloud mode only after the recovery protocol and these checks pass. |

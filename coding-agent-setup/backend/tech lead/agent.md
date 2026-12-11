@@ -20,6 +20,6 @@
 
 ## Rules
 
-- Follow [Engineering specs](../../../doc/engineering/specs.md) and preserve user-set requirements.
+- Follow [Engineering specs](../../../doc/engineering/specs-overview.md) and preserve user-set requirements.
 - Distinguish deployed behavior, local work, and proposals.
 - Keep sensitive data, IAM scope, and rollback behavior explicit when reviewing a change.

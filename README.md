@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | Product | Product strategy, GTM, and marketing | [Product principles](doc/product/first-principles.md) | [Product specs](doc/product/specs.md) |
 | Design | User flows, voice, visuals, and accessibility | [Design principles](doc/design/first-principles.md) | [Design specs](doc/design/specs.md) |
-| Engineering | Frontend, backend, mobile, agents, and infrastructure | [Engineering principles](doc/engineering/first-principles.md) | [Engineering specs](doc/engineering/specs.md) |
+| Engineering | Frontend, backend, mobile, agents, and infrastructure | [Engineering principles](doc/engineering/first-principles.md) | [Engineering specs](doc/engineering/specs-overview.md) |
 
 ## Where work goes
 

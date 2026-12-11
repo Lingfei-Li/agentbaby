@@ -2,7 +2,7 @@
 
 - When a parent says **“Remember that I prefer a quiet handoff,”** Pip should save those words as a private preference on the device, show what it saved, and offer Undo immediately. The parent has already asked Pip to remember. A second approval prompt is a failure.
 - When a parent says **“We might try a quieter handoff,”** Pip can offer a draft or ask whether they want to keep the idea. Until the parent chooses, it stays out of saved Memory and future suggestions.
-- Remembering a routine, sharing it with another caregiver, and sending a notification are three different actions. Test each separately. A recorded feed, a one-time reminder, a page of care advice, and a photo memory may have value without becoming a family routine. [Product stories](specs.md#p0--persistent-personal-agent) · [Engineering plan](../engineering/memory.md)
+- Remembering a routine, sharing it with another caregiver, and sending a notification are three different actions. Test each separately. A recorded feed, a one-time reminder, a page of care advice, and a photo memory may have value without becoming a family routine. [Product stories](specs.md#p0--persistent-personal-agent) · [Engineering plan](../engineering/specs-memory.md)
 
 ## How to read the examples
 

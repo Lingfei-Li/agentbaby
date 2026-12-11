@@ -20,6 +20,6 @@
 
 ## Rules
 
-- Follow [Engineering specs](../../../doc/engineering/specs.md) and the assigned acceptance checks.
+- Follow [Engineering specs](../../../doc/engineering/specs-overview.md) and the assigned acceptance checks.
 - Use synthetic care data for cloud tests. Keep private care data on-device and use the approved dev deployment path.
 - Raise API, privacy, and infrastructure design changes with the tech lead before implementing them.

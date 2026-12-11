@@ -83,7 +83,7 @@ flowchart LR
 
 ## Persistent personal agent core architecture
 
-- [iOS memory implementation plan](memory.md) covers durable conversations, care history, caregiver edits and the proposed one-way move to encrypted cloud storage.
+- [iOS memory implementation plan](specs-memory.md) covers durable conversations, care history, caregiver edits and one-way opt-in to encrypted cloud sync and recurring sync after reconnect.
 
 - Capture. Camera first, voice second, text or manual fallback. Process sensitive inputs locally. Keep raw audio session-only.
 - Draft. Parse every event in one turn. One clarification at a time. Interrupt to correct a field. Discard superseded output.
