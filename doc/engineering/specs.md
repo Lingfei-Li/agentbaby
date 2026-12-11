@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | Cognito User Pool | Credentials and verified token claims. | Dev · identity |
 | DynamoDB enrollment | String pk/sk. USER#{userId} → PROFILE. HOUSEHOLD#{id} → METADATA, MEMBER#{userId}, INVITE#{digest}, DEVICE#{deviceId}. | Dev · strong access reads. Epoch-second expiry checked on write. TTL cleans up later. |
-| Roster and household list | Roster: query household pk and MEMBER# prefix. My households: proposed sparse membership index by user, ordered by household. | List APIs proposed. Page results. Recheck base membership before protected reads. |
+| Roster and household list | Roster: query household pk and MEMBER# prefix. My households: MembershipByUser index by user, ordered by household. | Dev list APIs. Page results. Recheck base membership before protected reads. |
 | DynamoDB relay | Household feed by sequence. Atomically check grant/epoch and write envelope, sequence and receipt. | Proposed · bounded pages and offline retry window. |
 | Versioned S3 | Private bucket. Immutable bundles/{sha256}.json + object version. | Dev · checksum-verified public content |
 | Device storage | Web prototype: browser localStorage. Swift prototype: atomic, backup-excluded JSON with iOS file protection. | Native target: encrypted SQLite ledger + OS-protected keys. |
@@ -92,6 +92,8 @@ flowchart LR
 
 ## APIs
 
+- For iOS and other clients, use the [dev OpenAPI 3.1 contract](openapi.yaml) for routes, authentication, payloads, retries, and error responses.
+
 - Dev checks. Health, manifest, app-user provisioning and household creation verified live. Invite and claim deployed to dev and tested against DynamoDB Local.
 - Protected routes. Verified Cognito access token. Household routes use the authenticated caller and current membership where applicable. Paths below abbreviate `/v1/households/{householdId}` as `{H}`.
 
@@ -103,9 +105,13 @@ flowchart LR
 | `POST /v1/households` | Household UUID → owner membership. | Dev |
 | `POST {H}/invites` | Owner, target subject, random token → expiry. | Dev |
 | `POST {H}/devices/claims` | Target, invite token, device UUID, signing public key → pending review. | Dev |
-| `GET / PATCH / DELETE /v1/users/me` | Read/update own permitted profile fields or request confirmed erasure. | Proposed CRUD |
-| `GET /v1/households` · `GET / PATCH / DELETE {H}` | List own households, read detail, update allowed metadata or request authorized erasure. | Proposed CRUD |
-| `GET {H}/caregivers` | List the authorized household roster. | Proposed |
+| `GET /v1/users/me` | Read the signed-in app profile. | Dev |
+| `PATCH / DELETE /v1/users/me` | Update permitted profile fields or request confirmed erasure. | Proposed |
+| `GET /v1/households` · `GET {H}` | List own households or read one household and the caller’s role. | Dev |
+| `PATCH / DELETE {H}` | Update allowed metadata or request authorized erasure. | Proposed |
+| `GET {H}/caregivers` | List the authorized household roster. | Dev |
+| `POST /v1/agent/turns` | Run or replay an approved synthetic turn. | Dev |
+| `POST /v1/guide/help` | Request predefined app help. The provider may return `503`. | Dev |
 | `GET {H}/devices/{id}` · `POST {H}/devices/{id}/approve` · `DELETE {H}/devices/{id}/grant` | Read enrollment status, approve verified keys, revoke grant. Device protocol pending review. | Proposed |
 | `POST / GET {H}/changes` | Append ciphertext with stable operation ID or pull a bounded page after cursor. | Proposed |
 

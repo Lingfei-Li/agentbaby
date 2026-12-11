@@ -1,0 +1,924 @@
+openapi: 3.1.0
+info:
+  title: agentbaby dev HTTP API
+  version: 1.0.0
+  description: Client contract for the deployed Oregon dev gateway. Responses are JSON. Use synthetic data
+    in dev. Private care stays on-device.
+servers:
+- url: https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com
+  description: Oregon dev ($default stage)
+security:
+- CognitoAccessToken: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags:
+      - Public
+      summary: Check liveness
+      security: []
+      responses:
+        '200':
+          description: Healthy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '429':
+          $ref: '#/components/responses/Throttle'
+  /v1/content/manifest:
+    get:
+      operationId: getContentManifest
+      tags:
+      - Public
+      summary: Get the regional content manifest
+      security: []
+      parameters:
+      - name: region
+        in: query
+        required: true
+        description: Care region. Dev offers US.
+        schema:
+          type: string
+          examples:
+          - US
+      - name: locale
+        in: query
+        required: true
+        description: Content locale. Dev offers en-US.
+        schema:
+          type: string
+          examples:
+          - en-US
+      responses:
+        '200':
+          description: Verify the bundle digest before use.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Manifest'
+        '400':
+          description: region_and_locale_required or invalid_region_or_locale.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+        '404':
+          description: content_unavailable for this region or locale.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+        '429':
+          $ref: '#/components/responses/Throttle'
+        '503':
+          description: content_unavailable. Use the local bundle.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+  /v1/users/me:
+    put:
+      operationId: provisionProfile
+      tags:
+      - Enrollment
+      summary: Provision the signed-in app user
+      description: Accepts an empty body or {}. Enrollment writes accept at most 4096 bytes.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Empty'
+      responses:
+        '200':
+          description: Existing result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Auth'
+        '429':
+          $ref: '#/components/responses/Throttle'
+        '503':
+          $ref: '#/components/responses/EnrollmentDown'
+    get:
+      operationId: getProfile
+      tags:
+      - Enrollment
+      summary: Read the signed-in app user
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Auth'
+        '404':
+          description: user_profile_unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+        '429':
+          $ref: '#/components/responses/Throttle'
+        '503':
+          $ref: '#/components/responses/EnrollmentDown'
+  /v1/households:
+    post:
+      operationId: createHousehold
+      tags:
+      - Enrollment
+      summary: Create a household and its owner membership
+      description: Provision the app profile first. Existing identical ownership replays with 200.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHousehold'
+      responses:
+        '200':
+          description: Existing result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Household'
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Household'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Auth'
+        '409':
+          description: user_profile_required or household_conflict.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+        '429':
+          $ref: '#/components/responses/Throttle'
+        '503':
+          $ref: '#/components/responses/EnrollmentDown'
+    get:
+      operationId: listHouseholds
+      tags:
+      - Enrollment
+      summary: List the caller’s households
+      description: Discovery uses an eventually consistent index and checks current membership. Continue until
+        nextCursor is null, including after an empty page.
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HouseholdPage'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Auth'
+        '429':
+          $ref: '#/components/responses/Throttle'
+        '503':
+          $ref: '#/components/responses/EnrollmentDown'
+  /v1/households/{householdId}:
+    parameters:
+    - $ref: '#/components/parameters/HouseholdId'
+    get:
+      operationId: getHousehold
+      tags:
+      - Enrollment
+      summary: Read the household and the caller’s role
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Household'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Auth'
+        '404':
+          description: household_unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+        '429':
+          $ref: '#/components/responses/Throttle'
+        '503':
+          $ref: '#/components/responses/EnrollmentDown'
+  /v1/households/{householdId}/caregivers:
+    parameters:
+    - $ref: '#/components/parameters/HouseholdId'
+    get:
+      operationId: listCaregivers
+      tags:
+      - Enrollment
+      summary: List the authorized household roster
+      description: Returns member user IDs and their roles. Continue until nextCursor is null.
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaregiverPage'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Auth'
+        '404':
+          description: household_unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+        '429':
+          $ref: '#/components/responses/Throttle'
+        '503':
+          $ref: '#/components/responses/EnrollmentDown'
+  /v1/households/{householdId}/invites:
+    parameters:
+    - $ref: '#/components/parameters/HouseholdId'
+    post:
+      operationId: createInvite
+      tags:
+      - Enrollment
+      summary: Invite one caregiver identity
+      description: Owner only. Replaying the original request preserves expiry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteInput'
+      responses:
+        '200':
+          description: Existing result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Auth'
+        '404':
+          description: household_unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+        '409':
+          description: invite_conflict.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+        '429':
+          $ref: '#/components/responses/Throttle'
+        '503':
+          $ref: '#/components/responses/EnrollmentDown'
+  /v1/households/{householdId}/devices/claims:
+    parameters:
+    - $ref: '#/components/parameters/HouseholdId'
+    post:
+      operationId: claimDevice
+      tags:
+      - Enrollment
+      summary: Claim an invitation for a pending device
+      description: Only the intended identity can claim. No device approval, data access or key delivery.
+        Exact pending claims may replay for seven days after invite expiry.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimInput'
+      responses:
+        '200':
+          description: Existing result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingDevice'
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingDevice'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Auth'
+        '404':
+          description: invite_unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+        '409':
+          description: claim_conflict.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+        '429':
+          $ref: '#/components/responses/Throttle'
+        '503':
+          $ref: '#/components/responses/EnrollmentDown'
+  /v1/guide/help:
+    post:
+      operationId: getGuideHelp
+      tags:
+      - Guide
+      summary: Request predefined Track or draft help
+      description: Dev integration probe. The two topics are server-defined. No free text or personal context.
+        Maximum 160 bytes, no query parameters. The deployed Bedrock dependency has returned 503; a successful
+        live selection is unverified.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HelpInput'
+      responses:
+        '200':
+          description: Selected a prewritten reply.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpReply'
+        '400':
+          $ref: '#/components/responses/Invalid'
+        '401':
+          $ref: '#/components/responses/Auth'
+        '429':
+          $ref: '#/components/responses/Throttle'
+        '503':
+          description: guide_unavailable. Use local help.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppError'
+  /v1/agent/turns:
+    post:
+      operationId: createAgentTurn
+      tags:
+      - Pip
+      summary: Run or replay one buffered synthetic Pip turn
+      description: Dev only. Send UTF-8 application/json (16 KiB maximum), no query parameters. The server
+        checks SHA-256 of compact, key-sorted input JSON against the approved fixture before reserving a turn.
+        One provider attempt per caller and turnId for ten minutes. Retry with byte-identical request bodies.
+        Changed bytes for an already reserved ID conflict after input approval. Terminal provider results
+        replay. Use a fresh ID after expiry or for an explicit new attempt. Five-second inference deadline.
+        A disconnect can leave the turn running. Client cancellation must discard late results.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TurnInput'
+      responses:
+        '200':
+          description: Completed synthetic turn or its recorded output.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnOutput'
+        '202':
+          description: Exact duplicate still in progress. Resubmit the identical bytes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnPending'
+          headers:
+            Retry-After:
+              description: Seconds until retry.
+              schema:
+                type: integer
+                const: 1
+        '400':
+          description: invalid_request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnError'
+        '401':
+          description: authentication_required or a gateway authentication error.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/TurnError'
+                - $ref: '#/components/schemas/GatewayError'
+        '403':
+          description: input_not_approved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnError'
+        '409':
+          description: turn_conflict.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnError'
+        '413':
+          description: request_too_large.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnError'
+        '415':
+          description: unsupported_media_type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnError'
+        '429':
+          $ref: '#/components/responses/Throttle'
+        '502':
+          description: invalid_model_response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnError'
+        '503':
+          description: model_unavailable or turn_unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnError'
+        '504':
+          description: turn_timeout.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TurnError'
+components:
+  securitySchemes:
+    CognitoAccessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Cognito access token for the dev pool and app client. ID tokens are rejected.
+  parameters:
+    HouseholdId:
+      name: householdId
+      in: path
+      required: true
+      description: Household identifier.
+      schema:
+        $ref: '#/components/schemas/Id'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum evaluated items. A page may contain fewer.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 25
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Use nextCursor from the same list and caller. Omit for the first page.
+      schema:
+        type: string
+        maxLength: 172
+  responses:
+    Auth:
+      description: Missing or invalid access token. The handler returns authentication_required. API Gateway
+        can return a message.
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - $ref: '#/components/schemas/AppError'
+            - $ref: '#/components/schemas/GatewayError'
+    Throttle:
+      description: API Gateway rate limit. Honor Retry-After when supplied.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GatewayError'
+    EnrollmentDown:
+      description: enrollment_unavailable. Retry writes with the original input.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AppError'
+    Invalid:
+      description: invalid_request.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AppError'
+  schemas:
+    Id:
+      type: string
+      format: uuid
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      description: Client-generated lowercase UUIDv4.
+      examples:
+      - a9e029d3-9714-4cad-8379-1c2f399da103
+    UserId:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+      description: Opaque issuer-qualified app user ID.
+      examples:
+      - aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    Raw32:
+      type: string
+      pattern: ^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$
+      description: 32 bytes, unpadded base64url.
+    Role:
+      type: string
+      enum:
+      - owner
+      - caregiver
+    Profile:
+      type: object
+      additionalProperties: false
+      required:
+      - userId
+      properties:
+        userId:
+          $ref: '#/components/schemas/UserId'
+      examples:
+      - userId: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    Household:
+      type: object
+      additionalProperties: false
+      required:
+      - householdId
+      - role
+      properties:
+        householdId:
+          $ref: '#/components/schemas/Id'
+        role:
+          $ref: '#/components/schemas/Role'
+    Caregiver:
+      type: object
+      additionalProperties: false
+      required:
+      - userId
+      - role
+      properties:
+        userId:
+          $ref: '#/components/schemas/UserId'
+        role:
+          $ref: '#/components/schemas/Role'
+    Cursor:
+      type:
+      - string
+      - 'null'
+      description: Opaque continuation for this caller and list. Null marks the last page.
+    HouseholdPage:
+      type: object
+      additionalProperties: false
+      required:
+      - households
+      - nextCursor
+      properties:
+        households:
+          type: array
+          items:
+            $ref: '#/components/schemas/Household'
+        nextCursor:
+          $ref: '#/components/schemas/Cursor'
+      examples:
+      - households:
+        - householdId: a9e029d3-9714-4cad-8379-1c2f399da103
+          role: owner
+        nextCursor: null
+    CaregiverPage:
+      type: object
+      additionalProperties: false
+      required:
+      - caregivers
+      - nextCursor
+      properties:
+        caregivers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Caregiver'
+        nextCursor:
+          $ref: '#/components/schemas/Cursor'
+      examples:
+      - caregivers:
+        - userId: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          role: owner
+        nextCursor: null
+    Empty:
+      type: object
+      additionalProperties: false
+      properties: {}
+    CreateHousehold:
+      type: object
+      additionalProperties: false
+      required:
+      - householdId
+      properties:
+        householdId:
+          $ref: '#/components/schemas/Id'
+    InviteInput:
+      type: object
+      additionalProperties: false
+      required:
+      - targetSubject
+      - inviteToken
+      properties:
+        targetSubject:
+          type: string
+          pattern: ^[ -~]{1,255}$
+          description: Target caregiver’s case-sensitive Cognito subject.
+        inviteToken:
+          $ref: '#/components/schemas/Raw32'
+          description: Generate a fresh token with a cryptographic random source. Reuse it only for the same
+            invitation.
+    Invite:
+      type: object
+      additionalProperties: false
+      required:
+      - householdId
+      - expiresAt
+      properties:
+        householdId:
+          $ref: '#/components/schemas/Id'
+        expiresAt:
+          type: integer
+          format: int64
+          description: Unix seconds. An unclaimed invitation expires after 15 minutes.
+      examples:
+      - householdId: a9e029d3-9714-4cad-8379-1c2f399da103
+        expiresAt: 1800000900
+    ClaimInput:
+      type: object
+      additionalProperties: false
+      required:
+      - inviteToken
+      - deviceId
+      - signingPublicKey
+      properties:
+        inviteToken:
+          $ref: '#/components/schemas/Raw32'
+        deviceId:
+          $ref: '#/components/schemas/Id'
+        signingPublicKey:
+          $ref: '#/components/schemas/Raw32'
+          description: Candidate Ed25519 public key.
+    PendingDevice:
+      type: object
+      additionalProperties: false
+      required:
+      - householdId
+      - deviceId
+      - status
+      properties:
+        householdId:
+          $ref: '#/components/schemas/Id'
+        deviceId:
+          $ref: '#/components/schemas/Id'
+        status:
+          type: string
+          enum:
+          - pending_owner_review
+      examples:
+      - householdId: a9e029d3-9714-4cad-8379-1c2f399da103
+        deviceId: b160ec0d-4758-4ee1-abdc-d6f3e4c42b0e
+        status: pending_owner_review
+    Health:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+    Bundle:
+      type: object
+      additionalProperties: false
+      required:
+      - schemaVersion
+      - sha256
+      - url
+      - expiresInSeconds
+      properties:
+        schemaVersion:
+          type: integer
+          const: 1
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        url:
+          type: string
+          format: uri
+          description: Short-lived HTTPS URL pinned to one S3 object version.
+        expiresInSeconds:
+          type: integer
+          const: 300
+    Manifest:
+      type: object
+      additionalProperties: false
+      required:
+      - schemaVersion
+      - region
+      - locale
+      - status
+      - bundle
+      properties:
+        schemaVersion:
+          type: integer
+          const: 1
+        region:
+          type: string
+          enum:
+          - US
+        locale:
+          type: string
+          enum:
+          - en-US
+        status:
+          type: string
+          enum:
+          - synthetic
+        bundle:
+          $ref: '#/components/schemas/Bundle'
+    HelpInput:
+      type: object
+      additionalProperties: false
+      required:
+      - schemaVersion
+      - topic
+      properties:
+        schemaVersion:
+          type: integer
+          const: 1
+        topic:
+          type: string
+          enum:
+          - track_overview
+          - draft_confirmation
+      examples:
+      - schemaVersion: 1
+        topic: draft_confirmation
+    HelpReply:
+      type: object
+      additionalProperties: false
+      required:
+      - schemaVersion
+      - replyId
+      - text
+      properties:
+        schemaVersion:
+          type: integer
+          const: 1
+        replyId:
+          type: string
+          enum:
+          - track_capture
+          - track_review
+          - draft_review
+          - draft_edit
+        text:
+          type: string
+          description: Prewritten English app help.
+      examples:
+      - schemaVersion: 1
+        replyId: draft_edit
+        text: You can change the details in a draft before you save it.
+    TurnId:
+      type: string
+      pattern: ^[A-Za-z0-9_-]{1,64}$
+    TurnInput:
+      type: object
+      additionalProperties: false
+      required:
+      - turnId
+      - input
+      properties:
+        turnId:
+          $ref: '#/components/schemas/TurnId'
+        input:
+          description: Any JSON value. Dev accepts only the configured synthetic/public fixture after canonicalization.
+            Never send care data, private prompts, or personal context.
+      examples:
+      - turnId: synthetic-turn-01
+        input: Explain how a prism separates white light.
+    TurnPending:
+      type: object
+      additionalProperties: false
+      required:
+      - turnId
+      properties:
+        turnId:
+          $ref: '#/components/schemas/TurnId'
+    TurnOutput:
+      type: object
+      additionalProperties: false
+      required:
+      - turnId
+      - output
+      properties:
+        turnId:
+          $ref: '#/components/schemas/TurnId'
+        output:
+          type: string
+          minLength: 1
+      examples:
+      - turnId: synthetic-turn-01
+        output: A prism bends different wavelengths by different amounts.
+    AppError:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      properties:
+        error:
+          type: string
+      examples:
+      - error: invalid_request
+    GatewayError:
+      type: object
+      additionalProperties: false
+      required:
+      - message
+      properties:
+        message:
+          type: string
+      examples:
+      - message: Unauthorized
+    TurnError:
+      type: object
+      additionalProperties: false
+      required:
+      - turnId
+      - error
+      properties:
+        turnId:
+          oneOf:
+          - $ref: '#/components/schemas/TurnId'
+          - type: 'null'
+        error:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          properties:
+            code:
+              type: string
+              enum:
+              - invalid_request
+              - authentication_required
+              - input_not_approved
+              - turn_conflict
+              - request_too_large
+              - unsupported_media_type
+              - invalid_model_response
+              - model_unavailable
+              - turn_unavailable
+              - turn_timeout
+      examples:
+      - turnId: synthetic-turn-01
+        error:
+          code: model_unavailable
