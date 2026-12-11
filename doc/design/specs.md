@@ -169,7 +169,8 @@
 - Tap a suggested action to fill the focused composer. Keep the conversation and scroll position intact.
 - Refresh the chips immediately. Tap “Log a diaper” then “Wet” to compose “Log a diaper Wet”. Press Enter to send.
 - Invite free-form replies in any order. Keep details across messages and accept corrections.
-- Ask for unclear times. Sending the details saves the entry. Show a short receipt and offer Undo.
+- Ask for unclear times. Sending the details saves the entry. Show a short receipt in chat and offer Undo in the bubble.
+- Treat in-app status notices as Pip messages. Send a new caregiver message when they tap Undo, then show Pip’s reply.
 - Apply later corrections to the same entry. Keep earlier messages in chat.
 - Turn off browser autocomplete, autocorrect, and spellcheck in the Track composer.
 - Send “What should I do now?” for a next step from Pip.

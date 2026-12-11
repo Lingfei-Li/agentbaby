@@ -154,9 +154,7 @@
 .phone:has(.timeline-toolbar) #head { top:0 }
 .phone:has(.timeline-toolbar) #foot { bottom:0 }
 .phone:has(.timeline-toolbar) #foot :is(.capture-bar,.tabs,.recommendations,#attachment-menu) { pointer-events:auto }
-.phone:has(.timeline-toolbar) #toast:not(:empty) {
-  position:absolute;z-index:4;inset:auto 10px var(--float-bottom);
-}
+
 .timeline-toolbar {
   position:absolute;inset:var(--float-top) 0 auto;z-index:2;
   padding:0 18px;pointer-events:none;

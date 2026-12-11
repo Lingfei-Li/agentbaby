@@ -24,10 +24,10 @@ function journalMessage(turn){
   journal[turn.id]=[...(journal[turn.id]||[]),...changes];
   persist();
 }
-function runMessageTurn(text,id=uid(),at=now(),editing=false){
+function runMessageTurn(text,id=uid(),at=now(),editing=false,undoId){
   const turn={id,at,before:messageState(),editing};
   messageTurn=turn;
-  try{sendChatMessage(text);}
+  try{sendChatMessage(text,undoId);}
   finally{messageTurn=null;journalMessage(turn);}
 }
 function appendUserMessage(text){
@@ -36,7 +36,7 @@ function appendUserMessage(text){
 }
 function rollbackMessage(id){
   const state=messageState();
-  for(const change of [...(db.messageActions[id]||[])].reverse()){
+  for(const change of [...(db.messageActions?.[id]||[])].reverse()){
     const {key,id:recordId,before,after}=change;
     if(recordId){
       const items=messageItems(state,key);

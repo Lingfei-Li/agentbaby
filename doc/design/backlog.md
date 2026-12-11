@@ -134,3 +134,7 @@
 - **P1 · Sample Track conversations · Done in prototype**
   - Switch data modes and reload. Verify examples come and go while saved messages and care records stay available.
   - [Design spec](specs.md#sample-conversations)
+
+- **P1 · In-chat receipts and Undo prompts · Done in prototype**
+  - Log a diaper and tap Undo in Pip’s reply. Verify a caregiver turn, a Pip reply, and removal of the correct entry.
+  - [Design spec](specs.md#track-suggestions)
