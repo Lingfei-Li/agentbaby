@@ -1,0 +1,236 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Operator pass-role and CloudFormation execution for the existing Oregon agentbaby dev stack
+Parameters:
+  DevContentBucket:
+    Type: String
+    AllowedPattern: '^agentbaby-health-dev-contentbucket-[a-z0-9]+$'
+  DevHttpApiId:
+    Type: String
+    Default: ed8d6brgn5
+    AllowedValues: [ed8d6brgn5]
+  DevArtifactBucket:
+    Type: String
+    Default: aws-sam-cli-managed-default-samclisourcebucket-dygzcgeerlru
+    AllowedValues: [aws-sam-cli-managed-default-samclisourcebucket-dygzcgeerlru]
+  DevFireworksSecretArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/fireworks-api-key-[A-Za-z0-9]{6})?$'
+Conditions:
+  HasDevFireworksSecret: !Not [!Equals [!Ref DevFireworksSecretArn, '']]
+Resources:
+  RuntimeBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Path: /agentbaby/dev/
+      ManagedPolicyName: agentbaby-dev-runtime-boundary
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - !If
+            - HasDevFireworksSecret
+            - Sid: ReadDevFireworksCurrentKey
+              Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref DevFireworksSecretArn
+              Condition:
+                StringEquals:
+                  aws:ResourceAccount: !Ref AWS::AccountId
+                  secretsmanager:VersionStage: AWSCURRENT
+            - !Ref AWS::NoValue
+          - Sid: DevLogStreams
+            Effect: Allow
+            Action: [logs:CreateLogStream, logs:PutLogEvents]
+            Resource: !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-health-dev/*:log-stream:*
+          - Sid: DevTableData
+            Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:PutItem
+              - dynamodb:UpdateItem
+              - dynamodb:ConditionCheckItem
+              - dynamodb:Query
+            Resource:
+              - !Sub arn:${AWS::Partition}:dynamodb:us-west-2:${AWS::AccountId}:table/agentbaby-health-dev-*
+          - Sid: DevIndexReads
+            Effect: Allow
+            Action: dynamodb:Query
+            Resource: !Sub arn:${AWS::Partition}:dynamodb:us-west-2:${AWS::AccountId}:table/agentbaby-health-dev-EnrollmentTable-*/index/MembershipByUser
+          - Sid: ReviewedContentVersions
+            Effect: Allow
+            Action: s3:GetObjectVersion
+            Resource: !Sub arn:${AWS::Partition}:s3:::${DevContentBucket}/bundles/*
+          - Sid: OregonModelAndProject
+            Effect: Allow
+            Action: bedrock:InvokeModel
+            Resource:
+              - !Sub arn:${AWS::Partition}:bedrock:us-west-2::foundation-model/amazon.nova-lite-v1:0
+              - !Sub arn:${AWS::Partition}:bedrock:us-west-2:${AWS::AccountId}:project/default
+  DevExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Path: /agentbaby/dev/
+      RoleName: agentbaby-dev-cloudformation
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: DevServiceProvisioning
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ExpandOregonSamTransform
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:us-west-2:aws:transform/Serverless-2016-10-31
+              - Sid: DevArtifacts
+                Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource: !Sub arn:${AWS::Partition}:s3:::${DevArtifactBucket}/agentbaby-dev/*
+              - Sid: DevFunctionLifecycle
+                Effect: Allow
+                Action:
+                  - lambda:CreateFunction
+                  - lambda:GetFunction
+                  - lambda:GetFunctionConfiguration
+                  - lambda:UpdateFunctionCode
+                  - lambda:UpdateFunctionConfiguration
+                  - lambda:GetPolicy
+                  - lambda:AddPermission
+                  - lambda:RemovePermission
+                  - lambda:PutFunctionConcurrency
+                  - lambda:GetFunctionConcurrency
+                  - lambda:DeleteFunctionConcurrency
+                  - lambda:ListTags
+                  - lambda:TagResource
+                  - lambda:UntagResource
+                Resource: !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-health-dev-*
+              - Sid: RemoveDisposableAgentFunction
+                Effect: Allow
+                Action: lambda:DeleteFunction
+                Resource: !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-health-dev-PipAgentFunction-*
+              - Sid: DevHttpApi
+                Effect: Allow
+                Action: [apigateway:GET, apigateway:PATCH, apigateway:PUT]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/apis/${DevHttpApiId}
+                  - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/apis/${DevHttpApiId}/stages/$default
+              - Sid: DevTableLifecycle
+                Effect: Allow
+                Action:
+                  - dynamodb:CreateTable
+                  - dynamodb:DescribeTable
+                  - dynamodb:UpdateTable
+                  - dynamodb:DescribeTimeToLive
+                  - dynamodb:UpdateTimeToLive
+                  - dynamodb:DescribeContinuousBackups
+                  - dynamodb:ListTagsOfResource
+                  - dynamodb:TagResource
+                  - dynamodb:UntagResource
+                Resource: !Sub arn:${AWS::Partition}:dynamodb:us-west-2:${AWS::AccountId}:table/agentbaby-health-dev-*
+              - Sid: RemoveDisposableReceipts
+                Effect: Allow
+                Action: dynamodb:DeleteTable
+                Resource: !Sub arn:${AWS::Partition}:dynamodb:us-west-2:${AWS::AccountId}:table/agentbaby-health-dev-PipTurnReceipts-*
+              - Sid: DevLogGroups
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:PutRetentionPolicy
+                  - logs:DeleteRetentionPolicy
+                  - logs:ListTagsForResource
+                  - logs:TagResource
+                  - logs:UntagResource
+                Resource: !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-health-dev/*
+              - Sid: RemoveDisposableAgentLogs
+                Effect: Allow
+                Action: logs:DeleteLogGroup
+                Resource: !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-health-dev/pip-agent
+              - Sid: OregonLogGroupMetadata
+                Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: us-west-2
+        - PolicyName: BoundedRuntimeRoles
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: CreateBoundedDevRuntimeRoles
+                Effect: Allow
+                Action: iam:CreateRole
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-health-dev-*
+                Condition:
+                  StringEquals:
+                    iam:PermissionsBoundary: !Ref RuntimeBoundary
+              - Sid: ReadDevRuntimeRoles
+                Effect: Allow
+                Action: [iam:GetRole, iam:GetRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:ListRoleTags]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-health-dev-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-health-dev-*FunctionRole-*
+              - Sid: UpdateNewBoundedRuntimeRoles
+                Effect: Allow
+                Action: [iam:PutRolePolicy, iam:DeleteRolePolicy, iam:UpdateRole, iam:DeleteRole]
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-health-dev-*
+                Condition:
+                  StringEquals:
+                    iam:PermissionsBoundary: !Ref RuntimeBoundary
+              - Sid: TagManagedRuntimeRoles
+                Effect: Allow
+                Action: [iam:TagRole, iam:UntagRole]
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-health-dev-*
+              - Sid: UpdateApprovedLegacyBoundedRoles
+                Effect: Allow
+                Action: [iam:PutRolePolicy, iam:DeleteRolePolicy]
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-health-dev-*FunctionRole-*
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/agentbaby-dev-bounded: 'true'
+                    iam:PermissionsBoundary: !Ref RuntimeBoundary
+              - Sid: AttachBoundedLambdaLoggingPolicy
+                Effect: Allow
+                Action: [iam:AttachRolePolicy, iam:DetachRolePolicy]
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-health-dev-*
+                Condition:
+                  ArnEquals:
+                    iam:PolicyARN: !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+                  StringEquals:
+                    iam:PermissionsBoundary: !Ref RuntimeBoundary
+              - Sid: PassNewRuntimeRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-health-dev-*
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: lambda.amazonaws.com
+              - Sid: ProtectRoleBoundaries
+                Effect: Deny
+                Action: [iam:PutRolePermissionsBoundary, iam:DeleteRolePermissionsBoundary]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-health-dev-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-health-dev-*FunctionRole-*
+  OperatorPassExecutionRole:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: agentbaby-dev-pass-cloudformation
+      Roles: [agentbaby-dev-deploy]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: iam:PassRole
+            Resource: !GetAtt DevExecutionRole.Arn
+            Condition:
+              StringEquals:
+                iam:PassedToService: cloudformation.amazonaws.com
+Outputs:
+  DevExecutionRoleArn:
+    Value: !GetAtt DevExecutionRole.Arn
+  DevRuntimeBoundaryArn:
+    Value: !Ref RuntimeBoundary

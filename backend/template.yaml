@@ -325,6 +325,36 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
+                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+                Resource: !GetAtt PipTurnReceipts.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt PipAgentLogs.Arn
+  PipFireworksFunctionRole:
+    Condition: PipAgentEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-PipFireworksRuntime
+      Path: /agentbaby/dev/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PipFireworksExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
                 Action: secretsmanager:GetSecretValue
                 Resource: !Ref PipFireworksSecretArn
                 Condition:
@@ -347,7 +377,7 @@ Resources:
       Architectures: [x86_64]
       Handler: bootstrap
       CodeUri: pip-agent/
-      Role: !GetAtt PipAgentFunctionRole.Arn
+      Role: !GetAtt PipFireworksFunctionRole.Arn
       MemorySize: 256
       Timeout: 8
       ReservedConcurrentExecutions: 2
