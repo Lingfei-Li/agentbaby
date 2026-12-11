@@ -14,7 +14,11 @@
 - Extend the scrollable chat behind Pip and the composer. Fade and blur its top and bottom edges.
 - Pin Next up and the baby-details reminder beneath Pip on Track.
 - Swipe horizontally between prompts. Show 10 points of the second card at the trailing edge on iOS and 10 CSS pixels in the prototype.
-- Fit Pip and the pinned row within the top third when space permits. When space is tight, show a smaller Pip beside the name. Give each card enough height for its full border, text, and actions, including at large text sizes.
+- Fit Pip and the pinned row within the top third when space permits.
+- Keep the animated character centered above the name, including when the keyboard is open or text is enlarged.
+- Match the character’s visible size to the Track prototype.
+- Give each card enough height for its full border, text, and actions, including at large text sizes.
+- Let oversized prompts scroll between Pip and the composer.
 - Use 80% opaque glass for message bubbles.
 - Place caregiver messages on the right and Pip’s replies on the left. Omit visible sender labels.
 - Place local time above each message. Add “Yesterday” or the month and day for older messages.

@@ -17,16 +17,15 @@ struct PipIdentity: View {
     let name: String
     let listening: Bool
 
-    let compact: Bool
-
     var body: some View {
-        let layout = compact ? AnyLayout(HStackLayout(spacing: 5)) : AnyLayout(VStackLayout(spacing: 2))
-        return layout {
+        let artworkSize = listening ? CGSize(width: 70, height: 56) : CGSize(width: 48, height: 48)
+        VStack(spacing: 2) {
             PipArtwork(listening: listening)
-                .frame(width: compact ? 35 : 70, height: compact ? 28 : 56)
+                .frame(width: artworkSize.width, height: artworkSize.height)
                 .accessibilityHidden(true)
             Text(name).font(CareTypography.subheadlineBold).foregroundStyle(.white)
                 .shadow(color: .black, radius: 1, x: 1, y: 1).shadow(color: .black, radius: 1, x: -1, y: -1)
+                .multilineTextAlignment(.center)
                 .lineLimit(2)
         }
         .accessibilityElement(children: .contain)
@@ -71,7 +70,8 @@ private struct PipArtwork: UIViewRepresentable {
         }
     }
 
-    private static let homeImage = load("home-clear")
+    // Faint pixels outside the standing silhouette would shift the artwork off center.
+    private static let homeImage = load("home-clear", alphaThreshold: 64, padding: 2)
     private static let listeningImage = load("listening-clear")
 
     private struct Animation {
@@ -79,7 +79,7 @@ private struct PipArtwork: UIViewRepresentable {
         let duration: TimeInterval
     }
 
-    private static func load(_ name: String) -> Animation? {
+    private static func load(_ name: String, alphaThreshold: UInt8 = 5, padding: CGFloat = 0) -> Animation? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "gif"),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         var thumbnails: [CGImage] = []
@@ -90,20 +90,21 @@ private struct PipArtwork: UIViewRepresentable {
                                             kCGImageSourceThumbnailMaxPixelSize: 210]
             guard let frame = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else { continue }
             thumbnails.append(frame)
-            bounds = bounds.union(visibleBounds(of: frame))
+            bounds = bounds.union(visibleBounds(of: frame, alphaThreshold: alphaThreshold))
             let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
             let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
             duration += gif?[kCGImagePropertyGIFDelayTime] as? Double ?? 0.1
         }
         // Use one crop for the whole loop so Pip stays aligned as the pose changes.
-        let frames = thumbnails.compactMap { image -> UIImage? in
-            let cropped = bounds.isNull ? image : image.cropping(to: bounds) ?? image
+        let crop = bounds.insetBy(dx: -padding, dy: -padding)
+        let frames = thumbnails.map { image in
+            let cropped = crop.isNull ? image : image.cropping(to: crop) ?? image
             return UIImage(cgImage: cropped)
         }
         return Animation(frames: frames, duration: duration)
     }
 
-    private static func visibleBounds(of frame: CGImage) -> CGRect {
+    private static func visibleBounds(of frame: CGImage, alphaThreshold: UInt8) -> CGRect {
         let width = frame.width, height = frame.height
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                       bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
@@ -113,7 +114,7 @@ private struct PipArtwork: UIViewRepresentable {
         let pixels = data.assumingMemoryBound(to: UInt8.self)
         var left = width, right = -1, top = height, bottom = -1
         for y in 0..<height {
-            for x in 0..<width where pixels[(y * width + x) * 4 + 3] > 5 {
+            for x in 0..<width where pixels[(y * width + x) * 4 + 3] > alphaThreshold {
                 left = min(left, x)
                 right = max(right, x)
                 top = min(top, y)

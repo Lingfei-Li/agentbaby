@@ -11,3 +11,5 @@
 - **P1 · Implemented · Consistent native typography.** Verified bundled Nunito faces and equal-width digits. Simulator checks passed for suggestions, navigation, pinned prompts, and accessibility text sizes. [Presentation spec](../design/specs.md#p2--presentation-and-prototyping)
 
 - **P1 · Implemented · Keep Pip visible.** Simulator checks cover compact Pip animation, pinned prompts, composer suggestions, and capture. [Track layout](../design/specs.md)
+
+- **P1 · Implemented · Match the Track header.** Simulator checks cover the centered animation, its position above the name, and prompt dismissal at the largest text size. [Track layout](../design/specs.md)

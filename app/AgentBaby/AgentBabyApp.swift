@@ -388,7 +388,6 @@ struct CareHome: View {
                         .ignoresSafeArea(.container, edges: .vertical)
 
                         trackHeader(in: geometry)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { trackHeaderHeight = $0 }
 
                     }
                 }
@@ -422,22 +421,31 @@ struct CareHome: View {
     }
 
     @State private var trackHeaderHeight: CGFloat = 0
-    @State private var promptHeight: CGFloat = 0
 
     private func trackHeader(in geometry: GeometryProxy) -> some View {
-        let insets = geometry.safeAreaInsets
-        let screenHeight = geometry.size.height + insets.top + insets.bottom
-        let identityBudget = screenHeight / 3 - insets.top - promptHeight
+        let prompts = promptStrip(width: geometry.size.width)
+            .fixedSize(horizontal: false, vertical: true)
         return VStack(spacing: 0) {
-            pipIdentity(compact: identityBudget < 86 || typeSize.isAccessibilitySize)
-            promptStrip(width: geometry.size.width)
-                .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { promptHeight = $0 }
+            pipIdentity().fixedSize(horizontal: false, vertical: true)
+            if typeSize.isAccessibilitySize && (nextPromptKey != nil || showsProfilePrompt) {
+                ViewThatFits(in: .vertical) {
+                    prompts
+                    ScrollView { prompts }
+                        .accessibilityIdentifier("trackPromptOverflow")
+                }
+            } else {
+                prompts
+            }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { trackHeaderHeight = $0 }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("trackHeader")
+        // Give the conversation some room when large-text prompts need to scroll.
+        .frame(maxHeight: typeSize.isAccessibilitySize ? max(0, geometry.size.height - 48) : nil, alignment: .top)
     }
 
-    private func pipIdentity(compact: Bool = false) -> some View {
-        PipIdentity(name: store.profile.name.flatMap { $0.isEmpty ? nil : $0 } ?? "agentbaby", listening: capturing, compact: compact)
+    private func pipIdentity() -> some View {
+        PipIdentity(name: store.profile.name.flatMap { $0.isEmpty ? nil : $0 } ?? "agentbaby", listening: capturing)
             .frame(maxWidth: .infinity).padding(.vertical, 4)
     }
 
@@ -581,9 +589,13 @@ struct CareHome: View {
         return key == store.hiddenSuggestion ? nil : key
     }
 
+    private var showsProfilePrompt: Bool {
+        !deferredProfile && store.showProfilePrompt && !store.unavailable
+    }
+
     @ViewBuilder private func promptStrip(width: CGFloat) -> some View {
         let next = nextPromptKey
-        let profile = !deferredProfile && store.showProfilePrompt && !store.unavailable
+        let profile = showsProfilePrompt
         if let next, profile {
             // Leading margin + first card + gap leaves 10 points of card two.
             let cardWidth = max(1, width - 16 - 8 - 10)
@@ -674,8 +686,11 @@ struct CareHome: View {
     }
 
     private func link(_ title: LocalizedStringResource, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(title).font(CareTypography.headline).underline().frame(minWidth: 48, minHeight: 48) }
-            .buttonStyle(.plain)
+        Button(action: action) {
+            Text(title).font(CareTypography.headline).underline()
+                .frame(minWidth: 48, minHeight: 48)
+                .contentShape(.rect)
+        }.buttonStyle(.plain)
     }
 
     private func offer(_ kind: CareKind) {

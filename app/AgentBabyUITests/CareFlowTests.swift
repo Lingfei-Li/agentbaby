@@ -310,13 +310,17 @@ final class CareFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testCompactPipStaysVisibleAndAnimates() async throws {
+    func testStandingPipStaysAboveNameAndAnimatesAtLargeTextSize() async throws {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         let identity = app.descendants(matching: .any)["pipIdentity"].firstMatch
         XCTAssertTrue(identity.waitForExistence(timeout: 5))
+        let name = identity.staticTexts["agentbaby"]
+        XCTAssertTrue(name.exists)
+        XCTAssertEqual(name.frame.midX, app.frame.midX, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(name.frame.minY - identity.frame.minY, 48)
         let first = try XCTUnwrap(identity.screenshot().image.pngData())
         if !UIAccessibility.isReduceMotionEnabled {
             let moves = NSPredicate { _, _ in identity.screenshot().image.pngData() != first }
@@ -324,7 +328,7 @@ final class CareFlowTests: XCTestCase {
             await fulfillment(of: [movement], timeout: 6)
         }
         let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Compact Pip on Track"
+        shot.name = "Standing Pip on Track at large text size"
         shot.lifetime = .keepAlways
         add(shot)
     }
@@ -341,10 +345,18 @@ final class CareFlowTests: XCTestCase {
         XCTAssertTrue(app.textFields["homeNote"].isHittable)
         XCTAssertTrue(app.buttons["Start multimodal mode"].isHittable)
         let later = app.buttons["Later"]
-        if !later.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        let overflow = app.scrollViews["trackPromptOverflow"]
+        if overflow.exists { overflow.swipeUp() }
         XCTAssertTrue(later.isHittable)
+        XCTAssertLessThanOrEqual(later.frame.maxY, app.textFields["homeNote"].frame.minY)
         later.tap()
         XCTAssertTrue(app.buttons["Add details"].waitForNonExistence(timeout: 3))
+        let header = app.descendants(matching: .any)["trackHeader"].firstMatch
+        let name = app.staticTexts["agentbaby"].firstMatch
+        XCTAssertTrue(header.exists)
+        XCTAssertTrue(name.exists)
+        XCTAssertLessThanOrEqual(header.frame.maxY, name.frame.maxY + 5)
+        XCTAssertFalse(overflow.exists)
         for tab in app.tabBars.buttons.allElementsBoundByIndex {
             XCTAssertTrue(tab.isHittable)
             XCTAssertGreaterThanOrEqual(tab.frame.width, 48)
@@ -517,6 +529,12 @@ final class CareFlowTests: XCTestCase {
 
         let rail = app.scrollViews["trackPromptCarousel"]
         XCTAssertTrue(rail.waitForExistence(timeout: 4))
+        let identity = app.descendants(matching: .any)["pipIdentity"].firstMatch
+        let name = identity.staticTexts["agentbaby"]
+        XCTAssertTrue(name.exists)
+        XCTAssertEqual(name.frame.midX, app.frame.midX, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(name.frame.minY - identity.frame.minY, 48)
+        XCTAssertLessThanOrEqual(name.frame.maxY, rail.frame.minY)
         let profile = app.descendants(matching: .any)["profilePromptCard"]
         XCTAssertEqual(app.frame.maxX - profile.frame.minX, 10, accuracy: 1)
         XCTAssertLessThanOrEqual(rail.frame.maxY - app.frame.minY, app.frame.height / 3 + 1)
