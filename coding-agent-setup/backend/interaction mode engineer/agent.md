@@ -4,7 +4,7 @@
 
 | Model | Reasoning effort | Setup |
 | --- | --- | --- |
-| `gpt-6.2-astra` | medium | Use `interaction_mode_engineer`. |
+| `gpt-6.2-sol` | medium | Use `interaction_mode_engineer`. |
 
 ## Responsibilities
 

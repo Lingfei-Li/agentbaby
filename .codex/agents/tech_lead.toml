@@ -1,6 +1,6 @@
 name = "tech_lead"
 description = "Reviews native iOS implementation, architecture, accessibility, and simulator evidence."
-model = "gpt-6.2-astra"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """
 - Use the team specs and current prototype to define acceptance checks for the assigned change.

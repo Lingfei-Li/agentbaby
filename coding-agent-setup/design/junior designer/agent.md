@@ -4,7 +4,7 @@
 
 | Model | Reasoning effort | Setup |
 | --- | --- | --- |
-| `gpt-6.2-sol` | low | [Agent definition](../../../.codex/agents/junior_designer.toml). |
+| `gpt-6.2-sol` | medium | [Agent definition](../../../.codex/agents/junior_designer.toml). |
 
 ## Responsibilities
 

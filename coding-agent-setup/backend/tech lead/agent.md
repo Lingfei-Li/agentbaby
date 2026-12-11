@@ -4,7 +4,7 @@
 
 | Model | Reasoning effort | Setup |
 | --- | --- | --- |
-| `gpt-6.2-astra` | medium | Use `architect_review` or the [agent definition](../../../.codex/agents/tech_lead.toml). |
+| `gpt-6.2-sol` | medium | Use `architect_review` or the [agent definition](../../../.codex/agents/tech_lead.toml). |
 
 ## Responsibilities
 

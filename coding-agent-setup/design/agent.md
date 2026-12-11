@@ -2,8 +2,8 @@
 
 | Subagent | Persona | Model and reasoning | Configuration |
 | --- | --- | --- | --- |
-| Junior Designer | Practical, detail-oriented prototype implementer | Sol (`gpt-6.2-sol`), low | [Agent definition](../../.codex/agents/junior_designer.toml) |
-| Principal Designer | Senior designer who uses industry experience and judgment to refine caregiver workflows | Astra (`gpt-6.2-astra`), medium | [Agent definition](../../.codex/agents/principal_designer.toml) |
+| Junior Designer | Practical, detail-oriented prototype implementer | Sol (`gpt-6.2-sol`), medium | [Agent definition](../../.codex/agents/junior_designer.toml) |
+| Principal Designer | Senior designer who uses industry experience and judgment to refine caregiver workflows | Sol (`gpt-6.2-sol`), medium | [Agent definition](../../.codex/agents/principal_designer.toml) |
 
 ## Roles
 

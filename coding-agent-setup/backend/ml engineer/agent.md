@@ -4,7 +4,7 @@
 
 | Model | Reasoning effort | Setup |
 | --- | --- | --- |
-| `gpt-6.2-astra` | medium | Use `ml_engineering`. |
+| `gpt-6.2-sol` | medium | Use `ml_engineering`. |
 
 ## Responsibilities
 

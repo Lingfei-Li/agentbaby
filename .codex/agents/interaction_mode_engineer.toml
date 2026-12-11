@@ -1,6 +1,6 @@
 name = "interaction_mode_engineer"
 description = "Builds low-latency interaction between the caregiver and Pip across iOS input, inference, and response delivery."
-model = "gpt-6.2-astra"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """
 - Follow the role guide at coding-agent-setup/backend/interaction mode engineer/agent.md.

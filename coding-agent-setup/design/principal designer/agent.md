@@ -4,7 +4,7 @@
 
 | Model | Reasoning effort | Setup |
 | --- | --- | --- |
-| `gpt-6.2-astra` | medium | [Agent definition](../../../.codex/agents/principal_designer.toml). |
+| `gpt-6.2-sol` | medium | [Agent definition](../../../.codex/agents/principal_designer.toml). |
 
 ## Responsibilities
 
