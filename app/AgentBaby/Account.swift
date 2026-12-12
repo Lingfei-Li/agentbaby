@@ -112,135 +112,161 @@ final class Account {
         #endif
         restoring = true
         defer { restoring = false }
+        let span = HealthDiagnostics.begin(.accountRefresh)
+        span.record(.start, .started)
         let attempt = generation
         do {
             _ = try await amplifyAccessToken()
-            if attempt == generation && !Task.isCancelled { owner = .amplify }
+            if attempt == generation && !Task.isCancelled {
+                owner = .amplify
+                span.record(.finished)
+            } else {
+                span.record(.finished, Task.isCancelled ? .cancelled : .discarded)
+            }
         } catch {
             // Account stays usable as a guest while the stored session cannot be restored.
+            let failure: HealthDiagnostics.Failure = error is Failure ? .init(kind: .authentication) : .classify(error)
+            span.record(.finished, failure.kind == .cancellation ? .cancelled : .failed, failure: failure)
         }
     }
 
     func signUp(username: String, email: String, password: String) async throws {
-        guard password.count >= Self.minimumPasswordLength else { throw Failure.rejected("InvalidPasswordException") }
-        _ = try await call("SignUp", ["Username": username, "Password": password,
-                                      "UserAttributes": [["Name": "email", "Value": email]]])
+        return try await Self.observe(.accountSignUp) {
+            guard password.count >= Self.minimumPasswordLength else { throw Failure.rejected("InvalidPasswordException") }
+            _ = try await call("SignUp", ["Username": username, "Password": password,
+                                          "UserAttributes": [["Name": "email", "Value": email]]])
+        }
     }
 
     func confirm(username: String, code: String) async throws {
-        _ = try await call("ConfirmSignUp", ["Username": username, "ConfirmationCode": code])
+        return try await Self.observe(.accountConfirm) {
+            _ = try await call("ConfirmSignUp", ["Username": username, "ConfirmationCode": code])
+        }
     }
 
     func resend(username: String) async throws {
-        _ = try await call("ResendConfirmationCode", ["Username": username])
+        return try await Self.observe(.accountResend) {
+            _ = try await call("ResendConfirmationCode", ["Username": username])
+        }
     }
 
     /// Return true when Cognito requires a replacement for a temporary password.
     func signIn(username: String, password: String) async throws -> Bool {
-        let attempt = try beginSignIn()
-        defer { changingSession = false }
-        do {
-            let result = try await Amplify.Auth.signIn(username: username, password: password)
-            if result.isSignedIn {
-                try await finishSignIn(attempt)
-                return false
+        return try await Self.observe(.accountSignIn) {
+            let attempt = try beginSignIn()
+            defer { changingSession = false }
+            do {
+                let result = try await Amplify.Auth.signIn(username: username, password: password)
+                if result.isSignedIn {
+                    try await finishSignIn(attempt)
+                    return false
+                }
+                switch result.nextStep {
+                case .confirmSignInWithNewPassword:
+                    return true
+                case .confirmSignUp:
+                    throw Failure.rejected("UserNotConfirmedException")
+                default:
+                    throw Failure.incomplete
+                }
+            } catch let error as AuthError {
+                throw passwordFailure(error)
             }
-            switch result.nextStep {
-            case .confirmSignInWithNewPassword:
-                return true
-            case .confirmSignUp:
-                throw Failure.rejected("UserNotConfirmedException")
-            default:
-                throw Failure.incomplete
-            }
-        } catch let error as AuthError {
-            throw passwordFailure(error)
         }
     }
 
     func changeTemporaryPassword(_ password: String) async throws {
-        let attempt = try beginSignIn()
-        defer { changingSession = false }
-        do {
-            let result = try await Amplify.Auth.confirmSignIn(challengeResponse: password)
-            guard result.isSignedIn else { throw Failure.incomplete }
-            try await finishSignIn(attempt)
-        } catch let error as AuthError {
-            throw passwordFailure(error)
+        return try await Self.observe(.accountChallenge) {
+            let attempt = try beginSignIn()
+            defer { changingSession = false }
+            do {
+                let result = try await Amplify.Auth.confirmSignIn(challengeResponse: password)
+                guard result.isSignedIn else { throw Failure.incomplete }
+                try await finishSignIn(attempt)
+            } catch let error as AuthError {
+                throw passwordFailure(error)
+            }
         }
     }
 
     func signInWithHostedProvider(_ provider: HostedProvider, from window: UIWindow) async throws {
-        if provider == .apple && !Self.appleSignInEnabled { throw Failure.unavailable }
-        let attempt = try beginSignIn()
-        defer { changingSession = false }
-        do {
-            let result = try await Amplify.Auth.signInWithWebUI(
-                for: provider.provider, presentationAnchor: window, options: .preferPrivateSession()
-            )
-            guard result.isSignedIn else { throw Failure.hostedSignIn(provider) }
-            try await finishSignIn(attempt)
-        } catch let error as AuthError {
-            if let code = error.underlyingError as? AWSCognitoAuthError, case .userCancelled = code { return }
-            if (error.underlyingError as? ASWebAuthenticationSessionError)?.code == .canceledLogin { return }
-            throw Failure.hostedSignIn(provider)
+        var completion = HealthDiagnostics.Outcome.success
+        return try await Self.observe(.accountSignIn, outcome: { completion }) {
+            if provider == .apple && !Self.appleSignInEnabled { throw Failure.unavailable }
+            let attempt = try beginSignIn()
+            defer { changingSession = false }
+            do {
+                let result = try await Amplify.Auth.signInWithWebUI(
+                    for: provider.provider, presentationAnchor: window, options: .preferPrivateSession()
+                )
+                guard result.isSignedIn else { throw Failure.hostedSignIn(provider) }
+                try await finishSignIn(attempt)
+            } catch let error as AuthError {
+                if let code = error.underlyingError as? AWSCognitoAuthError, case .userCancelled = code { completion = .cancelled; return }
+                if (error.underlyingError as? ASWebAuthenticationSessionError)?.code == .canceledLogin { completion = .cancelled; return }
+                throw Failure.hostedSignIn(provider)
+            }
         }
     }
 
     func accessToken() async throws -> String {
-        guard !changingSession, let owner else { throw Failure.signedOut }
-        let attempt = generation
-        switch owner {
-        case .amplify:
-            do {
-                let token = try await amplifyAccessToken()
-                guard attempt == generation else { throw CancellationError() }
-                return token
-            } catch Failure.signedOut {
-                if attempt == generation { self.owner = nil }
-                throw Failure.signedOut
-            }
-        case .legacy:
-            if let current, current.expires.timeIntervalSinceNow > 45 { return current.token }
-            guard let refresh = refreshToken() else { throw Failure.signedOut }
-            do {
-                let reply = try await authenticate("REFRESH_TOKEN_AUTH", ["REFRESH_TOKEN": refresh])
-                guard attempt == generation else { throw CancellationError() }
-                try acceptLegacyRefresh(reply.AuthenticationResult)
-                guard let current else { throw Failure.incomplete }
-                return current.token
-            } catch Failure.rejected("NotAuthorizedException") {
-                if attempt == generation {
-                    try deleteLegacyRefreshToken()
-                    current = nil
-                    self.owner = nil
+        return try await Self.observe(.accountRefresh) {
+            guard !changingSession, let owner else { throw Failure.signedOut }
+            let attempt = generation
+            switch owner {
+            case .amplify:
+                do {
+                    let token = try await amplifyAccessToken()
+                    guard attempt == generation else { throw CancellationError() }
+                    return token
+                } catch Failure.signedOut {
+                    if attempt == generation { self.owner = nil }
+                    throw Failure.signedOut
                 }
-                throw Failure.signedOut
+            case .legacy:
+                if let current, current.expires.timeIntervalSinceNow > 45 { return current.token }
+                guard let refresh = refreshToken() else { throw Failure.signedOut }
+                do {
+                    let reply = try await authenticate("REFRESH_TOKEN_AUTH", ["REFRESH_TOKEN": refresh])
+                    guard attempt == generation else { throw CancellationError() }
+                    try acceptLegacyRefresh(reply.AuthenticationResult)
+                    guard let current else { throw Failure.incomplete }
+                    return current.token
+                } catch Failure.rejected("NotAuthorizedException") {
+                    if attempt == generation {
+                        try deleteLegacyRefreshToken()
+                        current = nil
+                        self.owner = nil
+                    }
+                    throw Failure.signedOut
+                }
             }
         }
     }
 
     func signOut(from window: UIWindow?) async throws {
-        guard !changingSession, let owner else { return }
-        generation = UUID()
-        changingSession = true
-        defer { changingSession = false }
-        current = nil
-        switch owner {
-        case .legacy:
-            try deleteLegacyRefreshToken()
-            self.owner = nil
-        case .amplify:
-            let result = await Amplify.Auth.signOut(options: .init(presentationAnchor: window))
-            guard let result = result as? AWSCognitoSignOutResult else { throw Failure.signOutFailed }
-            switch result {
-            case .complete:
+        return try await Self.observe(.accountSignOut) {
+            guard !changingSession, let owner else { return }
+            generation = UUID()
+            changingSession = true
+            defer { changingSession = false }
+            current = nil
+            switch owner {
+            case .legacy:
+                try deleteLegacyRefreshToken()
                 self.owner = nil
-            case .partial:
-                self.owner = nil
-                throw Failure.partialSignOut
-            case .failed:
-                throw Failure.signOutFailed
+            case .amplify:
+                let result = await Amplify.Auth.signOut(options: .init(presentationAnchor: window))
+                guard let result = result as? AWSCognitoSignOutResult else { throw Failure.signOutFailed }
+                switch result {
+                case .complete:
+                    self.owner = nil
+                case .partial:
+                    self.owner = nil
+                    throw Failure.partialSignOut
+                case .failed:
+                    throw Failure.signOutFailed
+                }
             }
         }
     }
@@ -295,12 +321,43 @@ final class Account {
         }
     }
 
+    private static func observe<Value>(_ operation: HealthDiagnostics.Operation,
+                                       outcome: () -> HealthDiagnostics.Outcome = { .success },
+                                       _ work: () async throws -> Value) async rethrows -> Value {
+        let span = HealthDiagnostics.begin(operation)
+        span.record(.start, .started)
+        do {
+            let result = try await HealthDiagnostics.$account.withValue(span, operation: work)
+            span.record(.finished, Task.isCancelled ? .cancelled : outcome())
+            return result
+        } catch {
+            let failure: HealthDiagnostics.Failure
+            switch error as? Failure {
+            case .rejected(let code): failure = .init(kind: .cognito(code))
+            case .storage: failure = .init(kind: .keychain)
+            case .signedOut, .hostedSignIn: failure = .init(kind: .authentication)
+            case .unavailable: failure = .init(kind: .unavailable)
+            default: failure = .classify(error)
+            }
+            span.record(.finished, failure.kind == .cancellation ? .cancelled : .failed, failure: failure)
+            throw error
+        }
+    }
+
+    private static func recordKeychain(_ status: OSStatus, stage: HealthDiagnostics.Stage, started: ContinuousClock.Instant) {
+        let outcome: HealthDiagnostics.Outcome = status == errSecSuccess ? .success : (status == errSecItemNotFound ? .empty : .failed)
+        HealthDiagnostics.begin(.keychain).record(stage, outcome, since: started,
+            failure: status == errSecSuccess ? nil : .init(kind: .keychain, code: Int(status)))
+    }
+
     private func deleteLegacyRefreshToken() throws {
         // UI tests use the same installed app. Keep their account flows away from its legacy key.
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-uiTesting") { return }
         #endif
+        let started = ContinuousClock.now
         let status = SecItemDelete(keychain as CFDictionary)
+        Self.recordKeychain(status, stage: .keychainDelete, started: started)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure.storage }
     }
 
@@ -317,27 +374,52 @@ final class Account {
         request.setValue("application/x-amz-json-1.1", forHTTPHeaderField: "Content-Type")
         request.setValue("AWSCognitoIdentityProviderService." + action, forHTTPHeaderField: "X-Amz-Target")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        #if DEBUG
-        let (data, response) = try await DebugActivity.send(request, using: session, accountAction: action)
-        #else
-        let (data, response) = try await session.data(for: request)
-        #endif
-        try Task.checkCancellation()
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            let error = try? JSONDecoder().decode(ErrorReply.self, from: data)
-            let type = (error?.__type ?? error?.code)?.split(separator: "#").last.map(String.init) ?? ""
-            if action == "SignUp", type == "NotAuthorizedException" { throw Failure.signupUnavailable }
-            throw Failure.rejected(type)
+        let operation: HealthDiagnostics.Operation
+        switch action {
+        case "SignUp": operation = .accountSignUp
+        case "ConfirmSignUp": operation = .accountConfirm
+        case "ResendConfirmationCode": operation = .accountResend
+        default: operation = .accountRefresh
         }
-        return data
+        let span = HealthDiagnostics.account ?? HealthDiagnostics.begin(operation)
+        let started = ContinuousClock.now
+        span.record(.attempt, .started, attempt: 1)
+        do {
+            #if DEBUG
+            let (data, response) = try await DebugActivity.send(request, using: session, accountAction: action)
+            #else
+            let (data, response) = try await session.data(for: request)
+            #endif
+            try Task.checkCancellation()
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200 else {
+                let error = try? JSONDecoder().decode(ErrorReply.self, from: data)
+                let type = (error?.__type ?? error?.code)?.split(separator: "#").last.map(String.init) ?? ""
+                span.record(.response, .failed, since: started, failure: .init(kind: .cognito(type)), status: status, attempt: 1)
+                if action == "SignUp", type == "NotAuthorizedException" { throw Failure.signupUnavailable }
+                throw Failure.rejected(type)
+            }
+            span.record(.response, since: started, status: status, attempt: 1)
+            return data
+        } catch {
+            let failure = HealthDiagnostics.Failure.classify(error)
+            // Service rejection was recorded with its HTTP status above.
+            if !(error is Failure) {
+                span.record(.attempt, failure.kind == .cancellation ? .cancelled : .failed,
+                            since: started, failure: failure, attempt: 1)
+            }
+            throw error
+        }
     }
 
     private func refreshToken() -> String? {
         var query = keychain
         query[kSecReturnData as String] = true
         var output: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &output) == errSecSuccess,
-              let data = output as? Data else { return nil }
+        let started = ContinuousClock.now
+        let status = SecItemCopyMatching(query as CFDictionary, &output)
+        Self.recordKeychain(status, stage: .keychainRead, started: started)
+        guard status == errSecSuccess, let data = output as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
@@ -345,11 +427,15 @@ final class Account {
         guard let tokens else { throw Failure.incomplete }
         if let refresh = tokens.RefreshToken {
             let values = [kSecValueData as String: Data(refresh.utf8)]
+            let started = ContinuousClock.now
             let updated = SecItemUpdate(keychain as CFDictionary, values as CFDictionary)
+            Self.recordKeychain(updated, stage: .keychainUpdate, started: started)
             if updated == errSecItemNotFound {
                 var item = keychain.merging(values) { _, new in new }
                 item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-                guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Failure.storage }
+                let added = SecItemAdd(item as CFDictionary, nil)
+                Self.recordKeychain(added, stage: .keychainAdd, started: started)
+                guard added == errSecSuccess else { throw Failure.storage }
             } else if updated != errSecSuccess { throw Failure.storage }
         }
         current = (tokens.AccessToken, .now.addingTimeInterval(Double(tokens.ExpiresIn)))

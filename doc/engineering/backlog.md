@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Verified locally · Integrate iOS health diagnostics.** [PR 37](https://github.com/Lingfei-Li/agentbaby/pull/37) preserves current account, care-write, capture recovery, and Developer Log behavior. Host checks, eleven Debug UI cases, Release privacy, and a synthetic bridge case passed. The source review found no remaining merge blockers. [Contract](specs-overview.md#native-ios-observability) · [Evidence](ios-observability-runbook.md#simulator-evidence)
+
 - **P1 · Dev verified · Add DeepSeek Ultrafast inference.** Deployed `c6eec76` to `agentbaby-dev`. Authenticated buffered and streaming inference, exact replay, changed-model conflict, unknown selector, input screening and authentication checks passed. [Pip turns contract](specs-overview.md#pip-agent-turns) · [PR #69](https://github.com/Lingfei-Li/agentbaby/pull/69)
 
 - **P1 · Verified locally · Verify the merged Developer Log handoff.** Debug and Release builds passed on the Observability simulator. Both tests named in [handoff 42](https://github.com/Lingfei-Li/agentbaby/issues/42) passed. Added checks for combined filters, manual and care-reset clearing, and Release UI exclusion. [Verification and screenshots](developer-log-handoff-verification.md) · [Developer Log contract](specs-overview.md#debug-activity-and-capability-catalog)
@@ -16,22 +18,23 @@
 
 ## iOS observability
 
-- **P1 · Completed · Define the iOS observability role and inspect the app.** Created the [role guide](../../ios/observability/agent.md) with its own worktree and simulator. Recorded source findings and synthetic checks in the [review](ios-observability-review.md). Engineering review remains pending.
+- **P1 · Completed · Define the iOS observability role and inspect the app.** Created the [role guide](../../ios/observability/agent.md) with its own worktree and simulator. Recorded source findings and synthetic checks in the [review](ios-observability-review.md). The role and setup merged in [PR 30](https://github.com/Lingfei-Li/agentbaby/pull/30).
 
 | Item | Priority | Status | Completion check |
 | --- | --- | --- | --- |
-| OBS-01 · Storage failure diagnostics | P1 | Proposed | Inject startup, read, and save failures. Identify the operation and safe error code. Verify committed status and duration. Coordinate the pending SQLite migration. |
-| OBS-02 · Release health diagnostics | P1 | Proposed | Verify content-free lifecycle and failure events in Release. Demonstrate a symbolicated synthetic crash and a hang investigation with no private payloads. |
-| OBS-03 · Redaction and clear boundaries | P1 | Proposed | Redact query-free URL credentials and fragments. Check reset retention and clear during an active request. Verify no old payload returns after clearing. |
-| OBS-04 · Complete operation timing | P1 | Proposed | Follow one operation through submit, generation, validation, commit, and visible reply. Report p50 and p95 on named devices against existing beta targets. |
-| OBS-05 · Capture diagnostics | P1 | Proposed | Diagnose denied access, start failure, interruption, recognition failure, and bridge disconnect with synthetic inputs and no media or credentials in events. |
-| OBS-06 · Network and account error context | P2 | Proposed | Inspect retry timing, attempt chain, cancellation, service error class, and Keychain status without revealing credentials. |
-| OBS-07 · Bounded inspector work | P2 | Proposed | Measure a large synthetic store and oversized diagnostic input. Verify bounded memory, responsive inspection, and safe failure detail. |
-| OBS-08 · Observability regression checks | P1 | Proposed | Automate redaction, retention, clear races, reset, failed-save diagnostics, and Release privacy checks. Record simulator and device coverage separately. |
-| OBS-09 · Unified developer log | P1 | Verified locally · review pending | Host checks cover HTTP levels, redaction, and clear during a request. Simulator checks cover the combined filters, detail views, clearing both sources, and Release UI exclusion. [Evidence](developer-log-handoff-verification.md) |
+| OBS-01 · Storage failure diagnostics | P1 | Host and native checks passed | Startup, migration, read failure, failed save, rollback, and original SQLite codes are covered. Verify protected-data recovery on a signed iPhone. |
+| OBS-02 · Release health diagnostics | P1 | Release privacy verified | Lifecycle, committed writes, marker exclusion, and detailed-log exclusion passed. Verify MetricKit delivery and controlled hang profiling on hardware. |
+| OBS-03 · Redaction and clear boundaries | P1 | Host and simulator verified | URL and account redaction, clear races, combined filters, details, and successful care-reset clearing passed. |
+| OBS-04 · Complete operation timing | P1 | Native stage checks passed | Three controlled turns and one bundled-model turn have correlated stages. Local replay validation precedes the committed write. Measure hardware p50/p95 against beta targets. |
+| OBS-05 · Capture diagnostics | P1 | Recovery and bridge verified | Draft recovery and synthetic bridge denial, readiness, first results, disconnect, and marker exclusion passed. Check real interruptions on hardware. |
+| OBS-06 · Network and account error context | P2 | Contracts and cancellation verified | API/guest contracts and Google browser cancellation passed. Verify signed account refresh and Keychain writes on an iPhone. |
+| OBS-07 · Bounded inspector work | P2 | Host and native checks passed | Verified diagnostic bounds, oversized saved data, 12,000 inspector rows, and native inspection. Measure memory and interaction latency on hardware. |
+| OBS-08 · Observability regression checks | P1 | Workflow verified | Host checks, eleven signed Debug UI cases, Release privacy, and the bridge workflow passed. The replay gate also rejected a missing validation event. [Runbook](ios-observability-runbook.md#verification) |
+| OBS-09 · Unified developer log | P1 | Merged and reverified | [PR 62](https://github.com/Lingfei-Li/agentbaby/pull/62) merged the handoff checks. The integrated tests preserve filters, details, clearing, and Release exclusion. |
+| OBS-10 · Remote iOS diagnostics | P2 | Proposed | Specify a cloud destination, safe correlation, retention, retries, and deletion. Verify that private care content and credentials never enter the collector. |
 
 - [Component evidence and proposed work order](ios-observability-review.md#components-needing-updates).
-- [Current diagnostic contracts](specs-overview.md#debug-activity-and-capability-catalog).
+- [Current diagnostic contracts](specs-overview.md#native-ios-observability) and [verification evidence](ios-observability-runbook.md#simulator-evidence).
 
 ## Identity
 

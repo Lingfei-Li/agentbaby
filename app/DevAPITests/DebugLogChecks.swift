@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-// Run with swiftc -DDEBUG app/AgentBaby/DebugActivityLog.swift app/DevAPITests/DebugLogChecks.swift -o /tmp/debug-log-checks
+// Run with swiftc -DDEBUG app/AgentBaby/{DebugActivityLog,HealthDiagnostics}.swift app/DevAPITests/DebugLogChecks.swift -o /tmp/debug-log-checks
 @main
 struct DebugLogChecks {
     struct Failure: Error { let message: String }

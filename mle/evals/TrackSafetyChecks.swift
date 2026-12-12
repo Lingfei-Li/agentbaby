@@ -165,7 +165,7 @@ enum TrackSafetyChecks {
         try store.beginMessage(line, reply: reply)
         try PipConversation.finish(.message(unsafeText), in: store, line: line, replyID: reply.id)
         let reopened = CareStore(storageDirectory: root)
-        let history = reopened.recentChat(limit: 30)
+        let history = try reopened.recentChat(limit: 30)
         guard reopened.chatLine(reply.id).flatMap(PipConversation.trackingText)?.contains("80 mL") == true,
               reopened.chatLine(legacy.id)?.text == unsafeText,
               !PipConversation.trackingContext(history).contains(where: { $0.text == unsafeText }),

@@ -12,23 +12,44 @@ final class SimulatorCaptureClient {
     private let session: URLSession
     private var reader: Task<Void, Never>?
 
-    init?(channel: String, receive: @escaping (URLSessionWebSocketTask.Message) -> Void, ended: @escaping () -> Void) {
+    init?(channel: String, observing span: HealthDiagnostics.Span,
+          receive: @escaping (URLSessionWebSocketTask.Message) -> Void, ended: @escaping () -> Void) {
         let file = URL.cachesDirectory.appending(path: "simulator-capture.json")
-        guard let data = try? Data(contentsOf: file),
-              let endpoint = try? JSONDecoder().decode(Endpoint.self, from: data),
-              let url = URL(string: "ws://127.0.0.1:\(endpoint.port)/") else { return nil }
+        let endpoint: Endpoint
+        do {
+            endpoint = try JSONDecoder().decode(Endpoint.self, from: Data(contentsOf: file))
+        } catch {
+            span.record(.connect, .unavailable, failure: .classify(error))
+            return nil
+        }
+        guard let url = URL(string: "ws://127.0.0.1:\(endpoint.port)/") else {
+            span.record(.connect, .failed, failure: .init(kind: .configuration))
+            return nil
+        }
         session = URLSession(configuration: .ephemeral)
         socket = session.webSocketTask(with: url)
         socket.resume()
+        span.record(.connect, .started)
         reader = Task { [socket] in
             do {
                 try await socket.send(.string(endpoint.token + " " + channel))
+                var firstPacket = true
                 while !Task.isCancelled {
                     let message = try await socket.receive()
-                    if !Task.isCancelled { receive(message) }
+                    guard !Task.isCancelled else { return }
+                    if firstPacket {
+                        firstPacket = false
+                        span.record(.connect)
+                    }
+                    receive(message)
                 }
             } catch {
-                if !Task.isCancelled { ended() }
+                guard !Task.isCancelled else { return }
+                let classification = HealthDiagnostics.Failure.classify(error)
+                let cancelled = classification.kind == .cancellation
+                span.record(.connect, cancelled ? .cancelled : .failed,
+                            failure: .init(kind: cancelled ? .cancellation : .transport, code: classification.code))
+                ended()
             }
         }
     }
