@@ -99,7 +99,7 @@ final class PipTraceLog {
         if let error, entries[index].error == nil { entries[index].error = String(describing: error) }
     }
 
-    func runSynthetic(_ turn: SyntheticPipTurn, using api: DevPipAPI, token: String) async throws -> DevPipAPI.Result {
+    func runSynthetic(_ turn: SyntheticPipTurn, run: () async throws -> DevPipAPI.Result) async throws -> DevPipAPI.Result {
         let session = self.session
         let date = Date()
         let start = ContinuousClock.now
@@ -113,7 +113,7 @@ final class PipTraceLog {
                          remoteOutput: output, outcome: outcome, error: failure), from: session)
         }
         do {
-            let result = try await api.run(turn, token: token)
+            let result = try await run()
             if case .completed(let text) = result { output = text; outcome = "Completed" }
             return result
         } catch {

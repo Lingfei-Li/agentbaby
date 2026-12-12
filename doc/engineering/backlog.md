@@ -1,6 +1,6 @@
 # Engineering backlog
 
-- **P1 · Backend verified in dev, physical-device registration pending · Guest cloud inference for iOS dev.** Live checks covered guest assertions, token renewal, ordinary and structured prompts, replay, input rejection, and account route isolation using a synthetic enrolled key. Verify Apple registration with a signed physical-device build. [Identity spec](specs-identity.md#oregon-dev-release)
+- **P1 · Client verified with stubs · Guest cloud inference for iOS dev.** Check Apple registration, assertion renewal, and same-turn replay on a physical iPhone with an App Attest development profile. [Identity spec](specs-identity.md#native-dev-verification) · [Live backend checks](specs-identity.md#oregon-dev-release)
 
 - **P1 · Verified in dev · Use the unsuffixed DeepSeek default.** Omitted and explicit DeepSeek selectors returned `200`, and exact replay preserved the response. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/23)
 

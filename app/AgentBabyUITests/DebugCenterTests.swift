@@ -40,6 +40,7 @@ final class DebugCenterTests: XCTestCase {
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Developer"].tap()
         app.buttons["Dev API"].tap()
+        XCTAssertTrue(app.staticTexts["Guest samples require App Attest on an iPhone. Local Pip is available."].exists)
         app.buttons["Check dev gateway"].tap()
         XCTAssertTrue(app.staticTexts["Dev gateway is healthy."].waitForExistence(timeout: 20))
         app.navigationBars.buttons["Developer"].tap()

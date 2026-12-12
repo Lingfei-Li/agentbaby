@@ -32,7 +32,7 @@ private final class DevRedirectPolicy: NSObject, URLSessionTaskDelegate {
 struct DevPipAPI {
     enum Result { case completed(String), pending }
     typealias Transport = (URLRequest) async throws -> (Data, URLResponse)
-    private static let base = URL(string: "https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com")!
+    static let origin = URL(string: "https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com")!
     private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
@@ -42,12 +42,17 @@ struct DevPipAPI {
         return URLSession(configuration: config, delegate: DevRedirectPolicy(), delegateQueue: nil)
     }()
     private let transport: Transport
-    init(transport: @escaping Transport = { try await DebugActivity.send($0, using: Self.session) }) {
+    init(transport: @escaping Transport = { request in
+        if request.url?.path.hasPrefix("/v1/guest/") == true {
+            return try await Self.session.data(for: request)
+        }
+        return try await DebugActivity.send(request, using: Self.session)
+    }) {
         self.transport = transport
     }
 
     func checkHealth() async throws {
-        let request = URLRequest(url: Self.base.appending(path: "health"))
+        let request = URLRequest(url: Self.origin.appending(path: "health"))
         let (data, response) = try await transport(request)
         try Task.checkCancellation()
         guard (response as? HTTPURLResponse)?.statusCode == 200,
@@ -67,7 +72,7 @@ struct DevPipAPI {
             let region, locale, status: String
             let bundle: Bundle
         }
-        let url = Self.base.appending(path: "v1/content/manifest")
+        let url = Self.origin.appending(path: "v1/content/manifest")
             .appending(queryItems: [.init(name: "region", value: "US"), .init(name: "locale", value: "en-US")])
         let (data, response) = try await transport(URLRequest(url: url))
         try Task.checkCancellation()
@@ -86,10 +91,60 @@ struct DevPipAPI {
         else { throw DevPipError.invalidResponse }
     }
 
+    struct GuestCredential: Decodable {
+        let accessToken: String
+        let tokenType: String
+        let expiresInSeconds: TimeInterval
+    }
+
+    func guestChallenge() async throws -> String {
+        struct Challenge: Decodable { let challenge: String; let expiresInSeconds: Int }
+        let reply: Challenge = try await guestRequest("v1/guest/challenges")
+        guard reply.expiresInSeconds == 120,
+              reply.challenge.utf8.count == 43,
+              reply.challenge.utf8.allSatisfy({
+                  (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
+              })
+        else { throw DevPipError.invalidResponse }
+        return reply.challenge
+    }
+
+    func exchangeGuestProof(challenge: String, keyID: String, kind: GuestProofKind, proof: Data) async throws -> GuestCredential {
+        let body = try JSONEncoder().encode([
+            "challenge": challenge, "keyId": keyID, "proofType": kind.rawValue, "proof": proof.base64EncodedString()
+        ])
+        let reply: GuestCredential = try await guestRequest("v1/guest/sessions", body: body)
+        guard reply.tokenType == "Bearer", reply.expiresInSeconds == 600, !reply.accessToken.isEmpty
+        else { throw DevPipError.invalidResponse }
+        return reply
+    }
+
+    private func guestRequest<Value: Decodable>(_ path: String, body: Data? = nil) async throws -> Value {
+        try Task.checkCancellation()
+        var request = URLRequest(url: Self.origin.appending(path: path))
+        request.httpMethod = "POST"
+        if let body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let (data, response) = try await transport(request)
+        try Task.checkCancellation()
+        guard let http = response as? HTTPURLResponse else { throw DevPipError.invalidResponse }
+        guard http.statusCode == 201 else { throw Self.serviceError(http, data: data) }
+        return try JSONDecoder().decode(Value.self, from: data)
+    }
+
+    private static func serviceError(_ response: HTTPURLResponse, data: Data) -> DevPipError {
+        struct Failure: Decodable { struct Detail: Decodable { let code: String }; let error: Detail }
+        let code = (try? JSONDecoder().decode(Failure.self, from: data))?.error.code
+        let delay = response.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
+        return .service(response.statusCode, code, retryAfter: delay)
+    }
+
     /// A pending turn can outlive a disconnection. Only replay the original envelope.
     func run(_ turn: SyntheticPipTurn, token: String) async throws -> Result {
         guard !token.isEmpty else { throw DevPipError.missingToken }
-        var request = URLRequest(url: Self.base.appending(path: "v1/agent/turns"))
+        var request = URLRequest(url: Self.origin.appending(path: "v1/agent/turns"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
@@ -115,10 +170,7 @@ struct DevPipAPI {
                 try await Task.sleep(for: .seconds(1))
                 if poll == 3 { return .pending }
             default:
-                struct Failure: Decodable { struct Detail: Decodable { let code: String }; let error: Detail }
-                let code = (try? decoder.decode(Failure.self, from: data))?.error.code
-                let delay = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
-                throw DevPipError.service(http.statusCode, code, retryAfter: delay)
+                throw Self.serviceError(http, data: data)
             }
         }
         return .pending
