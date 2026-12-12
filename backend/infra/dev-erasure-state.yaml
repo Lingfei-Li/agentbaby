@@ -6,7 +6,7 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      TableName: agentbaby-health-dev-ErasureRestoreLedger
+      TableName: agentbaby-dev-ErasureRestoreLedger
       BillingMode: PAY_PER_REQUEST
       DeletionProtectionEnabled: true
       PointInTimeRecoverySpecification:
@@ -28,22 +28,22 @@ Resources:
     UpdateReplacePolicy: Retain
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /agentbaby/agentbaby-health-dev/lifecycle-erasure-worker
+      LogGroupName: /agentbaby/agentbaby-dev/lifecycle-erasure-worker
       RetentionInDays: 14
 Outputs:
   LedgerName:
     Value: !Ref LifecycleErasureLedger
     Export:
-      Name: AgentBabyDevErasureLedgerName
+      Name: !Sub '${AWS::StackName}:LedgerName'
   LedgerArn:
     Value: !GetAtt LifecycleErasureLedger.Arn
     Export:
-      Name: AgentBabyDevErasureLedgerArn
+      Name: !Sub '${AWS::StackName}:LedgerArn'
   WorkerLogName:
     Value: !Ref LifecycleErasureWorkerLogs
     Export:
-      Name: AgentBabyDevErasureWorkerLogName
+      Name: !Sub '${AWS::StackName}:WorkerLogName'
   WorkerLogArn:
     Value: !GetAtt LifecycleErasureWorkerLogs.Arn
     Export:
-      Name: AgentBabyDevErasureWorkerLogArn
+      Name: !Sub '${AWS::StackName}:WorkerLogArn'

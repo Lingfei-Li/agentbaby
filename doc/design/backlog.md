@@ -26,6 +26,9 @@
   - [Review and screenshots](reviews/2026-12-12-ios/review.md)
   - [Design specs](specs.md) · [iOS design engineer](../../ios/design_eng/agent.md)
 
+- **Hold to talk · Done**
+  - [Hold, release, cancel, and switch to typing](specs.md).
+
 - **Recover from denied capture permissions · Proposed**
   - Describe the available input. Offer “Type instead” and keep any captured details.
   - Test camera only, microphone only, and both denied.
@@ -162,6 +165,10 @@
 - **P1 · Floating Day date strip · Removed from prototype**
   - Verify Day navigation by swiping or using the arrows.
   - [Design spec](specs.md#timeline-and-handoffs)
+
+- **P1 · Live voice preview during Hold to talk · Done in prototype**
+  - Hold and speak. Verify live text replaces the waveform. Release once. Cancel or release silently to discard the preview.
+  - [Design spec](specs.md#p2--presentation-and-prototyping)
 
 ## Native iOS review follow-ups · December 12, 2026
 

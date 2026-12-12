@@ -1,8 +1,37 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: agentbaby pilot HTTP API
+Description: agentbaby application API and data services
 Parameters:
+  DeploymentEnvironment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, prod]
+  ErasureStateStackName:
+    Type: String
+    Default: agentbaby-dev-retention
+    AllowedValues: [agentbaby-dev-retention]
   EnableProtectedLifecycle:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+  EnablePushDelivery:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+  DevApnsSecretArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/apns-provider-[A-Za-z0-9]{6})?$'
+  DevPushTokenKey:
+    Type: String
+    NoEcho: true
+    Default: ''
+    AllowedPattern: '^([a-f0-9]{64})?$'
+  EnableSyntheticMemoryGeneration:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+  EnableSyntheticMemoryModel:
     Type: String
     AllowedValues: ['true', 'false']
     Default: 'false'
@@ -16,8 +45,8 @@ Parameters:
     Default: 'false'
   DevLifecycleOrigin:
     Type: String
-    Default: https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com
-    AllowedValues: [https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com]
+    Default: ''
+    AllowedPattern: '^(https://[a-z0-9]+[.]execute-api[.]us-west-2[.]amazonaws[.]com)?$'
   DevLifecycleActors:
     Type: String
     Default: ''
@@ -83,21 +112,28 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
-  PipApprovedInputSha256:
+  EnableGuestIdentity:
     Type: String
-    Default: ''
-    AllowedValues:
-      - ''
-      # SHA-256 of the JSON string "Explain how a prism separates white light."
-      - 1c660b8ddbe22323b6ed4c39827ddad662e70f437c7013e3c6eb091023cdde30
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  GuestAppAttestAppId:
+    Type: String
+    Default: '5V6E6Z26D5.com.agentbaby.ios'
+    AllowedPattern: '^[A-Z0-9]{10}\.[A-Za-z0-9.-]+$'
+  GuestAppAttestEnvironment:
+    Type: String
+    Default: development
+    AllowedValues: [development, production]
   PipFireworksSecretArn:
     Type: String
     Default: ''
     AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/fireworks-api-key-[A-Za-z0-9]{6})?$'
 Conditions:
+  DevelopmentDeployment: !Equals [!Ref DeploymentEnvironment, dev]
   ErasureRestoreLedgerEnabled: !And
     - !Equals [!Ref EnableErasureRestoreLedger, 'true']
-    - !Equals [!Ref AWS::StackName, agentbaby-health-dev]
+    - !Equals [!Ref AWS::StackName, agentbaby-dev]
+    - !Condition DevelopmentDeployment
     - !Equals [!Ref AWS::Region, us-west-2]
   LifecycleErasureEnabled: !And
     - !Condition ErasureRestoreLedgerEnabled
@@ -105,25 +141,62 @@ Conditions:
     - !Equals [!Ref EnableLifecycleErasure, 'true']
   ProtectedLifecycleEnabled: !And
     - !Equals [!Ref EnableProtectedLifecycle, 'true']
-    - !Equals [!Ref AWS::StackName, agentbaby-health-dev]
+    - !Equals [!Ref AWS::StackName, agentbaby-dev]
+    - !Condition DevelopmentDeployment
     - !Equals [!Ref AWS::Region, us-west-2]
-    - !Not [!Equals [!Ref DevLifecycleActors, '']]
     - !Not [!Equals [!Ref DevLifecycleActorsExpireAt, '']]
     - !Not [!Equals [!Ref DevLifecycleCursorKey, '']]
+    - !Not [!Equals [!Ref DevLifecycleOrigin, '']]
+  PushDeliveryEnabled: !And
+    - !Condition ProtectedLifecycleEnabled
+    - !Equals [!Ref EnablePushDelivery, 'true']
+    - !Not [!Equals [!Ref DevApnsSecretArn, '']]
+    - !Not [!Equals [!Ref DevPushTokenKey, '']]
+  SyntheticMemoryGenerationEnabled: !And
+    - !Condition ProtectedLifecycleEnabled
+    - !Equals [!Ref EnableSyntheticMemoryGeneration, 'true']
+  SyntheticMemoryModelEnabled: !And
+    - !Condition SyntheticMemoryGenerationEnabled
+    - !Equals [!Ref EnableSyntheticMemoryModel, 'true']
+    - !Not [!Equals [!Ref PipFireworksSecretArn, '']]
+  ChangeDeliveryEnabled: !Or
+    - !Condition PushDeliveryEnabled
+    - !Condition SyntheticMemoryGenerationEnabled
   GuideHelpEnabled: !And
     - !Equals [!Ref EnableGuideHelp, 'true']
     - !Equals [!Ref 'AWS::Region', us-west-2]
-    - !Or
-      - !Equals [!Ref 'AWS::StackName', agentbaby-health-dev]
-      - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
+    - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
+    - !Condition DevelopmentDeployment
   PipAgentEnabled: !And
     - !Equals [!Ref EnablePipAgent, 'true']
-    - !Not [!Equals [!Ref PipApprovedInputSha256, '']]
     - !Equals [!Ref 'AWS::Region', us-west-2]
-    - !Or
-      - !Equals [!Ref 'AWS::StackName', agentbaby-health-dev]
-      - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
+    - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
+    - !Condition DevelopmentDeployment
+  GuestIdentityEnabled: !And
+    - !Condition PipAgentEnabled
+    - !Equals [!Ref EnableGuestIdentity, 'true']
 Rules:
+  PushDeliveryCredentials:
+    RuleCondition:
+      Fn::Equals: [!Ref EnablePushDelivery, 'true']
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Not:
+                - Fn::Equals: [!Ref DevApnsSecretArn, '']
+            - Fn::Not:
+                - Fn::Equals: [!Ref DevPushTokenKey, '']
+        AssertDescription: Configure a dev APNs secret ARN and token encryption key before enabling delivery.
+  SyntheticMemoryModelCredential:
+    RuleCondition:
+      Fn::Equals: [!Ref EnableSyntheticMemoryModel, 'true']
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Equals: [!Ref EnableSyntheticMemoryGeneration, 'true']
+            - Fn::Not:
+                - Fn::Equals: [!Ref PipFireworksSecretArn, '']
+        AssertDescription: Enable synthetic generation and configure the dev Fireworks secret before enabling the model.
   PipFireworksCredential:
     RuleCondition:
       Fn::Equals: [!Ref EnablePipAgent, 'true']
@@ -159,9 +232,36 @@ Globals:
         RATE_MODEL_ELEVATED_PER_DAY: !Ref RateModelElevatedPerDay
         RATE_MODEL_GLOBAL_PER_DAY: !Ref RateModelGlobalPerDay
 Resources:
-  HealthApi:
+  ServiceApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      DefinitionBody:
+        openapi: 3.0.1
+        info:
+          title: !Sub ${AWS::StackName}-api
+          version: '1'
+        paths:
+          /v1/agent/turns:
+            post:
+              security: !If
+                - GuestIdentityEnabled
+                - [{PipGuestAndCognito: []}]
+                - [{EnrollmentJwt: []}]
+        components:
+          securitySchemes:
+            PipGuestAndCognito: !If
+              - GuestIdentityEnabled
+              - type: apiKey
+                name: Authorization
+                in: header
+                x-amazon-apigateway-authorizer:
+                  type: request
+                  identitySource: '$request.header.Authorization'
+                  authorizerPayloadFormatVersion: '2.0'
+                  enableSimpleResponses: true
+                  authorizerResultTtlInSeconds: 0
+                  authorizerUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${PipGuestAuthorizerFunction.Arn}/invocations
+              - !Ref 'AWS::NoValue'
       DefaultRouteSettings:
         ThrottlingRateLimit: !Ref GatewayDefaultRequestsPerSecond
         ThrottlingBurstLimit: !Ref GatewayDefaultBurst
@@ -223,119 +323,12 @@ Resources:
           KeyType: HASH
       SSESpecification:
         SSEEnabled: true
-  # Keep the prior SAM-generated roles managed while the Lambdas move to bounded roles.
-  HealthFunctionRole:
+  ProbeRuntimeRole:
     Type: AWS::IAM::Role
     Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-        - Action:
-          - sts:AssumeRole
-          Effect: Allow
-          Principal:
-            Service:
-            - lambda.amazonaws.com
-      ManagedPolicyArns:
-      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
-      Tags:
-      - Key: lambda:createdBy
-        Value: SAM
-  ContentManifestFunctionRole:
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-        - Action:
-          - sts:AssumeRole
-          Effect: Allow
-          Principal:
-            Service:
-            - lambda.amazonaws.com
-      ManagedPolicyArns:
-      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
-      Policies:
-      - PolicyName: ContentManifestFunctionRolePolicy0
-        PolicyDocument:
-          Statement:
-          - Effect: Allow
-            Action: s3:GetObjectVersion
-            Resource:
-              Fn::Sub: ${ContentBucket.Arn}/bundles/*
-      Tags:
-      - Key: lambda:createdBy
-        Value: SAM
-  EnrollmentFunctionRole:
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-        - Action:
-          - sts:AssumeRole
-          Effect: Allow
-          Principal:
-            Service:
-            - lambda.amazonaws.com
-      ManagedPolicyArns:
-      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
-      Policies:
-      - PolicyName: EnrollmentFunctionRolePolicy0
-        PolicyDocument:
-          Statement:
-          - Effect: Allow
-            Action:
-            - dynamodb:GetItem
-            - dynamodb:PutItem
-            - dynamodb:UpdateItem
-            - dynamodb:ConditionCheckItem
-            Resource:
-              Fn::GetAtt:
-              - EnrollmentTable
-              - Arn
-          - Effect: Allow
-            Action: dynamodb:Query
-            Resource:
-            - Fn::GetAtt:
-              - EnrollmentTable
-              - Arn
-            - Fn::Sub: ${EnrollmentTable.Arn}/index/MembershipByUser
-      Tags:
-      - Key: lambda:createdBy
-        Value: SAM
-  GuideHelpFunctionRole:
-    Type: AWS::IAM::Role
-    Condition: GuideHelpEnabled
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-        - Action:
-          - sts:AssumeRole
-          Effect: Allow
-          Principal:
-            Service:
-            - lambda.amazonaws.com
-      ManagedPolicyArns:
-      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
-      Policies:
-      - PolicyName: GuideHelpFunctionRolePolicy0
-        PolicyDocument:
-          Statement:
-          - Effect: Allow
-            Action: bedrock:InvokeModel
-            Resource:
-              Fn::Sub: arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
-      Tags:
-      - Key: lambda:createdBy
-        Value: SAM
-  HealthRateFunctionRole:
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: !Sub ${AWS::StackName}-HealthRateRuntime
-      Path: /agentbaby/dev/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      RoleName: !Sub ${AWS::StackName}-ProbeRuntime
+      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -344,13 +337,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
-        - PolicyName: HealthRateExecution
+        - PolicyName: ProbeExecution
           PolicyDocument:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt HealthLogs.Arn
+                Resource: !GetAtt ProbeLogs.Arn
               - Effect: Allow
                 Action: dynamodb:UpdateItem
                 Resource: !GetAtt RateCounters.Arn
@@ -363,8 +356,8 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub ${AWS::StackName}-ContentManifestRateRuntime
-      Path: /agentbaby/dev/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -395,8 +388,8 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub ${AWS::StackName}-EnrollmentRateRuntime
-      Path: /agentbaby/dev/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -432,15 +425,15 @@ Resources:
                 - ErasureRestoreLedgerEnabled
                 - Effect: Allow
                   Action: dynamodb:GetItem
-                  Resource: !ImportValue AgentBabyDevErasureLedgerArn
+                  Resource: {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerArn'}
                 - !Ref AWS::NoValue
   GuideHelpRateFunctionRole:
     Condition: GuideHelpEnabled
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub ${AWS::StackName}-GuideHelpRateRuntime
-      Path: /agentbaby/dev/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -467,12 +460,12 @@ Resources:
               - Effect: Allow
                 Action: bedrock:InvokeModel
                 Resource: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
-  HealthLogs:
+  ProbeLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub /agentbaby/${AWS::StackName}/health
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/probe
       RetentionInDays: 14
-  HealthFunction:
+  ProbeFunction:
     Type: AWS::Serverless::Function
     Metadata:
       BuildMethod: makefile
@@ -481,18 +474,18 @@ Resources:
       Architectures: [x86_64]
       Handler: bootstrap
       CodeUri: .
-      Role: !GetAtt HealthRateFunctionRole.Arn
+      Role: !GetAtt ProbeRuntimeRole.Arn
       Timeout: 3
       LoggingConfig:
-        LogGroup: !Ref HealthLogs
+        LogGroup: !Ref ProbeLogs
       Environment:
         Variables:
           RATE_GUEST_PEPPER: !Ref RateGuestPepper
       Events:
-        GetHealth:
+        GetProbe:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /health
             PayloadFormatVersion: '2.0'
@@ -501,6 +494,7 @@ Resources:
     DeletionPolicy: RetainExceptOnCreate
     UpdateReplacePolicy: Retain
     Properties:
+      BucketName: !Sub ${AWS::StackName}-content-${AWS::AccountId}
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
@@ -562,13 +556,16 @@ Resources:
         GetContentManifest:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/content/manifest
             PayloadFormatVersion: '2.0'
   EnrollmentUserPool:
     Type: AWS::Cognito::UserPool
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
     Properties:
+      UserPoolName: !Sub ${AWS::StackName}-accounts
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: false
       AutoVerifiedAttributes: [email]
@@ -576,7 +573,10 @@ Resources:
         CaseSensitive: false
   EnrollmentUserPoolClient:
     Type: AWS::Cognito::UserPoolClient
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
     Properties:
+      ClientName: !Sub ${AWS::StackName}-mobile
       UserPoolId: !Ref EnrollmentUserPool
       GenerateSecret: false
       PreventUserExistenceErrors: ENABLED
@@ -587,6 +587,8 @@ Resources:
         AccessToken: minutes
   EnrollmentTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -599,6 +601,10 @@ Resources:
           KeyType: HASH
         - AttributeName: sk
           KeyType: RANGE
+      StreamSpecification: !If
+        - ChangeDeliveryEnabled
+        - StreamViewType: KEYS_ONLY
+        - !Ref AWS::NoValue
       GlobalSecondaryIndexes:
         - IndexName: MembershipByUser
           KeySchema:
@@ -647,7 +653,7 @@ Resources:
         ChooseAppHelp:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: POST
             Path: /v1/guide/help
             PayloadFormatVersion: '2.0'
@@ -675,40 +681,13 @@ Resources:
         Enabled: true
       SSESpecification:
         SSEEnabled: true
-  PipAgentFunctionRole:
-    Condition: PipAgentEnabled
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: lambda.amazonaws.com
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: PipAgentExecution
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: bedrock:InvokeModel
-                Resource:
-                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
-                  - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default
-              - Effect: Allow
-                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
-                Resource: !GetAtt PipTurnReceipts.Arn
-              - Effect: Allow
-                Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt PipAgentLogs.Arn
   PipFireworksFunctionRole:
     Condition: PipAgentEnabled
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub ${AWS::StackName}-PipFireworksRuntime
-      Path: /agentbaby/dev/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -760,19 +739,106 @@ Resources:
         Variables:
           RATE_ENTITLEMENTS_TABLE: !Ref RateEntitlements
           PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
-          PIP_APPROVED_INPUT_SHA256: !Ref PipApprovedInputSha256
           PIP_FIREWORKS_SECRET_ARN: !Ref PipFireworksSecretArn
           PIP_TURNS_TABLE: !Ref PipTurnReceipts
+          RATE_GUEST_PEPPER: !If [GuestIdentityEnabled, !Ref RateGuestPepper, !Ref 'AWS::NoValue']
       Events:
         RunPipTurn:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: POST
             Path: /v1/agent/turns
             PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
+  GuestIdentityTable:
+    Condition: GuestIdentityEnabled
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: deleteAt
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+  GuestIdentityLogs:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/guest-identity
+      RetentionInDays: 14
+  PipGuestAuthorizerLogs:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/pip-guest-authorizer
+      RetentionInDays: 14
+  GuestIdentityFunction:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      Architectures: [x86_64]
+      CodeUri: guest-identity/
+      Handler: session.handler
+      MemorySize: 256
+      Timeout: 12
+      ReservedConcurrentExecutions: 4
+      Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-GuestIdentityRuntime
+      LoggingConfig:
+        LogGroup: !Ref GuestIdentityLogs
+      Environment:
+        Variables:
+          GUEST_IDENTITY_TABLE: !Ref GuestIdentityTable
+          RATE_GUEST_PEPPER: !Ref RateGuestPepper
+          APP_ATTEST_APP_ID: !Ref GuestAppAttestAppId
+          APP_ATTEST_ENVIRONMENT: !Ref GuestAppAttestEnvironment
+      Events:
+        NewChallenge:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ServiceApi
+            Method: POST
+            Path: /v1/guest/challenges
+            PayloadFormatVersion: '2.0'
+        ExchangeProof:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ServiceApi
+            Method: POST
+            Path: /v1/guest/sessions
+            PayloadFormatVersion: '2.0'
+  PipGuestAuthorizerFunction:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      Architectures: [x86_64]
+      CodeUri: guest-identity/
+      Handler: authorize.handler
+      MemorySize: 256
+      Timeout: 6
+      Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-PipGuestAuthorizerRuntime
+      LoggingConfig:
+        LogGroup: !Ref PipGuestAuthorizerLogs
+      Environment:
+        Variables:
+          GUEST_IDENTITY_TABLE: !Ref GuestIdentityTable
+          PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
+          PIP_CLIENT_ID: !Ref EnrollmentUserPoolClient
+  PipGuestAuthorizerInvokePermission:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PipGuestAuthorizerFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ServiceApi}/authorizers/*
   LifecycleCiphertextBucket:
     Condition: ProtectedLifecycleEnabled
     Type: AWS::S3::Bucket
@@ -822,8 +888,8 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub ${AWS::StackName}-LifecycleRuntime
-      Path: /agentbaby/dev/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -857,7 +923,7 @@ Resources:
                 - ErasureRestoreLedgerEnabled
                 - Effect: Allow
                   Action: [dynamodb:GetItem, dynamodb:PutItem]
-                  Resource: !ImportValue AgentBabyDevErasureLedgerArn
+                  Resource: {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerArn'}
                   Condition:
                     ForAllValues:StringEquals:
                       dynamodb:LeadingKeys: RESTORE-SUPPRESSION
@@ -886,7 +952,7 @@ Resources:
           LIFECYCLE_ERASURE_LEDGER:
             Fn::If:
               - ErasureRestoreLedgerEnabled
-              - !ImportValue AgentBabyDevErasureLedgerName
+              - {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerName'}
               - !Ref AWS::NoValue
           ENROLLMENT_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
           LIFECYCLE_DEV_ACTORS: !Ref DevLifecycleActors
@@ -894,12 +960,60 @@ Resources:
           LIFECYCLE_CIPHERTEXT_BUCKET: !Ref LifecycleCiphertextBucket
           LIFECYCLE_CURSOR_KEY: !Ref DevLifecycleCursorKey
           LIFECYCLE_ORIGIN: !Ref DevLifecycleOrigin
+          LIFECYCLE_PUSH_ENABLED: !If [PushDeliveryEnabled, '1', '0']
+          LIFECYCLE_PUSH_TOKEN_KEY: !If [PushDeliveryEnabled, !Ref DevPushTokenKey, !Ref AWS::NoValue]
+          LIFECYCLE_GENERATION_ENABLED: !If [SyntheticMemoryGenerationEnabled, '1', '0']
           RATE_GUEST_PEPPER: !Ref RateGuestPepper
       Events:
+        RegisterPush:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ServiceApi
+            Method: PUT
+            Path: /v1/users/me/devices/{deviceId}/push-registration
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        RemovePush:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ServiceApi
+            Method: DELETE
+            Path: /v1/users/me/devices/{deviceId}/push-registration
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        RequestMemoryGeneration:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ServiceApi
+            Method: POST
+            Path: /v1/memory/scopes/{scopeId}/generation-requests
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        ReadMemoryGeneration:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ServiceApi
+            Method: GET
+            Path: /v1/memory/scopes/{scopeId}/generation-requests/{jobId}
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
+        ReadMemoryGenerationResults:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ServiceApi
+            Method: GET
+            Path: /v1/memory/scopes/{scopeId}/generation-results
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: EnrollmentJwt
         GetHouseholdDevice:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/households/{householdId}/devices/{id}
             PayloadFormatVersion: '2.0'
@@ -908,7 +1022,7 @@ Resources:
         ApproveHouseholdDevice:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: POST
             Path: /v1/households/{householdId}/devices/{id}/approve
             PayloadFormatVersion: '2.0'
@@ -917,7 +1031,7 @@ Resources:
         RevokeHouseholdDevice:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: DELETE
             Path: /v1/households/{householdId}/devices/{id}/grant
             PayloadFormatVersion: '2.0'
@@ -926,7 +1040,7 @@ Resources:
         HouseholdAppendChange:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: POST
             Path: /v1/households/{householdId}/changes
             PayloadFormatVersion: '2.0'
@@ -935,7 +1049,7 @@ Resources:
         HouseholdReadChanges:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/households/{householdId}/changes
             PayloadFormatVersion: '2.0'
@@ -944,7 +1058,7 @@ Resources:
         StartMemorySync:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: PUT
             Path: /v1/memory/sync-sessions/{syncId}
             PayloadFormatVersion: '2.0'
@@ -953,7 +1067,7 @@ Resources:
         GetMemorySync:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/memory/sync-sessions/{syncId}
             PayloadFormatVersion: '2.0'
@@ -962,7 +1076,7 @@ Resources:
         AbortMemorySync:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: DELETE
             Path: /v1/memory/sync-sessions/{syncId}
             PayloadFormatVersion: '2.0'
@@ -971,7 +1085,7 @@ Resources:
         PutMemoryChunk:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: PUT
             Path: /v1/memory/sync-sessions/{syncId}/chunks/{chunkId}
             PayloadFormatVersion: '2.0'
@@ -980,7 +1094,7 @@ Resources:
         ReadMemoryChunk:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/memory/sync-sessions/{syncId}/chunks/{chunkId}
             PayloadFormatVersion: '2.0'
@@ -989,7 +1103,7 @@ Resources:
         CommitMemorySync:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: POST
             Path: /v1/memory/sync-sessions/{syncId}/commit
             PayloadFormatVersion: '2.0'
@@ -998,7 +1112,7 @@ Resources:
         MemoryAppendChange:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: POST
             Path: /v1/memory/scopes/{scopeId}/changes
             PayloadFormatVersion: '2.0'
@@ -1007,7 +1121,7 @@ Resources:
         MemoryReadChanges:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/memory/scopes/{scopeId}/changes
             PayloadFormatVersion: '2.0'
@@ -1016,7 +1130,7 @@ Resources:
         GetMemoryScope:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/memory/scopes/{scopeId}
             PayloadFormatVersion: '2.0'
@@ -1025,7 +1139,7 @@ Resources:
         EnrollPersonalDevice:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: PUT
             Path: /v1/users/me/devices/{id}
             PayloadFormatVersion: '2.0'
@@ -1034,7 +1148,7 @@ Resources:
         RevokePersonalDevice:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: DELETE
             Path: /v1/users/me/devices/{id}
             PayloadFormatVersion: '2.0'
@@ -1043,7 +1157,7 @@ Resources:
         ReadScopeKeys:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/crypto/scopes/{scopeId}/keys
             PayloadFormatVersion: '2.0'
@@ -1052,7 +1166,7 @@ Resources:
         WriteKeyEpoch:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: PUT
             Path: /v1/crypto/scopes/{scopeId}/epochs/{epoch}
             PayloadFormatVersion: '2.0'
@@ -1061,7 +1175,7 @@ Resources:
         ListMemoryScopes:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/memory/scopes
             PayloadFormatVersion: '2.0'
@@ -1070,7 +1184,7 @@ Resources:
         ListPersonalDevices:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/users/me/devices
             PayloadFormatVersion: '2.0'
@@ -1079,12 +1193,219 @@ Resources:
         GetMemorySnapshot:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/memory/scopes/{scopeId}/snapshot
             PayloadFormatVersion: '2.0'
             Auth:
               Authorizer: EnrollmentJwt
+  ChangeDeliveryDeadLetters:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${AWS::StackName}-change-delivery-dlq
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 86400
+  ChangeDeliveryQueue:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${AWS::StackName}-change-delivery
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 360
+      MessageRetentionPeriod: 86400
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ChangeDeliveryDeadLetters.Arn
+        maxReceiveCount: 5
+  ChangeDeliveryPipeRole:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-ChangeDeliveryPipe
+      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: pipes.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEquals:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:pipes:${AWS::Region}:${AWS::AccountId}:pipe/${AWS::StackName}-change-delivery
+      Policies:
+        - PolicyName: StreamToSqs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:DescribeStream, dynamodb:GetRecords, dynamodb:GetShardIterator]
+                Resource: !GetAtt EnrollmentTable.StreamArn
+              - Effect: Allow
+                Action: dynamodb:ListStreams
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: [!GetAtt ChangeDeliveryQueue.Arn, !GetAtt ChangeDeliveryDeadLetters.Arn]
+  ChangeDeliveryPipe:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::Pipes::Pipe
+    Properties:
+      Name: !Sub ${AWS::StackName}-change-delivery
+      RoleArn: !GetAtt ChangeDeliveryPipeRole.Arn
+      Source: !GetAtt EnrollmentTable.StreamArn
+      SourceParameters:
+        DynamoDBStreamParameters:
+          BatchSize: 1
+          StartingPosition: TRIM_HORIZON
+          MaximumRetryAttempts: 8
+          MaximumRecordAgeInSeconds: 3600
+          DeadLetterConfig:
+            Arn: !GetAtt ChangeDeliveryDeadLetters.Arn
+        FilterCriteria:
+          Filters:
+            - Pattern: '{"eventName":["INSERT"],"dynamodb":{"Keys":{"pk":{"S":["PUSH-INTENT","GENERATION-INTENT"]}}}}'
+      Target: !GetAtt ChangeDeliveryQueue.Arn
+      TargetParameters:
+        InputTemplate: '"<$.dynamodb.Keys.sk.S>"'
+  ChangeDeliveryLogs:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/change-delivery
+      RetentionInDays: 14
+  ChangeDeliveryWorkerRole:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AWS::StackName}-ChangeDeliveryWorker
+      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: HandleChangeDelivery
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ChangeDeliveryLogs.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:ConditionCheckItem, dynamodb:Query]
+                Resource: !GetAtt EnrollmentTable.Arn
+              - Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !GetAtt ChangeDeliveryQueue.Arn
+              - !If
+                - ErasureRestoreLedgerEnabled
+                - Effect: Allow
+                  Action: dynamodb:GetItem
+                  Resource: {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerArn'}
+                  Condition:
+                    ForAllValues:StringEquals:
+                      dynamodb:LeadingKeys: RESTORE-SUPPRESSION
+                    'Null':
+                      dynamodb:LeadingKeys: 'false'
+                - !Ref AWS::NoValue
+              - !If
+                - SyntheticMemoryModelEnabled
+                - Effect: Allow
+                  Action: secretsmanager:GetSecretValue
+                  Resource: !Ref PipFireworksSecretArn
+                  Condition:
+                    StringEquals:
+                      aws:ResourceAccount: !Ref AWS::AccountId
+                      secretsmanager:VersionStage: AWSCURRENT
+                - !Ref AWS::NoValue
+              - !If
+                - PushDeliveryEnabled
+                - Effect: Allow
+                  Action: secretsmanager:GetSecretValue
+                  Resource: !Ref DevApnsSecretArn
+                  Condition:
+                    StringEquals:
+                      aws:ResourceAccount: !Ref AWS::AccountId
+                      secretsmanager:VersionStage: AWSCURRENT
+                - !Ref AWS::NoValue
+  ChangeDeliveryWorker:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      Runtime: provided.al2023
+      Architectures: [x86_64]
+      Handler: bootstrap
+      CodeUri: .
+      Role: !GetAtt ChangeDeliveryWorkerRole.Arn
+      MemorySize: 384
+      Timeout: 60
+      ReservedConcurrentExecutions: 3
+      LoggingConfig:
+        LogGroup: !Ref ChangeDeliveryLogs
+      Environment:
+        Variables:
+          ENROLLMENT_TABLE: !Ref EnrollmentTable
+          LIFECYCLE_ERASURE_LEDGER: !If [ErasureRestoreLedgerEnabled, {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerName'}, !Ref AWS::NoValue]
+          LIFECYCLE_DEV_ACTORS: !Ref DevLifecycleActors
+          LIFECYCLE_DEV_ACTORS_EXPIRE_AT: !Ref DevLifecycleActorsExpireAt
+          LIFECYCLE_PUSH_ENABLED: !If [PushDeliveryEnabled, '1', '0']
+          LIFECYCLE_PUSH_TOKEN_KEY: !If [PushDeliveryEnabled, !Ref DevPushTokenKey, !Ref AWS::NoValue]
+          LIFECYCLE_APNS_SECRET_ARN: !If [PushDeliveryEnabled, !Ref DevApnsSecretArn, !Ref AWS::NoValue]
+          LIFECYCLE_GENERATION_ENABLED: !If [SyntheticMemoryGenerationEnabled, '1', '0']
+          LIFECYCLE_GENERATION_FIREWORKS_ARN: !If [SyntheticMemoryModelEnabled, !Ref PipFireworksSecretArn, !Ref AWS::NoValue]
+          LIFECYCLE_PUSH_WORKER: '1'
+      Events:
+        ChangeDelivery:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ChangeDeliveryQueue.Arn
+            BatchSize: 1
+            ScalingConfig:
+              MaximumConcurrency: 3
+            FunctionResponseTypes: [ReportBatchItemFailures]
+  ChangeDeliveryQueueAge:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/SQS
+      MetricName: ApproximateAgeOfOldestMessage
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt ChangeDeliveryQueue.QueueName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 300
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+  ChangeDeliveryDeadLetterAlarm:
+    Condition: ChangeDeliveryEnabled
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt ChangeDeliveryDeadLetters.QueueName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
   LifecycleEraseFunction:
     Condition: LifecycleErasureEnabled
     Type: AWS::Serverless::Function
@@ -1107,7 +1428,7 @@ Resources:
           LIFECYCLE_ERASURE_LEDGER:
             Fn::If:
               - ErasureRestoreLedgerEnabled
-              - !ImportValue AgentBabyDevErasureLedgerName
+              - {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerName'}
               - !Ref AWS::NoValue
           LIFECYCLE_ERASURE_POOL: !Ref EnrollmentUserPool
           ENROLLMENT_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
@@ -1121,7 +1442,7 @@ Resources:
         EraseProfile:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: DELETE
             Path: /v1/users/me
             PayloadFormatVersion: '2.0'
@@ -1130,7 +1451,7 @@ Resources:
         EraseHousehold:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: DELETE
             Path: /v1/households/{householdId}
             PayloadFormatVersion: '2.0'
@@ -1139,7 +1460,7 @@ Resources:
         EraseMemoryScope:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: DELETE
             Path: /v1/memory/scopes/{scopeId}
             PayloadFormatVersion: '2.0'
@@ -1148,7 +1469,7 @@ Resources:
         GetErasureStatus:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/erasures/{erasureId}
             PayloadFormatVersion: '2.0'
@@ -1157,8 +1478,8 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub ${AWS::StackName}-LifecycleErasureWorkerRuntime
-      Path: /agentbaby/dev/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/dev/agentbaby-dev-runtime-boundary
+      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
+      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -1173,7 +1494,7 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !ImportValue AgentBabyDevErasureWorkerLogArn
+                Resource: {'Fn::ImportValue': !Sub '${ErasureStateStackName}:WorkerLogArn'}
               - Effect: Allow
                 Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:Query]
                 Resource: !GetAtt EnrollmentTable.Arn
@@ -1209,7 +1530,7 @@ Resources:
       Timeout: 45
       ReservedConcurrentExecutions: 1
       LoggingConfig:
-        LogGroup: !ImportValue AgentBabyDevErasureWorkerLogName
+        LogGroup: {'Fn::ImportValue': !Sub '${ErasureStateStackName}:WorkerLogName'}
       Environment:
         Variables:
           ENROLLMENT_TABLE: !Ref EnrollmentTable
@@ -1244,14 +1565,14 @@ Resources:
           LIFECYCLE_ERASURE_LEDGER:
             Fn::If:
               - ErasureRestoreLedgerEnabled
-              - !ImportValue AgentBabyDevErasureLedgerName
+              - {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerName'}
               - !Ref AWS::NoValue
           ENROLLMENT_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
       Events:
         PatchUserPreference:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: PATCH
             Path: /v1/users/me
             PayloadFormatVersion: '2.0'
@@ -1260,7 +1581,7 @@ Resources:
         PatchHouseholdPreference:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: PATCH
             Path: /v1/households/{householdId}
             PayloadFormatVersion: '2.0'
@@ -1269,7 +1590,7 @@ Resources:
         GetUser:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/users/me
             PayloadFormatVersion: '2.0'
@@ -1278,7 +1599,7 @@ Resources:
         ListHouseholds:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/households
             PayloadFormatVersion: '2.0'
@@ -1287,7 +1608,7 @@ Resources:
         GetHousehold:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/households/{householdId}
             PayloadFormatVersion: '2.0'
@@ -1296,7 +1617,7 @@ Resources:
         ListCaregivers:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: GET
             Path: /v1/households/{householdId}/caregivers
             PayloadFormatVersion: '2.0'
@@ -1305,7 +1626,7 @@ Resources:
         ProvisionUser:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: PUT
             Path: /v1/users/me
             PayloadFormatVersion: '2.0'
@@ -1314,7 +1635,7 @@ Resources:
         CreateHousehold:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: POST
             Path: /v1/households
             PayloadFormatVersion: '2.0'
@@ -1323,7 +1644,7 @@ Resources:
         IssueInvite:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: POST
             Path: /v1/households/{householdId}/invites
             PayloadFormatVersion: '2.0'
@@ -1332,19 +1653,23 @@ Resources:
         ClaimDevice:
           Type: HttpApi
           Properties:
-            ApiId: !Ref HealthApi
+            ApiId: !Ref ServiceApi
             Method: POST
             Path: /v1/households/{householdId}/devices/claims
             PayloadFormatVersion: '2.0'
             Auth:
               Authorizer: EnrollmentJwt
 Outputs:
-  HealthUrl:
-    Value: !Sub https://${HealthApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/health
+  ApiId:
+    Value: !Ref ServiceApi
+  ApiUrl:
+    Value: !Sub https://${ServiceApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+  ProbeUrl:
+    Value: !Sub https://${ServiceApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/health
   ContentBucketName:
     Value: !Ref ContentBucket
   ContentManifestUrl:
-    Value: !Sub https://${HealthApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/v1/content/manifest
+    Value: !Sub https://${ServiceApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/v1/content/manifest
   EnrollmentUserPoolId:
     Value: !Ref EnrollmentUserPool
   EnrollmentUserPoolClientId:

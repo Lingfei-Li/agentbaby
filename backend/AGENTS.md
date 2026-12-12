@@ -7,8 +7,8 @@
 - Use `agentbaby-deploy` for routine dev releases. Verify the assumed role with `aws sts get-caller-identity --profile agentbaby-deploy`.
 - In Cloud SSH, use the home-directory AWS config and credentials if the shell points at a managed outbound identity path. Set `AWS_CONFIG_FILE="$HOME/.aws/config"` and `AWS_SHARED_CREDENTIALS_FILE="$HOME/.aws/credentials"`.
 - Keep access keys, session tokens, and sign-in codes out of logs and Git.
-- Check the live stack name, region, outputs, and parameters before packaging. The existing dev stack is `agentbaby-health-dev` in `us-west-2`. Use `agentbaby-dev` for a new dev stack after a planned migration.
-- Package to the existing SAM artifact bucket under the `agentbaby-dev/` prefix. Preserve the current content digest and S3 version parameters.
+- Check the live stack name, region, outputs, and parameters before packaging. Use `agentbaby-dev` for the Oregon replacement and `agentbaby-prod` for production. Confirm the active endpoint before changing client configuration. [Infrastructure naming and cutover](../doc/engineering/specs-infrastructure-naming.md)
+- Package to the existing SAM artifact bucket under the `agentbaby-dev/` prefix. Preserve content parameters on routine releases. During bucket recreation, verify the digest and record the new version ID.
 - Compare the release with the deployed template early. Flag IAM policy changes, DynamoDB indexes, and other infrastructure changes before the release.
 
 ## Change sets and access

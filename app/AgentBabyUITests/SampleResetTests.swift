@@ -21,15 +21,17 @@ final class SampleResetTests: XCTestCase {
         tabs["Settings"].tap()
         app.buttons["Reset to sample data"].tap()
         app.alerts.buttons["Replace care data"].tap()
-        XCTAssertTrue(app.staticTexts["Sample week restored."].exists)
+        XCTAssertTrue(app.staticTexts["Sample data restored."].exists)
         app.terminate()
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = nil
         app.launch()
         tabs["Timeline"].tap()
-        XCTAssertTrue(app.staticTexts["Sample calendar"].exists)
+        XCTAssertFalse(app.staticTexts["Sample calendar"].exists)
         tabs["Guide"].tap()
         app.buttons["See what happened last"].tap()
-        XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
+        let bottles = app.descendants(matching: .any).matching(identifier: "careRecord-bottle")
+        XCTAssertTrue(bottles.firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Confirmed entries will appear here."].exists)
     }
 
     @MainActor func testEditedMessageReplacesItsOwnBottle() {
@@ -52,7 +54,7 @@ final class SampleResetTests: XCTestCase {
         let revise = app.descendants(matching: .any)["revisedMessage"].firstMatch
         revise.tap()
         revise.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Bottle 70 mL".count) + "Bottle 80 mL")
-        app.buttons["Save edit"].tap()
+        app.buttons["Save edit"].tapAfterDismissingKeyboard(in: app)
         XCTAssertTrue(app.staticTexts["Edited"].waitForExistence(timeout: 55))
         app.tabBars.buttons["Guide"].tap()
         app.buttons["See what happened last"].tap()
@@ -71,7 +73,7 @@ final class SampleResetTests: XCTestCase {
         let field = app.textFields["homeNote"]
         field.tap()
         field.typeText("Hello Pip")
-        app.tabBars.buttons["Guide"].tap()
+        app.tabBars.buttons["Guide"].tapAfterDismissingKeyboard(in: app)
         XCTAssertEqual(field.value as? String, "Hello Pip")
         field.tap()
         field.typeText("\n")

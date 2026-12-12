@@ -10,7 +10,10 @@
 | Request | Owner | Expected result |
 | --- | --- | --- |
 | Architecture, API contracts, data models, privacy boundaries, or infrastructure design | [Tech lead](<tech lead/agent.md>) · `architect_review` | Decision, tradeoffs, and verification plan |
-| Rust APIs, database changes, CloudFormation, tests, and dev releases | [Junior engineer](<junior engineer/agent.md>) · `backend_implementation` for backend work | Tested implementation and live release evidence |
+| Agent coordination, developer tooling, and release velocity | [Development Velocity Engineer](dev-velocity/agent.md) | Verified workflow for Cloud and local worktrees |
+| Rust HTTP API implementation and contract verification | [API engineer](api/agent.md) | Tested API behavior and live dev evidence for runtime changes |
+| Guest identity, account lifecycle, or social sign-in | [Identity engineer](identity/agent.md) | Verified sign-in, session, and account-linking behavior for affected flows |
+| Database changes, CloudFormation, and other backend implementation | [Junior engineer](<junior engineer/agent.md>) · `backend_implementation` for backend work | Tested implementation and live release evidence |
 | Pip's voice, model selection, prompts, tuning, or inference quality | [ML engineer](<ml engineer/agent.md>) · `ml_engineering` | Synthetic evaluations, baseline comparison, and recommended change |
 | Web or iOS changes needed to use a backend contract | [Junior engineer](<junior engineer/agent.md>) · `web_frontend` for client work | Verified client flow, including failure and offline behavior |
 | Low-latency interaction between the caregiver and Pip | [Interaction Mode Engineer](<interaction mode engineer/agent.md>) · `interaction_mode_engineer` | On-device turn latency, interruption checks, and baseline comparison |
@@ -29,6 +32,32 @@
 - When the user asks you to delegate, stay with the assignment until each subagent finishes or a concrete blocker needs the user’s input.
 - Report what you assigned when work starts. Send a status update at least every five minutes while work is active. Report meaningful findings, completion, or blockers sooner.
 - Track the work of every delegated subagent. Verify the handoff and report the outcome, checks, and remaining work before closing the assignment.
+
+## AWS dev access
+
+### Connect to the deployment executor
+
+- Use the Cloud executor that will run the release. Confirm its environment ID and SSH portal.
+- On that executor, run `id -un` for the SSH username and `ssh-keygen -lf /run/codex-ssh/host_key.pub -E sha256` for its trusted host fingerprint.
+- Give the authorized operator the username, environment ID, and verified fingerprint for this executor.
+- From the operator's terminal, connect with `ssh -o 'ProxyCommand=codex tcp-tunnel --environment-id %n' SSH_USER@ENV_ID`. Replace `SSH_USER` and `ENV_ID` with the verified values. Keep `%n` as written.
+- Check the displayed host fingerprint against the verified SHA256 value before accepting the connection.
+
+### Set up the source profile
+
+- In the Cloud SSH shell, run `export AWS_CONFIG_FILE="$HOME/.aws/config"`.
+- In the same shell, run `export AWS_SHARED_CREDENTIALS_FILE="$HOME/.aws/credentials"`.
+- If the source profile is missing, have the authorized operator run `"$HOME/.local/bin/aws" configure --profile agentbaby-source`. Use `aws` if the CLI is installed elsewhere on the shell's path.
+- Enter the approved `codex-cloud-computer` access key ID and secret access key directly at the terminal prompts. Set the region to `us-west-2`.
+- Keep credentials in the executor's credential store and out of chat, logs, and Git. Tell the backend agent when the source profile is ready.
+
+### Verify the deploy role
+
+- In each new shell, export the same AWS config and credentials paths before running AWS CLI commands.
+- Configure `agentbaby-deploy` with `source_profile = agentbaby-source`, the verified `role_arn` for `agentbaby-dev-deploy`, and `region = us-west-2`.
+- Before packaging, run `"$HOME/.local/bin/aws" sts get-caller-identity --profile agentbaby-deploy --query Arn --output text`. Confirm the returned ARN contains `assumed-role/agentbaby-dev-deploy/`.
+- If a profile is missing, check the exported paths and profile names on this executor. If STS returns `AccessDenied`, have an AWS administrator verify the source policy and role trust.
+- Follow the [backend deployment guide](../../backend/AGENTS.md) for packaging, reviewing the change set, and live verification.
 
 ## Backend exit criteria
 

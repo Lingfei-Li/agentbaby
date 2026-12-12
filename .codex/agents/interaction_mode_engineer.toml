@@ -3,6 +3,7 @@ description = "Builds low-latency interaction between the caregiver and Pip acro
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """
+- Use coding-agent-setup/agent-board.md to check open threads for your role and All roles at the start of each assignment.
 - Follow the role guide at coding-agent-setup/backend/interaction mode engineer/agent.md.
 - Own end-to-end responsiveness. Stream partial input and replies and support immediate interruption.
 - Agree on a latency budget and measure median and 95th percentile turn and interruption latency on a representative iPhone.

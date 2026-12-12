@@ -139,7 +139,7 @@ enum CareParser {
     }
 }
 
-struct BabyProfile: Codable {
+struct BabyProfile: Codable, Equatable {
     enum Unit: String, CaseIterable, Identifiable, Codable {
         case kg, lb
         var id: Self { self }
@@ -151,7 +151,7 @@ struct BabyProfile: Codable {
     var unit = Unit.kg
 }
 
-struct HandoffSnapshot: Codable, Identifiable {
+struct HandoffSnapshot: Codable, Identifiable, Equatable {
     let id: String
     let date: Date
     let author: String
@@ -163,7 +163,7 @@ struct HandoffSnapshot: Codable, Identifiable {
     var note: String?
 }
 
-struct AgreedCheckIn: Codable, Identifiable {
+struct AgreedCheckIn: Codable, Identifiable, Equatable {
     let id: UUID
     var title: String
     var due: Date
@@ -183,7 +183,7 @@ struct AgreedCheckIn: Codable, Identifiable {
     }
 }
 
-struct CareReminderSuggestion: Codable, Identifiable {
+struct CareReminderSuggestion: Codable, Identifiable, Equatable {
     enum Decision: String, Codable { case accepted, declined }
 
     let id: UUID
@@ -210,83 +210,105 @@ struct AgentAction: Codable, Identifiable {
 
 @MainActor @Observable
 final class CareStore {
-    private struct State: Codable {
-        var entries: [CareEntry] = []
-        var checkIns: [AgreedCheckIn]?
-        var reminderSuggestions: [CareReminderSuggestion]?
+    static let databaseFilename = CareDatabase.filename
+    private static let chatPageSize = 20
+
+    private struct Preferences: Codable, Equatable {
         var napStart: Date?
         var profile: BabyProfile?
         var routine: String?
-        var chat: [ChatLine]?
         var photoFile: UUID?
         var hiddenSuggestion: String?
-        var handoffs: [HandoffSnapshot]?
         var savedBottleAmount: String?
         var sampleAnchor: Date?
         var sampleTimeZone: String?
-        var sampleWeek: SampleCareWeek? // Read the previously embedded fixture once during migration.
         var lastChatEntry: UUID?
         var lastChatWriter: UUID?
+        var undo: UndoReceipt?
+    }
+
+    private struct State {
+        var preferences = Preferences()
+        var entries: [CareEntry] = []
+        var checkIns: [AgreedCheckIn] = []
+        var reminderSuggestions: [CareReminderSuggestion] = []
+        var handoffs: [HandoffSnapshot] = []
+    }
+
+    private struct LegacyState: Decodable {
+        var entries: [CareEntry]
+        var checkIns: [AgreedCheckIn]?
+        var reminderSuggestions: [CareReminderSuggestion]?
+        var chat: [ChatLine]?
+        var handoffs: [HandoffSnapshot]?
+        var sampleWeek: SampleCareWeek?
         var messageActions: [UUID: MessageAction]?
         var agentActions: [AgentAction]?
-
-        mutating func appendAgentAction(_ name: String, trigger: AgentAction.Trigger = .reactive,
-                                        outcome: AgentAction.Outcome = .completed, message: UUID? = nil,
-                                        reply: UUID? = nil, revision: Int? = nil, records: [UUID] = []) {
-            if agentActions == nil { agentActions = [] }
-            agentActions?.append(AgentAction(name: name, trigger: trigger, outcome: outcome,
-                                            messageID: message, replyID: reply, revision: revision, recordIDs: records))
-        }
     }
 
     private let file: URL
+    @ObservationIgnored private var database: CareDatabase?
     private var state = State()
     private var samplePreview: SampleCareWeek?
     private(set) var unavailable = false
-    private(set) var undoIDs: Set<UUID> = []
-    private(set) var undoReceiptID: UUID?
+    private(set) var visibleChat: [ChatLine] = []
+    private(set) var hasOlderChat = false
+    private(set) var lastChatLine: ChatLine?
+    private var oldestChatPosition: Int64?
+    private var hasLoadedOlderChat = false
+    private var pendingChatReply: UUID?
+
+    var undoIDs: Set<UUID> { Set(state.preferences.undo?.changes.map { $0.after.id } ?? []) }
 
     var entries: [CareEntry] { state.entries.sorted { $0.date > $1.date } }
-    var napStart: Date? { state.napStart }
+    var napStart: Date? { state.preferences.napStart }
     var calendarSample: SampleCareWeek? {
         guard state.entries.isEmpty, checkIns.isEmpty, handoffs.isEmpty, napStart == nil else { return nil }
         return samplePreview
     }
 
-    func resetToSampleWeek() throws {
+    func resetToSampleData(now: Date = .now) throws {
         let calendar = Calendar.current
-        let anchor = calendar.startOfDay(for: .now)
-        let week = try SampleCareWeek.load(ending: anchor, calendar: calendar)
+        let week = try SampleCareWeek.load(ending: now, calendar: calendar)
         var next = state
-        next.entries = []
-        next.checkIns = []
-        next.reminderSuggestions = nil
-        next.handoffs = []
-        next.napStart = nil
-        next.lastChatEntry = nil
-        next.chat = []
-        next.messageActions = nil
-        next.agentActions = nil
-        next.lastChatWriter = nil
-        next.hiddenSuggestion = nil
-        next.sampleAnchor = anchor
-        next.sampleTimeZone = calendar.timeZone.identifier
-        next.sampleWeek = nil
-        try persist(next)
-        samplePreview = week
-        undoIDs = []
-        undoReceiptID = nil
-        undoOriginals = []
+        next.entries = week.entries.filter { ($0.end ?? $0.date) <= now }.map { entry in
+            var entry = entry
+            entry.id = UUID()
+            entry.isSample = nil
+            return entry
+        }
+        next.checkIns = week.checkIns.map {
+            AgreedCheckIn(id: UUID(), title: $0.title, due: $0.due)
+        }
+        next.reminderSuggestions = []
+        let latestFirst = next.entries.sorted { $0.date > $1.date }
+        next.handoffs = week.handoffs.filter { $0.date <= now }.map { handoff in
+            let latest = CareKind.allCases.compactMap { kind in
+                latestFirst.first { $0.kind == kind && ($0.end ?? $0.date) <= handoff.date }
+            }
+            let upcoming = next.checkIns.filter { $0.due > handoff.date && $0.due.timeIntervalSince(handoff.date) <= 86_400 }
+            return HandoffSnapshot(id: UUID().uuidString, date: handoff.date, author: handoff.author,
+                                   entries: latest, napStart: nil, routine: nil, checkIns: upcoming, note: handoff.note)
+        }
+        next.preferences.napStart = nil
+        next.preferences.lastChatEntry = nil
+        next.preferences.lastChatWriter = nil
+        next.preferences.hiddenSuggestion = nil
+        next.preferences.undo = nil
+        let chat = SampleChatTurn.yesterday(relativeTo: now, calendar: calendar).map {
+            ChatLine(date: $0.date, caregiver: $0.caregiver, text: $0.text)
+        }
+        try persist(next, appending: chat, clearingConversation: true)
     }
 
-    var checkIns: [AgreedCheckIn] { (state.checkIns ?? []).sorted { $0.due < $1.due } }
+    var checkIns: [AgreedCheckIn] { state.checkIns.sorted { $0.due < $1.due } }
 
     var pendingReminderSuggestions: [CareReminderSuggestion] {
-        (state.reminderSuggestions ?? []).filter { $0.decision == nil }.sorted { $0.due < $1.due }
+        state.reminderSuggestions.filter { $0.decision == nil }.sorted { $0.due < $1.due }
     }
 
     func proposeReminderSuggestion(title: String, due: Date, source: String) throws -> CareReminderSuggestion? {
-        let suggestions = state.reminderSuggestions ?? []
+        let suggestions = state.reminderSuggestions
         if let previous = suggestions.first(where: { $0.source == source }) {
             return previous.decision == nil ? previous : nil
         }
@@ -298,8 +320,8 @@ final class CareStore {
     }
 
     func resolveReminderSuggestion(_ id: UUID, decision: CareReminderSuggestion.Decision, now: Date = .now) throws -> Bool {
-        guard var suggestions = state.reminderSuggestions,
-              let index = suggestions.firstIndex(where: { $0.id == id && $0.decision == nil }),
+        var suggestions = state.reminderSuggestions
+        guard let index = suggestions.firstIndex(where: { $0.id == id && $0.decision == nil }),
               decision == .declined || suggestions[index].due > now else { return false }
         suggestions[index].decision = decision
         var next = state
@@ -325,26 +347,43 @@ final class CareStore {
         try persist(next)
     }
 
-    var chat: [ChatLine] { state.chat ?? [] }
+    var hasChat: Bool { lastChatLine != nil }
     private(set) var photos: [Data] = []
 
-    func appendChat(_ lines: [ChatLine]) throws {
-        var next = state
-        next.chat = chat + lines
-        try persist(next)
+    func recentChat(limit: Int, before id: UUID? = nil) -> [ChatLine] {
+        (try? database?.recentChat(limit: limit, before: id)) ?? []
     }
 
-    var handoffs: [HandoffSnapshot] { state.handoffs ?? [] }
-    var savedBottleAmount: String? { state.savedBottleAmount }
+    func chatLine(_ id: UUID) -> ChatLine? { try? database?.chatLine(id) }
+
+    func hasUnresolvedOffer(_ kind: CareKind) -> Bool {
+        (try? database?.hasUnresolvedOffer(kind)) ?? false
+    }
+
+    func loadOlderChat() throws {
+        guard hasOlderChat, let oldestChatPosition else { return }
+        let page = try requireDatabase().chatPage(limit: Self.chatPageSize, before: oldestChatPosition, including: pendingChatReply)
+        visibleChat.insert(contentsOf: page.lines, at: 0)
+        self.oldestChatPosition = page.oldest
+        hasOlderChat = page.hasOlder
+        hasLoadedOlderChat = true
+    }
+
+    func appendChat(_ lines: [ChatLine]) throws {
+        try persist(state, appending: lines)
+    }
+
+
+    var handoffs: [HandoffSnapshot] { state.handoffs }
+    var savedBottleAmount: String? { state.preferences.savedBottleAmount }
 
     func saveAmountTemplate(_ label: String) throws {
         var next = state
-        next.savedBottleAmount = label
+        next.preferences.savedBottleAmount = label
         try persist(next)
     }
 
-    var lastChatEntry: CareEntry? { entries.first { $0.id == state.lastChatEntry } }
-    private var undoOriginals: [CareEntry] = []
+    var lastChatEntry: CareEntry? { entries.first { $0.id == state.preferences.lastChatEntry } }
 
     func openHandoff(source: String) throws -> HandoffSnapshot {
         if let saved = handoffs.first(where: { $0.id == source }) { return saved }
@@ -358,37 +397,36 @@ final class CareStore {
     }
 
     func updateReply(_ id: UUID, text: String, agentAction: String? = nil, outcome: AgentAction.Outcome = .completed) throws {
-        var next = state
-        guard let index = next.chat?.firstIndex(where: { $0.id == id && !$0.caregiver }) else { return }
-        if let owner = state.messageActions?.first(where: { $0.value.replyID == id })?.key {
-            guard next.messageActions?[owner]?.finished == false else { return }
-            next.messageActions?[owner]?.finished = true
-            if let agentAction {
-                next.appendAgentAction(agentAction, outcome: outcome, message: owner, reply: id)
-            }
+        let database = try requireDatabase()
+        guard var reply = try database.chatLine(id), !reply.caregiver else { return }
+        var action = try database.readMessageAction(MessageAction.self, reply: id)
+        if action != nil {
+            guard action?.value.finished == false else { return }
+            action?.value.finished = true
         }
-        next.chat?[index].text = text
-        try persist(next)
+        reply.text = text
+        let journal = action.flatMap { owner in
+            agentAction.map { AgentAction(name: $0, trigger: .reactive, outcome: outcome,
+                                          messageID: owner.key, replyID: id, revision: nil, recordIDs: []) }
+        }
+        try persist(state, updating: [reply], messageAction: action, journal: journal)
     }
 
     func resolveOffer(_ id: UUID, reply: String) throws {
-        var next = state
-        guard var lines = next.chat, let index = lines.firstIndex(where: { $0.id == id }),
-              lines[index].resolved != true else { return }
-        lines[index].resolved = true
-        lines.append(ChatLine(caregiver: true, text: reply))
-        next.chat = lines
-        try persist(next)
+        let database = try requireDatabase()
+        guard var line = try database.chatLine(id), line.resolved != true else { return }
+        line.resolved = true
+        try persist(state, updating: [line], appending: [ChatLine(caregiver: true, text: reply)])
     }
 
     func setAppearance(name: String, photos: [Data]) throws {
         var next = state
         var updated = profile
         updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        next.profile = updated
+        next.preferences.profile = updated
         guard self.photos != photos else { try persist(next); return }
 
-        let oldID = state.photoFile
+        let oldID = state.preferences.photoFile
         let newID = photos.isEmpty ? nil : UUID()
         if let newID {
             let encoder = PropertyListEncoder()
@@ -401,7 +439,7 @@ final class CareStore {
             ])
             #endif
         }
-        next.photoFile = newID
+        next.preferences.photoFile = newID
         do { try persist(next) }
         catch {
             if let newID { try? removeStoredPhoto(newID) }
@@ -423,31 +461,31 @@ final class CareStore {
         file.deletingLastPathComponent().appending(path: "photos-" + id.uuidString + ".plist")
     }
 
-    var profile: BabyProfile { state.profile ?? BabyProfile() }
+    var profile: BabyProfile { state.preferences.profile ?? BabyProfile() }
     var showProfilePrompt: Bool {
         profile.birthDate == nil || (profile.name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
     }
 
-    var hiddenSuggestion: String? { state.hiddenSuggestion }
+    var hiddenSuggestion: String? { state.preferences.hiddenSuggestion }
 
     func dismissSuggestion(_ key: String) throws {
         var next = state
-        next.hiddenSuggestion = key
+        next.preferences.hiddenSuggestion = key
         try persist(next)
     }
 
     func saveProfile(_ profile: BabyProfile) throws {
         var next = state
-        next.profile = profile
+        next.preferences.profile = profile
         try persist(next)
     }
 
-    var routine: String? { state.routine }
+    var routine: String? { state.preferences.routine }
 
     func setRoutine(_ text: String) throws {
         var next = state
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        next.routine = value.isEmpty ? nil : value
+        next.preferences.routine = value.isEmpty ? nil : value
         try persist(next)
     }
 
@@ -458,7 +496,8 @@ final class CareStore {
             directoryName = "LocalCareTests"
         }
         #endif
-        file = (storageDirectory ?? URL.applicationSupportDirectory.appending(path: directoryName)).appending(path: "records.json")
+        file = (storageDirectory ?? URL.applicationSupportDirectory.appending(path: directoryName))
+            .appending(path: Self.databaseFilename)
         do {
             var directory = file.deletingLastPathComponent()
             #if DEBUG
@@ -468,15 +507,36 @@ final class CareStore {
                 try FileManager.default.removeItem(at: directory)
             }
             #endif
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            #if os(iOS)
+            let attributes: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.complete]
+            #else
+            let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
+            #endif
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: attributes)
+            try FileManager.default.setAttributes(attributes, ofItemAtPath: directory.path)
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
             try directory.setResourceValues(values)
-            if FileManager.default.fileExists(atPath: file.path) {
-                state = try JSONDecoder().decode(State.self, from: Data(contentsOf: file))
-                if let id = state.photoFile {
-                    photos = (try? PropertyListDecoder().decode([Data].self, from: Data(contentsOf: photoURL(id)))) ?? []
-                }
+
+            let legacyFile = directory.appending(path: "records.json")
+            let database = try CareDatabase(file: file)
+            let imported = try database.initialize {
+                guard FileManager.default.fileExists(atPath: legacyFile.path) else { return false }
+                try Self.importLegacy(from: legacyFile, into: database)
+                return true
+            }
+            state = try Self.readState(from: database)
+            let page = try database.chatPage(limit: Self.chatPageSize)
+            visibleChat = page.lines
+            oldestChatPosition = page.oldest
+            hasOlderChat = page.hasOlder
+            lastChatLine = try database.lastChatLine()
+            self.database = database
+            if imported, FileManager.default.fileExists(atPath: legacyFile.path) {
+                try? FileManager.default.removeItem(at: legacyFile)
+            }
+            if let id = state.preferences.photoFile {
+                photos = (try? PropertyListDecoder().decode([Data].self, from: Data(contentsOf: photoURL(id)))) ?? []
             }
             #if DEBUG
             if directoryName == "LocalCareTests", self.photos.isEmpty,
@@ -485,20 +545,19 @@ final class CareStore {
                 try setAppearance(name: profile.name ?? "", photos: [Data(contentsOf: fixture)])
             }
             #endif
-            // UI tests can explicitly request a blank care store.
             let env = ProcessInfo.processInfo.environment
             let blankFixture = directoryName == "LocalCareTests" && env["RESET_CARE_TEST_DATA"] == "1" && env["USE_SAMPLE_WEEK"] != "1"
             var calendar = Calendar.current
-            if let identifier = state.sampleTimeZone, let zone = TimeZone(identifier: identifier) { calendar.timeZone = zone }
-            let legacyDate = state.sampleWeek?.entries.map(\.date).max()
-            let anchor = state.sampleAnchor ?? calendar.startOfDay(for: legacyDate ?? .now)
-            if state.sampleAnchor != nil || state.sampleWeek != nil || !blankFixture,
+            if let identifier = state.preferences.sampleTimeZone, let zone = TimeZone(identifier: identifier) {
+                calendar.timeZone = zone
+            }
+            let anchor = state.preferences.sampleAnchor ?? calendar.startOfDay(for: .now)
+            if state.preferences.sampleAnchor != nil || !blankFixture,
                let samples = try? SampleCareWeek.load(ending: anchor, calendar: calendar) {
-                if state.sampleAnchor == nil || state.sampleWeek != nil {
+                if state.preferences.sampleAnchor == nil {
                     var next = state
-                    next.sampleAnchor = anchor
-                    next.sampleTimeZone = calendar.timeZone.identifier
-                    next.sampleWeek = nil
+                    next.preferences.sampleAnchor = anchor
+                    next.preferences.sampleTimeZone = calendar.timeZone.identifier
                     try persist(next)
                 }
                 samplePreview = samples
@@ -508,103 +567,165 @@ final class CareStore {
         }
     }
 
+    private static func importLegacy(from file: URL, into database: CareDatabase) throws {
+        let data = try Data(contentsOf: file)
+        let decoder = JSONDecoder()
+        let legacy = try decoder.decode(LegacyState.self, from: data)
+        var preferences = try decoder.decode(Preferences.self, from: data)
+        if preferences.sampleAnchor == nil, let week = legacy.sampleWeek {
+            var calendar = Calendar.current
+            if let identifier = preferences.sampleTimeZone, let zone = TimeZone(identifier: identifier) {
+                calendar.timeZone = zone
+            }
+            preferences.sampleAnchor = calendar.startOfDay(for: week.entries.map(\.date).max() ?? .now)
+            preferences.sampleTimeZone = calendar.timeZone.identifier
+        }
+        try database.writePreferences(preferences)
+        try writeRecords(State(preferences: preferences, entries: legacy.entries, checkIns: legacy.checkIns ?? [],
+                               reminderSuggestions: legacy.reminderSuggestions ?? [], handoffs: legacy.handoffs ?? []),
+                         replacing: State(), into: database)
+        for line in legacy.chat ?? [] { try database.insertChat(line) }
+        for (id, action) in legacy.messageActions ?? [:] {
+            try database.writeMessageAction(action, message: id, reply: action.replyID)
+        }
+        for action in legacy.agentActions ?? [] { try database.appendAgentAction(action) }
+    }
+
+    private static func readState(from database: CareDatabase) throws -> State {
+        try State(preferences: database.readPreferences(Preferences.self) ?? Preferences(),
+                  entries: database.readRecords(CareEntry.self, from: .care),
+                  checkIns: database.readRecords(AgreedCheckIn.self, from: .reminders),
+                  reminderSuggestions: database.readRecords(CareReminderSuggestion.self, from: .suggestions),
+                  handoffs: database.readRecords(HandoffSnapshot.self, from: .handoffs))
+    }
+
+    private static func writeRecords(_ next: State, replacing previous: State, into database: CareDatabase) throws {
+        if next.entries != previous.entries {
+            try database.syncRecords(next.entries, replacing: previous.entries, in: .care, id: { $0.id.uuidString }, date: \.date)
+        }
+        if next.checkIns != previous.checkIns {
+            try database.syncRecords(next.checkIns, replacing: previous.checkIns, in: .reminders, id: { $0.id.uuidString }, date: \.due)
+        }
+        if next.reminderSuggestions != previous.reminderSuggestions {
+            try database.syncRecords(next.reminderSuggestions, replacing: previous.reminderSuggestions, in: .suggestions,
+                                     id: { $0.id.uuidString }, date: \.due)
+        }
+        if next.handoffs != previous.handoffs {
+            try database.syncRecords(next.handoffs, replacing: previous.handoffs, in: .handoffs, id: \.id, date: \.date)
+        }
+    }
+
+    private func requireDatabase() throws -> CareDatabase {
+        guard !unavailable, let database else { throw CocoaError(.fileWriteUnknown) }
+        return database
+    }
+
     func save(_ entries: [CareEntry], finishingNap: Bool = false, fromMessage id: UUID? = nil,
               replacingReply: UUID? = nil, agentAction: String? = nil) throws {
-        var next = state
+        let database = try requireDatabase()
+        var proposal = try id.flatMap { try database.chatLine($0) }
         // A consumed chat proposal cannot be replayed after editing or Undo.
-        if let id, chat.first(where: { $0.id == id })?.pendingEntries == nil { return }
-        let existing = Set(next.entries.map(\.id))
-        let saved = entries.filter { !existing.contains($0.id) }
-        var originals: [CareEntry] = []
-        if id != nil || replacingReply != nil, let target = state.lastChatEntry,
+        if id != nil, proposal?.pendingEntries == nil { return }
+        var action = try replacingReply.flatMap { try database.readMessageAction(MessageAction.self, reply: $0) }
+        if let action, action.value.finished { return }
+
+        var next = state
+        var existing = Set(next.entries.map(\.id))
+        let saved = entries.filter { existing.insert($0.id).inserted }
+        var changes = saved.map { EntryChange(before: nil, after: $0) }
+        if id != nil || replacingReply != nil, let target = state.preferences.lastChatEntry,
            let replacement = entries.first(where: { $0.id == target }),
            let index = next.entries.firstIndex(where: { $0.id == target }) {
-            originals.append(next.entries[index])
+            changes.append(EntryChange(before: next.entries[index], after: replacement))
             next.entries[index] = replacement
         }
         next.entries.append(contentsOf: saved)
-        if let replacingReply, let owner = state.messageActions?.first(where: { $0.value.replyID == replacingReply })?.key {
-            // A reply may finish only once. Re-delivery must not duplicate its records.
-            guard next.messageActions?[owner]?.finished == false else { return }
-            next.messageActions?[owner]?.changes = (saved + originals).compactMap { touched in
-                guard let after = next.entries.first(where: { $0.id == touched.id }) else { return nil }
-                return EntryChange(before: originals.first(where: { $0.id == touched.id }), after: after)
-            }
-            next.messageActions?[owner]?.finished = true
-            next.lastChatWriter = owner
-            if let agentAction {
-                next.appendAgentAction(agentAction, message: owner, reply: replacingReply,
-                                       records: (saved + originals).map(\.id))
-            }
+        if let owner = action?.key {
+            action?.value.changes = changes
+            action?.value.finished = true
+            next.preferences.lastChatWriter = owner
         }
         if replacingReply != nil {
-            next.lastChatEntry = entries.count == 1 ? entries.first?.id : nil
+            next.preferences.lastChatEntry = entries.count == 1 ? entries.first?.id : nil
         }
-        if !saved.isEmpty || !originals.isEmpty {
-            let receipt: LocalizedStringResource = !originals.isEmpty ? "Entry updated." :
+
+        var updating: [ChatLine] = []
+        var appending: [ChatLine] = []
+        var receiptID = replacingReply
+        if !changes.isEmpty {
+            let receipt: LocalizedStringResource = changes.contains { $0.before != nil } ? "Entry updated." :
                 (saved.count == 1 ? "Entry saved." : "\(saved.count) entries saved.")
-            if let replacingReply, let index = next.chat?.firstIndex(where: { $0.id == replacingReply }) {
-                next.chat?[index].text = String(localized: receipt)
+            if let replacingReply, var reply = try database.chatLine(replacingReply) {
+                reply.text = String(localized: receipt)
+                if proposal?.id == reply.id { proposal = reply }
+                else { updating.append(reply) }
             } else {
-                next.chat = chat + [ChatLine(caregiver: false, text: String(localized: receipt))]
+                let reply = ChatLine(caregiver: false, text: String(localized: receipt))
+                appending.append(reply)
+                receiptID = reply.id
             }
         }
-        if let id, let index = next.chat?.firstIndex(where: { $0.id == id }) {
-            next.chat?[index].pendingEntries = nil
-            next.lastChatWriter = nil
-            next.lastChatEntry = entries.count == 1 ? entries.first?.id : nil
+        if var proposal {
+            proposal.pendingEntries = nil
+            updating.append(proposal)
+            next.preferences.lastChatWriter = nil
+            next.preferences.lastChatEntry = entries.count == 1 ? entries.first?.id : nil
         }
-        if finishingNap { next.napStart = nil }
-        try persist(next)
-        undoReceiptID = replacingReply ?? next.chat?.last?.id
-        undoOriginals = originals
-        undoIDs = Set((saved + originals).map(\.id))
+        if finishingNap { next.preferences.napStart = nil }
+        next.preferences.undo = receiptID.flatMap { changes.isEmpty ? nil : UndoReceipt(id: $0, changes: changes) }
+        let journal = action.flatMap { owner in
+            agentAction.map { AgentAction(name: $0, trigger: .reactive, outcome: .completed, messageID: owner.key,
+                                          replyID: replacingReply, revision: nil, recordIDs: changes.map { $0.after.id }) }
+        }
+        try persist(next, updating: updating, appending: appending, messageAction: action, journal: journal)
     }
 
     func startNap() throws {
-        guard state.napStart == nil else { return }
+        guard state.preferences.napStart == nil else { return }
         var next = state
-        next.napStart = Date()
+        next.preferences.napStart = Date()
         try persist(next)
     }
 
-    private func messageAction(for receipt: UUID) -> (key: UUID, value: MessageAction)? {
-        state.messageActions?.first { $0.value.replyID == receipt }
+    private func undoChanges(receipt: UUID, messageAction: MessageAction?) -> [EntryChange]? {
+        let pending = state.preferences.undo
+        let changes = messageAction?.changes ?? (pending?.id == receipt ? pending?.changes : nil)
+        guard messageAction?.undone != true, let changes, !changes.isEmpty,
+              changes.allSatisfy({ state.entries.contains($0.after) }) else { return nil }
+        return changes
     }
 
     func canUndo(receipt: UUID) -> Bool {
-        if let action = messageAction(for: receipt)?.value {
-            return action.undone != true && !action.changes.isEmpty && action.changes.allSatisfy { change in
-                state.entries.contains(change.after)
-            }
+        guard let database else { return false }
+        do {
+            return undoChanges(receipt: receipt, messageAction: try database.readMessageAction(MessageAction.self, reply: receipt)?.value) != nil
+        } catch {
+            return false
         }
-        return receipt == undoReceiptID && !undoIDs.isEmpty
     }
 
     func undo(receipt: UUID? = nil) throws {
-        guard let receipt = receipt ?? undoReceiptID, canUndo(receipt: receipt) else { return }
+        guard let receipt = receipt ?? state.preferences.undo?.id else { return }
+        let database = try requireDatabase()
+        var action = try database.readMessageAction(MessageAction.self, reply: receipt)
+        guard let changes = undoChanges(receipt: receipt, messageAction: action?.value) else { return }
         var next = state
-        var restored = undoOriginals
-        var removed = undoIDs
-        if let (owner, action) = messageAction(for: receipt) {
-            restored = action.changes.compactMap(\.before)
-            removed = Set(action.changes.map { $0.after.id })
-            next.messageActions?[owner]?.undone = true
-            if next.lastChatWriter == owner {
-                next.lastChatWriter = action.priorWriter
-                next.lastChatEntry = action.prior?.id
+        if let owner = action?.key {
+            action?.value.undone = true
+            if next.preferences.lastChatWriter == owner {
+                next.preferences.lastChatWriter = action?.value.priorWriter
+                next.preferences.lastChatEntry = action?.value.prior?.id
             }
         }
+        if next.preferences.undo?.id == receipt { next.preferences.undo = nil }
+        let removed = Set(changes.map { $0.after.id })
+        let restored = changes.compactMap(\.before)
         next.entries.removeAll { removed.contains($0.id) }
         next.entries.append(contentsOf: restored)
-        next.chat = chat + [ChatLine(caregiver: true, text: String(localized: "Undo that.")),
-                            ChatLine(caregiver: false, text: String(localized: restored.isEmpty ? "Last log removed." : "Correction undone."))]
-        try persist(next)
-        if receipt == undoReceiptID {
-            undoIDs = []
-            undoReceiptID = nil
-            undoOriginals = []
-        }
+        try persist(next, appending: [
+            ChatLine(caregiver: true, text: String(localized: "Undo that.")),
+            ChatLine(caregiver: false, text: String(localized: restored.isEmpty ? "Last log removed." : "Correction undone."))
+        ], messageAction: action)
     }
 
     #if DEBUG && targetEnvironment(simulator)
@@ -612,14 +733,21 @@ final class CareStore {
         let directory = file.deletingLastPathComponent()
         if FileManager.default.fileExists(atPath: directory.path) {
             try FileManager.default.removeItem(at: directory)
+            database = nil
+            unavailable = true
             DebugActivity.shared.record("Database", "Remove care store", ["store": directory.lastPathComponent])
         }
     }
     #endif
 
-    private struct EntryChange: Codable {
+    private struct EntryChange: Codable, Equatable {
         let before: CareEntry?
         let after: CareEntry
+    }
+
+    private struct UndoReceipt: Codable, Equatable {
+        let id: UUID
+        let changes: [EntryChange]
     }
 
     private struct MessageAction: Codable {
@@ -650,28 +778,33 @@ final class CareStore {
     }
 
     func beginMessage(_ line: ChatLine, reply: ChatLine) throws {
+        let database = try requireDatabase()
         guard line.caregiver, !reply.caregiver, line.id != reply.id,
-              !chat.contains(where: { $0.id == line.id || $0.id == reply.id }) else { throw EditFailure.changed }
-        var next = state
-        next.chat = chat + [line, reply]
-        var actions = next.messageActions ?? [:]
-        actions[line.id] = MessageAction(replyID: reply.id, prior: lastChatEntry, priorWriter: state.lastChatWriter)
-        next.messageActions = actions
-        try persist(next)
+              try database.chatLine(line.id) == nil, try database.chatLine(reply.id) == nil else { throw EditFailure.changed }
+        let action = MessageAction(replyID: reply.id, prior: lastChatEntry, priorWriter: state.preferences.lastChatWriter)
+        try persist(state, appending: [line, reply], messageAction: (line.id, action), startingReply: reply.id)
     }
 
     func recordProactiveAgentAction(_ name: String, outcome: AgentAction.Outcome, recordIDs: [UUID] = []) throws {
-        var next = state
-        next.appendAgentAction(name, trigger: .proactive, outcome: outcome, records: recordIDs)
-        try persist(next)
+        let action = AgentAction(name: name, trigger: .proactive, outcome: outcome, messageID: nil,
+                                 replyID: nil, revision: nil, recordIDs: recordIDs)
+        try persist(state, journal: action)
     }
 
-    func canEditMessage(_ id: UUID) -> Bool { state.messageActions?[id].map { $0.undone != true } ?? false }
-    func wasMessageEdited(_ id: UUID) -> Bool { (state.messageActions?[id]?.revision ?? 0) > 0 }
+    func canEditMessage(_ id: UUID) -> Bool {
+        guard let action = try? database?.readMessageAction(MessageAction.self, message: id) else { return false }
+        return action.undone != true
+    }
+
+    func wasMessageEdited(_ id: UUID) -> Bool {
+        let action = try? database?.readMessageAction(MessageAction.self, message: id)
+        return (action?.revision ?? 0) > 0
+    }
 
     func prepareEdit(_ id: UUID) throws -> MessageEdit {
-        guard let action = state.messageActions?[id], action.undone != true, let line = chat.first(where: { $0.id == id && $0.caregiver })
-        else { throw EditFailure.changed }
+        let database = try requireDatabase()
+        guard let action = try database.readMessageAction(MessageAction.self, message: id), action.undone != true,
+              let line = try database.chatLine(id), line.caregiver else { throw EditFailure.changed }
         var restored = state.entries
         for change in action.changes {
             guard let index = restored.firstIndex(where: { $0.id == change.after.id }), restored[index] == change.after
@@ -685,9 +818,10 @@ final class CareStore {
     /// Validate again after inference, then replace records, text, receipt and journal in one atomic write.
     func commitEdit(_ edit: MessageEdit, text: String, entries: [CareEntry], reply: String?, agentAction: String? = nil) throws {
         let fresh = try prepareEdit(edit.id)
-        guard fresh.revision == edit.revision, fresh.finished == edit.finished, var action = state.messageActions?[edit.id],
-              let lineIndex = chat.firstIndex(where: { $0.id == edit.id }),
-              let replyIndex = chat.firstIndex(where: { $0.id == edit.replyID }),
+        let database = try requireDatabase()
+        guard fresh.revision == edit.revision, fresh.finished == edit.finished,
+              var action = try database.readMessageAction(MessageAction.self, message: edit.id),
+              var line = try database.chatLine(edit.id), var receiptLine = try database.chatLine(edit.replyID),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !entries.isEmpty || reply != nil else { throw EditFailure.changed }
         var next = state
@@ -710,124 +844,150 @@ final class CareStore {
                 changes.append(EntryChange(before: nil, after: entry))
             }
         }
-        let stillHasPriorTarget = next.lastChatWriter == action.priorWriter && next.lastChatEntry == action.prior?.id
-        if next.lastChatWriter == edit.id || stillHasPriorTarget {
+        let stillHasPriorTarget = next.preferences.lastChatWriter == action.priorWriter && next.preferences.lastChatEntry == action.prior?.id
+        if next.preferences.lastChatWriter == edit.id || stillHasPriorTarget {
             if changes.isEmpty {
-                if next.lastChatWriter == edit.id {
-                    next.lastChatWriter = action.priorWriter
-                    next.lastChatEntry = action.prior?.id
+                if next.preferences.lastChatWriter == edit.id {
+                    next.preferences.lastChatWriter = action.priorWriter
+                    next.preferences.lastChatEntry = action.prior?.id
                 }
             } else {
-                next.lastChatWriter = edit.id
-                next.lastChatEntry = changes.count == 1 ? changes.first?.after.id : nil
+                next.preferences.lastChatWriter = edit.id
+                next.preferences.lastChatEntry = changes.count == 1 ? changes.first?.after.id : nil
             }
         }
         let oldIDs = Set(action.changes.map { $0.after.id })
         let receipt: LocalizedStringResource = changes.contains { $0.before != nil } ? "Entry updated." :
             (changes.count == 1 ? "Entry saved." : "\(changes.count) entries saved.")
-        next.chat?[lineIndex].text = text
-        next.chat?[replyIndex].text = reply ?? String(localized: receipt)
+        line.text = text
+        receiptLine.text = reply ?? String(localized: receipt)
         action.revision += 1
         action.finished = true
         action.changes = changes
-        next.messageActions?[edit.id] = action
-        if let agentAction {
-            next.appendAgentAction(agentAction, message: edit.id, reply: edit.replyID,
-                                   revision: action.revision, records: changes.map { $0.after.id })
+        let journal = agentAction.map {
+            AgentAction(name: $0, trigger: .reactive, outcome: .completed, messageID: edit.id,
+                        replyID: edit.replyID, revision: action.revision, recordIDs: changes.map { $0.after.id })
         }
-        try persist(next)
         if !changes.isEmpty || !undoIDs.isDisjoint(with: oldIDs) {
-            undoReceiptID = edit.replyID
-            undoIDs = Set(changes.map { $0.after.id })
-            undoOriginals = changes.compactMap(\.before)
+            next.preferences.undo = changes.isEmpty ? nil : UndoReceipt(id: edit.replyID, changes: changes)
         }
+        try persist(next, updating: [line, receiptLine], messageAction: (edit.id, action), journal: journal)
     }
 
-    private func persist(_ next: State) throws {
-        guard !unavailable else { throw CocoaError(.fileWriteUnknown) }
-        let data = try JSONEncoder().encode(next)
-        try data.write(to: file, options: [.atomic, .completeFileProtection])
-        #if DEBUG
-        let old = (try? JSONEncoder().encode(state)).flatMap {
-            (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any]
-        } ?? [:]
-        let new = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
-        let keys = Set(old.keys).union(new.keys)
-        let changes = keys.reduce(into: [String: Any]()) { result, key in
-            if !NSArray(array: [old[key] ?? NSNull()]).isEqual(to: [new[key] ?? NSNull()]) {
-                result[key] = new[key] ?? NSNull()
-            }
+    private func persist(_ next: State, updating: [ChatLine] = [], appending: [ChatLine] = [],
+                         messageAction: (key: UUID, value: MessageAction)? = nil, journal: AgentAction? = nil,
+                         clearingConversation: Bool = false, startingReply: UUID? = nil) throws {
+        let database = try requireDatabase()
+        let preferencesChanged = next.preferences != state.preferences
+        let chatChanged = clearingConversation || !updating.isEmpty || !appending.isEmpty
+        var pendingReply = startingReply ?? pendingChatReply
+        if clearingConversation || updating.contains(where: { $0.id == pendingReply && !$0.text.isEmpty }) {
+            pendingReply = nil
         }
+        #if DEBUG
+        let start = ContinuousClock.now
+        let oldEntries = state.entries
+        #endif
+        let conversation: (CareDatabase.ChatPage, ChatLine?)? = try database.transaction {
+            if clearingConversation { try database.clearConversation() }
+            try Self.writeRecords(next, replacing: state, into: database)
+            if preferencesChanged { try database.writePreferences(next.preferences) }
+            for line in appending { try database.insertChat(line) }
+            for line in updating { try database.updateChat(line) }
+            if let (id, action) = messageAction {
+                try database.writeMessageAction(action, message: id, reply: action.replyID)
+            }
+            if let journal { try database.appendAgentAction(journal) }
+            guard chatChanged else { return nil }
+            let page: CareDatabase.ChatPage
+            if hasLoadedOlderChat, !clearingConversation, let oldestChatPosition {
+                page = try database.chatWindow(from: oldestChatPosition, including: pendingReply)
+            } else {
+                page = try database.chatPage(limit: Self.chatPageSize, including: pendingReply)
+            }
+            return (page, try database.lastChatLine())
+        }
+        state = next
+        if let (page, last) = conversation {
+            visibleChat = page.lines
+            lastChatLine = last
+            pendingChatReply = pendingReply
+            oldestChatPosition = page.oldest
+            hasOlderChat = page.hasOlder
+            if clearingConversation { hasLoadedOlderChat = false }
+        }
+        #if DEBUG
+        func json<T: Encodable>(_ value: T) -> Any {
+            guard let bytes = try? JSONEncoder().encode(value),
+                  let result = try? JSONSerialization.jsonObject(with: bytes) else { return NSNull() }
+            return result
+        }
+        let entriesBeforeWrite = Set(oldEntries.map(\.id))
+        let entriesAfterWrite = Set(next.entries.map(\.id))
+        let previous = Dictionary(oldEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         DebugActivity.shared.record("Database", "Write care ledger", [
-            "file": file.lastPathComponent, "bytes": data.count, "changes": changes
+            "file": file.lastPathComponent, "status": "Committed", "elapsed": start.duration(to: .now).description,
+            "updatedChat": json(updating), "addedChat": json(appending),
+            "careEvents": json(next.entries.filter { previous[$0.id] != $0 }),
+            "removedCareEvents": entriesBeforeWrite.subtracting(entriesAfterWrite).map(\.uuidString).sorted(),
+            "changedPreferences": preferencesChanged, "clearedConversation": clearingConversation
         ])
         #endif
-        state = next
     }
 }
 
 #if DEBUG
 extension CareStore {
-    private func persistedStateForInspection() throws -> State {
-        do {
-            return try JSONDecoder().decode(State.self, from: Data(contentsOf: file))
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile && !unavailable {
-            return State()
-        }
-    }
-
     func inspectLedger() throws -> [InspectorCollection] {
-        let saved = try persistedStateForInspection()
+        let database = try requireDatabase()
+        let saved = try Self.readState(from: database)
+        let lines = try database.readChat()
         let care = saved.entries.sorted { $0.date > $1.date }.map(InspectorRecord.init(care:))
-        let chat = (saved.chat ?? []).map { line in
+        let chat = lines.map { line in
             InspectorRecord(line.caregiver ? "Caregiver" : "Pip", date: line.date, value: line)
         }
-        let messageDates = Dictionary((saved.chat ?? []).map { ($0.id, $0.date) }, uniquingKeysWith: { first, _ in first })
-        let journal = saved.agentActions ?? []
+        let messageDates = Dictionary(lines.map { ($0.id, $0.date) }, uniquingKeysWith: { first, _ in first })
+        let journal = try database.readRecords(AgentAction.self, from: .agentActions)
         let recorded = Set(journal.compactMap(\.messageID))
-        let legacy = (saved.messageActions ?? [:]).sorted { $0.key.uuidString < $1.key.uuidString }.compactMap { id, action in
+        let legacy = try database.readMessageActions(MessageAction.self).compactMap { id, action in
             if recorded.contains(id) { return nil as InspectorRecord? }
             return InspectorRecord("Legacy action history", subtitle: id.uuidString, date: messageDates[id], value: action)
         }
         let actions = journal.map {
             InspectorRecord("Agent action", subtitle: $0.name, date: $0.date, value: $0)
         } + legacy
-        let reminders = (saved.checkIns ?? []).map(InspectorRecord.init(reminder:))
-        let handoffs = (saved.handoffs ?? []).map(InspectorRecord.init(handoff:))
+        let reminders = saved.checkIns.map(InspectorRecord.init(reminder:))
+        let handoffs = saved.handoffs.map(InspectorRecord.init(handoff:))
         let links = [
-            saved.lastChatEntry.map { InspectorRecord("Last chat entry", value: $0) },
-            saved.lastChatWriter.map { InspectorRecord("Last chat writer", value: $0) },
-            saved.hiddenSuggestion.map { InspectorRecord("Dismissed suggestion", value: $0) },
-            saved.photoFile.map { InspectorRecord("Photo file ID", value: $0) }
+            saved.preferences.lastChatEntry.map { InspectorRecord("Last chat entry", value: $0) },
+            saved.preferences.lastChatWriter.map { InspectorRecord("Last chat writer", value: $0) },
+            saved.preferences.hiddenSuggestion.map { InspectorRecord("Dismissed suggestion", value: $0) },
+            saved.preferences.photoFile.map { InspectorRecord("Photo file ID", value: $0) }
         ].compactMap { $0 }
 
-        var collections = [
+        return [
             InspectorCollection("Care events", records: care),
             InspectorCollection("Conversation", records: chat),
             InspectorCollection("Agent actions", records: actions),
             InspectorCollection("Reminders", records: reminders),
-            InspectorCollection("Active nap", records: saved.napStart.map {
+            InspectorCollection("Active nap", records: saved.preferences.napStart.map {
                 [InspectorRecord("Nap started", date: $0, value: $0)]
             } ?? []),
             InspectorCollection("Handoffs", records: handoffs),
-            InspectorCollection("Baby profile", records: saved.profile.map {
+            InspectorCollection("Baby profile", records: saved.preferences.profile.map {
                 [InspectorRecord("Profile", value: $0)]
             } ?? []),
-            InspectorCollection("Approved routine", records: saved.routine.map {
+            InspectorCollection("Approved routine", records: saved.preferences.routine.map {
                 [InspectorRecord("Routine", value: $0)]
             } ?? []),
-            InspectorCollection("Saved bottle amount", records: saved.savedBottleAmount.map {
+            InspectorCollection("Saved bottle amount", records: saved.preferences.savedBottleAmount.map {
                 [InspectorRecord("Bottle amount", value: $0)]
             } ?? []),
             InspectorCollection("Record links and state", records: links),
-            InspectorCollection("Reminder suggestions", records: (saved.reminderSuggestions ?? []).map {
+            InspectorCollection("Reminder suggestions", records: saved.reminderSuggestions.map {
                 InspectorRecord("Reminder suggestion", subtitle: $0.title, date: $0.due, value: $0)
             })
         ]
-        if let week = calendarSample {
-            collections.insert(sampleCollection(week, title: "Sample week"), at: 0)
-        }
-        return collections
     }
 
     func inspectStoredFiles() throws -> [InspectorFile] {

@@ -1,5 +1,5 @@
-.PHONY: build-HealthFunction build-ContentManifestFunction build-EnrollmentFunction build-GuideHelpFunction build-PipAgentFunction
-build-HealthFunction:
+.PHONY: build-ProbeFunction build-ContentManifestFunction build-EnrollmentFunction build-GuideHelpFunction build-PipAgentFunction
+build-ProbeFunction:
 	$(MAKE) -C health $@
 
 build-ContentManifestFunction:
@@ -14,6 +14,6 @@ build-GuideHelpFunction:
 build-PipAgentFunction:
 	$(MAKE) -C pip-agent $@
 
-.PHONY: build-LifecycleFunction build-LifecycleEraseFunction build-LifecycleErasureWorker
-build-LifecycleFunction build-LifecycleEraseFunction build-LifecycleErasureWorker:
+.PHONY: build-LifecycleFunction build-LifecycleEraseFunction build-LifecycleErasureWorker build-ChangeDeliveryWorker
+build-LifecycleFunction build-LifecycleEraseFunction build-LifecycleErasureWorker build-ChangeDeliveryWorker:
 	$(MAKE) -C enrollment $@

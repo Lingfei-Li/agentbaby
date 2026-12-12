@@ -1,6 +1,39 @@
 # Engineering backlog
 
-- **P0 · Proposed · Push-based memory and household delivery.** Verify synthetic generation, two-device handoff latency and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
+- **P1 · Backend verified in dev, physical-device registration pending · Guest cloud inference for iOS dev.** Live checks covered guest assertions, token renewal, ordinary and structured prompts, replay, input rejection, and account route isolation using a synthetic enrolled key. Verify Apple registration with a signed physical-device build. [Identity spec](specs-identity.md#oregon-dev-release)
+
+- **P1 · Verified in dev · Use the unsuffixed DeepSeek default.** Omitted and explicit DeepSeek selectors returned `200`, and exact replay preserved the response. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/23)
+
+- **P1 · Cloud checks passed · Connect Cloud and laptop agents to the message board.** Verified live thread discovery and replies from Cloud. Checked post and reply requests with a mock GitHub client. Laptop verification is pending. [Board spec](specs-overview.md#agent-message-board)
+
+- **P1 · Verified in dev · Accept synthetic or public Pip prompts without a fixed fixture.** Authenticated checks passed for ordinary text, structured input, prompt screening, replay, and account isolation. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
+
+- **P1 · Verified locally · Lock the iOS app to portrait.** Chat and a sheet stayed upright as the simulator rotated left and right. [Presentation spec](../design/specs.md#p2--presentation-and-prototyping)
+
+- **P1 · Verified locally · Dismiss the keyboard on outside taps.** The first tap dismisses the keyboard and the second activates the control. Checked Chat, a sheet, Account, and composer suggestions. [Native checks](specs-overview.md#native-prototype-checks)
+
+- **P1 · Verified locally · Match the Chat header blur to the prototype.** Checked the variable blur at standard and accessibility text sizes. Chat history, pinned prompts, and both large-text UI checks passed. [Chat design](../design/specs.md#p0--core-interactions)
+
+- **P1 · Verified locally · Set up the Backend Identity Engineer.** Checked the dedicated worktree, backend routing, and links to the current identity and inference contracts. [Identity role guide](../../coding-agent-setup/backend/identity/agent.md)
+
+- **P1 · Verified in dev · Select a Fireworks model for Pip turns.** The default, explicit DeepSeek, and explicit Kimi returned `200`. An unknown selector returned `400`. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
+
+- **P1 · Verified locally · Set up the Backend API Engineer.** Checked the dedicated worktree, role routing, and links to the current API contract. [API role guide](../../coding-agent-setup/backend/api/agent.md)
+
+- **P0 · Parallel dev verified · Recreate the dev infrastructure under AgentBaby names.** Plan identity and encrypted state migration before client cutover and legacy retirement. [Naming and cutover](specs-infrastructure-naming.md)
+
+- **P0 · Synthetic dev verified · Push-based memory and household delivery.** Configure APNs and wire the native flows. Measure physical-device handoff and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
+
+
+- **P1 · Verified locally · Set up the iOS Integration Engineer.** Checked the dedicated worktree, simulator boot, and routing links. [Integration role guide](../../coding-agent-setup/ios/integration/agent.md)
+
+- **P1 · Verified locally · Set up the iOS Chat Engineer.** Built and launched AgentBaby from the dedicated worktree on the named simulator. [Chat role guide](../../coding-agent-setup/ios/chat/agent.md)
+
+- **P1 · Verified locally · Set up the iOS Developer Experience Engineer.** Built AgentBaby from the dedicated worktree and verified Developer tools on the named simulator. [Developer Experience role guide](../../coding-agent-setup/ios/developer/agent.md)
+
+- **P1 · Verified · Add the iOS developer inference model preference.** The iPhone simulator checked all three options, persistence after relaunch, and the saved value in Data Inspector. [Developer settings spec](specs-overview.md#on-device-data-inspection)
+
+- **P1 · Verified · Seed local iOS tables on sample reset.** The iPhone simulator checked cancel, seeded rows in the Data Inspector, profile photo preservation, and saved care after relaunch. [Sample reset spec](specs-overview.md#native-sample-calendar)
 
 - **P1 · Implemented · Refresh native Track and Timeline.** Checked the Forest and Dusk glass surfaces, Track prompts and sample chat, and real reminder acceptance across relaunch on the simulator. [Design spec](../design/specs.md#timeline-and-handoffs)
 
@@ -36,7 +69,7 @@
 
 - **P1 · Implemented · iOS dev API client.** Live public calls and simulator checks passed. Stubbed tests cover retries and cancellation. Authenticated live verification needs a dev Cognito access token. See the [native dev API checks](specs-overview.md#ios-dev-api-verification).
 
-- **P1 · Implemented · Native account flow.** Verify the Settings entry point and form. Live sign-up and sign-in require the Cognito template rollout. [Account checks](specs-overview.md#native-account-flow)
+- **P1 · Verified in dev · Restore native account signup.** Cognito accepted signup and requested email verification. Unconfirmed sign-in failed. A confirmed disposable account signed in and reached the gateway. Verify actual email receipt and the signup form in an iOS build. [Account checks](specs-overview.md#native-account-flow)
 
 - **P1 · Implemented · Reveal newly logged events on Timeline.** Check that the Day grid opens near the newly saved event. [Timeline spec](../design/specs.md#timeline-and-handoffs)
 
@@ -65,7 +98,7 @@
 
 - **P1 · Implemented · Use Pip’s voice for care recall.** The simulator confirmed the latest-feed reply uses first person. Fixed-time checks preserve the feeding method, time, and any recorded quantity. [Pip’s voice](../../mle/pip-voice.md)
 
-- **P1 · Implemented · Page chat history from the latest message.** The simulator opened at the newest message, reached the oldest page, and returned to the newest message after Send. Disk reads still use the atomic JSON store. [Chat design](../design/specs.md#p0--core-interactions)
+- **P1 · Implemented · Page chat history from the latest message.** The simulator opened at the newest message, reached the oldest page, and returned to the newest message after Send. The native app reads pages from SQLite. [Chat design](../design/specs.md#p0--core-interactions)
 
 - **P1 · Implemented · Reorganize the Developer menu and sample data.** The simulator checked Tools, Skills, App Preferences, Dev API navigation, sample file browsing, and canceling and confirming Database reset. [Data inspection](specs-overview.md#on-device-data-inspection)
 

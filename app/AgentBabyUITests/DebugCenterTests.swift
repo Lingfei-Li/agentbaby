@@ -1,6 +1,32 @@
 import XCTest
 
 final class DebugCenterTests: XCTestCase {
+    @MainActor func testSelectsAndPersistsInferenceModel() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launch()
+
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Developer"].tap()
+        let picker = app.buttons["llmInferenceModelPicker"]
+        for model in ["API · DeepSeek V4.1 Flash", "Local · SmolLM2-360M-Instruct", "API · Kimi K3.1 Pro"] {
+            picker.tap()
+            app.buttons[model].tap()
+            XCTAssertEqual(picker.value as? String, model)
+        }
+
+        app.terminate()
+        app.launch()
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Developer"].tap()
+        XCTAssertEqual(picker.value as? String, "API · Kimi K3.1 Pro")
+        app.buttons["Data Inspector"].tap()
+        app.buttons["App Preferences"].tap()
+        let storedModel = app.descendants(matching: .any)["inspectorPreference-llm_inference_model"]
+        XCTAssertEqual(storedModel.value as? String, "API · Kimi K3.1 Pro")
+    }
+
     @MainActor func testLogsDatabaseWriteAndLiveHealthRequest() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testUnavailableModel"]

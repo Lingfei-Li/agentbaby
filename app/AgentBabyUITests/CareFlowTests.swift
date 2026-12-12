@@ -20,14 +20,14 @@ final class CareFlowTests: XCTestCase {
         let amount = app.textFields["Amount"]
         amount.tap()
         amount.typeText("80")
-        app.buttons["More details"].tap()
+        app.buttons["More details"].tapAfterDismissingKeyboard(in: app)
         let milk = app.textFields["Milk type"]
         milk.tap()
         milk.typeText("Formula")
         let offered = app.textFields["Amount offered (mL)"]
         offered.tap()
         offered.typeText("100")
-        app.buttons["Done"].tap()
+        app.buttons["Done"].tapAfterDismissingKeyboard(in: app)
         XCTAssertEqual(app.textFields["Amount"].value as? String, "80")
         app.buttons["Confirm entry"].tap()
 
@@ -37,7 +37,7 @@ final class CareFlowTests: XCTestCase {
         search.tap()
         search.typeText("nurs")
         XCTAssertFalse(app.buttons["Bottle"].exists)
-        app.buttons["Nursing"].tap()
+        app.buttons["Nursing"].tapAfterDismissingKeyboard(in: app)
         app.buttons["Confirm entry"].tap()
         app.tabBars.buttons["Timeline"].tap()
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "careRecord-nursing").count, 1)
@@ -65,7 +65,7 @@ final class CareFlowTests: XCTestCase {
         app.buttons["Schedule check-in"].tap()
         app.textFields["Check-in name"].tap()
         app.textFields["Check-in name"].typeText("Shift handoff")
-        app.buttons["Confirm check-in"].tap()
+        app.buttons["Confirm check-in"].tapAfterDismissingKeyboard(in: app)
         XCTAssertTrue(app.tabBars.buttons["Timeline"].isSelected)
         let timer = app.staticTexts["Nap timer running"]
         let checkIn = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Shift handoff")).firstMatch
@@ -263,7 +263,7 @@ final class CareFlowTests: XCTestCase {
         let name = app.textFields["Baby name"]
         name.tap()
         name.typeText("Maya")
-        app.buttons["Save details"].tap()
+        app.buttons["Save details"].tapAfterDismissingKeyboard(in: app)
         let note = app.textFields["homeNote"]
         note.tap()
         note.typeText("When was my last feed?\n")
@@ -363,12 +363,12 @@ final class CareFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Start multimodal mode"].isHittable)
         let later = app.buttons["Later"]
         let overflow = app.scrollViews["trackPromptOverflow"]
-        if overflow.exists { overflow.swipeUp() }
+        if !later.isHittable && overflow.exists { overflow.swipeUp() }
         XCTAssertTrue(later.isHittable)
         XCTAssertLessThanOrEqual(later.frame.maxY, app.textFields["homeNote"].frame.minY)
         later.tap()
         XCTAssertTrue(app.buttons["Add details"].waitForNonExistence(timeout: 3))
-        let header = app.descendants(matching: .any)["trackHeader"].firstMatch
+        let header = app.descendants(matching: .any)["pipIdentity"].firstMatch
         let name = app.staticTexts["agentbaby"].firstMatch
         XCTAssertTrue(header.exists)
         XCTAssertTrue(name.exists)
@@ -412,7 +412,7 @@ final class CareFlowTests: XCTestCase {
         let amount = app.textFields["Amount (optional)"]
         amount.tap()
         amount.typeText("80")
-        app.buttons["Save feed"].tap()
+        app.buttons["Save feed"].tapAfterDismissingKeyboard(in: app)
         for tab in ["Timeline", "History"] {
             if tab == "History" { openHistory(in: app) } else { app.tabBars.buttons[tab].tap() }
             let feed = app.descendants(matching: .any).matching(identifier: "careRecord-bottle")
@@ -495,7 +495,7 @@ final class CareFlowTests: XCTestCase {
         XCTAssertTrue(weight.waitForExistence(timeout: 5))
         weight.tap()
         weight.typeText("4")
-        app.buttons["Save details"].tap()
+        app.buttons["Save details"].tapAfterDismissingKeyboard(in: app)
         XCTAssertTrue(app.buttons["More actions"].waitForExistence(timeout: 5))
         app.buttons["More actions"].tap()
         app.buttons["Baby details"].tap()

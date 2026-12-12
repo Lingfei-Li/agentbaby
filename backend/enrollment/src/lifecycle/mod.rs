@@ -13,9 +13,12 @@ pub(crate) mod blobs;
 pub(crate) mod cognito;
 pub(crate) mod erasure;
 pub(crate) mod feed;
+pub(crate) mod generation;
 pub(crate) mod households;
 pub(crate) mod proof;
+pub(crate) mod push;
 pub(crate) mod scopes;
+mod secret;
 pub(crate) mod sessions;
 
 const ACCOUNT_ENROLL: &str = "PUT /v1/users/me/devices/{id}";
@@ -65,6 +68,11 @@ pub(crate) fn is_request(event: &Value) -> bool {
                 | SCOPE_LIST
                 | KEYS_GET
                 | KEYS_PUT
+                | generation::SUBMIT
+                | generation::STATUS
+                | generation::RESULTS
+                | push::PUT
+                | push::DELETE
                 | erasure::PROFILE
                 | erasure::HOUSEHOLD
                 | erasure::SCOPE
@@ -190,6 +198,12 @@ pub(crate) async fn dispatch(
         SNAPSHOT_GET => sessions::snapshot(store, &context, context.id("scopeId")?).await,
         SCOPE_GET => sessions::scope_status(store, &context, context.id("scopeId")?).await,
         SCOPE_LIST => sessions::list_scopes(store, &context).await,
+        generation::SUBMIT | generation::STATUS | generation::RESULTS => {
+            generation::dispatch(store, &context, context.id("scopeId")?).await
+        }
+        push::PUT | push::DELETE => {
+            push::registration(store, &context, context.id("deviceId")?).await
+        }
         KEYS_GET => scopes::get_keys(store, &context, context.id("scopeId")?).await,
         KEYS_PUT => {
             let epoch = context.event["pathParameters"]["epoch"]

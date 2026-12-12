@@ -1,6 +1,6 @@
 import Foundation
 
-// Compile with: swiftc -enable-bare-slash-regex app/AgentBaby/{Care,SampleCareWeek}.swift app/CareStoreTests/MessageEditChecks.swift -o /tmp/message-edit-checks
+// Compile with: swiftc -enable-bare-slash-regex app/AgentBaby/{Care,CareDatabase,SampleCareWeek}.swift app/CareStoreTests/MessageEditChecks.swift -o /tmp/message-edit-checks
 @main
 struct MessageEditChecks {
     struct Failure: Error { let message: String }
@@ -49,7 +49,7 @@ struct MessageEditChecks {
         try expect(store.entries.count == 2 && store.lastChatEntry?.id == napEntry.id, "preserve later care and correction target")
         let saved = store.entries.first { $0.id == bottle.id }
         try expect(saved?.amount == 75 && saved?.date == revised.date, "edit updates original bottle and occurrence")
-        try expect(store.wasMessageEdited(feed.id) && store.chat.filter { $0.id == feedReply.id }.count == 1, "receipt replaced in place")
+        try expect(store.wasMessageEdited(feed.id) && store.visibleChat.filter { $0.id == feedReply.id }.count == 1, "receipt replaced in place")
         do {
             try store.commitEdit(edit, text: "stale", entries: [], reply: "stale")
             throw Failure(message: "stale edit accepted")
@@ -82,9 +82,8 @@ struct MessageEditChecks {
         let (_, failedReply) = try start("Hello")
         try store.updateReply(failedReply.id, text: "Unavailable", agentAction: "turn", outcome: .failed)
         try store.recordProactiveAgentAction("nextStep", outcome: .completed)
-        struct Journal: Decodable { let agentActions: [AgentAction] }
-        let data = try Data(contentsOf: directory.appending(path: "records.json"))
-        let actions = try JSONDecoder().decode(Journal.self, from: data).agentActions
+        let database = try CareDatabase(file: directory.appending(path: CareDatabase.filename))
+        let actions = try database.readRecords(AgentAction.self, from: .agentActions)
         try expect(actions.map(\.name) == ["logMultiple", "logBottle", "latestFeed", "turn", "nextStep"], "journal includes each distinct execution")
         try expect(Set(actions[0].recordIDs) == [bottle.id, diaper.id], "journal links both records in a group")
         try expect(actions[1].revision == 1 && actions[1].messageID == feed.id, "journal records replay separately")
@@ -96,7 +95,7 @@ struct MessageEditChecks {
         try expect(reopened.canUndo(receipt: lateReply.id) && !reopened.canUndo(receipt: napReply.id), "show only applicable receipt actions")
         try reopened.undo(receipt: lateReply.id)
         try reopened.undo(receipt: lateReply.id)
-        try expect(reopened.entries.contains(napEntry) && reopened.chat.suffix(2).map(\.caregiver) == [true, false], "undo restores old entry and records both turns")
+        try expect(reopened.entries.contains(napEntry) && reopened.visibleChat.suffix(2).map(\.caregiver) == [true, false], "undo restores old entry and records both turns")
         let afterUndo = CareStore(storageDirectory: directory)
         try expect(!afterUndo.canUndo(receipt: lateReply.id) && afterUndo.canUndo(receipt: feedReply.id), "independent receipts survive restart")
         try afterUndo.undo(receipt: feedReply.id)

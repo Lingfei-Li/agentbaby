@@ -70,6 +70,8 @@ struct Operation {
 
 #[derive(Serialize, Deserialize)]
 struct Cursor {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    feed: Option<String>,
     scope: String,
     user: String,
     device: String,
@@ -131,8 +133,19 @@ pub(crate) fn new_cursor(
     grant: u64,
     after: u64,
 ) -> Result<String, Failure> {
+    signed_cursor(request, scope, grant, after, None)
+}
+
+pub(crate) fn signed_cursor(
+    request: &Request<'_>,
+    scope: &Access,
+    grant: u64,
+    after: u64,
+    feed: Option<&str>,
+) -> Result<String, Failure> {
     cursor_sign(
         &Cursor {
+            feed: feed.map(str::to_owned),
             scope: scope.scope_id.clone(),
             user: request.user.into(),
             device: scope.caller_device.clone(),
@@ -224,6 +237,16 @@ pub(crate) async fn append(
         )?,
         store.protocol_write(&scopes::key(id), Some(state.version), &next)?,
     ]);
+    if super::push::enabled() {
+        actions.push(super::push::intent(
+            store,
+            id,
+            "source",
+            &data.change.operation_id,
+            next.epoch,
+            request.now,
+        )?);
+    }
     let receipt = Receipt {
         status: 201,
         data: result,
@@ -252,18 +275,14 @@ pub(crate) async fn list(
     let roster = scopes::recipients(store, &state.scope, state.scope.epoch).await?;
     let (given, limit) = query(request, id, household.is_some())?;
     let start = if let Some(token) = given {
-        let cursor = cursor_decode(token, &cursor_key()?)?;
-        if cursor.scope != id
-            || cursor.user != request.user
-            || cursor.device != state.caller_device
-            || cursor.epoch != state.scope.epoch
-            || cursor.grant != roster.revision
-            || cursor.expires <= request.now
-            || cursor.after > state.scope.head
-        {
-            return Err(Failure::ResyncRequired);
-        }
-        cursor.after
+        cursor_after(
+            token,
+            request,
+            &state,
+            roster.revision,
+            state.scope.head,
+            None,
+        )?
     } else {
         0
     };
@@ -319,6 +338,29 @@ pub(crate) async fn list(
         200,
         json!({"items":page,"nextCursor":new_cursor(request,&state,roster.revision,last)?,"hasMore":has_more}),
     ))
+}
+
+pub(crate) fn cursor_after(
+    token: &str,
+    request: &Request<'_>,
+    scope: &Access,
+    grant: u64,
+    head: u64,
+    feed: Option<&str>,
+) -> Result<u64, Failure> {
+    let cursor = cursor_decode(token, &cursor_key()?)?;
+    if cursor.feed.as_deref() != feed
+        || cursor.scope != scope.scope_id
+        || cursor.user != request.user
+        || cursor.device != scope.caller_device
+        || cursor.epoch != scope.scope.epoch
+        || cursor.grant != grant
+        || cursor.expires <= request.now
+        || cursor.after > head
+    {
+        return Err(Failure::ResyncRequired);
+    }
+    Ok(cursor.after)
 }
 
 fn ensure_feed(state: &Access, household: Option<&str>) -> Result<(), Failure> {
