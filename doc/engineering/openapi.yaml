@@ -706,7 +706,7 @@ paths:
       summary: Run or replay one buffered synthetic Pip turn
       description: Dev only. Send UTF-8 application/json (16 KiB maximum), no query parameters. The server
         screens input for common prompt-injection patterns before reserving a turn.
-        Set model to choose an allowlisted Fireworks model. Omit it to retain the pinned DeepSeek default.
+        Set model to choose an allowlisted Fireworks model. Omit it to use api_deepseek_v4.1_flash.
         One provider attempt per caller and turnId for ten minutes. Retry with byte-identical request bodies.
         Changed bytes for an already reserved ID conflict after input validation. Terminal provider results
         replay. Use a fresh ID after expiry or for an explicit new attempt. Five-second inference deadline.
@@ -2346,7 +2346,7 @@ components:
           enum:
           - api_deepseek_v4.1_flash
           - kimi_k3.1_pro
-          description: Optional Fireworks model selector. Omit it to use the existing pinned DeepSeek V4.1 Flash model.
+          description: Optional Fireworks model selector. Omit it to use api_deepseek_v4.1_flash (accounts/fireworks/models/deepseek-v4p1-flash).
       examples:
       - turnId: synthetic-turn-01
         input: Explain how a prism separates white light.

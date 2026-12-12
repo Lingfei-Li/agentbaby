@@ -144,7 +144,7 @@ async fn returns_buffered_result_and_replays_it_without_another_attempt() {
     let store = Memory::default();
     let req = event(BODY);
     let reply = dispatch(&req, ISSUER, &store, |model, input| async move {
-        assert_eq!(model, Model::PinnedDeepSeek);
+        assert_eq!(model, Model::DeepSeekFlash);
         assert_eq!(input, INPUT);
         Outcome::Output("A prism bends light.".into())
     })

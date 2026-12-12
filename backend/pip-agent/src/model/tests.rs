@@ -76,7 +76,7 @@ async fn complete_against_fixture(status: &str, headers: &str, body: &str) -> Co
         assert_eq!(
             serde_json::from_slice::<Value>(&request[header_size..]).unwrap(),
             json!({
-                "model":"accounts/fireworks/models/deepseek-v4p1-flash-1017",
+                "model":"accounts/fireworks/models/deepseek-v4p1-flash",
                 "messages":[
                     {"role":"system","content":SYSTEM_MESSAGE},
                     {"role":"user","content":SYNTHETIC_INPUT}
@@ -98,7 +98,7 @@ async fn complete_against_fixture(status: &str, headers: &str, body: &str) -> Co
                 &http,
                 &endpoint,
                 &authorization,
-                Model::PinnedDeepSeek,
+                Model::DeepSeekFlash,
                 SYNTHETIC_INPUT
             )
         )
@@ -144,6 +144,7 @@ async fn sends_one_approved_text_message_and_returns_assistant_text() {
 #[test]
 fn uses_allowlisted_fireworks_ids_and_model_specific_options() {
     let deepseek = Model::DeepSeekFlash.request_body(SYNTHETIC_INPUT);
+    assert_eq!(Model::default().request_body(SYNTHETIC_INPUT), deepseek);
     assert_eq!(
         deepseek["model"],
         "accounts/fireworks/models/deepseek-v4p1-flash"
