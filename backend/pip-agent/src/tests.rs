@@ -419,6 +419,7 @@ async fn dynamo_reservations_and_terminal_results_are_conditional() {
             account_per_minute: 90,
             model_per_minute: 3,
             model_basic_per_day: 20,
+            model_guest_per_day: 20,
             model_elevated_per_day: 50,
             model_global_per_day: 50,
         },
@@ -492,6 +493,7 @@ async fn dynamo_reservations_and_terminal_results_are_conditional() {
             account_per_minute: 3,
             model_per_minute: 3,
             model_basic_per_day: 2,
+            model_guest_per_day: 2,
             model_elevated_per_day: 4,
             model_global_per_day: 5,
         },
@@ -593,6 +595,123 @@ async fn dynamo_reservations_and_terminal_results_are_conditional() {
     assert!(matches!(
         claim("elevated", "elevated-c", day + 60_000).await,
         Ok(Claim::Existing(_, None))
+    ));
+
+    // Seed only synthetic daily counters to exercise the real 500/501 boundary
+    // without making hundreds of model attempts. Guest admission stays separate.
+    let raised = Limiter::new(
+        client.clone(),
+        table.clone(),
+        agentbaby_rate_limit::Limits {
+            guest_per_minute: 20,
+            account_per_minute: 90,
+            model_per_minute: 3,
+            model_basic_per_day: 500,
+            model_guest_per_day: 20,
+            model_elevated_per_day: 500,
+            model_global_per_day: 500,
+        },
+    )
+    .with_entitlements(table.clone());
+    let raised_store = DynamoReceipts::new(client.clone(), table.clone(), raised);
+    let raised_day = day + 86_400_000;
+    for (principal, cap) in [
+        ("signed-in-500", 500),
+        ("elevated", 500),
+        ("guest#bounded", 20),
+    ] {
+        let daily_key = format!("model#day#{principal}#{}", raised_day / 86_400_000);
+        client
+            .put_item()
+            .table_name(&table)
+            .item(
+                "pk",
+                aws_sdk_dynamodb::types::AttributeValue::S(daily_key.clone()),
+            )
+            .item(
+                "hits",
+                aws_sdk_dynamodb::types::AttributeValue::N((cap - 1).to_string()),
+            )
+            .send()
+            .await
+            .unwrap();
+        let key = format!("boundary-{principal}");
+        let Claim::Acquired(lease) = raised_store
+            .claim(principal, key.clone(), "approved".into(), raised_day)
+            .await
+            .unwrap()
+        else {
+            panic!("last daily attempt was rejected for {principal}")
+        };
+        let final_reply = Outcome::Output("synthetic boundary reply".into());
+        assert_eq!(
+            raised_store.finish(&lease, final_reply.clone()).await,
+            Ok(final_reply.clone())
+        );
+        let denied_key = format!("denied-{principal}");
+        assert!(matches!(
+            raised_store
+                .claim(principal, denied_key.clone(), "approved".into(), raised_day)
+                .await,
+            Err(Rejection::Limited(_))
+        ));
+        assert!(matches!(
+            raised_store.claim(principal, key, "approved".into(), raised_day).await,
+            Ok(Claim::Existing(_, Some(output))) if output == final_reply
+        ));
+        for (counter_key, expected_hits) in [
+            (daily_key, Some(cap)),
+            (
+                format!("model#minute#{principal}#{}", raised_day / 60_000),
+                Some(1),
+            ),
+            (denied_key, None),
+        ] {
+            let row = client
+                .get_item()
+                .table_name(&table)
+                .key(
+                    "pk",
+                    aws_sdk_dynamodb::types::AttributeValue::S(counter_key),
+                )
+                .consistent_read(true)
+                .send()
+                .await
+                .unwrap();
+            match expected_hits {
+                Some(hits) => assert_eq!(
+                    row.item().unwrap()["hits"].as_n().unwrap(),
+                    &hits.to_string()
+                ),
+                None => assert!(row.item().is_none()),
+            }
+        }
+    }
+    let global = client
+        .get_item()
+        .table_name(&table)
+        .key(
+            "pk",
+            aws_sdk_dynamodb::types::AttributeValue::S(format!(
+                "model#global#dev#{}",
+                raised_day / 86_400_000
+            )),
+        )
+        .consistent_read(true)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(global.item().unwrap()["hits"].as_n().unwrap(), "3");
+    assert!(matches!(
+        raised_store
+            .claim(
+                "signed-in-500",
+                "next-day".into(),
+                "approved".into(),
+                raised_day + 86_400_000
+            )
+            .await,
+        Ok(Claim::Acquired(_))
     ));
     client
         .delete_table()

@@ -77,6 +77,7 @@ pub struct Limits {
     pub account_per_minute: u64,
     pub model_per_minute: u64,
     pub model_basic_per_day: u64,
+    pub model_guest_per_day: u64,
     pub model_elevated_per_day: u64,
     pub model_global_per_day: u64,
 }
@@ -88,6 +89,7 @@ impl Limits {
             account_per_minute: limit("RATE_ACCOUNT_PER_MINUTE")?,
             model_per_minute: limit("RATE_MODEL_PER_MINUTE")?,
             model_basic_per_day: limit("RATE_MODEL_BASIC_PER_DAY")?,
+            model_guest_per_day: limit("RATE_MODEL_GUEST_PER_DAY")?,
             model_elevated_per_day: limit("RATE_MODEL_ELEVATED_PER_DAY")?,
             model_global_per_day: limit("RATE_MODEL_GLOBAL_PER_DAY")?,
         };
@@ -235,7 +237,7 @@ impl Limiter {
 
     pub async fn model_budget(&self, account: &str, now: u64) -> Result<ModelBudget, Rejection> {
         if account.starts_with("guest#") {
-            return Ok(self.basic_model_budget(account, now));
+            return Ok(self.basic_model_budget(account, now, self.limits.model_guest_per_day));
         }
         let entitlement_table = self.entitlements.as_deref().ok_or(Rejection::Unavailable)?;
         let entitlement_key = format!("entitlement#{account}");
@@ -262,7 +264,7 @@ impl Limiter {
                 _ => return Err(Rejection::Unavailable),
             },
         };
-        let mut budget = self.basic_model_budget(account, now);
+        let mut budget = self.basic_model_budget(account, now, self.limits.model_basic_per_day);
         if elevated {
             budget.day.cap = self.limits.model_elevated_per_day;
             budget.elevated_entitlement = Some((entitlement_table.to_owned(), entitlement_key));
@@ -270,7 +272,7 @@ impl Limiter {
         Ok(budget)
     }
 
-    fn basic_model_budget(&self, principal: &str, now: u64) -> ModelBudget {
+    fn basic_model_budget(&self, principal: &str, now: u64, daily_cap: u64) -> ModelBudget {
         ModelBudget {
             minute: Counter::new(
                 "model#minute",
@@ -279,13 +281,7 @@ impl Limiter {
                 MINUTE,
                 self.limits.model_per_minute,
             ),
-            day: Counter::new(
-                "model#day",
-                principal,
-                now,
-                DAY,
-                self.limits.model_basic_per_day,
-            ),
+            day: Counter::new("model#day", principal, now, DAY, daily_cap),
             global: Counter::new(
                 "model#global",
                 "dev",
