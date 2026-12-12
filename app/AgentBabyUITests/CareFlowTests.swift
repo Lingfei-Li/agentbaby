@@ -143,8 +143,10 @@ final class CareFlowTests: XCTestCase {
         app.buttons["Feeds"].tap()
         app.buttons["Week"].tap()
         app.switches["Compact"].tap()
-        let clock = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Current time")).firstMatch
-        XCTAssertTrue(clock.exists)
+        XCTAssertEqual(app.switches["Compact"].value as? String, "1")
+        let weekday = Calendar.current.component(.weekday, from: .now)
+        let lane = app.buttons["compactDay-\(weekday)"]
+        XCTAssertTrue((lane.value as? String ?? "").contains("Current time"))
         let weekShot = XCTAttachment(screenshot: app.screenshot())
         weekShot.name = "Compact sample week"
         weekShot.lifetime = .keepAlways
@@ -177,13 +179,17 @@ final class CareFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["80 mL"].exists)
         app.buttons["Done"].tap()
         XCTAssertTrue(app.tabBars.buttons["Timeline"].isSelected)
-        app.tabBars.buttons["Track"].tap()
+        app.tabBars.buttons["Chat"].tap()
         submit("Correct the last bottle to 90 mL")
         app.tabBars.buttons["Timeline"].tap()
         app.buttons["Week"].tap()
-        let entries = app.descendants(matching: .any).matching(identifier: "careRecord-bottle")
-        XCTAssertEqual(entries.count, 1)
+        let entries = app.buttons.matching(identifier: "careRecord-bottle")
+        XCTAssertEqual(entries.count, 1, entries.debugDescription)
         XCTAssertTrue(entries.firstMatch.label.contains("90 mL"))
+        let corrected = XCTAttachment(screenshot: app.screenshot())
+        corrected.name = "Corrected care beside original handoff"
+        corrected.lifetime = .keepAlways
+        add(corrected)
         let handoff = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Caregiver handoff ·")).firstMatch
         handoff.tap()
         let snapshot = app.descendants(matching: .any)["handoffSnapshotDetails"].firstMatch
@@ -255,7 +261,7 @@ final class CareFlowTests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "careRecord-bottle").count, 1)
         XCTAssertTrue(app.buttons["Start multimodal mode"].exists)
         XCTAssertFalse(app.buttons["Exit multimodal mode"].exists)
-        app.tabBars.buttons["Track"].tap()
+        app.tabBars.buttons["Chat"].tap()
         XCTAssertTrue(app.buttons["Start multimodal mode"].exists)
     }
 
@@ -315,8 +321,8 @@ final class CareFlowTests: XCTestCase {
         app.launch()
         continueAfterFailure = false
         let tabs = app.tabBars.buttons
-        XCTAssertEqual(tabs.allElementsBoundByIndex.map(\.label), ["Track", "Timeline", "Guide", "Memory", "Settings"])
-        XCTAssertTrue(tabs["Track"].isSelected)
+        XCTAssertEqual(tabs.allElementsBoundByIndex.map(\.label), ["Chat", "Timeline", "Guide", "Memory", "Settings"])
+        XCTAssertTrue(tabs["Chat"].isSelected)
         app.buttons["More actions"].tap()
         app.buttons["Sample bottle"].tap()
         app.buttons["observation-bottle"].tap()
@@ -328,7 +334,7 @@ final class CareFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
         tabs["Settings"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["themePicker"].firstMatch.exists)
-        tabs["Track"].tap()
+        tabs["Chat"].tap()
         XCTAssertTrue(app.textFields["homeNote"].exists)
         XCTAssertFalse(app.buttons["Save feed"].exists)
     }
@@ -410,7 +416,7 @@ final class CareFlowTests: XCTestCase {
         app.buttons["Not now"].tap()
         openHistory(in: app)
         XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
-        app.tabBars.buttons["Track"].tap()
+        app.tabBars.buttons["Chat"].tap()
         detect()
         app.buttons["observation-bottle"].tap()
         app.buttons["Discard"].tap()
@@ -461,6 +467,167 @@ final class CareFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testCompactWeekListsOverlappingSavedEvents() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        if app.buttons["Later"].exists { app.buttons["Later"].tap() }
+        for (kind, amount) in [("Bottle", "80"), ("Diaper", ""), ("Bottle", "90")] {
+            app.buttons["More actions"].tap()
+            app.buttons["Manual entry"].tap()
+            app.buttons[kind].tap()
+            if !amount.isEmpty {
+                app.textFields["Amount"].tap()
+                app.textFields["Amount"].typeText(amount)
+            }
+            app.buttons["Confirm entry"].tapAfterDismissingKeyboard(in: app)
+            XCTAssertTrue(app.buttons["View handoff"].waitForExistence(timeout: 3))
+        }
+        app.tabBars.buttons["Timeline"].tap()
+        app.buttons["Week"].tap()
+        app.switches["Compact"].tap()
+        XCTAssertEqual(app.switches["Compact"].value as? String, "1")
+        let weekday = Calendar.current.component(.weekday, from: .now)
+        let lane = app.buttons["compactDay-\(weekday)"]
+        XCTAssertTrue(lane.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(lane.frame.height, 48)
+        XCTAssertTrue((lane.value as? String ?? "").hasPrefix("3 events"))
+        lane.tap()
+        try app.performAccessibilityAudit(for: [.hitRegion, .sufficientElementDescription]) { issue in
+            // This audit is scoped to the overlapping event rows under review.
+            guard let element = issue.element else { return false }
+            return !element.identifier.hasPrefix("careRecord-")
+        }
+        for (identifier, title, detail) in [("careRecord-bottle", "Bottle", "80 mL"), ("careRecord-diaper", "Diaper", ""), ("careRecord-bottle", "Bottle", "90 mL")] {
+            let row = detail.isEmpty ? app.buttons[identifier] : app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", identifier, detail)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            XCTAssertGreaterThanOrEqual(row.frame.height, 48)
+            XCTAssertGreaterThanOrEqual(row.frame.width, 48)
+            XCTAssertTrue(row.label.contains(title))
+            row.tap()
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 3))
+            app.navigationBars.buttons["Day events"].tap()
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Compact overlapping events list"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["compactDay-\(weekday)"].exists)
+    }
+
+    @MainActor
+    func testCompactWeekSampleListAtNarrowWidth() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launchEnvironment["USE_SAMPLE_WEEK"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        app.tabBars.buttons["Timeline"].tap()
+        app.buttons["Week"].tap()
+        app.switches["Compact"].tap()
+        let weekday = Calendar.current.component(.weekday, from: .now)
+        let lane = app.buttons["compactDay-\(weekday)"]
+        XCTAssertTrue(lane.waitForExistence(timeout: 5))
+        lane.tap()
+        for (identifier, title) in [("careRecord-bottle", "Bottle"), ("careRecord-nap", "Night sleep")] {
+            let row = app.buttons.matching(identifier: identifier).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            XCTAssertGreaterThanOrEqual(row.frame.height, 48)
+            XCTAssertGreaterThanOrEqual(row.frame.width, 48)
+            row.tap()
+            XCTAssertTrue(app.staticTexts["Sample event"].exists)
+            app.navigationBars.buttons["Day events"].tap()
+        }
+        try app.performAccessibilityAudit(for: [.hitRegion, .sufficientElementDescription]) { issue in
+            guard let element = issue.element else { return false }
+            return !element.identifier.hasPrefix("careRecord-")
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "375 point Compact event list"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor
+    func testCaptureRecoveryKeepsDetailsAndStopsSensors() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel", "-testLiveMicrophone"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        app.buttons["More actions"].tap()
+        app.buttons["Voice sample"].tap()
+        let sample = app.textFields["Voice sample"]
+        sample.tap()
+        sample.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Breast milk, 30 mL, left".count) + "80 mL formula bottle and a wet diaper")
+        app.buttons["Test voice capture"].tapAfterDismissingKeyboard(in: app)
+        XCTAssertTrue(app.staticTexts["Camera unavailable"].waitForExistence(timeout: 5))
+        let recovery = XCTAttachment(screenshot: app.screenshot())
+        recovery.name = "Capture recovery actions"
+        recovery.lifetime = .keepAlways
+        add(recovery)
+        app.buttons["captureTypeInstead"].tap()
+        XCTAssertTrue(app.navigationBars["Edit entry"].waitForExistence(timeout: 5))
+        let amount = app.textFields["Amount"]
+        XCTAssertTrue(amount.exists)
+        XCTAssertEqual(amount.value as? String, "80")
+        let recovered = XCTAttachment(screenshot: app.screenshot())
+        recovered.name = "Recovered bottle details"
+        recovered.lifetime = .keepAlways
+        add(recovered)
+        app.buttons["Done"].tap()
+        XCTAssertFalse(app.buttons["Exit multimodal mode"].exists)
+        XCTAssertFalse(app.staticTexts["Listening"].exists)
+        app.buttons["Close"].tap()
+        let note = app.textFields["homeNote"]
+        XCTAssertEqual(note.value as? String, "80 mL formula bottle and a wet diaper")
+        app.buttons["Resume review"].tap()
+        app.buttons["Confirm all entries"].tap()
+        app.tabBars.buttons["Timeline"].tap()
+        XCTAssertEqual(app.buttons.matching(identifier: "careRecord-bottle").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "careRecord-diaper").count, 1)
+    }
+
+    @MainActor
+    func testMicrophoneUnavailableStillOffersCameraAndManualRecovery() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel", "-testLiveCamera"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        app.buttons["Start multimodal mode"].tap()
+        XCTAssertTrue(app.staticTexts["Live camera"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Retry"].exists)
+        app.buttons["captureManualEntry"].tap()
+        XCTAssertTrue(app.navigationBars["Manual entry"].waitForExistence(timeout: 5))
+        app.buttons["Diaper"].tap()
+        XCTAssertFalse(app.buttons["Exit multimodal mode"].exists)
+        XCTAssertTrue(app.buttons["Confirm entry"].exists)
+    }
+
+    @MainActor
+    func testTypeRecoveryKeepsTheComposerDraft() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        continueAfterFailure = false
+        let note = app.textFields["homeNote"]
+        note.tap()
+        note.typeText("A quiet draft")
+        app.buttons["Start multimodal mode"].tapAfterDismissingKeyboard(in: app)
+        app.buttons["captureTypeInstead"].tap()
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertEqual(note.value as? String, "A quiet draft")
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        XCTAssertFalse(app.buttons["Exit multimodal mode"].exists)
+    }
+
+    @MainActor
     func testCameraFallbackKeepsLoggingAvailable() {
         let app = XCUIApplication()
         app.launchArguments += ["-uiTesting"]
@@ -475,9 +642,10 @@ final class CareFlowTests: XCTestCase {
         XCTAssertTrue(retry.isHittable)
         XCTAssertGreaterThanOrEqual(retry.frame.width, 48)
         XCTAssertGreaterThanOrEqual(retry.frame.height, 48)
-        app.buttons["Exit multimodal mode"].tap()
-        app.buttons["More actions"].tap()
-        app.buttons["Manual entry"].firstMatch.tap()
+        let typeInstead = app.buttons["captureTypeInstead"]
+        XCTAssertTrue(typeInstead.isHittable)
+        XCTAssertGreaterThanOrEqual(typeInstead.frame.height, 48)
+        app.buttons["captureManualEntry"].tap()
         let diaper = app.buttons["Diaper"]
         XCTAssertTrue(diaper.waitForExistence(timeout: 5))
         diaper.tap()
