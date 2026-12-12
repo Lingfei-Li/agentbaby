@@ -149,6 +149,7 @@
 <script src="chat-photos.js"></script>
 <script src="timeline.js"></script>
 <script src="hold-to-talk.js"></script>
+<script src="voice-welcome.js"></script>
 <script src="care-calendar.js"></script>
 <script>
 "use strict";
@@ -584,7 +585,7 @@ async function resetPrototype(){
   try{
     await chatPhotos.clear();
     timeline.clear();
-    for(const key of [storage,"littlewise-prototype-v1","little-days-prototype-v1","agentbaby-preview-device"])localStorage.removeItem(key);
+    for(const key of [storage,"littlewise-prototype-v1","little-days-prototype-v1","agentbaby-preview-device",voiceWelcome.storageKey])localStorage.removeItem(key);
     sessionStorage.removeItem("agentbaby-lock-preview-v1");
     localStorage.setItem("agentbaby-reset-id",uid());
     location.replace(location.pathname);
@@ -1233,7 +1234,7 @@ function settings(){
   return title("Settings","Control what the agent remembers and suggests.")+settingsRows([
     ["memoryEnabled","Use saved context","Your routines can inform guide replies and Chat."],
     ["suggestions","Proactive suggestions","Show one relevant Next up action on Chat."]
-  ])+row("Reminder settings","Delivery and quiet hours","notifications","nav-reminder-settings")+'<div class="actions">'+button("Reset everything","reset",{kind:"outline",glyph:"refresh"})+'</div>';
+  ])+row("Voice input","Permissions and typing","mic","voice-permissions")+row("Reminder settings","Delivery and quiet hours","notifications","nav-reminder-settings")+'<div class="actions">'+button("Reset everything","reset",{kind:"outline",glyph:"refresh"})+'</div>';
 }
 function reminderSettings(){
   return title("Reminder settings","Choose how reminders can get your attention.")+settingsRows([
@@ -1432,7 +1433,7 @@ root.addEventListener("click",event=>{
   const action=el.dataset.do,id=el.dataset.id;
   if(action==="reset"){resetPrototype();return;}
   if(action==="multi-close"){closeMultimodal();return;}
-  if(action==="composer-mode"){setComposerMode(!composerTyping);return;}
+  if(action==="composer-mode"){voiceWelcome.toggleComposer();return;}
   if(action==="multi-open"){openMultimodal();return;}
   if(action==="multi-type"){typeDuringCapture();return;}
   if(multimodal){
@@ -2021,4 +2022,5 @@ if(Object.hasOwn(timeline.samples,pushKind)){
   document.querySelector('[data-do="open-notice"][data-id="'+CSS.escape(id)+'"]')?.scrollIntoView({block:"nearest"});
   window.history.replaceState(null,"",location.pathname);
 }else render();
+voiceWelcome.start();
 </script></body></html>

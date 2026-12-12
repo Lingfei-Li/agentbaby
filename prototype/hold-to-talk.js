@@ -8,7 +8,7 @@ function composerSwitchIcon(typing){
     : '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h1m3 0h1m3 0h1m3 0h.1M6 12h1m3 0h1m3 0h1m3 0h.1M8 15h8"/>';
   return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7">'+path+'</svg>';
 }
-function setComposerMode(typing,hint=""){
+function setComposerMode(typing,hint="",{focus=true}={}){
   cancelHold();
   composerTyping=typing;
   const form=document.querySelector('form[data-form="home-note"]');
@@ -18,7 +18,7 @@ function setComposerMode(typing,hint=""){
   input.hidden=!typing;hold.hidden=typing;
   toggle.innerHTML=composerSwitchIcon(typing);
   toggle.setAttribute("aria-label",typing?"Switch to hold to talk":"Type a message");
-  (typing?input:hold).focus({preventScroll:true});
+  if(focus)(typing?input:hold).focus({preventScroll:true});
   form.parentElement.querySelector(".voice-hint").textContent=hint;
 }
 function showVoicePreview(turn){

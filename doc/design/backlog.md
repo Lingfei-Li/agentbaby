@@ -2,6 +2,14 @@
 
 ## Current design work
 
+- **P1 · Reflect the welcome in Care Studio · Published in prototype · Version 71**
+  - Add the welcome choices, typing path, and permission recovery to the hosted browser prototype.
+  - Apply the Forest and Dusk contrast fixes and include the merged prototype usability changes.
+  - Keep the current Site audience and publish to the existing Care Studio URL.
+  - Complete when flow checks pass, publication succeeds, and a PR links the source and verification limits.
+  - [Specification](specs.md#care-studio-voice-welcome) · [Verification](reviews/care-studio-welcome/verification.md).
+  - Eleven DOM and source-color checks passed. Browser visual verification remains unavailable in this environment.
+
 - **P1 · Review rendered Chat and Timeline · Done in prototype**
   - Check hierarchy, readability, touch targets, and one-handed use in the current prototype.
   - Check phone and desktop layouts, large text, light and dark themes, and keyboard focus.
