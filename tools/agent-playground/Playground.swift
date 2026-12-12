@@ -14,7 +14,39 @@ private enum PlaygroundError: LocalizedError {
     }
 }
 
-final class LocalCandidate: NSObject, URLSessionTaskDelegate {
+enum PlaygroundHTTP {
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest,
+                        completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
+    static func exchange(_ request: URLRequest, timeout: TimeInterval) async throws -> (Data, HTTPURLResponse) {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.connectionProxyDictionary = [:]
+        configuration.timeoutIntervalForResource = timeout
+        let session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let (bytes, response) = try await session.bytes(for: request)
+        guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < 65_536 else { throw URLError(.dataLengthExceedsMaximum) }
+            data.append(byte)
+        }
+        return (data, response)
+    }
+
+    static func milliseconds(since start: ContinuousClock.Instant) -> Int {
+        let elapsed = start.duration(to: .now).components
+        return Int(elapsed.seconds * 1_000 + elapsed.attoseconds / 1_000_000_000_000_000)
+    }
+}
+
+final class LocalCandidate {
     struct Input: Encodable, Sendable {
         let request: PipRequest
         let catalog: PipCapabilityCatalog
@@ -23,8 +55,15 @@ final class LocalCandidate: NSObject, URLSessionTaskDelegate {
     struct Inspection: Codable, Sendable {
         let systemPrompt: String?
         let llmRequest: String?
+        struct Action: Codable, Sendable {
+            let name: String
+            let detail: String?
+        }
+
         let toolCalls: [String]?
         let mcps: [String]?
+        let actions: [Action]?
+        let decisionSummary: String?
     }
 
     struct Response: Decodable, Sendable {
@@ -48,32 +87,15 @@ final class LocalCandidate: NSObject, URLSessionTaskDelegate {
         call.httpMethod = "POST"
         call.setValue("application/json", forHTTPHeaderField: "Content-Type")
         call.httpBody = try JSONEncoder().encode(input)
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.connectionProxyDictionary = [:]
-        configuration.timeoutIntervalForResource = 30
-        let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
-        defer { session.invalidateAndCancel() }
         do {
-            let (bytes, response) = try await session.bytes(for: call)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw PlaygroundError.badCandidate }
-            var data = Data()
-            for try await byte in bytes {
-                guard data.count < 65_536 else { throw PlaygroundError.badCandidate }
-                data.append(byte)
-            }
+            let (data, response) = try await PlaygroundHTTP.exchange(call, timeout: 30)
+            guard response.statusCode == 200 else { throw PlaygroundError.badCandidate }
             let decoder = JSONDecoder()
             if let response = try? decoder.decode(Response.self, from: data) { return response }
             return Response(reply: try decoder.decode(PipReply.self, from: data), inspection: nil)
         } catch {
             throw PlaygroundError.badCandidate
         }
-    }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest,
-                    completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
     }
 }
 
@@ -82,20 +104,26 @@ final class LocalCandidate: NSObject, URLSessionTaskDelegate {
 struct Playground {
     struct Command: Decodable {
         enum Action: String, Decodable { case state, send, undo, reset }
-        enum Provider: String, Codable { case bundled, candidate }
+        enum Provider: String, Codable { case bundled, candidate, devAPI }
 
         let action: Action
         let text: String?
         let provider: Provider?
         let endpoint: String?
         let composerSelections: [String]?
+        let apiModel: String?
+        let accessToken: String?
     }
 
     struct Turn: Encodable {
         enum Outcome: String, Encodable { case applied, localReply, rejected, failed }
 
         let provider: Command.Provider
-        let request: PipRequest
+        let request: PipRequest?
+        var events: [PipPlaygroundEvent] = []
+        var gatewayEndpoint: URL?
+        var gatewayRequest: DevGateway.Input?
+        var gatewayAttempts: [DevGateway.Attempt] = []
         var generations: [PipGenerationTrace] = []
         var incompleteTrace = false
         var candidateEndpoint: URL?
@@ -117,6 +145,9 @@ struct Playground {
         let nextContext: [PipRequest.Turn]
         let lastEntryKind: CareKind?
         let catalog: PipCapabilityCatalog?
+        let devAPI: DevGateway.Catalog?
+        let devTokenConfigured: Bool
+        let actions: [PipPlaygroundEvent]
         let turn: Turn?
     }
 
@@ -131,6 +162,7 @@ struct Playground {
         var store = CareStore(storageDirectory: directory.appending(path: UUID().uuidString))
         let bundled = LocalPipModel()
         var turn: Turn?
+        var actions: [PipPlaygroundEvent] = []
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         while let input = readLine() {
@@ -143,24 +175,31 @@ struct Playground {
                 case .reset:
                     store = CareStore(storageDirectory: directory.appending(path: UUID().uuidString))
                     turn = nil
+                    actions.removeAll()
                 case .undo:
                     let chat = try store.recentChat(limit: 100)
                     guard let receipt = chat.last(where: { store.canUndo(receipt: $0.id) }) else {
                         throw PlaygroundError.nothingToUndo
                     }
                     try store.undo(receipt: receipt.id)
+                    actions.append(.init(kind: .app, name: "Undo care entry", status: "Applied", detail: nil))
                 case .send:
-                    turn = try await send(command, store: store, bundled: bundled)
+                    let sent = try await send(command, store: store, bundled: bundled)
+                    turn = sent
+                    actions.append(contentsOf: sent.events)
                 }
+                if actions.count > 200 { actions.removeFirst(actions.count - 200) }
                 guard !store.unavailable else { throw PlaygroundError.storage }
                 let chat = try store.recentChat(limit: 100)
                 let nextContext = PipConversation.trackingContext(Array(chat.suffix(PipConversation.contextLimit)))
                 result = Result(state: State(chat: chat, care: Array(store.entries.prefix(100)),
                                              canUndo: chat.contains { store.canUndo(receipt: $0.id) },
                                              nextContext: nextContext, lastEntryKind: store.lastChatEntry?.kind,
-                                             catalog: PipCapabilityCatalog.bundled, turn: turn), error: nil)
+                                             catalog: PipCapabilityCatalog.bundled, devAPI: DevGateway.Catalog.bundled,
+                                             devTokenConfigured: (try? DevGateway.token(nil)) != nil,
+                                             actions: actions, turn: turn), error: nil)
             } catch {
-                result = Result(state: nil, error: (error as? PlaygroundError)?.errorDescription ?? PlaygroundError.storage.errorDescription)
+                result = Result(state: nil, error: (error as? LocalizedError)?.errorDescription ?? PlaygroundError.storage.errorDescription)
             }
             let data = try encoder.encode(result)
             FileHandle.standardOutput.write(data)
@@ -172,6 +211,7 @@ struct Playground {
         guard let text = command.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
               let selection = command.provider else { throw PlaygroundError.invalidInput }
         let candidate = selection == .candidate ? try LocalCandidate(command.endpoint ?? "") : nil
+        let gateway = selection == .devAPI ? try gatewayConfig(command) : nil
         let started = ContinuousClock.now
         let prior = try store.recentChat(limit: PipConversation.contextLimit)
         let line = ChatLine(caregiver: true, text: text)
@@ -180,12 +220,28 @@ struct Playground {
         let request = PipConversation.request(for: text, prior: prior, lastEntryKind: store.lastChatEntry?.kind,
                                               composerSelections: command.composerSelections ?? [])
         let recorder = PipGenerationRecorder()
-        var turn = Turn(provider: selection, request: request)
+        var turn = Turn(provider: selection, request: gateway == nil ? request : nil)
         do {
-            if let message = PipConversation.localTrackingResponse(to: text, store: store, now: line.date) {
+            if let gateway {
+                let input = DevGateway.Input(turnId: UUID().uuidString.lowercased(), input: text, model: gateway.model)
+                turn.gatewayEndpoint = gateway.catalog.endpoint
+                turn.gatewayRequest = input
+                turn.action = "devAPIReply"
+                recorder.record(.init(kind: .gateway, name: gateway.model ?? "Server default", status: "Request sent", detail: "Current synthetic draft"))
+                let output = try await DevGateway.invoke(input, endpoint: gateway.catalog.endpoint, token: gateway.token) { attempt in
+                    turn.gatewayAttempts.append(attempt)
+                    let detail = attempt.status == 202 ? "Pending. A replay uses the same request bytes." : attempt.errorCode
+                    recorder.record(.init(kind: .gateway, name: "POST /v1/agent/turns",
+                                          status: "HTTP \(attempt.status)", detail: detail))
+                }
+                try store.updateReply(placeholder.id, text: output, agentAction: "devAPIReply")
+                turn.outcome = .applied
+                recorder.record(.init(kind: .app, name: "Display gateway reply", status: "Applied", detail: "Text response"))
+            } else if let message = PipConversation.localTrackingResponse(to: text, store: store, now: line.date) {
                 try store.updateReply(placeholder.id, text: message, agentAction: "localTrackingReply", verifiedTrackingReply: true)
                 turn.action = "localTrackingReply"
                 turn.outcome = .localReply
+                recorder.record(.init(kind: .app, name: "Local tracking reply", status: "Answered locally", detail: nil))
             } else {
                 let reply: PipReply
                 switch selection {
@@ -198,30 +254,62 @@ struct Playground {
                     let input = LocalCandidate.Input(request: request, catalog: catalog)
                     turn.candidateEndpoint = candidate.endpoint
                     turn.candidateRequest = input
+                    recorder.record(.init(kind: .candidate, name: "Call local candidate", status: "Request sent", detail: nil))
                     let response = try await candidate.invoke(input)
                     turn.candidateInspection = response.inspection
+                    for action in response.inspection?.actions ?? [] {
+                        recorder.record(.init(kind: .candidate, name: action.name, status: "Reported", detail: action.detail))
+                    }
+                    for call in response.inspection?.toolCalls ?? [] {
+                        recorder.record(.init(kind: .candidate, name: call, status: "Reported tool call", detail: nil))
+                    }
                     reply = response.reply
+                case .devAPI:
+                    throw DevGateway.Failure.unavailable
                 }
                 turn.reply = reply
                 turn.action = reply.actionName
+                let kind: PipPlaygroundEvent.Kind
+                switch reply {
+                case .lookup, .log, .correct: kind = .tool
+                case .message, .clarification: kind = .app
+                }
+                recorder.record(.init(kind: kind, name: reply.actionName, status: "Proposed", detail: nil))
                 let before = Dictionary(store.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
                 try PipConversation.finish(reply, in: store, line: line, replyID: placeholder.id)
                 turn.outcome = .applied
                 turn.confirmedChanges = store.entries.filter { before[$0.id] != $0 }
+                let count = turn.confirmedChanges.count
+                recorder.record(.init(kind: kind, name: reply.actionName, status: "Applied",
+                                      detail: count > 0 ? "\(count) confirmed care changes" : nil))
             }
         } catch {
             let rejected = error is PipConversation.Failure
             turn.outcome = rejected ? .rejected : .failed
-            turn.error = (error as? PlaygroundError)?.errorDescription
+            turn.error = (error as? LocalizedError)?.errorDescription
                 ?? (rejected ? "App rejected the proposed care write." : "The turn could not complete.")
-            try PipConversation.fail(in: store, replyID: placeholder.id)
+            recorder.record(.init(kind: rejected ? .tool : .app, name: turn.action ?? "Complete turn",
+                                  status: rejected ? "Rejected" : "Failed", detail: turn.error))
+            if gateway != nil, let message = turn.error {
+                try store.updateReply(placeholder.id, text: message, agentAction: "devAPIReply", outcome: .failed)
+            } else {
+                try PipConversation.fail(in: store, replyID: placeholder.id)
+            }
         }
         let capture = recorder.snapshot()
         turn.generations = capture.stages
         turn.incompleteTrace = capture.omitted
         turn.visibleReply = store.chatLine(placeholder.id)?.text
-        let elapsed = started.duration(to: .now).components
-        turn.milliseconds = Int(elapsed.seconds * 1_000 + elapsed.attoseconds / 1_000_000_000_000_000)
+        turn.events = recorder.activity()
+        turn.milliseconds = PlaygroundHTTP.milliseconds(since: started)
         return turn
+    }
+
+    private static func gatewayConfig(_ command: Command) throws -> (catalog: DevGateway.Catalog, token: String, model: String?) {
+        guard let catalog = DevGateway.Catalog.bundled else { throw DevGateway.Failure.unavailable }
+        if let model = command.apiModel, !catalog.models.contains(model) {
+            throw DevGateway.Failure.unknownModel
+        }
+        return (catalog, try DevGateway.token(command.accessToken), command.apiModel)
     }
 }

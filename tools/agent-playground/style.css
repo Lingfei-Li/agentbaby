@@ -126,3 +126,11 @@ pre { max-height: 390px; white-space: pre-wrap; overflow: auto; overflow-wrap: a
   .brand { gap: 6px; font-size: 13px; }
   .local { font-size: 11px; }
 }
+
+.activity { list-style: none; margin: 8px 0 0; padding: 0; max-height: 310px; overflow: auto; }
+.activity li { padding: 8px 0; overflow-wrap: anywhere; }
+.activity li + li { border-top: 1px solid var(--line); }
+.activity-status { display: block; color: var(--leaf); font-size: 12px; }
+.activity strong { display: block; margin-top: 2px; font-size: 14px; }
+.activity p { margin-top: 2px; color: var(--muted); font-size: 13px; }
+.prompt-title { margin-top: 13px; }

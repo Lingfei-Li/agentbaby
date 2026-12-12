@@ -94,15 +94,41 @@ struct PipGenerationTrace: Encodable, Sendable {
     #endif
 }
 
+#if PIP_PLAYGROUND
+struct PipPlaygroundEvent: Encodable, Sendable {
+    enum Kind: String, Encodable, Sendable { case skill, model, tool, gateway, candidate, app }
+
+    let kind: Kind
+    let name: String
+    let status: String
+    let detail: String?
+}
+#endif
+
 final class PipGenerationRecorder: @unchecked Sendable {
     @TaskLocal static var current: PipGenerationRecorder?
     private let lock = NSLock()
     private var values: [PipGenerationTrace] = []
     private var budget = TraceBudget()
     private var omitted = false
+    #if PIP_PLAYGROUND
+    private var events: [PipPlaygroundEvent] = []
+
+    func record(_ event: PipPlaygroundEvent) {
+        lock.withLock { events.append(event) }
+    }
+
+    func activity() -> [PipPlaygroundEvent] {
+        lock.withLock { events }
+    }
+    #endif
 
     func append(_ value: PipGenerationTrace) {
         lock.withLock {
+            #if PIP_PLAYGROUND
+            events.append(.init(kind: .model, name: value.stage, status: value.output == nil ? "Failed" : "Returned",
+                                detail: value.output.map { String($0.prefix(240)) }))
+            #endif
             guard !omitted, values.count < 16, budget.include(value) else {
                 omitted = true
                 return

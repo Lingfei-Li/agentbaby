@@ -48,6 +48,8 @@
 
 ## Existing engineering work
 
+- **P1 · Verified locally · Playground Dev API and agent activity.** Verified OpenAPI model selection, draft-only requests, live credential rejection, mocked completion and replay, skill lookups, and applied or rejected proposals. Verify a completed live turn with a signed-in dev access token. [Playground spec](specs-overview.md#local-chat-playground) · [PR #75](https://github.com/Lingfei-Li/agentbaby/pull/75)
+
 - **P1 · Verified locally · Local Chat playground.** Verified both providers, the next-turn preview, actual model inputs, applied and rejected actions, Undo, Reset, and matching native nursing recall on the Mac. [Chat inference spec](specs-overview.md#local-chat-playground) · [PR #75](https://github.com/Lingfei-Li/agentbaby/pull/75)
 
 - **P1 · Implemented · Copy Developer text.** Check full and section copies for logs, traces, API output, and catalog details. Compare the copied API body with the captured response. [Developer copy spec](specs-overview.md#copying-developer-text)

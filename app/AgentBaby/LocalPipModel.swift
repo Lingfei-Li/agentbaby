@@ -50,7 +50,19 @@ actor LocalPipModel: PipReplyProvider {
             ("Record my feed", "clarify"),
             ("Wet diaper", "logDiaper")
         ]
-        let skillExamples = catalog?.routingExamples(for: lastTurn.text) ?? []
+        let routingSkill = catalog?.routingSkill(for: lastTurn.text)
+        let skillExamples = routingSkill?.examples ?? []
+        let usedComposer = request.composerSelections.contains("Log a feed")
+        #if PIP_PLAYGROUND
+        if let routingSkill {
+            PipGenerationRecorder.current?.record(.init(kind: .skill, name: routingSkill.skill.name,
+                status: usedComposer ? "Matched" : "Used in routing",
+                detail: usedComposer ? "Composer routing supplied its own examples." : "\(skillExamples.count) matched examples"))
+        } else {
+            PipGenerationRecorder.current?.record(.init(kind: .skill, name: "Routing skill lookup",
+                status: "No match", detail: nil))
+        }
+        #endif
         let routingExamples = skillExamples.map { ($0.message, $0.action) } + routeExamples
         let demonstrations = routingExamples.flatMap { question, action in
             [PipRequest.Turn(role: .caregiver, text: question), .init(role: .pip, text: action)]
@@ -67,7 +79,7 @@ actor LocalPipModel: PipReplyProvider {
             """, turns: demonstrations + request.conversation.suffix(4), limit: 16, choices: choices)
         }
         var routing: String
-        if request.composerSelections.contains("Log a feed") {
+        if usedComposer {
             let feedActions = ["logNursing", "logBottle", "clarify", "message"]
             let labels = request.composerSelections.joined(separator: ", ")
             let selectionExamples: [(String, String)] = [
@@ -129,6 +141,14 @@ actor LocalPipModel: PipReplyProvider {
                 guard let result = example.result, !correction else { return [] }
                 return [.init(role: .caregiver, text: example.message), .init(role: .pip, text: result)]
             }
+            #if PIP_PLAYGROUND
+            let extractionSkills = catalog?.skills.filter { skill in
+                skill.examples?.contains { $0.action == routing && $0.result != nil } == true
+            }.map(\.name) ?? []
+            PipGenerationRecorder.current?.record(.init(kind: .skill, name: "Care extraction skill lookup",
+                status: extractionExamples.isEmpty ? "No examples used" : "Used in extraction",
+                detail: extractionExamples.isEmpty ? nil : extractionSkills.joined(separator: ", ")))
+            #endif
             let value = try generate(stage: "Care extraction", system: """
             Extract only care details stated by the caregiver. Return a JSON array with one object per event and no prose.
             Fields: kind (bottle, nursing, diaper, nap), amount (number), unit ("mL" or "fl oz"), diaper ("wet", "dirty", "both", "dryCheck"),

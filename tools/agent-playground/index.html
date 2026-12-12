@@ -10,7 +10,7 @@
 <body>
   <header class="top">
     <a href="/" class="brand"><span class="mark" aria-hidden="true">a</span> AgentBaby <span class="divider"></span> Playground</a>
-    <span class="local"><span aria-hidden="true"></span> Local · synthetic data</span>
+    <span class="local" id="provider-scope">Local · synthetic data</span>
   </header>
   <main>
     <div class="intro">
@@ -41,11 +41,24 @@
           <select id="provider">
             <option value="bundled">Bundled Pip · SmolLM2</option>
             <option value="candidate">Local candidate</option>
+            <option value="devAPI">Dev API</option>
           </select>
           <div id="candidate-fields" hidden>
             <label for="endpoint">Candidate endpoint</label>
             <input id="endpoint" type="url" value="http://127.0.0.1:8080/reply">
           </div>
+          <div id="dev-api-fields" hidden>
+            <label for="api-model">API model</label>
+            <select id="api-model"><option value="">Server default</option></select>
+            <label for="api-token">Dev access token</label>
+            <input id="api-token" type="password" autocomplete="off" spellcheck="false" maxlength="8192"
+                   aria-describedby="api-token-note">
+            <p id="api-token-note" class="section-note"></p>
+          </div>
+        </section>
+        <section class="panel section" aria-labelledby="activity-title">
+          <h2 id="activity-title">Agent actions</h2>
+          <ol id="agent-actions" class="activity" aria-label="Recent agent actions"></ol>
         </section>
         <section class="panel section" aria-labelledby="capabilities-title">
           <h2 id="capabilities-title">Capabilities</h2>

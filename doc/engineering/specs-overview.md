@@ -367,6 +367,10 @@ flowchart LR
 - Preview the recent chat messages that the native request builder will include on the next turn.
 - Show the captured system prompt and the selected action for each completed turn. Show whether the app applied the action and which care records changed.
 - Offer a focused view and a complete request view. For bundled inference, show every captured stage with the exact messages after the token budget is applied, plus generation settings. For a candidate, show the outgoing request and any model details the candidate reports.
+- Load the buffered Dev API endpoint and model choices from the OpenAPI turn schema. Send only the current synthetic draft with the signed-in access token.
+- Show the Dev API request, attempts, and text reply. Treat the reply as synthetic text and keep it out of confirmed care and verified tracking context.
+- Keep a session activity log for observed skill lookups, model stages, tool proposals, dispatch outcomes, gateway calls, and Undo. Label actions and decision evidence supplied by a candidate as reported.
+- Use observable routing, stage output, and validation as the decision summary. Show provider-owned details only when the provider reports them.
 
 ## Native prototype checks
 
