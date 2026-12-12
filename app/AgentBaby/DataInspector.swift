@@ -226,16 +226,16 @@ private struct FileStorageInspector: View {
 
     private func fileLabel(_ file: InspectorFile, titled title: LocalizedStringResource? = nil, showsExport: Bool = false) -> some View {
         LabeledContent {
-            HStack(alignment: .center, spacing: 12) {
-                if let size = file.size {
-                    Text(size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
-                }
-                if showsExport {
+            if showsExport {
+                HStack(alignment: .center, spacing: 12) {
+                    fileSize(file)
                     Image(systemName: "square.and.arrow.up")
                         .foregroundStyle(.primary)
                         .frame(minWidth: 24)
                         .accessibilityHidden(true)
                 }
+            } else {
+                fileSize(file)
             }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
@@ -245,6 +245,12 @@ private struct FileStorageInspector: View {
             }
         }
         .frame(minHeight: 48)
+    }
+
+    @ViewBuilder private func fileSize(_ file: InspectorFile) -> some View {
+        if let size = file.size {
+            Text(size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
+        }
     }
 }
 
