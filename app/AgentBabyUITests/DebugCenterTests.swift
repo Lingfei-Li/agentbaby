@@ -161,6 +161,9 @@ final class DebugCenterTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Baby drank a 60 mL bottle."].exists)
         XCTAssertTrue(app.staticTexts["Expected result"].exists)
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", #""amount":60"#)).firstMatch.exists)
+        let copyExamples = app.buttons["developerCopyCapabilityExamples"]
+        copyExamples.tap()
+        XCTAssertEqual(copyExamples.label, "Copied")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Pip care skills"
         screenshot.lifetime = .keepAlways

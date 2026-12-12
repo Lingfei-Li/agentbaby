@@ -493,6 +493,14 @@ flowchart LR
 - Show each request, bounded conversation context, composer selections, model prompts, routing and extraction stages, outputs, and timings. Show the visible reply or failure when the app applies a turn.
 - Include message replays and synthetic Dev API turns. Exclude HTTP credentials. Keep trace contents local to the debug viewer and out of release builds and external logs.
 
+## Copying Developer text
+
+- Provide Copy all for Developer logs, traces, API output, tool and skill details, file inventories, preferences, and database listings and records.
+- Copy only matching entries when the Developer Log is filtered.
+- Offer individual copy actions for visible sections and structured payload fields. Keep entire payloads available to copy in their displayed form.
+- Copy exact API tester bodies and displayed headers. Preserve existing masking for credential headers and account log fields.
+- Write copied text to the local iOS pasteboard only after a tap. Verify full and section copies with synthetic data on the simulator.
+
 ## Timeline reminder suggestions
 
 - Save real proposals with their source so a replay finds the pending proposal or its decision.

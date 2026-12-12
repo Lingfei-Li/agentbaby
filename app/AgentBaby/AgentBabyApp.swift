@@ -253,6 +253,10 @@ struct CareHome: View {
                                         }
                                         .navigationTitle("LLM")
                                         .modifier(ThemedPage())
+                                        .developerCopyAll {
+                                            [String(localized: llmInferenceModel.label),
+                                             String(localized: "Pip chat currently uses the on-device model.")].joined(separator: "\n")
+                                        }
                                     }.frame(minHeight: 48)
                                     NavigationLink("Developer Log") { DebugActivityView() }.frame(minHeight: 48)
                                     NavigationLink("API Testing") { DevAPITestView(account: account) }.frame(minHeight: 48)

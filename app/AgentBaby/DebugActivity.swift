@@ -8,6 +8,7 @@ struct DebugActivityView: View {
         let category: DebugActivity.Category
         let level: DebugActivity.Level
         let title: String
+        var sections: [DeveloperTextSection]? = nil
         let details: () -> String
     }
 
@@ -18,7 +19,8 @@ struct DebugActivityView: View {
 
     private var rows: [Row] {
         let events = activity.entries.map { entry in
-            Row(id: entry.id, date: entry.date, category: entry.category, level: entry.level, title: entry.title) {
+            Row(id: entry.id, date: entry.date, category: entry.category, level: entry.level, title: entry.title,
+                sections: entry.sections) {
                 entry.payload
             }
         }
@@ -63,13 +65,7 @@ struct DebugActivityView: View {
             }
             ForEach(filtered) { row in
                 NavigationLink {
-                    ScrollView {
-                        Text(verbatim: row.details())
-                            .font(.system(.body, design: .monospaced))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding()
-                    }
+                    DeveloperTextDetail(text: row.details(), sections: row.sections)
                     .navigationTitle(row.category.rawValue)
                     .modifier(ThemedPage())
                 } label: {
@@ -85,6 +81,13 @@ struct DebugActivityView: View {
         }
         .navigationTitle("Developer Log")
         .modifier(ThemedPage())
+        .developerCopyAll(disabled: filtered.isEmpty) {
+            DeveloperTextSection.document(filtered.map { row in
+                let date = row.date.formatted(.iso8601)
+                return DeveloperTextSection(title: "\(date) · \(row.level.rawValue) · \(row.category.rawValue) · \(row.title)",
+                                            text: row.details())
+            })
+        }
         .toolbar {
             Button("Clear") {
                 activity.clear()

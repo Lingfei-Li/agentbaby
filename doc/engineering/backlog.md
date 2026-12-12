@@ -35,6 +35,8 @@
 
 ## Existing engineering work
 
+- **P1 · Implemented · Copy Developer text.** Check full and section copies for logs, traces, API output, and catalog details. Compare the copied API body with the captured response. [Developer copy spec](specs-overview.md#copying-developer-text)
+
 - **P1 · Implemented · Align the File storage export icon.** Check the icon and size in the `records.sqlite` row and verify the row still opens the Files picker. [Native component checks](../design/specs.md#remaining-native-component-checks)
 
 - **P1 · Implemented · Open tool and skill details from the LLM menu.** Verify that a tool opens and shows a matching skill example, and a skill opens and shows an expected result. [Capability catalog spec](specs-overview.md#debug-activity-and-capability-catalog)

@@ -67,10 +67,14 @@ struct DevAPITestView: View {
             }
 
             if let failure {
-                Section { Text(failure).accessibilityIdentifier("apiTestingError") }
+                Section {
+                    Text(failure).accessibilityIdentifier("apiTestingError")
+                } header: {
+                    DeveloperCopySectionHeader(title: "Error", identifier: "developerCopyAPIError") { failure }
+                }
             }
             if let exchange {
-                Section("Response") {
+                Section {
                     LabeledContent("Total response time") {
                         Text("\(exchange.elapsedMilliseconds) ms")
                             .accessibilityIdentifier("apiTestingDuration")
@@ -84,25 +88,42 @@ struct DevAPITestView: View {
                         }
                         code(response.body.isEmpty ? String(localized: "Empty response body") : response.body)
                             .accessibilityIdentifier("apiTestingResponse")
+                        if !response.rawBody.isEmpty {
+                            DeveloperCopyButton(title: "Copy response body", identifier: "developerCopyAPIResponseBody") { response.rawBody }
+                        }
                         DisclosureGroup("Response headers") {
                             code(response.headers.isEmpty ? String(localized: "No response headers") : response.headers)
                                 .accessibilityIdentifier("apiTestingResponseHeaders")
+                            if !response.headers.isEmpty {
+                                DeveloperCopyButton(title: "Copy response headers", identifier: "developerCopyAPIResponseHeaders") { response.headers }
+                            }
                         }
                     }
+                } header: {
+                    DeveloperCopySectionHeader(title: "Response", identifier: "developerCopyAPIResponse") { exchange.responseText }
                 }
-                Section("Request") {
+                Section {
                     code("\(exchange.request.method) \(exchange.request.url)")
                         .accessibilityIdentifier("apiTestingRequest")
                     code(exchange.request.body ?? String(localized: "No request body"))
                         .accessibilityIdentifier("apiTestingRequestBody")
+                    if let body = exchange.request.body {
+                        DeveloperCopyButton(title: "Copy request body", identifier: "developerCopyAPIRequestBody") { body }
+                    }
                     DisclosureGroup("Request headers") {
                         code(exchange.request.headers.isEmpty ? String(localized: "No app-set request headers") : exchange.request.headers)
                             .accessibilityIdentifier("apiTestingRequestHeaders")
+                        if !exchange.request.headers.isEmpty {
+                            DeveloperCopyButton(title: "Copy request headers", identifier: "developerCopyAPIRequestHeaders") { exchange.request.headers }
+                        }
                     }
+                } header: {
+                    DeveloperCopySectionHeader(title: "Request", identifier: "developerCopyAPIRequest") { exchange.requestText }
                 }
             }
         }
         .navigationTitle("API Testing")
+        .developerCopyAll { DeveloperTextSection.document(copySections) }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: endpoint) { _, _ in
             exchange = nil
@@ -122,12 +143,14 @@ struct DevAPITestView: View {
                 Text("This endpoint has no request parameters.").foregroundStyle(.secondary)
             }
         case .manifest:
-            Section("Required") {
+            Section {
                 field(.region, text: $region)
                 field(.locale, text: $locale)
+            } header: {
+                DeveloperCopySectionHeader(title: "Required", identifier: "developerCopyAPIRequired") { requiredParameters }
             }
         case .guide:
-            Section("Required") {
+            Section {
                 Picker("topic", selection: $topic) {
                     ForEach(DevAPITestRequest.Topic.allCases, id: \.self) { option in
                         Text(option.rawValue).tag(option)
@@ -135,6 +158,8 @@ struct DevAPITestView: View {
                 }
                 .frame(minHeight: 48)
                 LabeledContent("schemaVersion", value: "1")
+            } header: {
+                DeveloperCopySectionHeader(title: "Required", identifier: "developerCopyAPIRequired") { requiredParameters }
             }
         case .turn:
             Section {
@@ -150,11 +175,11 @@ struct DevAPITestView: View {
                     .lineLimit(2...6)
                     .frame(minHeight: 48)
             } header: {
-                Text("Required")
+                DeveloperCopySectionHeader(title: "Required", identifier: "developerCopyAPIRequired") { requiredParameters }
             } footer: {
                 Text("Use synthetic or public input. Generate a new turn ID when changing the prompt or model.")
             }
-            Section("Optional") {
+            Section {
                 Picker("model", selection: $model) {
                     Text("Server default").tag(DevAPITestRequest.Model.serverDefault)
                     ForEach([DevAPITestRequest.Model.deepSeek, .kimi], id: \.self) { option in
@@ -162,8 +187,38 @@ struct DevAPITestView: View {
                     }
                 }
                 .frame(minHeight: 48)
+            } header: {
+                DeveloperCopySectionHeader(title: "Optional", identifier: "developerCopyAPIOptional") { optionalParameters }
             }
         }
+    }
+
+    private var requiredParameters: String {
+        switch endpoint {
+        case .health, .profile: String(localized: "This endpoint has no request parameters.")
+        case .manifest: "region: \(region)\nlocale: \(locale)"
+        case .guide: "topic: \(topic.rawValue)\nschemaVersion: 1"
+        case .turn: "turnId: \(turnID)\ninput: \(input)"
+        }
+    }
+
+    private var optionalParameters: String {
+        let selection = model == .serverDefault ? String(localized: "Server default") : model.rawValue
+        return "model: \(selection)"
+    }
+
+    private var copySections: [DeveloperTextSection] {
+        var sections = [
+            DeveloperTextSection(title: String(localized: "Endpoint"), text: "\(String(localized: endpoint.label))\n\(endpoint.method) \(endpoint.rawValue)"),
+            DeveloperTextSection(title: String(localized: "Parameters"), text: requiredParameters)
+        ]
+        if endpoint == .turn { sections.append(.init(title: String(localized: "Optional"), text: optionalParameters)) }
+        if let failure { sections.append(.init(title: String(localized: "Error"), text: failure)) }
+        if let exchange {
+            sections.append(.init(title: String(localized: "Response"), text: exchange.responseText))
+            sections.append(.init(title: String(localized: "Request"), text: exchange.requestText))
+        }
+        return sections
     }
 
     private func code(_ content: String) -> some View {

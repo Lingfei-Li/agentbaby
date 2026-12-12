@@ -83,10 +83,15 @@ struct PipCapabilityCatalogView: View {
 
     let kind: Kind
 
+    private var entries: [PipCapabilityCatalog.Capability] {
+        guard let catalog = PipCapabilityCatalog.bundled else { return [] }
+        return kind == .tools ? catalog.tools : catalog.skills
+    }
+
     var body: some View {
         List {
             if let catalog = PipCapabilityCatalog.bundled {
-                ForEach(kind == .tools ? catalog.tools : catalog.skills) { entry in
+                ForEach(entries) { entry in
                     NavigationLink {
                         PipCapabilityDetailView(
                             capability: entry,
@@ -109,6 +114,9 @@ struct PipCapabilityCatalogView: View {
             }
         }
         .navigationTitle(Text(kind.title)).modifier(ThemedPage())
+        .developerCopyAll(disabled: entries.isEmpty) {
+            DeveloperTextSection.document(entries.map { .init(title: $0.name, text: "\($0.id)\n\($0.description)") })
+        }
     }
 }
 
@@ -117,25 +125,37 @@ private struct PipCapabilityDetailView: View {
     let kind: PipCapabilityCatalogView.Kind
     let examples: [PipCapabilityCatalog.Example]
 
+    private var operation: LocalizedStringResource { PipLookup(rawValue: capability.id) == nil ? "Care action" : "Read-only" }
+
+    private var detailsText: String {
+        var lines = [capability.name, capability.description, String(localized: "Identifier: \(capability.id)")]
+        if kind == .tools { lines.append(String(localized: "Operation: \(String(localized: operation))")) }
+        return lines.joined(separator: "\n")
+    }
+
+    private var examplesText: String {
+        examples.map { example in
+            var lines = [example.message, String(localized: "Action: \(example.action)")]
+            if let result = example.result { lines.append(String(localized: "Expected result") + "\n" + result) }
+            return lines.joined(separator: "\n")
+        }.joined(separator: "\n\n")
+    }
+
     var body: some View {
         List {
-            Section("Details") {
+            Section {
                 Text(capability.description)
                 LabeledContent("Identifier") {
                     Text(capability.id).font(.system(.body, design: .monospaced))
                 }
                 if kind == .tools {
-                    LabeledContent("Operation") {
-                        if PipLookup(rawValue: capability.id) != nil {
-                            Text("Read-only")
-                        } else {
-                            Text("Care action")
-                        }
-                    }
+                    LabeledContent("Operation") { Text(operation) }
                 }
+            } header: {
+                DeveloperCopySectionHeader(title: "Details", identifier: "developerCopyCapabilityDetails") { detailsText }
             }
             if !examples.isEmpty {
-                Section("Examples") {
+                Section {
                     ForEach(examples.indices, id: \.self) { index in
                         let example = examples[index]
                         VStack(alignment: .leading, spacing: 8) {
@@ -150,12 +170,19 @@ private struct PipCapabilityDetailView: View {
                         }
                         .padding(.vertical, 4)
                     }
+                } header: {
+                    DeveloperCopySectionHeader(title: "Examples", identifier: "developerCopyCapabilityExamples") { examplesText }
                 }
             }
         }
         .textSelection(.enabled)
         .navigationTitle(capability.name)
         .modifier(ThemedPage())
+        .developerCopyAll {
+            var sections = [DeveloperTextSection(title: String(localized: "Details"), text: detailsText)]
+            if !examples.isEmpty { sections.append(.init(title: String(localized: "Examples"), text: examplesText)) }
+            return DeveloperTextSection.document(sections)
+        }
     }
 }
 #endif

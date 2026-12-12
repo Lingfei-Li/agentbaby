@@ -92,6 +92,14 @@ struct DataInspectorLinks: View {
                         .accessibilityIdentifier("inspectorPreference-llm_inference_model")
                 }
                 .navigationTitle("App Preferences").modifier(ThemedPage())
+                .developerCopyAll {
+                    let camera = cameraPaused ? String(localized: "On") : String(localized: "Off")
+                    let theme = nightAppearance ? String(localized: "Forest") : String(localized: "Dusk")
+                    let suggestions = showSuggestions ? String(localized: "On") : String(localized: "Off")
+                    return [String(localized: "Camera paused: \(camera)"), String(localized: "Theme: \(theme)"),
+                            String(localized: "Show composer suggestions: \(suggestions)"),
+                            String(localized: "LLM inference model: \(String(localized: llmInferenceModel.label))")].joined(separator: "\n")
+                }
             }
             .frame(minHeight: 48)
         }
@@ -166,7 +174,7 @@ private struct FileStorageInspector: View {
     var body: some View {
         InspectorReader(load: { try (store.inspectStoredFiles(), InspectorFile.bundled()) }) { files in
             List {
-                Section("On this device") {
+                Section {
                     if files.0.isEmpty {
                         Text("No files stored yet.").foregroundStyle(.secondary)
                     }
@@ -189,8 +197,14 @@ private struct FileStorageInspector: View {
                             fileLabel(file).accessibilityIdentifier("inspectorStoredFile-\(file.id)")
                         }
                     }
+                } header: {
+                    if files.0.isEmpty {
+                        Text("On this device")
+                    } else {
+                        DeveloperCopySectionHeader(title: "On this device", identifier: "developerCopyStoredFiles") { fileList(files.0) }
+                    }
                 }
-                Section("Pre-installed") {
+                Section {
                     ForEach(files.1) { file in
                         if file.path == "sample-care-week.json" {
                             NavigationLink {
@@ -203,7 +217,19 @@ private struct FileStorageInspector: View {
                             fileLabel(file).accessibilityIdentifier("inspectorBundleFile-\(file.id)")
                         }
                     }
+                } header: {
+                    if files.1.isEmpty {
+                        Text("Pre-installed")
+                    } else {
+                        DeveloperCopySectionHeader(title: "Pre-installed", identifier: "developerCopyBundledFiles") { fileList(files.1) }
+                    }
                 }
+            }
+            .developerCopyAll(disabled: files.0.isEmpty && files.1.isEmpty) {
+                DeveloperTextSection.document([
+                    .init(title: String(localized: "On this device"), text: fileList(files.0)),
+                    .init(title: String(localized: "Pre-installed"), text: fileList(files.1))
+                ])
             }
         }
         .navigationTitle("File storage").modifier(ThemedPage())
@@ -222,6 +248,13 @@ private struct FileStorageInspector: View {
         } catch {
             exportFailed = true
         }
+    }
+
+    private func fileList(_ files: [InspectorFile]) -> String {
+        files.map { file in
+            guard let size = file.size else { return file.path }
+            return "\(file.path)\t\(size.formatted(.byteCount(style: .file)))"
+        }.joined(separator: "\n")
     }
 
     private func fileLabel(_ file: InspectorFile, titled title: LocalizedStringResource? = nil, showsExport: Bool = false) -> some View {
@@ -318,6 +351,9 @@ private struct CareLedgerInspector: View {
                     }
                 }
             }
+            .developerCopyAll(disabled: collections.isEmpty) {
+                collections.map { "\(String(localized: $0.title))\t\($0.records.count.formatted())" }.joined(separator: "\n")
+            }
         }.navigationTitle("Database").modifier(ThemedPage())
     }
 }
@@ -405,6 +441,12 @@ private struct InspectorPage: View {
                         }.accessibilityIdentifier("inspectorRecord-\(index)")
                     }
                 }
+                .developerCopyAll {
+                    collection.records.map { record in
+                        [String(localized: record.title), record.subtitle,
+                         record.date?.formatted(.iso8601)].compactMap { $0 }.joined(separator: " · ")
+                    }.joined(separator: "\n")
+                }
             }
         }.navigationTitle(Text(collection.title)).modifier(ThemedPage())
     }
@@ -418,13 +460,9 @@ private struct InspectorRecordDetail: View {
             switch record.contents {
             case let .json(encode):
                 if let data = try? encode() {
-                    ScrollView {
-                        Text((try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)).map { DebugActivity.pretty($0) } ?? String(decoding: data, as: UTF8.self))
-                            .font(.system(.body, design: .monospaced))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding()
-                            .accessibilityIdentifier("inspectorRecordData")
-                    }
+                    let text = (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed))
+                        .map { DebugActivity.pretty($0) } ?? String(decoding: data, as: UTF8.self)
+                    DeveloperTextDetail(text: text, identifier: "inspectorRecordData")
                 } else {
                     unavailable
                 }
