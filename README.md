@@ -10,7 +10,7 @@
 | Team | Scope | First principles | Specs |
 | --- | --- | --- | --- |
 | Product | Product strategy, priorities, and acceptance criteria | [Product principles](doc/product/first-principles.md) | [Product specs](doc/product/specs.md) |
-| [User Research](coding-agent-setup/user_research/agent.md) | Caregiving research and specialist review of agent actions, care records, and LLM responses | Pending team agreement | Research proposals in the [babycare report](doc/user_research/babycare-research.md) |
+| [User Research](coding-agent-setup/user_research/agent.md) | Caregiving research and specialist review of agent actions, care records, and LLM responses | Pending team agreement | Research proposals in the [babycare overview](doc/user_research/babycare-research.md) |
 | GTM | Positioning, launch planning, and marketing experiments | [Product principles](doc/product/first-principles.md) | [GTM specs](doc/gtm/specs.md) |
 | Design | User flows, voice, visuals, and accessibility | [Design principles](doc/design/first-principles.md) | [Design specs](doc/design/specs.md) |
 | Engineering | Frontend, backend, mobile, agents, and infrastructure | [Engineering principles](doc/engineering/first-principles.md) | [Engineering specs](doc/engineering/specs-overview.md) |

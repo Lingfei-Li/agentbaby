@@ -26,7 +26,9 @@
 
 - Start with the [repository rules](../../../AGENTS.md), [User Research guide](../agent.md), and [User Research backlog](../../../doc/user_research/backlog.md).
 - Consult the [Product principles](../../../doc/product/first-principles.md) and [Product specs](../../../doc/product/specs.md) when reviewing proposed product behavior.
-- Use the [babycare research report](../../../doc/user_research/babycare-research.md) for source findings, proposed review criteria, and unresolved clinical decisions.
+- Start with the [research overview](../../../doc/user_research/babycare-research.md), [LLM agentic guidance](../../../doc/user_research/llm-agentic-guidance.md), and [source register](../../../doc/user_research/sources.md).
+- Keep detailed findings in the 12 domain documents linked from the overview.
+- State applicable regions, source limits, and coverage gaps for each domain; distinguish global policy from a local clinical protocol.
 - Check the [agent board](../../agent-board.md) for this role and `All roles` before work and before handoff.
 - Prefer current public health guidance, pediatric professional bodies, and primary guidelines over commercial advice.
 - Record the source, publication or update date when stated, retrieval date, region, age range, and limits of each recommendation.

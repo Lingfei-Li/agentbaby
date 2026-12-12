@@ -15,7 +15,9 @@
 
 - Keep research reports and source findings in [doc/user_research](../../doc/user_research/).
 - Use the shared [User Research backlog](../../doc/user_research/backlog.md) for priorities, owners, status, and completion checks.
-- Start with the [babycare research report](../../doc/user_research/babycare-research.md).
+- Start with the [babycare research overview](../../doc/user_research/babycare-research.md) and its 12 linked domain documents.
+- Keep shared behavior in the root [LLM agentic guidance](../../doc/user_research/llm-agentic-guidance.md).
+- Use the [source register](../../doc/user_research/sources.md) for publisher dates, regional applicability, and unresolved source differences.
 - Keep adopted product behavior in the owning team's specs and record review status explicitly.
 - Follow the [repository rules](../../AGENTS.md) and check the [agent board](../agent-board.md) before work and handoff.
 - Push every assignment and return a GitHub PR with `User Research - Babycare specialist authored` when acting in that role.
