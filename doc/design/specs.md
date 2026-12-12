@@ -56,6 +56,9 @@
 - Use five liquid-glass tabs in order: Chat, Timeline, Guide, Memory, Settings.
 - Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Chat conversation when switching tabs.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
+- Place `App Ver. <short commit>` on the first line below the main Settings list and the commit timestamp on the second line.
+- Keep both lines readable above the Settings composer at the bottom of the scroll area.
+- Give native Developer pages the full space above the tab bar. Hide the shared care composer while the Developer pages are open.
 - Show editable starter examples in Memory. [Memory approval rules](../product/specs.md#p0--timers-reminders-and-personal-guidance)
 - Use the selected Forest or Dusk gradient behind chat until photos are added. Give the composer a neutral, translucent glass surface with a visible rim.
 - Use the same 42–44 px glass shell for Hold to talk, typing, and the waveform. Keep its edges and distance from the tab bar fixed across modes.

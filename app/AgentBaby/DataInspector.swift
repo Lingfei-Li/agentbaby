@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import UIKit
 
 struct InspectorCollection {
     let title: LocalizedStringResource
@@ -57,41 +58,43 @@ struct InspectorRecord {
     }
 }
 
-struct DataInspector: View {
+struct DataInspectorLinks: View {
     let store: CareStore
     let reset: () throws -> Void
-    @AppStorage(AppPreference.llmInferenceModel) private var llmInferenceModel = AppPreference.LLMInferenceModel.localSmolLM2
+    @Binding var cameraPaused: Bool
+    @Binding var nightAppearance: Bool
+    @Binding var showSuggestions: Bool
+    @Binding var llmInferenceModel: AppPreference.LLMInferenceModel
 
     var body: some View {
-        List {
-            Section {
-                NavigationLink {
-                    CareLedgerInspector(store: store, reset: reset)
-                } label: {
-                    storeLabel("Database", file: LocalizedStringResource(stringLiteral: CareStore.databaseFilename))
-                }
-                NavigationLink {
-                    FileStorageInspector(store: store)
-                } label: {
-                    storeLabel("File storage", file: "On-device and pre-installed files")
-                }
-                NavigationLink("App Preferences") {
-                    List {
-                        ForEach(AppPreference.allCases, id: \.self) { InspectorPreferenceRow(preference: $0) }
-                        LabeledContent("LLM inference model") {
-                            Text(llmInferenceModel.label).foregroundStyle(.secondary)
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("LLM inference model")
-                        .accessibilityValue(Text(llmInferenceModel.label))
-                        .accessibilityIdentifier("inspectorPreference-\(AppPreference.llmInferenceModel)")
-                    }
-                    .navigationTitle("App Preferences").modifier(ThemedPage())
-                }
-                .frame(minHeight: 48)
+        Section {
+            NavigationLink {
+                CareLedgerInspector(store: store, reset: reset)
+            } label: {
+                storeLabel("Database", file: LocalizedStringResource(stringLiteral: CareStore.databaseFilename))
             }
+            NavigationLink {
+                FileStorageInspector(store: store)
+            } label: {
+                storeLabel("File storage", file: "On-device and pre-installed files")
+            }
+            NavigationLink("App Preferences") {
+                List {
+                    Toggle("Camera paused", isOn: $cameraPaused)
+                        .frame(minHeight: 48)
+                        .accessibilityIdentifier("inspectorPreference-cameraPaused")
+                    ThemePreferencePicker(forest: $nightAppearance)
+                        .accessibilityIdentifier("inspectorPreference-nightAppearance")
+                    Toggle("Show composer suggestions", isOn: $showSuggestions)
+                        .frame(minHeight: 48)
+                        .accessibilityIdentifier("inspectorPreference-showSuggestions")
+                    InferenceModelPreferencePicker(model: $llmInferenceModel)
+                        .accessibilityIdentifier("inspectorPreference-llm_inference_model")
+                }
+                .navigationTitle("App Preferences").modifier(ThemedPage())
+            }
+            .frame(minHeight: 48)
         }
-        .navigationTitle("Data Inspector").modifier(ThemedPage())
     }
 
     private func storeLabel(_ title: LocalizedStringResource, file: LocalizedStringResource) -> some View {
@@ -99,44 +102,6 @@ struct DataInspector: View {
             Text(title).font(CareTypography.headline)
             Text(file).font(CareTypography.footnote).foregroundStyle(.secondary)
         }.frame(minHeight: 48)
-    }
-}
-
-private struct InspectorPreferenceRow: View {
-    let preference: AppPreference
-    @AppStorage private var enabled: Bool
-
-    init(preference: AppPreference) {
-        self.preference = preference
-        _enabled = AppStorage(wrappedValue: preference.defaultValue, preference.rawValue)
-    }
-
-    var body: some View {
-        let value = preference.inspectorValue(enabled: enabled)
-        LabeledContent {
-            Text(value).foregroundStyle(.secondary)
-        } label: {
-            Text(preference.inspectorLabel)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(preference.inspectorLabel))
-        .accessibilityValue(Text(value))
-        .accessibilityIdentifier("inspectorPreference-\(preference.rawValue)")
-    }
-}
-
-private extension AppPreference {
-    var inspectorLabel: LocalizedStringResource {
-        switch self {
-        case .cameraPaused: "Camera paused"
-        case .nightAppearance: "Theme"
-        case .showSuggestions: "Show composer suggestions"
-        }
-    }
-
-    func inspectorValue(enabled: Bool) -> LocalizedStringResource {
-        if self == .nightAppearance { return enabled ? "Forest" : "Dusk" }
-        return enabled ? "On" : "Off"
     }
 }
 
@@ -195,6 +160,8 @@ struct InspectorFile: Identifiable {
 
 private struct FileStorageInspector: View {
     let store: CareStore
+    @State private var databaseSnapshot: DatabaseSnapshot?
+    @State private var exportFailed = false
 
     var body: some View {
         InspectorReader(load: { try (store.inspectStoredFiles(), InspectorFile.bundled()) }) { files in
@@ -210,6 +177,17 @@ private struct FileStorageInspector: View {
                             } label: {
                                 fileLabel(file, titled: "Profile photos")
                             }.accessibilityIdentifier("inspectorPhotoArchive")
+                        } else if file.path == CareStore.databaseFilename {
+                            Button(action: exportDatabase) {
+                                HStack {
+                                    fileLabel(file)
+                                    Image(systemName: "square.and.arrow.up")
+                                        .accessibilityHidden(true)
+                                }.contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Save a copy to Files")
+                            .accessibilityIdentifier("inspectorStoredFile-\(file.id)")
                         } else {
                             fileLabel(file).accessibilityIdentifier("inspectorStoredFile-\(file.id)")
                         }
@@ -230,7 +208,23 @@ private struct FileStorageInspector: View {
                     }
                 }
             }
-        }.navigationTitle("File storage").modifier(ThemedPage())
+        }
+        .navigationTitle("File storage").modifier(ThemedPage())
+        .sheet(item: $databaseSnapshot) { snapshot in
+            DatabaseFileExporter(file: snapshot.file) { databaseSnapshot = nil }
+        }
+        .alert("Couldn’t export the database", isPresented: $exportFailed) {
+            Button("OK", role: .cancel) {}
+        }
+    }
+
+    private func exportDatabase() {
+        guard databaseSnapshot == nil else { return }
+        do {
+            databaseSnapshot = DatabaseSnapshot(file: try store.prepareDatabaseExport())
+        } catch {
+            exportFailed = true
+        }
     }
 
     private func fileLabel(_ file: InspectorFile, titled title: LocalizedStringResource? = nil) -> some View {
@@ -246,6 +240,43 @@ private struct FileStorageInspector: View {
             }
         }
         .frame(minHeight: 48)
+    }
+}
+
+private final class DatabaseSnapshot: Identifiable {
+    let file: URL
+
+    init(file: URL) { self.file = file }
+
+    deinit {
+        try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+}
+
+private struct DatabaseFileExporter: UIViewControllerRepresentable {
+    let file: URL
+    let finish: () -> Void
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let finish: () -> Void
+
+        init(finish: @escaping () -> Void) { self.finish = finish }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish() }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            finish()
+        }
     }
 }
 

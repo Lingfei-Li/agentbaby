@@ -1,6 +1,6 @@
-import Foundation
+import SwiftUI
 
-enum AppPreference: String, CaseIterable {
+enum AppPreference: String {
     case cameraPaused
     case nightAppearance
     case showSuggestions
@@ -23,3 +23,34 @@ enum AppPreference: String, CaseIterable {
         }
     }
 }
+
+struct ThemePreferencePicker: View {
+    @Binding var forest: Bool
+
+    var body: some View {
+        Picker("Theme", selection: $forest) {
+            Text("Forest").tag(true)
+            Text("Dusk").tag(false)
+        }
+        .pickerStyle(.menu)
+        .accessibilityValue(Text(forest ? "Forest" : "Dusk"))
+        .frame(minHeight: 48)
+    }
+}
+
+#if DEBUG
+struct InferenceModelPreferencePicker: View {
+    @Binding var model: AppPreference.LLMInferenceModel
+
+    var body: some View {
+        Picker("LLM inference model", selection: $model) {
+            ForEach(AppPreference.LLMInferenceModel.allCases, id: \.self) { option in
+                Text(option.label).tag(option)
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityValue(Text(model.label))
+        .frame(minHeight: 48)
+    }
+}
+#endif
