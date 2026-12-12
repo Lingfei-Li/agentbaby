@@ -19,6 +19,9 @@ xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" \
   app/AgentBaby/Care.swift app/AgentBaby/CareDatabase.swift app/AgentBaby/SampleCareWeek.swift \
   app/AgentBaby/PipReplyProvider.swift app/AgentBaby/PipConversation.swift \
   app/AgentBaby/PipCapabilityCatalog.swift app/AgentBaby/LocalPipModel.swift \
+  app/AgentBaby/LLMInference.swift app/AgentBaby/PipToolAgent.swift \
+  app/AgentBaby/PipAppHelp.swift app/AgentBaby/PipReminderCommand.swift \
   mle/evals/CareSkillChecks.swift mle/evals/CapabilityChecks.swift mle/evals/TrackSafetyChecks.swift \
+  mle/evals/PipToolAgentChecks.swift \
   -o "$work/check"
 "$work/check"
