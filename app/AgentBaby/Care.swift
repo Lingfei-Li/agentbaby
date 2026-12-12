@@ -11,6 +11,7 @@ struct ChatLine: Identifiable, Codable {
     var addEntry: Bool?
     var suggestionID: UUID?
     var pendingEntries: [CareEntry]?
+    var verifiedTrackingReply: Bool?
 }
 
 enum CareKind: String, CaseIterable, Codable, Identifiable, Sendable {
@@ -296,7 +297,7 @@ final class CareStore {
         next.preferences.hiddenSuggestion = nil
         next.preferences.undo = nil
         let chat = SampleChatTurn.yesterday(relativeTo: now, calendar: calendar).map {
-            ChatLine(date: $0.date, caregiver: $0.caregiver, text: $0.text)
+            ChatLine(date: $0.date, caregiver: $0.caregiver, text: $0.text, verifiedTrackingReply: !$0.caregiver)
         }
         try persist(next, appending: chat, clearingConversation: true)
     }
@@ -396,7 +397,8 @@ final class CareStore {
         return snapshot
     }
 
-    func updateReply(_ id: UUID, text: String, agentAction: String? = nil, outcome: AgentAction.Outcome = .completed) throws {
+    func updateReply(_ id: UUID, text: String, agentAction: String? = nil, outcome: AgentAction.Outcome = .completed,
+                     verifiedTrackingReply: Bool = false) throws {
         let database = try requireDatabase()
         guard var reply = try database.chatLine(id), !reply.caregiver else { return }
         var action = try database.readMessageAction(MessageAction.self, reply: id)
@@ -405,6 +407,7 @@ final class CareStore {
             action?.value.finished = true
         }
         reply.text = text
+        reply.verifiedTrackingReply = verifiedTrackingReply
         let journal = action.flatMap { owner in
             agentAction.map { AgentAction(name: $0, trigger: .reactive, outcome: outcome,
                                           messageID: owner.key, replyID: id, revision: nil, recordIDs: []) }
@@ -657,10 +660,11 @@ final class CareStore {
                 (saved.count == 1 ? "Entry saved." : "\(saved.count) entries saved.")
             if let replacingReply, var reply = try database.chatLine(replacingReply) {
                 reply.text = String(localized: receipt)
+                reply.verifiedTrackingReply = true
                 if proposal?.id == reply.id { proposal = reply }
                 else { updating.append(reply) }
             } else {
-                let reply = ChatLine(caregiver: false, text: String(localized: receipt))
+                let reply = ChatLine(caregiver: false, text: String(localized: receipt), verifiedTrackingReply: true)
                 appending.append(reply)
                 receiptID = reply.id
             }
@@ -724,7 +728,7 @@ final class CareStore {
         next.entries.append(contentsOf: restored)
         try persist(next, appending: [
             ChatLine(caregiver: true, text: String(localized: "Undo that.")),
-            ChatLine(caregiver: false, text: String(localized: restored.isEmpty ? "Last log removed." : "Correction undone."))
+            ChatLine(caregiver: false, text: String(localized: restored.isEmpty ? "Last log removed." : "Correction undone."), verifiedTrackingReply: true)
         ], messageAction: action)
     }
 
@@ -816,7 +820,8 @@ final class CareStore {
     }
 
     /// Validate again after inference, then replace records, text, receipt and journal in one atomic write.
-    func commitEdit(_ edit: MessageEdit, text: String, entries: [CareEntry], reply: String?, agentAction: String? = nil) throws {
+    func commitEdit(_ edit: MessageEdit, text: String, entries: [CareEntry], reply: String?, agentAction: String? = nil,
+                    verifiedTrackingReply: Bool = false) throws {
         let fresh = try prepareEdit(edit.id)
         let database = try requireDatabase()
         guard fresh.revision == edit.revision, fresh.finished == edit.finished,
@@ -861,6 +866,7 @@ final class CareStore {
             (changes.count == 1 ? "Entry saved." : "\(changes.count) entries saved.")
         line.text = text
         receiptLine.text = reply ?? String(localized: receipt)
+        receiptLine.verifiedTrackingReply = reply == nil || verifiedTrackingReply
         action.revision += 1
         action.finished = true
         action.changes = changes

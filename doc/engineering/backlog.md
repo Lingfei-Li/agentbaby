@@ -22,6 +22,8 @@
 
 ## Existing engineering work
 
+- **P1 · Verified on simulator · Native design consistency tasks IOS-D01–IOS-D05.** Implement the unavailable-guidance gate, 48 pt touch targets, shared bubble surfaces, Timeline overlap softening, and approved reduced-motion stills. Passed eight focused UI checks, three final regression checks, and the required model gates. [Verification and limits](../design/reviews/2026-12-12-first-five/verification.md) [Native acceptance checks](../design/specs.md#native-component-acceptance-checks)
+
 - **P1 · Prepared, awaiting Google credentials · Google login through Cognito Hosted UI.** Enable the provider after the Google Web OAuth client and stored secret are supplied. Verify Amplify sign-in, refresh, cancellation, and password-account continuity. [Identity spec](specs-identity.md#google-login-with-amplify-swift)
 
 - **P1 · Installer verified · Prepare the AgentBaby Cloud environment for new agents.** Verified two installer runs, AWS MCP startup, and GitHub access from Cloud. Check Superpowers and root-to-role onboarding in a fresh task after republishing. [Cloud onboarding spec](specs-overview.md#cloud-agent-onboarding)

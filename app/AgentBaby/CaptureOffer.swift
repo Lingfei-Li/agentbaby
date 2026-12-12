@@ -58,7 +58,7 @@ struct CaptureReview: View {
             Button(action: discard) { Text("Discard").frame(minWidth: 48, minHeight: 48) }
         }
         .padding()
-        .foregroundStyle(.primary)
-        .background(.background, in: .rect(cornerRadius: 18))
+        .modifier(TrackBubbleSurface())
+        .environment(\.colorScheme, .light)
     }
 }

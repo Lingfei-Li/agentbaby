@@ -39,6 +39,12 @@ private struct PipArtwork: UIViewRepresentable {
     }
 
     func updateUIView(_ view: UIImageView, context: Context) {
+        if reduceMotion {
+            view.stopAnimating()
+            view.animationImages = nil
+            view.image = listening ? Self.listeningStill : Self.homeStill
+            return
+        }
         let image = listening ? Self.listeningImage : Self.homeImage
         guard let image, let first = image.frames.first else {
             view.stopAnimating()
@@ -52,7 +58,7 @@ private struct PipArtwork: UIViewRepresentable {
             view.animationImages = image.frames
             view.animationDuration = image.duration
         }
-        if reduceMotion || phase != .active {
+        if phase != .active {
             view.stopAnimating()
         } else if !view.isAnimating {
             view.startAnimating()
@@ -62,6 +68,20 @@ private struct PipArtwork: UIViewRepresentable {
     // Faint pixels outside the standing silhouette would shift the artwork off center.
     private static let homeImage = load("home-clear", alphaThreshold: 64, padding: 2)
     private static let listeningImage = load("listening-clear")
+    private static let homeStill = loadStill("home", alphaThreshold: 64)
+    private static let listeningStill = loadStill("listening", alphaThreshold: 5)
+
+    private static func loadStill(_ name: String, alphaThreshold: UInt8) -> UIImage? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 420
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        let bounds = visibleBounds(of: image, alphaThreshold: alphaThreshold).insetBy(dx: -3, dy: -3)
+        return UIImage(cgImage: bounds.isNull ? image : image.cropping(to: bounds) ?? image)
+    }
 
     private struct Animation {
         let frames: [UIImage]

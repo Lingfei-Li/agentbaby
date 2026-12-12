@@ -15,7 +15,7 @@ enum CalendarPeriod: Hashable {
 }
 
 private enum CalendarCategory: String, CaseIterable {
-    case feeds = "Feeds", sleep = "Sleep", diapers = "Diapers", handoffs = "Handoffs", reminders = "Reminders", suggestions = "Suggestions"
+    case feeds = "Feeds", sleep = "Sleep", diapers = "Diapers", handoffs = "Handoffs", reminders = "Reminders"
 
     var fill: Color {
         switch self {
@@ -24,7 +24,6 @@ private enum CalendarCategory: String, CaseIterable {
         case .diapers: Color(red: 1, green: 234/255, blue: 208/255)
         case .handoffs: Color(red: 217/255, green: 234/255, blue: 247/255)
         case .reminders: Color(red: 245/255, green: 223/255, blue: 235/255)
-        case .suggestions: Color(red: 250/255, green: 243/255, blue: 221/255)
         }
     }
 
@@ -35,7 +34,6 @@ private enum CalendarCategory: String, CaseIterable {
         case .diapers: .orange
         case .handoffs: .blue
         case .reminders: .pink
-        case .suggestions: .brown
         }
     }
 }
@@ -46,9 +44,6 @@ struct CareCalendar: View {
     let recentlySaved: Set<UUID>
     let checkIns: [AgreedCheckIn]
     let handoffs: [HandoffSnapshot]
-    let suggestions: [CareReminderSuggestion]
-    let sampleSuggestionID: UUID
-    let resolveSuggestion: (CareReminderSuggestion, CareReminderSuggestion.Decision) -> Void
     let openHandoff: (HandoffSnapshot) -> Void
     let completeCheckIn: (AgreedCheckIn) -> Void
 
@@ -69,7 +64,6 @@ struct CareCalendar: View {
         var careKind: CareKind?
         var snapshot: HandoffSnapshot?
         var checkIn: AgreedCheckIn?
-        var suggestion: CareReminderSuggestion?
 
         var time: String {
             let start = date.formatted(date: .omitted, time: .shortened)
@@ -114,11 +108,7 @@ struct CareCalendar: View {
             Mark(id: $0.id, category: .handoffs, date: $0.date, title: "Caregiver handoff", detail: $0.author,
                  isSample: $0.isSample == true, snapshot: $0)
         }
-        let proposed = suggestions.map {
-            Mark(id: $0.id.uuidString, category: .suggestions, date: $0.due, title: $0.title, detail: "Tentative",
-                 isSample: $0.id == sampleSuggestionID, suggestion: $0)
-        }
-        return (care + reminders + snapshots + proposed).filter { category == nil || $0.category == category }.sorted { $0.date < $1.date }
+        return (care + reminders + snapshots).filter { category == nil || $0.category == category }.sorted { $0.date < $1.date }
     }
 
     private var span: DateInterval { period.interval(containing: date) }
@@ -143,19 +133,9 @@ struct CareCalendar: View {
         .sheet(item: $detail) { item in
             NavigationStack {
                 List {
-                    if let suggestion = item.suggestion {
-                        Text(item.isSample ? "Sample suggestion" : "Suggested by Pip")
-                        TimelineView(.everyMinute) { clock in
-                            Text(item.date.formatted() + " · " + CalendarTiming.relative(item.date, to: clock.date))
-                            Button("Accept") { resolveSuggestion(suggestion, .accepted); detail = nil }
-                                .disabled(suggestion.due <= clock.date)
-                        }
-                        Button("Decline") { resolveSuggestion(suggestion, .declined); detail = nil }
-                    } else {
-                        if item.isSample { Text("Sample event") }
-                        TimelineView(.everyMinute) { clock in
-                            Text(item.date.formatted() + " · " + CalendarTiming.relative(item.date, to: clock.date))
-                        }
+                    if item.isSample { Text("Sample event") }
+                    TimelineView(.everyMinute) { clock in
+                        Text(item.date.formatted() + " · " + CalendarTiming.relative(item.date, to: clock.date))
                     }
                     if let end = item.end { Text("Ended \(end.formatted())") }
                     if !item.detail.isEmpty { Text(item.detail) }
@@ -188,9 +168,8 @@ struct CareCalendar: View {
                         Button("All events") { category = nil }
                         Button("Handoffs") { category = .handoffs }
                         Button("Reminders") { category = .reminders }
-                        Button("Suggestions") { category = .suggestions }
                     } label: {
-                        let extra = category.flatMap { [.handoffs, .reminders, .suggestions].contains($0) ? $0 : nil }
+                        let extra = category.flatMap { [.handoffs, .reminders].contains($0) ? $0 : nil }
                         chip(extra?.rawValue ?? "More", selected: extra != nil, menu: true)
                     }.accessibilityIdentifier("careCategory")
                 }
@@ -219,7 +198,7 @@ struct CareCalendar: View {
             }
         }
         .padding(.horizontal, 12)
-        .background(.regularMaterial)
+        .background { TimelineEdgeWash(edge: .top, strength: .controls) }
     }
 
     private func chip(_ title: String, selected: Bool, menu: Bool = false) -> some View {
@@ -263,6 +242,7 @@ struct CareCalendar: View {
                 }.scrollTargetBehavior(.viewAligned).scrollIndicators(.hidden)
                 .contentMargins(.horizontal, 12, for: .scrollContent)
                 .padding(.vertical, 3)
+                .background { TimelineEdgeWash(edge: .bottom, strength: .reminders) }
                 .accessibilityLabel("Upcoming reminders")
             }
         }
@@ -370,12 +350,7 @@ struct CareCalendar: View {
                                 .frame(width: max(1, lane - 3), height: block.height, alignment: .leading)
                                 .foregroundStyle(Color(red: 24/255, green: 46/255, blue: 39/255))
                                 .background(block.mark.category.fill, in: .rect(cornerRadius: 5))
-                                .overlay {
-                                    if block.mark.suggestion != nil {
-                                        RoundedRectangle(cornerRadius: 5).strokeBorder(block.mark.category.color, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                                    }
-                                }
-                                .overlay(alignment: .leading) { if block.mark.suggestion == nil { Rectangle().fill(block.mark.category.color).frame(width: 3) } }
+                                .overlay(alignment: .leading) { Rectangle().fill(block.mark.category.color).frame(width: 3) }
                             }.buttonStyle(.plain).accessibilityLabel(block.mark.label + " · " + CalendarTiming.relative(block.mark.date, to: now)).accessibilityIdentifier(block.mark.identifier)
                             .offset(x: 64 + lane * CGFloat(block.lane), y: block.top)
                         }
@@ -480,9 +455,7 @@ struct CareCalendar: View {
     }
 
     @ViewBuilder private func weekMark(_ event: Mark) -> some View {
-        if event.category == .suggestions {
-            RoundedRectangle(cornerRadius: 3).strokeBorder(event.category.color, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
-        } else if event.category == .reminders {
+        if event.category == .reminders {
             Image(systemName: "bell.fill").resizable().scaledToFit().foregroundStyle(event.category.color)
         } else { Capsule().fill(event.category.color) }
     }
@@ -490,7 +463,7 @@ struct CareCalendar: View {
     private func markerRect(_ mark: Mark, day: DateInterval, size: CGSize) -> CGRect {
         let start = max(mark.date, day.start)
         let duration = min(mark.end ?? start, day.end).timeIntervalSince(start)
-        let width = min(size.width, max(mark.category == .suggestions || mark.category == .reminders ? 16 : 7, size.width * duration / day.duration))
+        let width = min(size.width, max(mark.category == .reminders ? 16 : 7, size.width * duration / day.duration))
         let x = min(size.width - width, size.width * start.timeIntervalSince(day.start) / day.duration)
         if mark.end != nil {
             return CGRect(x: x, y: size.height * 0.40, width: width, height: size.height * 0.22)
