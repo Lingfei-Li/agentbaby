@@ -939,7 +939,7 @@ Resources:
           GUEST_IDENTITY_TABLE: !If [GuestIdentityEnabled, !Ref GuestIdentityTable, !Ref 'AWS::NoValue']
           PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
           PIP_CLIENT_ID: !Ref EnrollmentUserPoolClient
-  PipGuestAuthorizerInvokePermission:
+  PipGuestAuthorizerAliasInvokePermission:
     Condition: GuestIdentityEnabled
     Type: AWS::Lambda::Permission
     Properties:
