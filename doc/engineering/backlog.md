@@ -1,6 +1,6 @@
 # Engineering backlog
 
-- **P1 · In progress · Add the API latency dashboard.** Deploy a CloudFormation-managed dashboard, verify live log queries and native metrics, and record the console link. [Dashboard contract](specs-overview.md#api-latency-dashboard)
+- **P1 · Dev verified · Add the API latency dashboard.** Deployed 20 panels. Verified all 11 live log queries, seven native metric charts, and exact dashboard readback. [Live dashboard and runbook](api-tracing.md#live-dashboard) · [PR #61](https://github.com/Lingfei-Li/agentbaby/pull/61)
 
 - **P1 · Verified locally · Use the shared iOS bundle ID by default in Debug.** Checked Debug and Release build settings, iPhone signing, and simulator capture routing for both IDs. [iOS dev checks](specs-overview.md#ios-dev-api-verification)
 

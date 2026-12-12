@@ -13,7 +13,9 @@
 - Watch provisioned utilization and spillover. Utilization measures active use, not configured capacity or readiness. Use the Lambda concurrency settings to check readiness. `cold_start` in the slow-request table marks a process's first invocation, even when provisioned initialization happened earlier.
 - The dashboard does not measure the client, device, or proxy path. Streaming gateway timing is not completed-reply latency. Check sample counts before interpreting p95/p99 at low traffic.
 - Dashboard configuration lives in `backend/template.yaml`. The execution role can manage only the named dev dashboard; runtime roles do not receive dashboard write access.
+- Deployment verification: commit `4fddfe3` on `agentbaby-dev` and the scoped prerequisite on `agentbaby-dev-app-deployment` both reached `UPDATE_COMPLETE` in `us-west-2`. CloudWatch readback matched all 20 panels, all 11 log queries returned data, and all seven native metric charts rendered. API health returned `200`; an unsigned turn returned `401`. Existing application resources were unchanged. [PR #61](https://github.com/Lingfei-Li/agentbaby/pull/61)
 
+## Find an individual request
 
 - Use `x-agentbaby-request-id` from an HTTP response to find its Lambda invocation. Compare the structured `api_request` summary with Lambda's REPORT record for initialization, total duration, and memory.
 - Query CloudWatch for `api_span` records. Each record includes a fixed operation name, start offset in milliseconds, duration, completion, failure flag, Lambda request ID, gateway request ID, and X-Ray trace ID when present.
