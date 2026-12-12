@@ -15,3 +15,7 @@
 - Run `app/LocalModel/prepare.sh` from the worktree root before the first build.
 - Build the `AgentBaby` scheme in `app/AgentBaby.xcodeproj` with `-destination 'platform=iOS Simulator,id=9EA9591B-DF6C-49DF-B70A-11632B285C29' -derivedDataPath app/DerivedData`.
 - Run the affected Chat checks on this simulator and report what passed and what remains untested.
+
+## Delivery
+
+- Push changes and open or update a pull request before reporting completed work. Include the pull request link in the handoff.
