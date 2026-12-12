@@ -21,6 +21,11 @@ Parameters:
     Type: String
     Default: ''
     AllowedPattern: '^([a-z0-9]{10})?$'
+  DevPipStreamApiId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([a-z0-9]{10})?$'
+    Description: Pip streaming REST API ID. Leave empty only while creating the API.
   DevArtifactBucket:
     Type: String
     Default: aws-sam-cli-managed-default-samclisourcebucket-dygzcgeerlru
@@ -31,6 +36,7 @@ Parameters:
     AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/fireworks-api-key-[A-Za-z0-9]{6})?$'
 Conditions:
   HasDevHttpApi: !Not [!Equals [!Ref DevHttpApiId, '']]
+  HasDevPipStreamApi: !Not [!Equals [!Ref DevPipStreamApiId, '']]
   DevLifecycleInfrastructure: !Equals [!Ref EnableDevLifecycleInfrastructure, 'true']
   DevChangeDeliveryInfrastructure: !And
     - !Condition DevLifecycleInfrastructure
@@ -156,7 +162,9 @@ Resources:
               Resource: !Sub arn:${AWS::Partition}:s3:::agentbaby-dev-encrypted-sync-${AWS::AccountId}/scopes/*
               Condition:
                 ArnEquals:
-                  aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-LifecycleRuntime
+                  aws:PrincipalArn:
+                    - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-LifecycleRuntime
+                    - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-ApiRuntime
             - !Ref AWS::NoValue
           - !If
             - DevLifecycleInfrastructure
@@ -415,6 +423,13 @@ Resources:
                 Condition:
                   StringEquals:
                     aws:RequestedRegion: us-west-2
+              - !If
+                - DevErasureIdentityVerification
+                - Sid: ConfigureDevAppClient
+                  Effect: Allow
+                  Action: [cognito-idp:DescribeUserPoolClient, cognito-idp:UpdateUserPoolClient]
+                  Resource: !Sub arn:${AWS::Partition}:cognito-idp:us-west-2:${AWS::AccountId}:userpool/${DevErasureUserPoolId}
+                - !Ref AWS::NoValue
         - PolicyName: BoundedRuntimeRoles
           PolicyDocument:
             Version: '2012-10-17'
@@ -495,6 +510,105 @@ Resources:
                 Action: [iam:PutRolePermissionsBoundary, iam:DeleteRolePermissionsBoundary]
                 Resource:
                   - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-*
+  ApiDeploymentAccess:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Path: /agentbaby/dev/
+      ManagedPolicyName: agentbaby-dev-api-deployment
+      Roles: [!Ref DevExecutionRole]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ApiVersionAliasAndProvisioning
+            Effect: Allow
+            Action:
+              - lambda:PublishVersion
+              - lambda:ListVersionsByFunction
+              - lambda:GetFunction
+              - lambda:GetFunctionConfiguration
+              - lambda:DeleteFunction
+              - lambda:CreateAlias
+              - lambda:GetAlias
+              - lambda:UpdateAlias
+              - lambda:DeleteAlias
+              - lambda:GetPolicy
+              - lambda:AddPermission
+              - lambda:RemovePermission
+              - lambda:PutProvisionedConcurrencyConfig
+              - lambda:GetProvisionedConcurrencyConfig
+              - lambda:DeleteProvisionedConcurrencyConfig
+            Resource:
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-ApiFunction-*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-ApiFunction-*:*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-PipGuestAuthorizerFunction-*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-PipGuestAuthorizerFunction-*:*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-GuestIdentityFunction-*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-GuestIdentityFunction-*:*
+          - Sid: CreateNamedPipStreamApi
+            Effect: Allow
+            Action: apigateway:POST
+            Resource: !Sub arn:${AWS::Partition}:apigateway:us-west-2::/restapis
+            Condition:
+              StringEquals:
+                apigateway:Request/ApiName: agentbaby-dev-pip-stream
+          - Sid: ManageTaggedPipStreamApi
+            Effect: Allow
+            Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE]
+            Resource: !If
+              - HasDevPipStreamApi
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/restapis/${DevPipStreamApiId}
+                - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/restapis/${DevPipStreamApiId}/*
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/restapis/*
+            Condition:
+              StringEquals:
+                aws:ResourceTag/agentbaby:deployment: pip-stream
+          - Sid: TagPipStreamApi
+            Effect: Allow
+            Action: apigateway:PUT
+            Resource: !If
+              - HasDevPipStreamApi
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F${DevPipStreamApiId}
+                - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F${DevPipStreamApiId}%2F*
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F*
+            Condition:
+              StringEquals:
+                aws:RequestTag/agentbaby:deployment: pip-stream
+          - Sid: ReadAndRemovePipStreamApiTags
+            Effect: Allow
+            Action: [apigateway:GET, apigateway:DELETE]
+            Resource: !If
+              - HasDevPipStreamApi
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F${DevPipStreamApiId}
+                - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F${DevPipStreamApiId}%2F*
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F*
+          - Sid: RollBackNewApiLogs
+            Effect: Allow
+            Action: logs:DeleteLogGroup
+            Resource:
+              - !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-dev/api
+              - !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-dev/api:*
+          - Sid: RetireSeparateHttpFunctions
+            Effect: Allow
+            Action: lambda:DeleteFunction
+            Resource:
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-ProbeFunction-*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-ContentManifestFunction-*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-EnrollmentFunction-*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-GuideHelpFunction-*
+          - Sid: CheckNewApiRoleName
+            Effect: Allow
+            Action: iam:GetRole
+            Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-dev-ApiRuntime
+          - Sid: RetireSeparateHttpRoles
+            Effect: Allow
+            Action: [iam:DeleteRolePolicy, iam:DeleteRole]
+            Resource:
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-ProbeRuntime
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-ContentManifestRateRuntime
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-EnrollmentRateRuntime
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-GuideHelpRateRuntime
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-PipFireworksRuntime
+              - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-LifecycleRuntime
   OperatorPassExecutionRole:
     Type: AWS::IAM::Policy
     Properties:
