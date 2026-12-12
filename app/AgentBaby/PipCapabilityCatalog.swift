@@ -12,7 +12,17 @@ struct PipCapabilityCatalog: Sendable {
         let name: String
         let description: String
         let examples: [Example]?
+        let readOnly: Bool?
     }
+
+    static let caregivingContext = """
+    Log only reported completed care. Questions, plans, negation and reminders do not mean care happened.
+    Preserve offered and consumed milk separately. An offer alone is not intake. Keep stated units and leave unknowns unknown.
+    Nursing minutes and side describe direct nursing. If a prompt could describe a bottle or nursing, ask which.
+    Distinguish duration from minutes ago, and a dry check from a diaper change. A correction updates the identified entry.
+    A reminder records a requested task and time. It is not a feed, timer, or notification permission.
+    Use a lookup for saved facts. Use app help for how to use Chat or confirm drafts. Care advice requires approved guidance.
+    """
 
     let tools: [Capability]
     let skills: [Capability]
@@ -125,7 +135,9 @@ private struct PipCapabilityDetailView: View {
     let kind: PipCapabilityCatalogView.Kind
     let examples: [PipCapabilityCatalog.Example]
 
-    private var operation: LocalizedStringResource { PipLookup(rawValue: capability.id) == nil ? "Care action" : "Read-only" }
+    private var operation: LocalizedStringResource {
+        capability.readOnly == true || PipLookup(rawValue: capability.id) != nil ? "Read-only" : "Care action"
+    }
 
     private var detailsText: String {
         var lines = [capability.name, capability.description, String(localized: "Identifier: \(capability.id)")]
