@@ -53,6 +53,18 @@
 - The final three checks cover boundary events, unavailable-camera logging, and guidance suppression across relaunch.
 - Result bundles and logs stay in the ignored local build folder.
 
+## Local development bundle handoff
+
+- Adopt the [shared signing handoff](../../../../coding-agent-setup/ios/dev-signing-handoff.md) from main.
+- Build with `PRODUCT_BUNDLE_IDENTIFIER=agentbaby.cslilingfei.gmail.com` on the same dedicated simulator.
+- The simulator build passed, and the built `Info.plist` matched the requested identifier before installation.
+- Installation and launch passed for `agentbaby.cslilingfei.gmail.com` on simulator `3828F7D0-6A53-4250-9DF5-A3DDBEAC7554`.
+- The earlier UI checks and screenshots used the canonical `com.agentbaby.ios` bundle; the local bundle received a build and launch check.
+- App source is unchanged by this handoff; the shared identifier is a build override.
+- App data and sign-in state are separate for the two bundles.
+- Canonical Oregon App Attest signing remains a separate physical-device check.
+- The build log is `.build/local-bundle-build.log`.
+
 ## Screenshot evidence
 
 - [Forest Timeline](01-forest-timeline.png): event content stays readable around fixed controls and the composer.

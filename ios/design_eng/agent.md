@@ -43,6 +43,10 @@
 - Attach the worktree to the current chat.
 - Create and use a dedicated iOS simulator for this role.
 - Target simulator commands by its explicit UDID.
+- Follow the [local development signing handoff](../../coding-agent-setup/ios/dev-signing-handoff.md).
+- Pass `PRODUCT_BUNDLE_IDENTIFIER=agentbaby.cslilingfei.gmail.com` for shared local development builds.
+- Check the built app's `CFBundleIdentifier` before installing; this bundle has separate data and sign-in state.
+- Keep canonical `com.agentbaby.ios` signing separate for Oregon App Attest verification, as specified in the handoff.
 - Keep build output and screenshots inside the dedicated worktree.
 - Do not install, launch, reset, or test on another contributor's simulator.
 - Keep other contributors' worktrees and simulator data untouched.
@@ -89,6 +93,7 @@
 | --- | --- |
 | Worktree | `/Users/rouyiding/.codex/worktrees/ios-design-engineer/AgentBaby` |
 | Branch | `codex/ios-design-first-five` |
+| Local development bundle ID | `agentbaby.cslilingfei.gmail.com` |
 | Simulator | AgentBaby iOS Design Engineer |
 | Device | iPhone 18 Pro · iOS 27.2 |
 | Simulator UDID | `3828F7D0-6A53-4250-9DF5-A3DDBEAC7554` |
