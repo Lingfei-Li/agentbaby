@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Proposed · Use a branded URL for Google sign-in.** Confirm an AgentBaby-owned domain, configure the Cognito custom domain and Google redirect, and update the iOS login host. Verify that Google displays the branded hostname and sign-in returns to Account. [Identity spec](specs-identity.md#google-login-with-amplify-swift) · [Cognito custom domain](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-add-custom-domain.html)
+
 - **P1 · Completed · Reprofile provisioned agent turns.** Measured 18 live requests, correlated handler and authorizer spans, and separated Fireworks work from the observed server window and Cloud transport time. [2026-12-12 profile](agent-turns-profile-2026-12-12-1545.md)
 
 - **P1 · Dev verified · Trace API dependencies.** Deployed `4c9b942` to `agentbaby-dev`. Verified correlated timing logs and sampled X-Ray dependency subsegments, including inference, replay, rejection, and guest authorization. [Release evidence](api-tracing.md#dev-verification) · [PR 31](https://github.com/Lingfei-Li/agentbaby/pull/31)
