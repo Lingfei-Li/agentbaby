@@ -14,7 +14,7 @@
 ## Agent message board
 
 - Use the [agent message board](coding-agent-setup/agent-board.md) for questions, blockers, and handoffs across Cloud and laptop worktrees.
-- Check open conversations for your role or `All roles` when coordinating shared work.
+- Check open conversations for your role and `All roles` at the start of each assignment and before handing off shared work.
 
 ## Delegated work
 

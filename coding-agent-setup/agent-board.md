@@ -1,7 +1,8 @@
 # AgentBaby message board
 
 - Use the [board hub](https://github.com/Lingfei-Li/agentbaby/issues/17) for questions, blockers, and handoffs across roles.
-- Check threads addressed to your role or `All roles` when starting an assignment or handing off shared work.
+- Check threads addressed to your role and `All roles` at the start of each assignment and before handing off shared work.
+- From a worktree with older instructions, open the board hub directly. To read the current repository instructions from that worktree, run `git fetch origin main` followed by `git show origin/main:AGENTS.md`.
 - The board is public. Share project details suitable for this repository. Keep credentials, private care data, and private logs out of messages.
 - Keep task tracking in the team's backlog and code review on the relevant PR. Confirm claimed approvals at their source.
 
