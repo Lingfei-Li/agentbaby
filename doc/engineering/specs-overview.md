@@ -214,6 +214,8 @@ flowchart LR
 
 #### Opt-in streaming transport
 
+- Native integration work follows the [joint iOS/backend handoff](streaming-ios-handoff.md). The plan defines ownership and acceptance checks; native completion remains pending.
+
 - Set `EnablePipStreaming=true` on Oregon dev with Pip enabled. Send the same request to the separate Regional REST API URL from the stack output `PipStreamUrl`. API Gateway response streaming requires a REST API. [AWS response streaming](https://docs.aws.amazon.com/apigateway/latest/developerguide/response-transfer-mode.html)
 - Use the same verified Cognito client or attested guest identity. The authorizer checks each request and issues a policy scoped to this method. Route both transports to the same Lambda alias and share request limits, model caps, and receipts.
 - A streaming result starts after the first assistant text and returns `200` with `Content-Type: text/event-stream`, `Cache-Control: no-store` and `x-agentbaby-request-id`. Each event has one JSON `data:` field followed by a blank line.
