@@ -4,21 +4,21 @@
 
 ## iOS observability
 
-- **P1 · Completed · Define the iOS observability role and inspect the app.** Created the [role guide](../../ios/observability/agent.md) with its own worktree and simulator. Recorded source findings and synthetic checks in the [review](ios-observability-review.md). Engineering review remains pending.
+- **P1 · Completed · Define the iOS observability role and inspect the app.** Created the [role guide](../../ios/observability/agent.md) with its own worktree and simulator. Recorded source findings and synthetic checks in the [review](ios-observability-review.md). The role and setup merged in [PR 30](https://github.com/Lingfei-Li/agentbaby/pull/30).
 
 | Item | Priority | Status | Completion check |
 | --- | --- | --- | --- |
-| OBS-01 · Storage failure diagnostics | P1 | Proposed | Inject startup, read, and save failures. Identify the operation and safe error code. Verify committed status and duration. Coordinate the pending SQLite migration. |
-| OBS-02 · Release health diagnostics | P1 | Proposed | Verify content-free lifecycle and failure events in Release. Demonstrate a symbolicated synthetic crash and a hang investigation with no private payloads. |
-| OBS-03 · Redaction and clear boundaries | P1 | Proposed | Redact query-free URL credentials and fragments. Check reset retention and clear during an active request. Verify no old payload returns after clearing. |
-| OBS-04 · Complete operation timing | P1 | Proposed | Follow one operation through submit, generation, validation, commit, and visible reply. Report p50 and p95 on named devices against existing beta targets. |
-| OBS-05 · Capture diagnostics | P1 | Proposed | Diagnose denied access, start failure, interruption, recognition failure, and bridge disconnect with synthetic inputs and no media or credentials in events. |
-| OBS-06 · Network and account error context | P2 | Proposed | Inspect retry timing, attempt chain, cancellation, service error class, and Keychain status without revealing credentials. |
-| OBS-07 · Bounded inspector work | P2 | Proposed | Measure a large synthetic store and oversized diagnostic input. Verify bounded memory, responsive inspection, and safe failure detail. |
-| OBS-08 · Observability regression checks | P1 | Proposed | Automate redaction, retention, clear races, reset, failed-save diagnostics, and Release privacy checks. Record simulator and device coverage separately. |
+| OBS-01 · Storage failure diagnostics | P1 | Host fault checks passed | Verified startup, migration, read, failed save, rollback, and the original SQLite code. Exercise protected-data recovery on a signed iPhone. |
+| OBS-02 · Release health diagnostics | P1 | Release and symbolication checked | Verified content-free Release events and symbolicated a deliberate simulator crash. Profile a controlled hang and verify native MetricKit delivery on an iPhone. |
+| OBS-03 · Redaction and clear boundaries | P1 | Host and sample reset checks passed | Verified query-free URLs, successful and failed in-flight HTTP completions, stale model completion, and clearing both debug logs on sample reset. |
+| OBS-04 · Complete operation timing | P1 | Simulator stage checks passed | Matched three synthetic operations from submit through reply row. Measure cold and warm p50 and p95 on named iPhones against the beta targets. |
+| OBS-05 · Capture diagnostics | P1 | Synthetic bridge checks passed | Verified denial, readiness, first results, and a transport disconnect with no transcript or bridge credential in the health log. Exercise system permission, interruption, and recovery on a signed iPhone. |
+| OBS-06 · Network and account error context | P2 | Host and Release read checks passed | Verified synthetic attempts, retry waits, cancellation, and allowed classes. The unsigned simulator reported a Keychain read status. Verify signed account and Keychain writes. |
+| OBS-07 · Bounded inspector work | P2 | Host and simulator checks passed | Verified 12,000 rows, diagnostic limits, oversized care data, and the inspector UI. Measure large-store memory and interaction latency on an iPhone. |
+| OBS-08 · Observability regression checks | P1 | Native workflow passed | Run the host, Debug UI, and Release privacy checks through the documented workflow. Track hardware acceptance above. |
 
 - [Component evidence and proposed work order](ios-observability-review.md#components-needing-updates).
-- [Current diagnostic contracts](specs-overview.md#debug-activity-and-capability-catalog).
+- [Current diagnostic contracts](specs-overview.md#native-ios-observability) and [verification evidence](ios-observability-runbook.md#simulator-evidence).
 
 ## Existing engineering work
 

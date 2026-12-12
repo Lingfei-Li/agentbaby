@@ -1,7 +1,7 @@
 #if DEBUG
 import SwiftUI
 
-struct InspectorCollection {
+struct InspectorCollection: Sendable {
     let title: LocalizedStringResource
     let records: [InspectorRecord]
 
@@ -15,9 +15,9 @@ struct InspectorCollection {
     }
 }
 
-struct InspectorRecord {
-    enum Contents {
-        case json(() throws -> Data)
+struct InspectorRecord: Sendable {
+    enum Contents: Sendable {
+        case json(@Sendable () throws -> Data)
         case photo(Data)
     }
 
@@ -26,7 +26,7 @@ struct InspectorRecord {
     var date: Date?
     let contents: Contents
 
-    init(_ title: LocalizedStringResource, subtitle: String? = nil, date: Date? = nil, value: some Encodable) {
+    init(_ title: LocalizedStringResource, subtitle: String? = nil, date: Date? = nil, value: some Encodable & Sendable) {
         self.title = title
         self.subtitle = subtitle
         self.date = date
@@ -35,6 +35,15 @@ struct InspectorRecord {
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
             encoder.dateEncodingStrategy = .iso8601
             return try encoder.encode(value)
+        }
+    }
+
+    nonisolated static func format(_ encode: @Sendable () throws -> Data) throws -> String {
+        try HealthDiagnostics.begin(.inspector).measure(.inspectorFormat) {
+            let data = try encode()
+            guard data.count <= DebugActivity.maximumBytes else { return DebugActivity.LimitedPayload.omission }
+            let value = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+            return DebugActivity.pretty(value)
         }
     }
 
@@ -57,6 +66,7 @@ struct InspectorRecord {
     }
 }
 
+#if os(iOS)
 struct DataInspector: View {
     let store: CareStore
     let reset: () throws -> Void
@@ -140,6 +150,8 @@ private extension AppPreference {
     }
 }
 
+#endif
+
 struct InspectorFile: Identifiable {
     let url: URL
     let path: String
@@ -193,11 +205,17 @@ struct InspectorFile: Identifiable {
     }
 }
 
+#if os(iOS)
 private struct FileStorageInspector: View {
     let store: CareStore
 
     var body: some View {
-        InspectorReader(load: { try (store.inspectStoredFiles(), InspectorFile.bundled()) }) { files in
+        InspectorReader(load: {
+            let directory = store.inspectorDirectory
+            return try await Task.detached(priority: .utility) {
+                try (InspectorFile.list(in: directory), InspectorFile.bundled())
+            }.value
+        }) { files in
             List {
                 Section("On this device") {
                     if files.0.isEmpty {
@@ -291,8 +309,9 @@ private struct InspectorCollectionReader: View {
 }
 
 private struct InspectorReader<Value, Content: View>: View {
-    let load: () throws -> Value
+    let load: () async throws -> Value
     var reload: UUID? = nil
+    @State private var attempt = UUID()
     @ViewBuilder let content: (Value) -> Content
     @State private var result: Result<Value, Error>?
 
@@ -301,22 +320,29 @@ private struct InspectorReader<Value, Content: View>: View {
             switch result {
             case let .success(value):
                 content(value)
-            case .failure:
+            case let .failure(error):
                 ContentUnavailableView {
                     Label("Couldn’t read this store", systemImage: "exclamationmark.triangle")
                 } description: {
-                    Text("The saved data may be unavailable or damaged.")
+                    VStack {
+                        Text("The saved data may be unavailable or damaged.")
+                        Text(verbatim: CareDatabase.diagnosticFailure(error).label)
+                            .accessibilityIdentifier("inspectorFailureCode")
+                    }
                 } actions: {
-                    Button("Try again", action: read).frame(minHeight: 48)
+                    Button("Try again") { attempt = UUID() }.frame(minHeight: 48)
                 }
             case nil:
                 ProgressView()
             }
-        }.task(id: reload) { read() }
-    }
-
-    private func read() {
-        result = Result(catching: load)
+        }.task(id: [reload, attempt]) {
+            do {
+                let value = try await load()
+                if !Task.isCancelled { result = .success(value) }
+            } catch {
+                if !Task.isCancelled { result = .failure(error) }
+            }
+        }
     }
 }
 
@@ -370,21 +396,37 @@ private struct InspectorPage: View {
 
 private struct InspectorRecordDetail: View {
     let record: InspectorRecord
+    @State private var json: String?
+    @State private var formatFailed = false
 
     var body: some View {
         Group {
             switch record.contents {
             case let .json(encode):
-                if let data = try? encode() {
-                    ScrollView {
-                        Text((try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)).map { DebugActivity.pretty($0) } ?? String(decoding: data, as: UTF8.self))
-                            .font(.system(.body, design: .monospaced))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding()
-                            .accessibilityIdentifier("inspectorRecordData")
+                Group {
+                    if let json {
+                        ScrollView {
+                            Text(verbatim: json)
+                                .font(.system(.body, design: .monospaced))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding()
+                                .accessibilityIdentifier("inspectorRecordData")
+                        }
+                    } else if formatFailed {
+                        unavailable
+                    } else {
+                        ProgressView()
                     }
-                } else {
-                    unavailable
+                }.task {
+                    let worker = Task.detached(priority: .utility) {
+                        try InspectorRecord.format(encode)
+                    }
+                    do {
+                        let value = try await worker.value
+                        if !Task.isCancelled { json = value }
+                    } catch {
+                        if !Task.isCancelled { formatFailed = true }
+                    }
                 }
             case let .photo(data):
                 if let image = UIImage(data: data) {
@@ -403,4 +445,5 @@ private struct InspectorRecordDetail: View {
         ContentUnavailableView("Couldn’t read this record", systemImage: "exclamationmark.triangle")
     }
 }
+#endif
 #endif

@@ -3,6 +3,51 @@ import Foundation
 import Observation
 import SwiftUI
 
+private struct TraceBudget {
+    static let maximumBytes = 65_536
+    private var remaining = maximumBytes
+
+    mutating func include(_ text: String?) -> Bool {
+        guard let text else { return true }
+        let bytes = text.utf8.prefix(remaining + 1).count
+        guard bytes <= remaining else { return false }
+        remaining -= bytes
+        return true
+    }
+
+    mutating func include(_ values: [String]) -> Bool {
+        guard values.count <= 32 else { return false }
+        for value in values where !include(value) { return false }
+        return true
+    }
+
+    mutating func include(_ turns: [PipRequest.Turn]) -> Bool {
+        guard turns.count <= 32 else { return false }
+        for turn in turns where !include(turn.text) { return false }
+        return true
+    }
+
+    mutating func include(_ result: PipReply?) -> Bool {
+        let entries: [PipCareDetails]
+        switch result {
+        case .message(let text), .clarification(let text): return include(text)
+        case .log(let details): entries = details
+        case .correct(let detail): entries = [detail]
+        case .lookup, nil: return true
+        }
+        guard entries.count <= 32 else { return false }
+        for entry in entries {
+            guard include(entry.milk), include(entry.side) else { return false }
+        }
+        return true
+    }
+
+    mutating func include(_ stage: PipGenerationTrace) -> Bool {
+        include(stage.systemPrompt) && include(stage.messages) && include(stage.choices ?? [])
+            && include(stage.grammar) && include(stage.output)
+    }
+}
+
 struct PipGenerationTrace: Encodable, Sendable {
     let stage: String
     let model: String
@@ -22,9 +67,22 @@ final class PipGenerationRecorder: @unchecked Sendable {
     @TaskLocal static var current: PipGenerationRecorder?
     private let lock = NSLock()
     private var values: [PipGenerationTrace] = []
+    private var budget = TraceBudget()
+    private var omitted = false
 
-    func append(_ value: PipGenerationTrace) { lock.withLock { values.append(value) } }
-    func snapshot() -> [PipGenerationTrace] { lock.withLock { values } }
+    func append(_ value: PipGenerationTrace) {
+        lock.withLock {
+            guard !omitted, values.count < 16, budget.include(value) else {
+                omitted = true
+                return
+            }
+            values.append(value)
+        }
+    }
+
+    func snapshot() -> (stages: [PipGenerationTrace], omitted: Bool) {
+        lock.withLock { (values, omitted) }
+    }
 }
 
 @MainActor @Observable
@@ -42,14 +100,31 @@ final class PipTraceLog {
         let result: PipReply?
         let remoteOutput: String?
         var outcome: String
+        var omitted: String?
         var visibleReply: String?
         var error: String?
 
-        var json: String {
+        func bounded() -> Self {
+            var budget = TraceBudget()
+            let fits = budget.include(request?.conversation ?? []) && budget.include(request?.composerSelections ?? [])
+                && budget.include(syntheticInput) && budget.include(remoteOutput) && budget.include(result)
+                && budget.include(visibleReply) && budget.include(error)
+                && generations.allSatisfy { budget.include($0) }
+            if fits, let data = encoded(), data.count <= TraceBudget.maximumBytes { return self }
+            return .init(id: id, date: date, source: source, provider: provider, request: nil, syntheticInput: nil,
+                         syntheticTurnID: nil, elapsedMilliseconds: elapsedMilliseconds, generations: [], result: nil,
+                         remoteOutput: nil, outcome: outcome, omitted: "Trace exceeds 64 KiB")
+        }
+
+        private func encoded() -> Data? {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            guard let data = try? encoder.encode(self) else { return "Trace unavailable." }
+            return try? encoder.encode(self)
+        }
+
+        var json: String {
+            guard let data = encoded() else { return "Trace unavailable." }
             return String(decoding: data, as: UTF8.self)
         }
     }
@@ -65,7 +140,7 @@ final class PipTraceLog {
 
     private func append(_ entry: Entry, from session: UUID) {
         guard session == self.session else { return }
-        entries.insert(entry, at: 0)
+        entries.insert(entry.bounded(), at: 0)
         if entries.count > 50 { entries.removeLast() }
     }
 
@@ -77,13 +152,15 @@ final class PipTraceLog {
         var result: PipReply?
         var failure: String?
         defer {
+            let captured = recorder.snapshot()
             append(Entry(id: id, date: date, source: source, provider: String(describing: type(of: provider)),
                          request: request, syntheticInput: nil, syntheticTurnID: nil,
-                         elapsedMilliseconds: Self.milliseconds(since: start), generations: recorder.snapshot(), result: result,
-                         remoteOutput: nil, outcome: failure == nil ? "Provider returned" : "Provider failed", error: failure), from: session)
+                         elapsedMilliseconds: Self.milliseconds(since: start), generations: captured.stages, result: result,
+                         remoteOutput: nil, outcome: failure == nil ? "Provider returned" : "Provider failed",
+                         omitted: captured.omitted ? "Some generation stages exceed diagnostic limits" : nil, error: failure), from: session)
         }
         do {
-            let reply = try await PipGenerationRecorder.$current.withValue(recorder) { try await provider.reply(to: request) }
+            let reply = try await PipGenerationRecorder.$current.withValue(recorder) { try await provider.observedReply(to: request) }
             result = reply
             return reply
         } catch {
@@ -97,6 +174,7 @@ final class PipTraceLog {
         entries[index].outcome = outcome
         entries[index].visibleReply = visibleReply
         if let error, entries[index].error == nil { entries[index].error = String(describing: error) }
+        entries[index] = entries[index].bounded()
     }
 
     func runSynthetic(_ turn: SyntheticPipTurn, using api: DevPipAPI, token: String) async throws -> DevPipAPI.Result {
@@ -129,6 +207,7 @@ final class PipTraceLog {
     }
 }
 
+#if os(iOS)
 struct PipTraceView: View {
     @State private var log = PipTraceLog.shared
 
@@ -162,6 +241,7 @@ struct PipTraceView: View {
     }
 }
 #endif
+#endif
 
 extension PipReplyProvider {
     @MainActor
@@ -169,7 +249,22 @@ extension PipReplyProvider {
         #if DEBUG
         return try await PipTraceLog.shared.reply(using: self, to: request, id: id, source: source)
         #else
-        return try await reply(to: request)
+        return try await observedReply(to: request)
         #endif
+    }
+
+    fileprivate func observedReply(to request: PipRequest) async throws -> PipReply {
+        guard let span = HealthDiagnostics.turn else { return try await reply(to: request) }
+        span.record(.provider, .started)
+        let start = ContinuousClock.now
+        do {
+            let result = try await reply(to: request)
+            span.record(.provider, since: start)
+            return result
+        } catch {
+            let failure = LocalPipModel.diagnosticFailure(error)
+            span.record(.provider, failure.kind == .cancellation ? .cancelled : .failed, since: start, failure: failure)
+            throw error
+        }
     }
 }

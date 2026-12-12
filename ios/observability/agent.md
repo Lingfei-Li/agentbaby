@@ -30,7 +30,7 @@
 | Resource | Assigned value |
 | --- | --- |
 | Worktree | `/Users/rouyiding/.codex/worktrees/ios-observability/AgentBaby` |
-| Branch | `codex/ios-observability` |
+| Branch | `codex/ios-observability-implementation` |
 | DerivedData | `/Users/rouyiding/.codex/worktrees/ios-observability/AgentBaby/.derivedData` |
 | Simulator | AgentBaby iOS Observability |
 | Device | iPhone 18 Pro · iOS 27.2 |

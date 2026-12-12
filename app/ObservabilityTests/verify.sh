@@ -1,0 +1,96 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+if [[ $# != 2 ]]; then
+    echo 'Usage: verify.sh <dedicated simulator UDID> <absolute DerivedData path>' >&2
+    exit 2
+fi
+device=$1
+derived=$2
+mkdir -p "$derived"
+work=$(mktemp -d "$derived/observability.XXXXXX")
+echo "Observability results: $work"
+
+if [[ ! -f app/LocalModel/Artifacts/SmolLM2-360M-Instruct-Q4_K_M.gguf || ! -d app/LocalModel/Artifacts/llama.xcframework ]]; then
+    app/LocalModel/prepare.sh
+fi
+sources=app/AgentBaby
+framework="$PWD/app/LocalModel/Artifacts/llama.xcframework/macos-arm64_x86_64"
+cp "$sources/sample-care-week.json" "$work/"
+xcrun --sdk macosx swiftc -O -D DEBUG -enable-bare-slash-regex \
+    -F "$framework" -framework llama -Xlinker -rpath -Xlinker "$framework" \
+    "$sources"/{HealthDiagnostics,Care,CareDatabase,SampleCareWeek,DataInspector,DebugActivityLog}.swift \
+    "$sources"/{LocalPipModel,PipCapabilityCatalog,PipReplyProvider,PipTrace,DevPipAPI}.swift \
+    app/ObservabilityTests/HealthChecks.swift -o "$work/health-checks"
+"$work/health-checks" | tee "$work/host-health.log"
+xcrun --sdk macosx swiftc -O -enable-bare-slash-regex \
+    "$sources"/{Care,CareDatabase,HealthDiagnostics,SampleCareWeek}.swift \
+    app/CareStoreTests/MessageEditChecks.swift -o "$work/store-checks"
+"$work/store-checks" | tee "$work/host-store.log"
+xcrun --sdk macosx swiftc -O -D DEBUG "$sources"/{DevPipAPI,DebugActivityLog,HealthDiagnostics}.swift \
+    app/DevAPITests/ContractChecks.swift -o "$work/api-checks"
+"$work/api-checks" | tee "$work/host-api.log"
+
+xcrun simctl bootstatus "$device" -b
+options=(-project app/AgentBaby.xcodeproj -scheme AgentBaby -destination "platform=iOS Simulator,id=$device"
+    -derivedDataPath "$derived" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO)
+debug_start=$(date '+%Y-%m-%d %H:%M:%S')
+debug_status=0
+xcodebuild "${options[@]}" -configuration Debug -resultBundlePath "$work/debug.xcresult" \
+    -only-testing:AgentBabyUITests/ObservabilityTests/testSampleResetClearsBothDetailedLogs \
+    -only-testing:AgentBabyUITests/ObservabilityTests/testCorrelatedSyntheticTurns \
+    -only-testing:AgentBabyUITests/PipTraceTests/testFailedProviderRetainsInputAndError \
+    -only-testing:AgentBabyUITests/DataInspectorTests/testListsLedgerFileAndReadsConfirmedCare \
+    test > "$work/debug-xcode.log" 2>&1 || debug_status=$?
+
+predicate='subsystem == "com.agentbaby.ios.health" AND category == "event"'
+xcrun simctl spawn "$device" log show --start "$debug_start" --predicate "$predicate" --style compact > "$work/debug-health.log"
+timing_status=0
+python3 - "$work/debug-health.log" <<'PYTHON' || timing_status=$?
+import csv
+import re
+import sys
+from pathlib import Path
+
+events = {}
+for line in Path(sys.argv[1]).read_text().splitlines():
+    match = re.search(r'AgentBaby\[(\d+):\S+\].*op=turn id=(\d+) stage=(\S+) outcome=(\S+) ms=([\d.]+)', line)
+    if match:
+        pid, turn, stage, outcome, milliseconds = match.groups()
+        events.setdefault((pid, turn), {})[(stage, outcome)] = float(milliseconds)
+stages = [
+    ("submit", "started"), ("feedbackRow", "success"), ("provider", "success"), ("validation", "success"),
+    ("write", "committed"), ("applied", "success"), ("replyRow", "success"), ("finished", "success"),
+]
+matched = [event for event in events.values() if all(stage in event for stage in stages)]
+if len(matched) < 3:
+    sys.exit(f"Expected three correlated successful turns. Found {len(matched)}.")
+writer = csv.writer(sys.stdout)
+writer.writerow(["submit-to-feedback ms", "provider ms", "validation ms", "write ms", "apply ms", "submit-to-reply ms"])
+for event in matched:
+    writer.writerow([event[stage] for stage in stages[1:-1]])
+PYTHON
+
+release_start=$(date '+%Y-%m-%d %H:%M:%S')
+xcodebuild "${options[@]}" -configuration Release -resultBundlePath "$work/release.xcresult" \
+    -only-testing:AgentBabyUITests/ObservabilityTests/testReleasePrivacy test > "$work/release-xcode.log" 2>&1
+release_executable="$derived/Build/Products/Release-iphonesimulator/AgentBaby.app/AgentBaby"
+if nm "$release_executable" | grep -E 'DebugActivity|PipTraceLog' > "$work/unexpected-release-symbols.log"; then
+    echo 'Detailed diagnostic symbols were present in Release.' >&2
+    exit 1
+fi
+xcrun simctl spawn "$device" log show --start "$release_start" --predicate "$predicate" --style compact \
+    > "$work/release-health.log"
+grep 'op=app .*stage=launch ' "$work/release-health.log"
+grep 'op=turn .*stage=submit ' "$work/release-health.log"
+grep 'op=turn .*stage=write outcome=committed ' "$work/release-health.log"
+if grep -E 'OBS_PRIVATE_PROMPT_SENTINEL|PRIVATE_SQL_ERROR_MARKER' "$work/release-health.log"; then
+    echo 'A synthetic private marker leaked to Release health events.' >&2
+    exit 1
+fi
+if [[ $debug_status != 0 || $timing_status != 0 ]]; then
+    echo "Debug UI status $debug_status, correlated timing status $timing_status. See $work." >&2
+    exit 1
+fi
+echo "Passed observability verification in $work"

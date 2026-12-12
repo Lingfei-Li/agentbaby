@@ -454,3 +454,19 @@ flowchart LR
 - Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.
 - Mark actions triggered by a caregiver message as reactive. Use proactive for an autonomous model action with no source message.
 - Write reactive journal rows atomically with their reply or care changes. Keep older edit history readable.
+
+## Native iOS observability
+
+- Keep a fixed-size, process-local buffer of up to 256 health events in Debug and Release. Use an ephemeral operation number assigned by the process to correlate stages. Emit the same fixed fields as local OS log events and signposts.
+- Allow only app-defined operation, stage, outcome and error class values. Allow elapsed milliseconds, trusted numeric system error and HTTP status codes, bounded attempt numbers and retry intervals. Keep paths, private record identifiers, media, transcripts, arbitrary error text, credentials and request bodies out of health events.
+- Record startup directory, database open, migration and initial-read stages. Record failed reads with stable codes even where a caller needs a fallback for display. Propagate real read errors at care-write and inference boundaries. Measure commit separately from in-memory application. Keep transaction rollback and the originating error.
+- Clear both detailed Debug logs after a successful local care reset. Invalidate pending Debug writes from the old sessions. Keep the content-free health events for process diagnosis.
+- Strip URL user info and fragments even when there is no query. Keep only the existing region and locale query fields with their supported formats. Limit activity work by input size, traversal depth and node count before rendering. Keep at most 100 entries of 32 KiB each.
+- Bound traces to 50 entries and 64 KiB per entry. Record a size omission when details exceed the limit. Keep both detailed Debug views out of Release.
+- Record turn submission, feedback row appearance, provider execution, cold model load, generation, validation, commit and state application separately. Measure SwiftUI reply row appearance where it occurs. Treat row appearance as a UI observation and use external device measurements for display latency.
+- Record camera and voice permission, readiness, first usable result, failures, interruptions and stop. Bound repeated frame errors. Keep bridge transport classes content-free.
+- Record account and Dev API attempts, status, allowed service classes, retry waits and cancellation. Record Keychain operation and OSStatus without any identifier or value.
+- Read and format database inspection on a background task with its own read-only SQLite connection. Keep a consistent read snapshot during database inspection. Show only a stable failure code in the inspector.
+- Receive native metric and diagnostic reports through MetricKit. Emit numeric totals only. Follow the [local triage runbook](ios-observability-runbook.md) for symbolication and evidence handling.
+- Engineering approved the content-free event schema, independent operation IDs and local retention for this implementation. Coordinate storage with Engineering, model timing with ML Engineering and capture timing with Interaction Mode during review.
+- Run [the observability checks](ios-observability-runbook.md#verification) in Debug and Release. Record simulator and hardware results separately.

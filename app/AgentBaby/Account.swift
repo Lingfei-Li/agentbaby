@@ -21,6 +21,14 @@ final class Account {
         let code: String?
     }
 
+    private enum Action: String {
+        case signUp = "SignUp"
+        case confirm = "ConfirmSignUp"
+        case resend = "ResendConfirmationCode"
+        case authenticate = "InitiateAuth"
+        case challenge = "RespondToAuthChallenge"
+    }
+
     private static let clientID = "7d6l5rgl73l1ifgec9iog4ksd"
     static let minimumPasswordLength = 8
     private static let endpoint = URL(string: "https://cognito-idp.us-west-2.amazonaws.com/")!
@@ -59,47 +67,51 @@ final class Account {
 
     func signUp(username: String, email: String, password: String) async throws {
         guard password.count >= Self.minimumPasswordLength else { throw Failure.rejected("InvalidPasswordException") }
-        _ = try await call("SignUp", ["Username": username, "Password": password,
+        _ = try await call(.signUp, operation: .accountSignUp, ["Username": username, "Password": password,
                                       "UserAttributes": [["Name": "email", "Value": email]]])
     }
 
     func confirm(username: String, code: String) async throws {
-        _ = try await call("ConfirmSignUp", ["Username": username, "ConfirmationCode": code])
+        _ = try await call(.confirm, operation: .accountConfirm, ["Username": username, "ConfirmationCode": code])
     }
 
     func resend(username: String) async throws {
-        _ = try await call("ResendConfirmationCode", ["Username": username])
+        _ = try await call(.resend, operation: .accountResend, ["Username": username])
     }
 
     func signIn(username: String, password: String) async throws -> String? {
         let attempt = generation
-        let reply = try await authenticate("USER_PASSWORD_AUTH", ["USERNAME": username, "PASSWORD": password])
-        guard attempt == generation else { throw CancellationError() }
+        let span = HealthDiagnostics.begin(.accountSignIn)
+        let reply = try await authenticate("USER_PASSWORD_AUTH", ["USERNAME": username, "PASSWORD": password], observing: span)
+        try verifyGeneration(attempt, observing: span)
         if reply.ChallengeName == "NEW_PASSWORD_REQUIRED", let challenge = reply.Session {
             return challenge
         }
-        try accept(reply.AuthenticationResult)
+        try accept(reply.AuthenticationResult, observing: span)
         return nil
     }
 
     func changeTemporaryPassword(username: String, password: String, challenge: String) async throws {
         let attempt = generation
-        let data = try await call("RespondToAuthChallenge", [
+        let span = HealthDiagnostics.begin(.accountChallenge)
+        let data = try await call(.challenge, observing: span, [
             "ChallengeName": "NEW_PASSWORD_REQUIRED", "Session": challenge,
             "ChallengeResponses": ["USERNAME": username, "NEW_PASSWORD": password]
         ])
-        guard attempt == generation else { throw CancellationError() }
-        try accept(JSONDecoder().decode(Reply.self, from: data).AuthenticationResult)
+        try verifyGeneration(attempt, observing: span)
+        let reply = try span.measure(.verify) { try JSONDecoder().decode(Reply.self, from: data) }
+        try accept(reply.AuthenticationResult, observing: span)
     }
 
     func accessToken() async throws -> String {
         if let current, current.expires.timeIntervalSinceNow > 45 { return current.token }
-        guard let refresh = refreshToken() else { throw Failure.signedOut }
+        let span = HealthDiagnostics.begin(.accountRefresh)
+        guard let refresh = refreshToken(observing: span) else { throw Failure.signedOut }
         let attempt = generation
         do {
-            let reply = try await authenticate("REFRESH_TOKEN_AUTH", ["REFRESH_TOKEN": refresh])
-            guard attempt == generation else { throw CancellationError() }
-            try accept(reply.AuthenticationResult)
+            let reply = try await authenticate("REFRESH_TOKEN_AUTH", ["REFRESH_TOKEN": refresh], observing: span)
+            try verifyGeneration(attempt, observing: span)
+            try accept(reply.AuthenticationResult, observing: span)
             guard let current else { throw Failure.incomplete }
             return current.token
         } catch Failure.rejected("NotAuthorizedException") {
@@ -110,61 +122,110 @@ final class Account {
 
     func signOut() {
         generation = UUID()
-        SecItemDelete(keychain as CFDictionary)
+        let span = HealthDiagnostics.begin(.keychain)
+        let started = ContinuousClock.now
+        let status = SecItemDelete(keychain as CFDictionary)
+        Self.recordKeychain(status, stage: .keychainDelete, started: started, observing: span)
         current = nil
         signedIn = false
     }
 
-    private func authenticate(_ flow: String, _ parameters: [String: String]) async throws -> Reply {
-        let data = try await call("InitiateAuth", ["AuthFlow": flow, "AuthParameters": parameters])
-        return try JSONDecoder().decode(Reply.self, from: data)
+    private func verifyGeneration(_ attempt: UUID, observing span: HealthDiagnostics.Span) throws {
+        guard attempt == generation else {
+            span.record(.finished, .discarded)
+            throw CancellationError()
+        }
     }
 
-    private func call(_ action: String, _ parameters: [String: Any]) async throws -> Data {
+    private func authenticate(_ flow: String, _ parameters: [String: String], observing span: HealthDiagnostics.Span) async throws -> Reply {
+        let data = try await call(.authenticate, observing: span, ["AuthFlow": flow, "AuthParameters": parameters])
+        return try span.measure(.verify) { try JSONDecoder().decode(Reply.self, from: data) }
+    }
+
+    private func call(_ action: Action, operation: HealthDiagnostics.Operation, _ parameters: [String: Any]) async throws -> Data {
+        try await call(action, observing: HealthDiagnostics.begin(operation), parameters)
+    }
+
+    private func call(_ action: Action, observing span: HealthDiagnostics.Span, _ parameters: [String: Any]) async throws -> Data {
         var body = parameters
         body["ClientId"] = Self.clientID
         var request = URLRequest(url: Self.endpoint, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/x-amz-json-1.1", forHTTPHeaderField: "Content-Type")
-        request.setValue("AWSCognitoIdentityProviderService." + action, forHTTPHeaderField: "X-Amz-Target")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        #if DEBUG
-        let (data, response) = try await DebugActivity.send(request, using: session, accountAction: action)
-        #else
-        let (data, response) = try await session.data(for: request)
-        #endif
-        try Task.checkCancellation()
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+        request.setValue("AWSCognitoIdentityProviderService." + action.rawValue, forHTTPHeaderField: "X-Amz-Target")
+        request.httpBody = try span.measure(.verify) { try JSONSerialization.data(withJSONObject: body) }
+        let start = ContinuousClock.now
+        span.record(.attempt, .started, attempt: 1)
+        let (data, response): (Data, URLResponse)
+        do {
+            try Task.checkCancellation()
+            #if DEBUG
+            (data, response) = try await DebugActivity.send(request, using: session, accountAction: action.rawValue)
+            #else
+            (data, response) = try await session.data(for: request)
+            #endif
+            try Task.checkCancellation()
+        } catch {
+            let failure = HealthDiagnostics.Failure.classify(error)
+            span.record(.attempt, failure.kind == .cancellation ? .cancelled : .failed, since: start, failure: failure, attempt: 1)
+            throw error
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode
+        guard status == 200 else {
             let error = try? JSONDecoder().decode(ErrorReply.self, from: data)
             let type = (error?.__type ?? error?.code)?.split(separator: "#").last.map(String.init) ?? ""
-            if action == "SignUp", type == "NotAuthorizedException" { throw Failure.signupUnavailable }
+            let failure = HealthDiagnostics.Failure(kind: status == nil ? .invalidResponse : .cognito(type))
+            span.record(.response, .failed, since: start, failure: failure, status: status, attempt: 1)
+            if action == .signUp, type == "NotAuthorizedException" { throw Failure.signupUnavailable }
             throw Failure.rejected(type)
         }
+        span.record(.response, since: start, status: status, attempt: 1)
         return data
     }
 
-    private func refreshToken() -> String? {
+    private func refreshToken(observing span: HealthDiagnostics.Span = HealthDiagnostics.begin(.keychain)) -> String? {
         var query = keychain
         query[kSecReturnData as String] = true
         var output: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &output) == errSecSuccess,
-              let data = output as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        let started = ContinuousClock.now
+        let status = SecItemCopyMatching(query as CFDictionary, &output)
+        Self.recordKeychain(status, stage: .keychainRead, started: started, observing: span)
+        guard status == errSecSuccess, let data = output as? Data,
+              let value = String(data: data, encoding: .utf8) else {
+            if status == errSecSuccess { span.record(.verify, .failed, failure: .init(kind: .decode)) }
+            return nil
+        }
+        return value
     }
 
-    private func accept(_ tokens: Tokens?) throws {
-        guard let tokens else { throw Failure.incomplete }
+    private static func recordKeychain(_ status: OSStatus, stage: HealthDiagnostics.Stage, started: ContinuousClock.Instant,
+                                       observing span: HealthDiagnostics.Span) {
+        let outcome: HealthDiagnostics.Outcome = status == errSecSuccess ? .success : (status == errSecItemNotFound ? .empty : .failed)
+        span.record(stage, outcome, since: started, failure: status == errSecSuccess ? nil : .init(kind: .keychain, code: Int(status)))
+    }
+
+    private func accept(_ tokens: Tokens?, observing span: HealthDiagnostics.Span) throws {
+        guard let tokens else {
+            span.record(.verify, .failed, failure: .init(kind: .invalidResponse))
+            throw Failure.incomplete
+        }
         if let refresh = tokens.RefreshToken {
             let values = [kSecValueData as String: Data(refresh.utf8)]
+            let started = ContinuousClock.now
             let updated = SecItemUpdate(keychain as CFDictionary, values as CFDictionary)
+            Self.recordKeychain(updated, stage: .keychainUpdate, started: started, observing: span)
             if updated == errSecItemNotFound {
                 var item = keychain.merging(values) { _, new in new }
                 item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-                guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Failure.storage }
+                let started = ContinuousClock.now
+                let added = SecItemAdd(item as CFDictionary, nil)
+                Self.recordKeychain(added, stage: .keychainAdd, started: started, observing: span)
+                guard added == errSecSuccess else { throw Failure.storage }
             } else if updated != errSecSuccess { throw Failure.storage }
         }
         current = (tokens.AccessToken, .now.addingTimeInterval(Double(tokens.ExpiresIn)))
         signedIn = true
+        span.record(.finished)
     }
 }
 

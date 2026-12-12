@@ -251,6 +251,8 @@ final class CareStore {
     private var state = State()
     private var samplePreview: SampleCareWeek?
     private(set) var unavailable = false
+    @ObservationIgnored private var storageFailure: Error?
+    @ObservationIgnored private var readFailureTimes: [HealthDiagnostics.Stage: ContinuousClock.Instant] = [:]
     private(set) var visibleChat: [ChatLine] = []
     private(set) var hasOlderChat = false
     private(set) var lastChatLine: ChatLine?
@@ -350,19 +352,21 @@ final class CareStore {
     var hasChat: Bool { lastChatLine != nil }
     private(set) var photos: [Data] = []
 
-    func recentChat(limit: Int, before id: UUID? = nil) -> [ChatLine] {
-        (try? database?.recentChat(limit: limit, before: id)) ?? []
+    func recentChat(limit: Int, before id: UUID? = nil) throws -> [ChatLine] {
+        try read(.chat) { try $0.recentChat(limit: limit, before: id) }
     }
 
-    func chatLine(_ id: UUID) -> ChatLine? { try? database?.chatLine(id) }
+    func chatLine(_ id: UUID) -> ChatLine? { try? read(.chat) { try $0.chatLine(id) } }
 
-    func hasUnresolvedOffer(_ kind: CareKind) -> Bool {
-        (try? database?.hasUnresolvedOffer(kind)) ?? false
+    func hasUnresolvedOffer(_ kind: CareKind) throws -> Bool {
+        try read(.offers) { try $0.hasUnresolvedOffer(kind) }
     }
 
     func loadOlderChat() throws {
         guard hasOlderChat, let oldestChatPosition else { return }
-        let page = try requireDatabase().chatPage(limit: Self.chatPageSize, before: oldestChatPosition, including: pendingChatReply)
+        let page = try read(.chat) {
+            try $0.chatPage(limit: Self.chatPageSize, before: oldestChatPosition, including: pendingChatReply)
+        }
         visibleChat.insert(contentsOf: page.lines, at: 0)
         self.oldestChatPosition = page.oldest
         hasOlderChat = page.hasOlder
@@ -397,9 +401,8 @@ final class CareStore {
     }
 
     func updateReply(_ id: UUID, text: String, agentAction: String? = nil, outcome: AgentAction.Outcome = .completed) throws {
-        let database = try requireDatabase()
-        guard var reply = try database.chatLine(id), !reply.caregiver else { return }
-        var action = try database.readMessageAction(MessageAction.self, reply: id)
+        guard var reply = try read(.chat, { try $0.chatLine(id) }), !reply.caregiver else { return }
+        var action = try read(.editHistory) { try $0.readMessageAction(MessageAction.self, reply: id) }
         if action != nil {
             guard action?.value.finished == false else { return }
             action?.value.finished = true
@@ -413,8 +416,7 @@ final class CareStore {
     }
 
     func resolveOffer(_ id: UUID, reply: String) throws {
-        let database = try requireDatabase()
-        guard var line = try database.chatLine(id), line.resolved != true else { return }
+        guard var line = try read(.chat, { try $0.chatLine(id) }), line.resolved != true else { return }
         line.resolved = true
         try persist(state, updating: [line], appending: [ChatLine(caregiver: true, text: reply)])
     }
@@ -432,10 +434,12 @@ final class CareStore {
             let encoder = PropertyListEncoder()
             encoder.outputFormat = .binary
             let url = photoURL(newID)
-            try encoder.encode(photos).write(to: url, options: [.atomic, .completeFileProtection])
+            try HealthDiagnostics.begin(.storageWrite).measure(.photo) {
+                try encoder.encode(photos).write(to: url, options: [.atomic, .completeFileProtection])
+            }
             #if DEBUG
             DebugActivity.shared.record("Database", "Write profile photos", [
-                "file": url.lastPathComponent, "photoBytes": photos.map(\.count)
+                "file": url.lastPathComponent, "photoBytes": photos.prefix(16).map(\.count)
             ])
             #endif
         }
@@ -451,7 +455,9 @@ final class CareStore {
 
     private func removeStoredPhoto(_ id: UUID) throws {
         let url = photoURL(id)
-        try FileManager.default.removeItem(at: url)
+        try HealthDiagnostics.begin(.storageWrite).measure(.photoCleanup) {
+            try FileManager.default.removeItem(at: url)
+        }
         #if DEBUG
         DebugActivity.shared.record("Database", "Remove profile photos", ["file": url.lastPathComponent])
         #endif
@@ -498,45 +504,58 @@ final class CareStore {
         #endif
         file = (storageDirectory ?? URL.applicationSupportDirectory.appending(path: directoryName))
             .appending(path: Self.databaseFilename)
+        let startup = HealthDiagnostics.begin(.storageStartup)
         do {
             var directory = file.deletingLastPathComponent()
-            #if DEBUG
-            if directoryName == "LocalCareTests",
-               ProcessInfo.processInfo.environment["RESET_CARE_TEST_DATA"] == "1",
-               FileManager.default.fileExists(atPath: directory.path) {
-                try FileManager.default.removeItem(at: directory)
+            try startup.measure(.directory) {
+                #if DEBUG
+                if directoryName == "LocalCareTests",
+                   ProcessInfo.processInfo.environment["RESET_CARE_TEST_DATA"] == "1",
+                   FileManager.default.fileExists(atPath: directory.path) {
+                    try FileManager.default.removeItem(at: directory)
+                }
+                #endif
+                #if os(iOS)
+                let attributes: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.complete]
+                #else
+                let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
+                #endif
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: attributes)
+                try FileManager.default.setAttributes(attributes, ofItemAtPath: directory.path)
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                try directory.setResourceValues(values)
             }
-            #endif
-            #if os(iOS)
-            let attributes: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.complete]
-            #else
-            let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
-            #endif
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: attributes)
-            try FileManager.default.setAttributes(attributes, ofItemAtPath: directory.path)
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try directory.setResourceValues(values)
 
             let legacyFile = directory.appending(path: "records.json")
-            let database = try CareDatabase(file: file)
-            let imported = try database.initialize {
-                guard FileManager.default.fileExists(atPath: legacyFile.path) else { return false }
-                try Self.importLegacy(from: legacyFile, into: database)
-                return true
+            let database = try startup.measure(.open, classify: CareDatabase.diagnosticFailure) {
+                try CareDatabase(file: file)
             }
-            state = try Self.readState(from: database)
-            let page = try database.chatPage(limit: Self.chatPageSize)
+            let imported = try startup.measure(.migration, classify: CareDatabase.diagnosticFailure) {
+                try database.initialize(observing: startup) {
+                    guard FileManager.default.fileExists(atPath: legacyFile.path) else { return false }
+                    try startup.measure(.legacyImport, classify: CareDatabase.diagnosticFailure) {
+                        try Self.importLegacy(from: legacyFile, into: database)
+                    }
+                    return true
+                }
+            }
+            let (saved, page, last) = try startup.measure(.state, classify: CareDatabase.diagnosticFailure) {
+                (try Self.readState(from: database), try database.chatPage(limit: Self.chatPageSize), try database.lastChatLine())
+            }
+            state = saved
             visibleChat = page.lines
             oldestChatPosition = page.oldest
             hasOlderChat = page.hasOlder
-            lastChatLine = try database.lastChatLine()
+            lastChatLine = last
             self.database = database
             if imported, FileManager.default.fileExists(atPath: legacyFile.path) {
-                try? FileManager.default.removeItem(at: legacyFile)
+                try? startup.measure(.legacyCleanup) { try FileManager.default.removeItem(at: legacyFile) }
             }
             if let id = state.preferences.photoFile {
-                photos = (try? PropertyListDecoder().decode([Data].self, from: Data(contentsOf: photoURL(id)))) ?? []
+                photos = (try? startup.measure(.photo) {
+                    try PropertyListDecoder().decode([Data].self, from: Data(contentsOf: photoURL(id)))
+                }) ?? []
             }
             #if DEBUG
             if directoryName == "LocalCareTests", self.photos.isEmpty,
@@ -553,7 +572,7 @@ final class CareStore {
             }
             let anchor = state.preferences.sampleAnchor ?? calendar.startOfDay(for: .now)
             if state.preferences.sampleAnchor != nil || !blankFixture,
-               let samples = try? SampleCareWeek.load(ending: anchor, calendar: calendar) {
+               let samples = try? startup.measure(.samples, { try SampleCareWeek.load(ending: anchor, calendar: calendar) }) {
                 if state.preferences.sampleAnchor == nil {
                     var next = state
                     next.preferences.sampleAnchor = anchor
@@ -562,8 +581,11 @@ final class CareStore {
                 }
                 samplePreview = samples
             }
+            startup.record(.finished)
         } catch {
+            storageFailure = error
             unavailable = true
+            startup.record(.finished, .failed, failure: CareDatabase.diagnosticFailure(error))
         }
     }
 
@@ -591,7 +613,7 @@ final class CareStore {
         for action in legacy.agentActions ?? [] { try database.appendAgentAction(action) }
     }
 
-    private static func readState(from database: CareDatabase) throws -> State {
+    private nonisolated static func readState(from database: CareDatabase) throws -> State {
         try State(preferences: database.readPreferences(Preferences.self) ?? Preferences(),
                   entries: database.readRecords(CareEntry.self, from: .care),
                   checkIns: database.readRecords(AgreedCheckIn.self, from: .reminders),
@@ -616,17 +638,34 @@ final class CareStore {
     }
 
     private func requireDatabase() throws -> CareDatabase {
-        guard !unavailable, let database else { throw CocoaError(.fileWriteUnknown) }
+        guard !unavailable, let database else { throw storageFailure ?? CocoaError(.fileWriteUnknown) }
         return database
+    }
+
+    private func read<Value>(_ stage: HealthDiagnostics.Stage, _ work: (CareDatabase) throws -> Value) throws -> Value {
+        let start = ContinuousClock.now
+        do {
+            return try work(requireDatabase())
+        } catch {
+            let failure = CareDatabase.diagnosticFailure(error)
+            if let span = HealthDiagnostics.turn {
+                span.record(stage, .failed, since: start, failure: failure)
+            } else if readFailureTimes[stage].map({ $0.duration(to: start) >= .seconds(1) }) ?? true {
+                readFailureTimes[stage] = start
+                HealthDiagnostics.begin(.storageRead).record(stage, .failed, since: start, failure: failure)
+            }
+            throw error
+        }
     }
 
     func save(_ entries: [CareEntry], finishingNap: Bool = false, fromMessage id: UUID? = nil,
               replacingReply: UUID? = nil, agentAction: String? = nil) throws {
-        let database = try requireDatabase()
-        var proposal = try id.flatMap { try database.chatLine($0) }
+        var proposal = try id.flatMap { id in try read(.chat) { try $0.chatLine(id) } }
         // A consumed chat proposal cannot be replayed after editing or Undo.
         if id != nil, proposal?.pendingEntries == nil { return }
-        var action = try replacingReply.flatMap { try database.readMessageAction(MessageAction.self, reply: $0) }
+        var action = try replacingReply.flatMap { id in
+            try read(.editHistory) { try $0.readMessageAction(MessageAction.self, reply: id) }
+        }
         if let action, action.value.finished { return }
 
         var next = state
@@ -655,7 +694,7 @@ final class CareStore {
         if !changes.isEmpty {
             let receipt: LocalizedStringResource = changes.contains { $0.before != nil } ? "Entry updated." :
                 (saved.count == 1 ? "Entry saved." : "\(saved.count) entries saved.")
-            if let replacingReply, var reply = try database.chatLine(replacingReply) {
+            if let replacingReply, var reply = try read(.chat, { try $0.chatLine(replacingReply) }) {
                 reply.text = String(localized: receipt)
                 if proposal?.id == reply.id { proposal = reply }
                 else { updating.append(reply) }
@@ -696,9 +735,9 @@ final class CareStore {
     }
 
     func canUndo(receipt: UUID) -> Bool {
-        guard let database else { return false }
         do {
-            return undoChanges(receipt: receipt, messageAction: try database.readMessageAction(MessageAction.self, reply: receipt)?.value) != nil
+            let action = try read(.editHistory) { try $0.readMessageAction(MessageAction.self, reply: receipt) }
+            return undoChanges(receipt: receipt, messageAction: action?.value) != nil
         } catch {
             return false
         }
@@ -706,8 +745,7 @@ final class CareStore {
 
     func undo(receipt: UUID? = nil) throws {
         guard let receipt = receipt ?? state.preferences.undo?.id else { return }
-        let database = try requireDatabase()
-        var action = try database.readMessageAction(MessageAction.self, reply: receipt)
+        var action = try read(.editHistory) { try $0.readMessageAction(MessageAction.self, reply: receipt) }
         guard let changes = undoChanges(receipt: receipt, messageAction: action?.value) else { return }
         var next = state
         if let owner = action?.key {
@@ -778,9 +816,9 @@ final class CareStore {
     }
 
     func beginMessage(_ line: ChatLine, reply: ChatLine) throws {
-        let database = try requireDatabase()
         guard line.caregiver, !reply.caregiver, line.id != reply.id,
-              try database.chatLine(line.id) == nil, try database.chatLine(reply.id) == nil else { throw EditFailure.changed }
+              try read(.chat, { try $0.chatLine(line.id) == nil && $0.chatLine(reply.id) == nil })
+        else { throw EditFailure.changed }
         let action = MessageAction(replyID: reply.id, prior: lastChatEntry, priorWriter: state.preferences.lastChatWriter)
         try persist(state, appending: [line, reply], messageAction: (line.id, action), startingReply: reply.id)
     }
@@ -792,19 +830,18 @@ final class CareStore {
     }
 
     func canEditMessage(_ id: UUID) -> Bool {
-        guard let action = try? database?.readMessageAction(MessageAction.self, message: id) else { return false }
+        guard let action = try? read(.editHistory, { try $0.readMessageAction(MessageAction.self, message: id) }) else { return false }
         return action.undone != true
     }
 
     func wasMessageEdited(_ id: UUID) -> Bool {
-        let action = try? database?.readMessageAction(MessageAction.self, message: id)
+        let action = try? read(.editHistory, { try $0.readMessageAction(MessageAction.self, message: id) })
         return (action?.revision ?? 0) > 0
     }
 
     func prepareEdit(_ id: UUID) throws -> MessageEdit {
-        let database = try requireDatabase()
-        guard let action = try database.readMessageAction(MessageAction.self, message: id), action.undone != true,
-              let line = try database.chatLine(id), line.caregiver else { throw EditFailure.changed }
+        guard let action = try read(.editHistory, { try $0.readMessageAction(MessageAction.self, message: id) }), action.undone != true,
+              let line = try read(.chat, { try $0.chatLine(id) }), line.caregiver else { throw EditFailure.changed }
         var restored = state.entries
         for change in action.changes {
             guard let index = restored.firstIndex(where: { $0.id == change.after.id }), restored[index] == change.after
@@ -818,10 +855,10 @@ final class CareStore {
     /// Validate again after inference, then replace records, text, receipt and journal in one atomic write.
     func commitEdit(_ edit: MessageEdit, text: String, entries: [CareEntry], reply: String?, agentAction: String? = nil) throws {
         let fresh = try prepareEdit(edit.id)
-        let database = try requireDatabase()
         guard fresh.revision == edit.revision, fresh.finished == edit.finished,
-              var action = try database.readMessageAction(MessageAction.self, message: edit.id),
-              var line = try database.chatLine(edit.id), var receiptLine = try database.chatLine(edit.replyID),
+              var action = try read(.editHistory, { try $0.readMessageAction(MessageAction.self, message: edit.id) }),
+              var line = try read(.chat, { try $0.chatLine(edit.id) }),
+              var receiptLine = try read(.chat, { try $0.chatLine(edit.replyID) }),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !entries.isEmpty || reply != nil else { throw EditFailure.changed }
         var next = state
@@ -877,7 +914,8 @@ final class CareStore {
     private func persist(_ next: State, updating: [ChatLine] = [], appending: [ChatLine] = [],
                          messageAction: (key: UUID, value: MessageAction)? = nil, journal: AgentAction? = nil,
                          clearingConversation: Bool = false, startingReply: UUID? = nil) throws {
-        let database = try requireDatabase()
+        let span = HealthDiagnostics.turn ?? HealthDiagnostics.begin(.storageWrite)
+        let start = ContinuousClock.now
         let preferencesChanged = next.preferences != state.preferences
         let chatChanged = clearingConversation || !updating.isEmpty || !appending.isEmpty
         var pendingReply = startingReply ?? pendingChatReply
@@ -885,28 +923,36 @@ final class CareStore {
             pendingReply = nil
         }
         #if DEBUG
-        let start = ContinuousClock.now
         let oldEntries = state.entries
         #endif
-        let conversation: (CareDatabase.ChatPage, ChatLine?)? = try database.transaction {
-            if clearingConversation { try database.clearConversation() }
-            try Self.writeRecords(next, replacing: state, into: database)
-            if preferencesChanged { try database.writePreferences(next.preferences) }
-            for line in appending { try database.insertChat(line) }
-            for line in updating { try database.updateChat(line) }
-            if let (id, action) = messageAction {
-                try database.writeMessageAction(action, message: id, reply: action.replyID)
+        let conversation: (CareDatabase.ChatPage, ChatLine?)?
+        do {
+            let database = try requireDatabase()
+            conversation = try database.transaction(observing: span) {
+                if clearingConversation { try database.clearConversation() }
+                try Self.writeRecords(next, replacing: state, into: database)
+                if preferencesChanged { try database.writePreferences(next.preferences) }
+                for line in appending { try database.insertChat(line) }
+                for line in updating { try database.updateChat(line) }
+                if let (id, action) = messageAction {
+                    try database.writeMessageAction(action, message: id, reply: action.replyID)
+                }
+                if let journal { try database.appendAgentAction(journal) }
+                guard chatChanged else { return nil }
+                let page: CareDatabase.ChatPage
+                if hasLoadedOlderChat, !clearingConversation, let oldestChatPosition {
+                    page = try database.chatWindow(from: oldestChatPosition, including: pendingReply)
+                } else {
+                    page = try database.chatPage(limit: Self.chatPageSize, including: pendingReply)
+                }
+                return (page, try database.lastChatLine())
             }
-            if let journal { try database.appendAgentAction(journal) }
-            guard chatChanged else { return nil }
-            let page: CareDatabase.ChatPage
-            if hasLoadedOlderChat, !clearingConversation, let oldestChatPosition {
-                page = try database.chatWindow(from: oldestChatPosition, including: pendingReply)
-            } else {
-                page = try database.chatPage(limit: Self.chatPageSize, including: pendingReply)
-            }
-            return (page, try database.lastChatLine())
+        } catch {
+            span.record(.write, .failed, since: start, failure: CareDatabase.diagnosticFailure(error))
+            throw error
         }
+        span.record(.write, .committed, since: start)
+        let applyStart = ContinuousClock.now
         state = next
         if let (page, last) = conversation {
             visibleChat = page.lines
@@ -916,40 +962,91 @@ final class CareStore {
             hasOlderChat = page.hasOlder
             if clearingConversation { hasLoadedOlderChat = false }
         }
+        span.record(.applied, since: applyStart)
         #if DEBUG
-        func json<T: Encodable>(_ value: T) -> Any {
-            guard let bytes = try? JSONEncoder().encode(value),
-                  let result = try? JSONSerialization.jsonObject(with: bytes) else { return NSNull() }
-            return result
-        }
-        let entriesBeforeWrite = Set(oldEntries.map(\.id))
-        let entriesAfterWrite = Set(next.entries.map(\.id))
-        let previous = Dictionary(oldEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        DebugActivity.shared.record("Database", "Write care ledger", [
+        var fields: [String: Any] = [
             "file": file.lastPathComponent, "status": "Committed", "elapsed": start.duration(to: .now).description,
-            "updatedChat": json(updating), "addedChat": json(appending),
-            "careEvents": json(next.entries.filter { previous[$0.id] != $0 }),
-            "removedCareEvents": entriesBeforeWrite.subtracting(entriesAfterWrite).map(\.uuidString).sorted(),
             "changedPreferences": preferencesChanged, "clearedConversation": clearingConversation
-        ])
+        ]
+        if oldEntries.count <= 200, next.entries.count <= 200, updating.count + appending.count <= 20,
+           Self.fitsActivityBudget(entries: next.entries, chat: updating + appending) {
+            let before = Set(oldEntries.map(\.id))
+            let after = Set(next.entries.map(\.id))
+            let previous = Dictionary(oldEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let encoder = JSONEncoder()
+            fields["updatedChat"] = DebugActivity.payload(try? encoder.encode(updating))
+            fields["addedChat"] = DebugActivity.payload(try? encoder.encode(appending))
+            fields["careEvents"] = DebugActivity.payload(try? encoder.encode(next.entries.filter { previous[$0.id] != $0 }))
+            fields["removedCareEvents"] = before.subtracting(after).map(\.uuidString).sorted()
+        } else {
+            fields["omitted"] = "Large write"
+        }
+        DebugActivity.shared.record("Database", "Write care ledger", fields)
         #endif
     }
+
+    #if DEBUG
+    private static func fitsActivityBudget(entries: [CareEntry], chat: [ChatLine]) -> Bool {
+        var remaining = 24 * 1_024
+        func consume(_ text: String?) -> Bool {
+            guard let text else { return true }
+            let bytes = text.utf8.prefix(remaining + 1).count
+            guard bytes <= remaining else { return false }
+            remaining -= bytes
+            return true
+        }
+        func consumeEntry(_ entry: CareEntry) -> Bool {
+            consume(entry.notes) && consume(entry.milk) && consume(entry.side) && consume(entry.sleepLabel)
+        }
+        guard entries.allSatisfy(consumeEntry) else { return false }
+        return chat.allSatisfy { line in
+            let pending = line.pendingEntries ?? []
+            return pending.count <= 10 && consume(line.text) && pending.allSatisfy(consumeEntry)
+        }
+    }
+    #endif
+
 }
 
 #if DEBUG
 extension CareStore {
-    func inspectLedger() throws -> [InspectorCollection] {
-        let database = try requireDatabase()
-        let saved = try Self.readState(from: database)
-        let lines = try database.readChat()
-        let care = saved.entries.sorted { $0.date > $1.date }.map(InspectorRecord.init(care:))
+    func inspectLedger() async throws -> [InspectorCollection] {
+        _ = try requireDatabase()
+        let file = self.file
+        let worker = Task.detached(priority: .utility) { try Self.inspectLedger(at: file) }
+        return try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+    }
+
+    nonisolated static func inspectLedger(at file: URL) throws -> [InspectorCollection] {
+        let span = HealthDiagnostics.begin(.inspector)
+        let (saved, lines, journal, priorActions) = try span.measure(.inspectorRead, classify: CareDatabase.diagnosticFailure) {
+            try Task.checkCancellation()
+            let database = try CareDatabase(file: file, readOnly: true)
+            return try database.transaction(readOnly: true) {
+                (try Self.readState(from: database), try database.readChat(),
+                 try database.readRecords(AgentAction.self, from: .agentActions),
+                 try database.readMessageActions(MessageAction.self))
+            }
+        }
+        return try span.measure(.inspectorFormat) {
+            try Task.checkCancellation()
+            return Self.inspectorCollections(saved: saved, lines: lines, journal: journal, priorActions: priorActions)
+        }
+    }
+
+    private nonisolated static func inspectorCollections(saved: State, lines: [ChatLine], journal: [AgentAction],
+                                                         priorActions: [(UUID, MessageAction)]) -> [InspectorCollection] {
+        let care = saved.entries.map(InspectorRecord.init(care:))
         let chat = lines.map { line in
             InspectorRecord(line.caregiver ? "Caregiver" : "Pip", date: line.date, value: line)
         }
         let messageDates = Dictionary(lines.map { ($0.id, $0.date) }, uniquingKeysWith: { first, _ in first })
-        let journal = try database.readRecords(AgentAction.self, from: .agentActions)
         let recorded = Set(journal.compactMap(\.messageID))
-        let legacy = try database.readMessageActions(MessageAction.self).compactMap { id, action in
+        let legacy = priorActions.compactMap { id, action in
             if recorded.contains(id) { return nil as InspectorRecord? }
             return InspectorRecord("Legacy action history", subtitle: id.uuidString, date: messageDates[id], value: action)
         }
@@ -990,9 +1087,7 @@ extension CareStore {
         ]
     }
 
-    func inspectStoredFiles() throws -> [InspectorFile] {
-        try InspectorFile.list(in: file.deletingLastPathComponent())
-    }
+    var inspectorDirectory: URL { file.deletingLastPathComponent() }
 
     func inspectSampleFile() throws -> InspectorCollection {
         try sampleCollection(samplePreview ?? SampleCareWeek.load(), title: "Sample data")

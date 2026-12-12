@@ -24,6 +24,17 @@ enum PipConversation {
     @MainActor
     static func interpret(_ result: PipReply, store: CareStore, submitted: String, previous: CareEntry?,
                           now: Date, lookupEntries: [CareEntry]? = nil) throws -> (entries: [CareEntry], message: String?) {
+        if let span = HealthDiagnostics.turn {
+            return try span.measure(.validation, classify: { _ in .init(kind: .invalidInput) }) {
+                try validatedOutcome(result, store: store, submitted: submitted, previous: previous, now: now, lookupEntries: lookupEntries)
+            }
+        }
+        return try validatedOutcome(result, store: store, submitted: submitted, previous: previous, now: now, lookupEntries: lookupEntries)
+    }
+
+    @MainActor
+    private static func validatedOutcome(_ result: PipReply, store: CareStore, submitted: String, previous: CareEntry?,
+                                         now: Date, lookupEntries: [CareEntry]?) throws -> (entries: [CareEntry], message: String?) {
         let invalidWrite = Failure.unsupportedWrite
         switch result {
         case .message(let text), .clarification(let text):
