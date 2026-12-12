@@ -87,6 +87,36 @@
           }
         }
       }
+    },
+    "CFBundleDisplayName": {
+      "extractionState": "manual",
+      "comment": "Localized iOS launcher name. Product and bundle identifiers remain unchanged.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AgentBaby"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "宝宝特工队"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寶寶特工隊"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escuadrón Bebé"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

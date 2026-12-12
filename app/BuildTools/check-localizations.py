@@ -9,6 +9,7 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "app" / "AgentBaby"
 LANGUAGES = {"en", "es", "zh-Hans", "zh-Hant"}
+BUNDLE_LABELS = {"CFBundleDisplayName"}
 PERMISSIONS = {"NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"}
 PLACEHOLDER = re.compile(r"%(?:([1-9][0-9]*)\$)?(?:[-+ #0']*)(?:[0-9]+)?(?:\.[0-9]+)?(hh|h|ll|l|L|z|t|j)?([@diuoxXfFeEgGaAcsp])|%%")
 
@@ -65,6 +66,8 @@ def main():
     permissions = keys_from_catalog(APP / "InfoPlist.xcstrings", errors)
     if not PERMISSIONS <= permissions:
         errors.append(f"Missing permission descriptions: {sorted(PERMISSIONS - permissions)}")
+    if not BUNDLE_LABELS <= permissions:
+        errors.append(f"Missing bundle labels: {sorted(BUNDLE_LABELS - permissions)}")
 
     dynamic = set()
     for path in (APP / "pip-tools.json", ROOT / "mle/llm/skills/pip-skills.json"):
@@ -86,7 +89,7 @@ def main():
 
     if errors:
         raise SystemExit("\n".join(errors))
-    print(f"Localization coverage passed for {len(keys)} catalog keys, {len(permissions)} permissions, "
+    print(f"Localization coverage passed for {len(keys)} catalog keys, {len(PERMISSIONS)} permissions, {len(BUNDLE_LABELS)} bundle labels, "
           f"{len(dynamic)} bundled labels, and {len(extracted)} compiler-extracted keys in all four languages.")
 
 

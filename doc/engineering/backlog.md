@@ -209,3 +209,5 @@
 - **I18N-04 · P1 · Planned · Complete the language accessibility and OS-surface matrix.** Check expanded text, VoiceOver, focus, both themes, motion and transparency settings, and native permission or sign-in surfaces for all supported languages. Record device and simulator results separately in the [audit](ios-i18n-audit.md#limits-and-follow-ups).
 
 - **I18N-05 · P0 · Locally verified · Keep language choices editable in previews.** Consume language launch overrides as initial preferences. Show a globe beside App language. Verify a Spanish-seeded launch can switch through every language, preserve a draft and independent speech choice, and keep the chosen language on a normal relaunch. [Language contract](specs-i18n.md#language-resolution).
+
+- **I18N-06 · P1 · In progress · Localize the app-owned name.** Show the language-specific default when no baby name is saved and bundle the localized launcher label. Preserve entered names. Verify all four language headers, bundle labels, and live changes. [Language contract](specs-i18n.md#copy-and-presentation).

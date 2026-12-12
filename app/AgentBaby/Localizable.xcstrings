@@ -15877,19 +15877,19 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此版本的账户服务不可用。请更新 AgentBaby 后重试。"
+            "value": "此版本的账户服务不可用。请更新宝宝特工队后重试。"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El servicio de cuentas no está disponible en esta compilación. Actualiza AgentBaby e inténtalo de nuevo."
+            "value": "El servicio de cuentas no está disponible en esta compilación. Actualiza Escuadrón Bebé e inténtalo de nuevo."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此版本的帳號服務不可用。請更新 AgentBaby 後重試。"
+            "value": "此版本的帳號服務不可用。請更新寶寶特工隊後重試。"
           }
         }
       }
@@ -18697,22 +18697,23 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "agentbaby"
+            "value": "宝宝特工队"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "agentbaby"
+            "value": "Escuadrón Bebé"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "agentbaby"
+            "value": "寶寶特工隊"
           }
         }
-      }
+      },
+      "comment": "Default app name below Pip. Used only when the caregiver has not saved a baby name."
     },
     "ask or log anything": {
       "localizations": {

@@ -59,6 +59,8 @@ final class LocalizationTests: XCTestCase {
         app.launchEnvironment["USE_SAMPLE_WEEK"] = "1"
         app.launch()
         XCTAssertTrue(app.tabBars.buttons[copy.chat].waitForExistence(timeout: 12))
+        let headerName = ["en": "agentbaby", "zh-Hans": "宝宝特工队", "zh-Hant": "寶寶特工隊", "es": "Escuadrón Bebé"][copy.language]!
+        XCTAssertTrue(app.staticTexts[headerName].exists)
         XCTAssertTrue(app.textFields["homeNote"].exists)
         XCTAssertTrue(app.tabBars.buttons[copy.memory].exists)
 
@@ -120,7 +122,7 @@ final class LocalizationTests: XCTestCase {
         XCTAssertTrue(draft.waitForExistence(timeout: 10))
         draft.tap()
         draft.typeText("Draft to preserve")
-        app.staticTexts["agentbaby"].tap()
+        app.staticTexts["Escuadrón Bebé"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         let settings = app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", [english.settings, spanish.settings, simplified.settings, traditional.settings])).firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
@@ -147,6 +149,8 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["settingsGuidanceAvailability"].label, simplified.unavailable)
 
         XCTAssertEqual(draft.value as? String, "Draft to preserve")
+        app.tabBars.buttons[simplified.chat].tap()
+        XCTAssertTrue(app.staticTexts["宝宝特工队"].exists)
         app.terminate()
         app.launchArguments.removeLast(2)
         app.launchEnvironment.removeValue(forKey: "RESET_CARE_TEST_DATA")

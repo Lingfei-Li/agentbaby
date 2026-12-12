@@ -49,6 +49,14 @@ enum LocalizationChecks {
               AppLocalization.speechLocale(selection: AppLocalization.automatic, interfaceLanguage: .spanish).identifier == "es-ES" else {
             throw Failure("Interface and speech choices were coupled.")
         }
+        for language in AppLanguage.allCases {
+            let preservesNames = AppLocalization.$replyLanguage.withValue(language) {
+                AppLocalization.identityName("Luna") == "Luna" &&
+                    AppLocalization.identityName("agentbaby") == "agentbaby" &&
+                    AppLocalization.identityName("宝宝 Luna") == "宝宝 Luna"
+            }
+            guard preservesNames else { throw Failure("A saved baby name was translated.") }
+        }
         let decimalIsLocalized = AppLocalization.$replyLanguage.withValue(.spanish) {
             AppLocalization.decimal("62,5") == Decimal(string: "62.5") &&
                 AppLocalization.decimal("62.5") == Decimal(string: "62.5") &&

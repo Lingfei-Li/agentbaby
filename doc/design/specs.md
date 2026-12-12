@@ -52,7 +52,7 @@
 
 - Place photos beside the profile fields. Rotate the chat background every ten seconds. Hold a single photo when Reduce Motion is on.
 - Keep the camera quiet while searching for items.
-- Center Pip at the top. Show the saved baby name underneath with contrast over the active background. Default to “agentbaby”.
+- Center Pip at the top. Show the saved baby name underneath with contrast over the active background. Default to the [localized app name](../engineering/specs-i18n.md#copy-and-presentation).
 - Use five liquid-glass tabs in order: Chat, Timeline, Guide, Memory, Settings.
 - Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Chat conversation when switching tabs.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
@@ -88,9 +88,9 @@
 - Use the [Pip app icon](../../assets/app-icon.png) for the launcher. Let the platform mask the square master.
 - Get shared artwork and typography from the [asset index](../../assets/README.md).
 
-- Use **AgentBaby** as the iOS launcher name.
+- Use **AgentBaby** as the English iOS launcher name. Use the [localized app name](../engineering/specs-i18n.md#copy-and-presentation) for other supported iOS languages.
 - Keep all native screens and sheets in upright portrait when the device rotates.
-- Use lowercase **agentbaby** in the interface.
+- Use lowercase **agentbaby** for the English default header. Use the [localized app name](../engineering/specs-i18n.md#copy-and-presentation) in other supported languages.
 - Use leaf green `#D8E9B7`, deep pine `#17382C`, warm paper `#FBFBF5`, and night green `#18241E`.
 - Check large text, visible focus, dark mode, and reduced transparency.
 - Keep the camera in the foreground. Stop capture when hidden.

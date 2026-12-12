@@ -90,6 +90,11 @@ enum AppLocalization {
         return String(localized: resource)
     }
 
+    static func identityName(_ savedName: String?) -> String {
+        if let savedName, !savedName.isEmpty { return savedName }
+        return text("agentbaby")
+    }
+
     /// Use only with app-owned keys in bundled fixtures or stable diagnostic labels.
     static func catalogText(_ key: String) -> String {
         text(LocalizedStringResource(String.LocalizationValue(stringLiteral: key)))

@@ -34,7 +34,11 @@
 - Localize dynamic strings explicitly before passing them as String values to SwiftUI.
 - Translate stored enum labels at presentation while keeping Codable and API values unchanged.
 - Translate app-owned samples and starter content; preserve user-entered content and raw diagnostic payloads.
-- Keep proper names, model names, identifiers, unit symbols, filenames, and verbatim API or trace payloads unchanged.
+- Keep caregiver-entered names, Pip’s character name, model names, identifiers, unit symbols, filenames, and verbatim API or trace payloads unchanged.
+- Localize the default app name under Pip when the saved baby name is absent or empty.
+- Use `agentbaby` in English, `宝宝特工队` in Simplified Chinese, `寶寶特工隊` in Traditional Chinese, and `Escuadrón Bebé` in Spanish.
+- A saved baby name stays verbatim, including a name that happens to equal `agentbaby`.
+- Bundle the localized launcher name as `CFBundleDisplayName`; its language follows iOS. The in-app header follows App language.
 - Use whole sentences with placeholders; avoid translated fragments joined with English grammar.
 - Use locale-aware decimals, dates, relative times, durations, and plural forms.
 - Preserve the original amount and unit; language changes alone do not convert units.

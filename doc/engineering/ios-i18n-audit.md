@@ -127,3 +127,17 @@
 - Debug passed at commit `8a241c7` and was installed on the dedicated simulator.
 - Seeded Spanish once, then relaunched normally with no language fixture arguments. The running process has no launch overrides and the stored language is Spanish.
 - The globe and editable language control are ready in the installed preview.
+
+## Follow-up · Localized app name
+
+- Use the requested Simplified Chinese name `宝宝特工队` and Traditional Chinese `寶寶特工隊`.
+- Use `Escuadrón Bebé` in Spanish and `agentbaby` for the English default header.
+- Resolve the default header through the active app language when no baby name is saved.
+- Preserve saved names verbatim, including a caregiver-entered `agentbaby`.
+- Update app-owned account error copy and bundle the localized iOS launcher label as `CFBundleDisplayName`.
+- The header follows App language; the launcher follows iOS language selection.
+- The English launcher remains `AgentBaby` under the existing English launcher style.
+- Catalog coverage passed for 669 UI keys, three permission descriptions, one bundle label, and 536 Debug compiler-extracted keys.
+- All four compiled launcher names match the language contract.
+- Host checks passed for saved-name preservation in all four languages and the existing care-safety suites.
+- Native header and live-switch checks are in progress.

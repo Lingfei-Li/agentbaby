@@ -812,7 +812,7 @@ struct CareHome: View {
     }
 
     private func pipIdentity() -> some View {
-        PipIdentity(name: store.profile.name.flatMap { $0.isEmpty ? nil : $0 } ?? "agentbaby", listening: capturing, tight: nextPromptKey != nil && showsProfilePrompt)
+        PipIdentity(name: AppLocalization.identityName(store.profile.name), listening: capturing, tight: nextPromptKey != nil && showsProfilePrompt)
             .frame(maxWidth: .infinity).padding(.vertical, capturing ? 4 : 2)
     }
 
