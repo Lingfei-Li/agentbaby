@@ -251,7 +251,7 @@ struct CareHome: View {
                                 }
                                 .navigationTitle("LLM")
                             }.frame(minHeight: 48)
-                            NavigationLink("Activity Log") { DebugActivityView() }.frame(minHeight: 48)
+                            NavigationLink("Developer Log") { DebugActivityView() }.frame(minHeight: 48)
                             NavigationLink("Data Inspector") { DataInspector(store: store, reset: resetSampleData) }
                                 .frame(minHeight: 48)
                             NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
@@ -453,7 +453,7 @@ struct CareHome: View {
 
     #if DEBUG
     private func logPreference(_ key: String, _ value: Bool) {
-        DebugActivity.shared.record("Database", "Update preferences", ["key": key, "value": value])
+        DebugActivity.shared.record(.storage, "Update preferences", ["key": key, "value": value])
     }
     #endif
 
@@ -1192,19 +1192,19 @@ struct CareHome: View {
             do {
                 let result = try await replies.tracedReply(to: request, id: placeholder.id, source: "Chat")
                 guard !Task.isCancelled, respondingTo == placeholder.id else {
-                    finishTrace(placeholder.id, outcome: "Discarded")
+                    finishTrace(placeholder.id, outcome: .discarded)
                     return
                 }
                 try PipConversation.finish(result, in: store, line: line, replyID: placeholder.id)
-                finishTrace(placeholder.id, outcome: "Completed", replyID: placeholder.id)
+                finishTrace(placeholder.id, outcome: .completed, replyID: placeholder.id)
             } catch {
                 guard !Task.isCancelled, respondingTo == placeholder.id else {
-                    finishTrace(placeholder.id, outcome: "Discarded", error: error)
+                    finishTrace(placeholder.id, outcome: .discarded, error: error)
                     return
                 }
                 do { try PipConversation.fail(in: store, replyID: placeholder.id) }
                 catch { feedback = "Couldn’t send your message. Try again." }
-                finishTrace(placeholder.id, outcome: "Failed", replyID: placeholder.id, error: error)
+                finishTrace(placeholder.id, outcome: .failed, replyID: placeholder.id, error: error)
             }
         }
     }
@@ -1223,25 +1223,25 @@ struct CareHome: View {
                                      lastEntryKind: edit.previousEntry?.kind)
             let result = try await replies.tracedReply(to: request, id: traceID, source: "Message edit")
             guard !Task.isCancelled, editLine?.id == line.id else {
-                finishTrace(traceID, outcome: "Discarded")
+                finishTrace(traceID, outcome: .discarded)
                 return
             }
             let outcome = try PipConversation.interpret(result, store: store, submitted: revised, previous: edit.previousEntry,
                                         now: edit.submittedAt, lookupEntries: edit.entries)
             try store.commitEdit(edit, text: revised, entries: outcome.entries, reply: outcome.message, agentAction: result.actionName)
-            finishTrace(traceID, outcome: "Completed", replyID: edit.replyID)
+            finishTrace(traceID, outcome: .completed, replyID: edit.replyID)
             editLine = nil
         } catch {
             guard !Task.isCancelled, editLine?.id == line.id else {
-                finishTrace(traceID, outcome: "Discarded", error: error)
+                finishTrace(traceID, outcome: .discarded, error: error)
                 return
             }
-            finishTrace(traceID, outcome: "Failed", error: error)
+            finishTrace(traceID, outcome: .failed, error: error)
             editError = (error as? LocalizedError)?.errorDescription ?? "Couldn’t apply the edit. Your original message and records are still here."
         }
     }
 
-    private func finishTrace(_ id: UUID, outcome: String, replyID: UUID? = nil, error: Error? = nil) {
+    private func finishTrace(_ id: UUID, outcome: PipTraceOutcome, replyID: UUID? = nil, error: Error? = nil) {
         #if DEBUG
         let reply = replyID.flatMap { id in store.chatLine(id)?.text }
         PipTraceLog.shared.finish(id, outcome: outcome, visibleReply: reply, error: error)
@@ -1295,6 +1295,7 @@ struct CareHome: View {
                     Button("Clear simulator data", role: .destructive) {
                         do {
                             try store.resetSimulatorData()
+                            DebugActivity.shared.clear()
                             PipTraceLog.shared.clear()
                             cameraPaused = false
                             nightAppearance = AppPreference.nightAppearance.defaultValue
@@ -1394,6 +1395,7 @@ struct CareHome: View {
     private func resetSampleData() throws {
         try store.resetToSampleData()
         #if DEBUG
+        DebugActivity.shared.clear()
         PipTraceLog.shared.clear()
         #endif
         chatScrollTarget = nil

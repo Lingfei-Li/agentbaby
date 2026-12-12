@@ -1,26 +1,53 @@
 #if DEBUG
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Observation
 
 @MainActor @Observable
 final class DebugActivity {
+    enum Category: String, CaseIterable {
+        case api = "API"
+        case database = "Database"
+        case storage = "Storage"
+        case llm = "LLM"
+    }
+
+    enum Level: String, CaseIterable {
+        case info = "Info"
+        case warning = "Warning"
+        case error = "Error"
+    }
+
     struct Entry: Identifiable {
         let id = UUID()
         let date = Date()
-        let category: String
+        let category: Category
+        let level: Level
         let title: String
         let payload: String
     }
 
     static let shared = DebugActivity()
     private(set) var entries: [Entry] = []
+    @ObservationIgnored private var session = UUID()
 
-    func record(_ category: String, _ title: String, _ fields: [String: Any]) {
-        entries.insert(Entry(category: category, title: title, payload: Self.pretty(fields, maximumBytes: 32_768)), at: 0)
+    func record(_ category: Category, _ title: String, level: Level = .info, _ fields: [String: Any]) {
+        entries.insert(Entry(category: category, level: level, title: title,
+                             payload: Self.pretty(fields, maximumBytes: 32_768)), at: 0)
         if entries.count > 100 { entries.removeLast() }
     }
 
-    func clear() { entries.removeAll() }
+    private func recordRequest(_ title: String, level: Level, _ fields: [String: Any], session: UUID) {
+        guard session == self.session else { return }
+        record(.api, title, level: level, fields)
+    }
+
+    func clear() {
+        session = UUID()
+        entries.removeAll()
+    }
 
     private static func sanitize(_ value: Any) -> Any {
         if let object = value as? [String: Any] {
@@ -32,7 +59,7 @@ final class DebugActivity {
         }
         if let array = value as? [Any] { return array.map(sanitize) }
         if let string = value as? String, let url = URLComponents(string: string),
-           url.host != nil, url.query != nil { return safeURL(url.url) }
+           url.host != nil { return safeURL(url.url) }
         return value
     }
 
@@ -44,7 +71,7 @@ final class DebugActivity {
         return String(decoding: data, as: UTF8.self)
     }
 
-    private static func safeURL(_ url: URL?) -> String {
+    nonisolated private static func safeURL(_ url: URL?) -> String {
         guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return "" }
         components.user = nil
         components.password = nil
@@ -55,6 +82,7 @@ final class DebugActivity {
     }
 
     nonisolated static func send(_ request: URLRequest, using session: URLSession, accountAction: String? = nil) async throws -> (Data, URLResponse) {
+        let logSession = await shared.session
         let start = ContinuousClock.now
         let title = accountAction ?? "\(request.httpMethod ?? "GET") \(request.url?.path ?? "/")"
         func payload(_ data: Data?) -> Any {
@@ -62,21 +90,27 @@ final class DebugActivity {
             guard let data, !data.isEmpty else { return NSNull() }
             return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? ["bytes": data.count]
         }
-        let url = await safeURL(request.url)
+        let url = safeURL(request.url)
         do {
             let (data, response) = try await session.data(for: request)
-            await shared.record("API", title, [
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let level: Level = switch status {
+            case 200..<300: .info
+            case 300..<400, 429: .warning
+            default: .error
+            }
+            await shared.recordRequest(title, level: level, [
                 "url": url, "method": request.httpMethod ?? "GET", "request": payload(request.httpBody),
-                "status": (response as? HTTPURLResponse)?.statusCode ?? 0,
-                "elapsed": start.duration(to: .now).description, "response": payload(data)
-            ])
+                "status": status, "elapsed": start.duration(to: .now).description, "response": payload(data)
+            ], session: logSession)
             return (data, response)
         } catch {
             let failure = error as NSError
-            await shared.record("API", title, [
+            let cancelled = error is CancellationError || (error as? URLError)?.code == .cancelled
+            await shared.recordRequest(title, level: cancelled ? .warning : .error, [
                 "url": url, "method": request.httpMethod ?? "GET", "request": payload(request.httpBody),
                 "elapsed": start.duration(to: .now).description, "errorDomain": failure.domain, "errorCode": failure.code
-            ])
+            ], session: logSession)
             throw error
         }
     }

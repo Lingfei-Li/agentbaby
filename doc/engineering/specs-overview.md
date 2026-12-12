@@ -404,7 +404,7 @@ flowchart LR
 
 ## On-device data inspection
 
-- In debug builds, open Settings → Developer for Dev API, Activity Log, Data Inspector, and LLM.
+- In debug builds, open Settings → Developer for Dev API, Developer Log, Data Inspector, and LLM.
 - In Developer, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
 - Offer `api_deepseek_v4.1_flash` and `api_kimi_k3.1_pro` alongside the local option. The picker saves the preference. Track continues to use on-device inference.
 - Verify all three options are selectable and the selected value survives relaunch.
@@ -447,8 +447,11 @@ flowchart LR
 ## Debug activity and capability catalog
 
 - Sort timestamped inspector records newest first before pagination. Use stable storage order when no timestamp exists.
-- Show app-originated HTTP requests and completed database writes in Debug → Activity Log. Include status, elapsed time, and pretty-printed structured values.
-- Redact account payloads, credentials, and signed URL query values. Keep the newest 100 entries in memory. Show a size summary for activity payloads over 32 KiB.
+- Show app-originated API, database, file storage, preferences, and LLM events in Settings → Developer → Developer Log. Sort the combined feed newest first. Open an entry for its structured details or original LLM trace.
+- Filter by level (`Info`, `Warning`, `Error`) and category (`API`, `Database`, `Storage`, `LLM`). Apply both filters together. Show a separate empty state when events exist and the filters match none.
+- Show HTTP status and elapsed time. Classify successful HTTP responses as info, redirects, throttling, and cancellations as warnings, and other HTTP and transport failures as errors. Show database open and save failures with elapsed time and a safe error code.
+- Redact account payloads and URL credentials, fragments, and signed query values. Keep up to 100 activity entries and 50 LLM traces in memory in Debug. Show a size summary for activity payloads over 32 KiB.
+- Clear the combined feed with Clear or a successful care reset. Completions from requests and traces started before a clear stay cleared. Verify category and severity filters together, unfiltered details, and clear during an in-flight request.
 - List the bundled native tool catalog and the same ML skill library used by inference in Debug → Pip Tools & Skills. Load both offline as app resources.
 - Keep the Agent actions journal separate from the capability catalog.
 - Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.

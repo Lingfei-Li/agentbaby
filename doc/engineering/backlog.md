@@ -16,6 +16,7 @@
 | OBS-06 · Network and account error context | P2 | Proposed | Inspect retry timing, attempt chain, cancellation, service error class, and Keychain status without revealing credentials. |
 | OBS-07 · Bounded inspector work | P2 | Proposed | Measure a large synthetic store and oversized diagnostic input. Verify bounded memory, responsive inspection, and safe failure detail. |
 | OBS-08 · Observability regression checks | P1 | Proposed | Automate redaction, retention, clear races, reset, failed-save diagnostics, and Release privacy checks. Record simulator and device coverage separately. |
+| OBS-09 · Unified developer log | P1 | Implemented · simulator checks pending | Host checks cover HTTP levels, redaction, and clear during a request. Simulator checks cover the combined filters, detail views, and clearing both sources. |
 
 - [Component evidence and proposed work order](ios-observability-review.md#components-needing-updates).
 - [Current diagnostic contracts](specs-overview.md#debug-activity-and-capability-catalog).

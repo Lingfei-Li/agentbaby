@@ -434,7 +434,7 @@ final class CareStore {
             let url = photoURL(newID)
             try encoder.encode(photos).write(to: url, options: [.atomic, .completeFileProtection])
             #if DEBUG
-            DebugActivity.shared.record("Database", "Write profile photos", [
+            DebugActivity.shared.record(.storage, "Write profile photos", [
                 "file": url.lastPathComponent, "photoBytes": photos.map(\.count)
             ])
             #endif
@@ -453,7 +453,7 @@ final class CareStore {
         let url = photoURL(id)
         try FileManager.default.removeItem(at: url)
         #if DEBUG
-        DebugActivity.shared.record("Database", "Remove profile photos", ["file": url.lastPathComponent])
+        DebugActivity.shared.record(.storage, "Remove profile photos", ["file": url.lastPathComponent])
         #endif
     }
 
@@ -498,6 +498,9 @@ final class CareStore {
         #endif
         file = (storageDirectory ?? URL.applicationSupportDirectory.appending(path: directoryName))
             .appending(path: Self.databaseFilename)
+        #if DEBUG
+        let start = ContinuousClock.now
+        #endif
         do {
             var directory = file.deletingLastPathComponent()
             #if DEBUG
@@ -562,8 +565,14 @@ final class CareStore {
                 }
                 samplePreview = samples
             }
+            #if DEBUG
+            DebugActivity.shared.record(.database, "Open care ledger", ["status": "Ready", "elapsed": start.duration(to: .now).description])
+            #endif
         } catch {
             unavailable = true
+            #if DEBUG
+            logLedgerFailure("Open care ledger", error, since: start)
+            #endif
         }
     }
 
@@ -735,7 +744,7 @@ final class CareStore {
             try FileManager.default.removeItem(at: directory)
             database = nil
             unavailable = true
-            DebugActivity.shared.record("Database", "Remove care store", ["store": directory.lastPathComponent])
+            DebugActivity.shared.record(.storage, "Remove care store", ["store": directory.lastPathComponent])
         }
     }
     #endif
@@ -877,7 +886,6 @@ final class CareStore {
     private func persist(_ next: State, updating: [ChatLine] = [], appending: [ChatLine] = [],
                          messageAction: (key: UUID, value: MessageAction)? = nil, journal: AgentAction? = nil,
                          clearingConversation: Bool = false, startingReply: UUID? = nil) throws {
-        let database = try requireDatabase()
         let preferencesChanged = next.preferences != state.preferences
         let chatChanged = clearingConversation || !updating.isEmpty || !appending.isEmpty
         var pendingReply = startingReply ?? pendingChatReply
@@ -888,24 +896,33 @@ final class CareStore {
         let start = ContinuousClock.now
         let oldEntries = state.entries
         #endif
-        let conversation: (CareDatabase.ChatPage, ChatLine?)? = try database.transaction {
-            if clearingConversation { try database.clearConversation() }
-            try Self.writeRecords(next, replacing: state, into: database)
-            if preferencesChanged { try database.writePreferences(next.preferences) }
-            for line in appending { try database.insertChat(line) }
-            for line in updating { try database.updateChat(line) }
-            if let (id, action) = messageAction {
-                try database.writeMessageAction(action, message: id, reply: action.replyID)
+        let conversation: (CareDatabase.ChatPage, ChatLine?)?
+        do {
+            let database = try requireDatabase()
+            conversation = try database.transaction {
+                if clearingConversation { try database.clearConversation() }
+                try Self.writeRecords(next, replacing: state, into: database)
+                if preferencesChanged { try database.writePreferences(next.preferences) }
+                for line in appending { try database.insertChat(line) }
+                for line in updating { try database.updateChat(line) }
+                if let (id, action) = messageAction {
+                    try database.writeMessageAction(action, message: id, reply: action.replyID)
+                }
+                if let journal { try database.appendAgentAction(journal) }
+                guard chatChanged else { return nil }
+                let page: CareDatabase.ChatPage
+                if hasLoadedOlderChat, !clearingConversation, let oldestChatPosition {
+                    page = try database.chatWindow(from: oldestChatPosition, including: pendingReply)
+                } else {
+                    page = try database.chatPage(limit: Self.chatPageSize, including: pendingReply)
+                }
+                return (page, try database.lastChatLine())
             }
-            if let journal { try database.appendAgentAction(journal) }
-            guard chatChanged else { return nil }
-            let page: CareDatabase.ChatPage
-            if hasLoadedOlderChat, !clearingConversation, let oldestChatPosition {
-                page = try database.chatWindow(from: oldestChatPosition, including: pendingReply)
-            } else {
-                page = try database.chatPage(limit: Self.chatPageSize, including: pendingReply)
-            }
-            return (page, try database.lastChatLine())
+        } catch {
+            #if DEBUG
+            logLedgerFailure("Write care ledger", error, since: start)
+            #endif
+            throw error
         }
         state = next
         if let (page, last) = conversation {
@@ -925,7 +942,7 @@ final class CareStore {
         let entriesBeforeWrite = Set(oldEntries.map(\.id))
         let entriesAfterWrite = Set(next.entries.map(\.id))
         let previous = Dictionary(oldEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        DebugActivity.shared.record("Database", "Write care ledger", [
+        DebugActivity.shared.record(.database, "Write care ledger", [
             "file": file.lastPathComponent, "status": "Committed", "elapsed": start.duration(to: .now).description,
             "updatedChat": json(updating), "addedChat": json(appending),
             "careEvents": json(next.entries.filter { previous[$0.id] != $0 }),
@@ -934,6 +951,17 @@ final class CareStore {
         ])
         #endif
     }
+
+    #if DEBUG
+    private func logLedgerFailure(_ title: String, _ error: Error, since start: ContinuousClock.Instant) {
+        let failure = error as NSError
+        let code = (error as? CareDatabase.Failure).map { Int($0.code) } ?? failure.code
+        DebugActivity.shared.record(.database, title, level: .error, [
+            "status": "Failed", "elapsed": start.duration(to: .now).description,
+            "errorDomain": failure.domain, "errorCode": code
+        ])
+    }
+    #endif
 }
 
 #if DEBUG
