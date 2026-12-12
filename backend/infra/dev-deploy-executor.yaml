@@ -149,7 +149,9 @@ Resources:
               Resource: !Sub arn:${AWS::Partition}:s3:::agentbaby-dev-encrypted-sync-${AWS::AccountId}/scopes/*
               Condition:
                 ArnEquals:
-                  aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-LifecycleRuntime
+                  aws:PrincipalArn:
+                    - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-LifecycleRuntime
+                    - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-ApiRuntime
             - !Ref AWS::NoValue
           - !If
             - DevLifecycleInfrastructure
@@ -246,10 +248,36 @@ Resources:
                   - lambda:TagResource
                   - lambda:UntagResource
                 Resource: !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-*
-              - Sid: RemoveDisposableAgentFunction
+              - Sid: ApiVersionAliasAndProvisioning
+                Effect: Allow
+                Action:
+                  - lambda:PublishVersion
+                  - lambda:ListVersionsByFunction
+                  - lambda:GetFunction
+                  - lambda:GetFunctionConfiguration
+                  - lambda:DeleteFunction
+                  - lambda:CreateAlias
+                  - lambda:GetAlias
+                  - lambda:UpdateAlias
+                  - lambda:DeleteAlias
+                  - lambda:GetPolicy
+                  - lambda:AddPermission
+                  - lambda:RemovePermission
+                  - lambda:PutProvisionedConcurrencyConfig
+                  - lambda:GetProvisionedConcurrencyConfig
+                  - lambda:DeleteProvisionedConcurrencyConfig
+                Resource:
+                  - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-ApiFunction-*
+                  - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-ApiFunction-*:*
+              - Sid: RetireSeparateHttpFunctions
                 Effect: Allow
                 Action: lambda:DeleteFunction
-                Resource: !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-PipAgentFunction-*
+                Resource:
+                  - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-ProbeFunction-*
+                  - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-ContentManifestFunction-*
+                  - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-EnrollmentFunction-*
+                  - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-GuideHelpFunction-*
+                  - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-PipAgentFunction-*
               - !If
                 - HasDevHttpApi
                 - Sid: DevHttpApi
@@ -425,10 +453,22 @@ Resources:
                 Resource:
                   - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-*
               # IAM resolves this pre-create name lookup before the role path exists.
-              - Sid: CheckNewPipFireworksRoleName
+              - Sid: CheckNewApiRoleName
                 Effect: Allow
                 Action: iam:GetRole
-                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-dev-PipFireworksRuntime
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-dev-ApiRuntime
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby-dev-PipFireworksRuntime
+              - Sid: RetireSeparateHttpRoles
+                Effect: Allow
+                Action: [iam:DeleteRolePolicy, iam:DeleteRole]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-ProbeRuntime
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-ContentManifestRateRuntime
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-EnrollmentRateRuntime
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-GuideHelpRateRuntime
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-PipFireworksRuntime
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-LifecycleRuntime
               - Sid: CheckRateRuntimeRoleNames
                 Effect: Allow
                 Action: iam:GetRole

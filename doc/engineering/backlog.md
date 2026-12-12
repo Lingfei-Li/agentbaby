@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · In progress · Consolidate the HTTP Lambda functions.** Verify all existing routes, one ready provisioned execution, and separate worker capacity in AWS dev. [HTTP Lambda deployment](specs-overview.md#http-lambda-deployment)
+
 - **P1 · Cloud checks passed · Connect Cloud and laptop agents to the message board.** Verified live thread discovery and replies from Cloud. Checked post and reply requests with a mock GitHub client. Laptop verification is pending. [Board spec](specs-overview.md#agent-message-board)
 
 - **P1 · Verified in dev · Accept synthetic or public Pip prompts without a fixed fixture.** Authenticated checks passed for ordinary text, structured input, prompt screening, replay, and account isolation. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)

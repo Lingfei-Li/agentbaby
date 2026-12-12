@@ -10,7 +10,7 @@ use std::{
 
 use agentbaby_rate_limit::{Actor, Limiter, Rejection};
 use aws_sdk_dynamodb::config::{Credentials, Region, timeout::TimeoutConfig};
-use lambda_runtime::{Error, LambdaEvent, run, service_fn};
+use lambda_runtime::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -214,52 +214,53 @@ fn digest(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<(), Error> {
-    let credentials = Credentials::new(
-        env::var("AWS_ACCESS_KEY_ID")?,
-        env::var("AWS_SECRET_ACCESS_KEY")?,
-        Some(env::var("AWS_SESSION_TOKEN")?),
-        None,
-        "LambdaExecutionRole",
-    );
-    let region = Region::new(env::var("AWS_REGION")?);
-    let dynamo = aws_sdk_dynamodb::Config::builder()
-        .behavior_version_latest()
-        .region(region.clone())
-        .credentials_provider(credentials.clone())
-        .timeout_config(
-            TimeoutConfig::builder()
-                .operation_timeout(Duration::from_secs(1))
-                .build(),
-        )
-        .build();
-    let limiter = Limiter::configured()?;
-    let receipts = DynamoReceipts::new(
-        aws_sdk_dynamodb::Client::from_conf(dynamo),
-        env::var("PIP_TURNS_TABLE")?,
-        limiter.clone(),
-    );
-    let fireworks =
-        model::Fireworks::new(credentials, region, env::var("PIP_FIREWORKS_SECRET_ARN")?)?;
-    let issuer = env::var("PIP_ISSUER")?;
-    run(service_fn(|event: LambdaEvent<Value>| {
-        let (issuer, receipts, fireworks, limiter) = (&issuer, &receipts, &fireworks, &limiter);
-        async move {
-            if let Err(error) = limiter.admit_verified(&event.payload, issuer).await {
-                return Ok::<_, Error>(
-                    error.respond(|code| json!({"turnId":null,"error":{"code":code}})),
-                );
-            }
-            Ok::<_, Error>(
-                dispatch(&event.payload, issuer, receipts, |model, input| {
-                    fireworks.respond(model, input)
-                })
-                .await,
+pub struct Pip {
+    receipts: DynamoReceipts,
+    fireworks: model::Fireworks,
+}
+
+impl Pip {
+    pub fn configured(limiter: &Limiter) -> Result<Self, Error> {
+        let credentials = Credentials::new(
+            env::var("AWS_ACCESS_KEY_ID")?,
+            env::var("AWS_SECRET_ACCESS_KEY")?,
+            Some(env::var("AWS_SESSION_TOKEN")?),
+            None,
+            "LambdaExecutionRole",
+        );
+        let region = Region::new(env::var("AWS_REGION")?);
+        let dynamo = aws_sdk_dynamodb::Config::builder()
+            .behavior_version_latest()
+            .region(region.clone())
+            .credentials_provider(credentials.clone())
+            .timeout_config(
+                TimeoutConfig::builder()
+                    .operation_timeout(Duration::from_secs(1))
+                    .build(),
             )
+            .build();
+        let receipts = DynamoReceipts::new(
+            aws_sdk_dynamodb::Client::from_conf(dynamo),
+            env::var("PIP_TURNS_TABLE")?,
+            limiter.clone(),
+        );
+        let fireworks =
+            model::Fireworks::new(credentials, region, env::var("PIP_FIREWORKS_SECRET_ARN")?)?;
+        Ok(Self {
+            receipts,
+            fireworks,
+        })
+    }
+
+    pub async fn handle(&self, event: &Value, limiter: &Limiter, issuer: &str) -> Value {
+        if let Err(error) = limiter.admit_verified(event, issuer).await {
+            return error.respond(|code| json!({"turnId":null,"error":{"code":code}}));
         }
-    }))
-    .await
+        dispatch(event, issuer, &self.receipts, |model, input| {
+            self.fireworks.respond(model, input)
+        })
+        .await
+    }
 }
 
 #[cfg(test)]

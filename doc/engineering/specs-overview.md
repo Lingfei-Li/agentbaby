@@ -70,9 +70,17 @@
 | --- | --- | --- |
 | Web frontend | HTML/CSS/JavaScript capture UI. Node.js serves the prototype and proxies public content. Service worker caches the shell. | Prototype · synthetic data, simulated sharing |
 | iOS client | SwiftUI, AVFoundation, Vision and on-device Speech. Group draft, save, timer and Undo. | Native prototype · device release checks pending |
-| Regional HTTP API | API Gateway routes public and Cognito-authorized calls to Rust Lambda. | AWS dev |
-| Enrollment / content | Separate Lambda handlers for identity and household writes, health, and regional manifests. | AWS dev |
+| Regional HTTP API | One Rust Lambda serves public and Cognito-authorized routes through its `live` alias. | AWS dev |
+| Background processing | Separate Lambdas consume the change delivery queue and run scheduled erasure. | AWS dev |
 | Encrypted relay | Check grant and epoch, relay ciphertext, return receipt. Approved clients decrypt and reconcile. | Proposed |
+
+### HTTP Lambda deployment
+
+- Keep one provisioned execution on the `live` alias. API Gateway invokes that alias for every HTTP route. Lambda can scale beyond the provisioned execution as requests arrive.
+- Preserve the existing route access rules, feature flags, and API Gateway throttles. Keep the worker event sources and concurrency limits separate.
+- Scope the HTTP runtime role to the resources used by its enabled handlers. Keep worker-only permissions on the worker roles.
+- For the initial cutover, create the function, version, alias, and invoke permission while the existing API integrations still serve traffic. Wait for provisioned concurrency to reach `READY` before redirecting the existing API Gateway routes. Keep the existing gateway, stage, data resources, and log retention.
+- Verify route and authorization parity, public liveness and content, a Cognito-protected read, and Pip inference and replay in AWS dev. [Backend deployment guide](../../backend/AGENTS.md)
 
 ## Architecture diagram
 
@@ -88,7 +96,7 @@ flowchart LR
 
 - Camera · voice · textlocal review + confirmationDevice care ledger
 - Web / iOS clientpublic HTTPS · devGateway → Rust Lambda
-- Content Lambdaversioned download URLPrivate S3 bundle
+- Content handlerversioned download URLPrivate S3 bundle
 - Signed-in clientCognito JWT → enrollmentDynamoDB metadata
 - Approved deviceencrypted changes · proposedGrant-checked relay
 - Relayciphertext · proposedOther approved device
@@ -212,7 +220,7 @@ flowchart LR
 - Return success after a completed assistant text result. Treat a provider error, including a provider limit, as `503 model_unavailable`. Keep HTTP retry and redirect disabled. Log a fixed error class and numeric HTTP status only.
 - Read the Fireworks API key from the `api-key` string in the `AWSCURRENT` JSON secret at the exact dev Secrets Manager ARN. Reuse the key in process for up to 60 seconds. Clear the cached key after a provider `401` or `403` so the next turn fetches the current key.
 - Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN, and the Lambda reads the key when needed.
-- Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The app stack creates a new bounded runtime role and updates the existing Lambda in place. Keep the legacy runtime role under CloudFormation during rollout. Verify the app change set preserves the route, receipts, and other deployed resources.
+- Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The shared HTTP role receives this permission only when Pip is enabled. Preserve the route, receipts, and other deployed data during rollout.
 - Keep the external provider dev-only and private retrieval on-device. Review the account's applicable prompt and generation handling before expanding use beyond synthetic or public input. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
 
 ## Low-level design
@@ -237,7 +245,7 @@ flowchart LR
 - Use this check for explicit generic app help. Keep typed messages, personal inference, reminders, and care records on the device.
 - Send one server-written app-help prompt to Amazon Nova Lite in `us-west-2`. The model may select one of two IDs for the topic. The response uses only the matching static copy. [AWS model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html)
 - Keep account claims and request bodies out of model prompts. The handler logs neither request bodies nor model results. It stores no data, makes no care decisions, and performs no writes.
-- Allow one model attempt with a 1.6-second deadline and a 16-token output limit. The Lambda times out after four seconds. Measure end-to-end latency separately. Use local help if the check is unavailable.
+- Allow one model attempt with a 1.6-second deadline and a 16-token output limit. Measure end-to-end latency separately. Use local help if the check is unavailable.
 - Verify both topics, a rejected request carrying free text, and the Cognito access-token gate. Check that existing household reads and public content still work.
 
 ### Stack and deployment

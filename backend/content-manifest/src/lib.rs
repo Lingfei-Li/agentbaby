@@ -1,12 +1,12 @@
 use std::{env, time::Duration};
 
-use agentbaby_rate_limit::{Limiter, guest_pepper};
+use agentbaby_rate_limit::Limiter;
 use aws_sdk_s3::{
     Client,
     config::{Credentials, Region, ResponseChecksumValidation, retry::RetryConfig},
     presigning::PresigningConfig,
 };
-use lambda_runtime::{Error, LambdaEvent, run, service_fn};
+use lambda_runtime::{Error, LambdaEvent};
 use serde_json::{Value, json};
 
 const REGION: &str = "US";
@@ -122,21 +122,24 @@ fn response(status: u16, body: Value) -> Value {
     })
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<(), Error> {
-    let bundle = Bundle::configured()?;
-    let limiter = Limiter::configured()?;
-    let pepper = guest_pepper()?;
-    run(service_fn(|event: LambdaEvent<Value>| {
-        let (limiter, pepper, bundle) = (&limiter, &pepper, bundle.as_ref());
-        async move {
-            if let Err(error) = limiter.admit_public(&event.payload, pepper).await {
-                return Ok(error.reply());
-            }
-            manifest(event, bundle).await
+pub struct Manifest(Option<Bundle>);
+
+impl Manifest {
+    pub fn configured() -> Result<Self, Error> {
+        Ok(Self(Bundle::configured()?))
+    }
+
+    pub async fn handle(
+        &self,
+        event: LambdaEvent<Value>,
+        limiter: &Limiter,
+        pepper: &[u8],
+    ) -> Result<Value, Error> {
+        if let Err(error) = limiter.admit_public(&event.payload, pepper).await {
+            return Ok(error.reply());
         }
-    }))
-    .await
+        manifest(event, self.0.as_ref()).await
+    }
 }
 
 #[cfg(test)]

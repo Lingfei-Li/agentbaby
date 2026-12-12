@@ -7,7 +7,7 @@ use aws_sdk_bedrockruntime::{
         ContentBlock, ConversationRole, ConverseOutput, InferenceConfiguration, Message, StopReason,
     },
 };
-use lambda_runtime::{Error, LambdaEvent, run, service_fn};
+use lambda_runtime::{Error, LambdaEvent};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::time::timeout;
@@ -162,34 +162,37 @@ fn response(status: u16, body: Value) -> Value {
     })
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<(), Error> {
-    let credentials = Credentials::new(
-        env::var("AWS_ACCESS_KEY_ID")?,
-        env::var("AWS_SECRET_ACCESS_KEY")?,
-        Some(env::var("AWS_SESSION_TOKEN")?),
-        None,
-        "LambdaExecutionRole",
-    );
-    let config = aws_sdk_bedrockruntime::Config::builder()
-        .behavior_version_latest()
-        .region(Region::new(env::var("AWS_REGION")?))
-        .credentials_provider(credentials)
-        .retry_config(RetryConfig::disabled())
-        .build();
-    let client = Client::from_conf(config);
-    let issuer = env::var("GUIDE_ISSUER")?;
-    let limiter = agentbaby_rate_limit::Limiter::configured()?;
-    run(service_fn(|event: LambdaEvent<Value>| {
-        let (limiter, client, issuer) = (&limiter, &client, &issuer);
-        async move {
-            if let Err(error) = limiter.admit_verified(&event.payload, issuer).await {
-                return Ok(error.reply());
-            }
-            guide(event, issuer, |topic| choose_reply(client, topic)).await
+pub struct Guide(Client);
+
+impl Guide {
+    pub fn configured() -> Result<Self, Error> {
+        let credentials = Credentials::new(
+            env::var("AWS_ACCESS_KEY_ID")?,
+            env::var("AWS_SECRET_ACCESS_KEY")?,
+            Some(env::var("AWS_SESSION_TOKEN")?),
+            None,
+            "LambdaExecutionRole",
+        );
+        let config = aws_sdk_bedrockruntime::Config::builder()
+            .behavior_version_latest()
+            .region(Region::new(env::var("AWS_REGION")?))
+            .credentials_provider(credentials)
+            .retry_config(RetryConfig::disabled())
+            .build();
+        Ok(Self(Client::from_conf(config)))
+    }
+
+    pub async fn handle(
+        &self,
+        event: LambdaEvent<Value>,
+        limiter: &agentbaby_rate_limit::Limiter,
+        issuer: &str,
+    ) -> Result<Value, Error> {
+        if let Err(error) = limiter.admit_verified(&event.payload, issuer).await {
+            return Ok(error.reply());
         }
-    }))
-    .await
+        guide(event, issuer, |topic| choose_reply(&self.0, topic)).await
+    }
 }
 
 #[cfg(test)]
