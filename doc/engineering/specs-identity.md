@@ -62,7 +62,7 @@
 ## Google login with Amplify Swift
 
 - Use Cognito Hosted UI through Amplify Swift and `AWSCognitoAuthPlugin`. The plugin presents `ASWebAuthenticationSession`. Configure the plugin and Amplify once at app startup.
-- The backend configuration is prepared with `EnableGoogleLogin=false` by default. Live Google login remains pending a Google Web OAuth client, a stored client secret, deployment, and iOS integration.
+- The backend configuration is prepared with `EnableGoogleLogin=false` by default. The Google Web client ID is recorded below. Live Google login remains pending the stored client secret, deployment permissions, deployment, and iOS integration.
 - [Amplify Swift social sign-in](https://docs.amplify.aws/swift/build-a-backend/auth/add-social-provider/)
 
 ### Google and Cognito configuration
