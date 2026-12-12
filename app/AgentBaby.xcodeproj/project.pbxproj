@@ -227,7 +227,8 @@
 			baseConfigurationReferenceAnchor = A00000000000000000000004 /* AgentBaby */;
 			baseConfigurationReferenceRelativePath = Build.xcconfig;
 			buildSettings = {
-				DEVELOPMENT_TEAM = 5V6E6Z26D5;
+				DEVELOPMENT_TEAM = 5672L74FQG;
+				AGENTBABY_BUNDLE_ID = agentbaby.cslilingfei.gmail.com;
 			};
 			name = Debug;
 		};
