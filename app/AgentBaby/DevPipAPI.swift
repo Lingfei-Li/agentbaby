@@ -32,7 +32,7 @@ private final class DevRedirectPolicy: NSObject, URLSessionTaskDelegate {
 struct DevPipAPI {
     enum Result { case completed(String), pending }
     typealias Transport = (URLRequest) async throws -> (Data, URLResponse)
-    private static let base = URL(string: "https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com")!
+    private static let base = URL(string: "https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com")!
     private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
@@ -44,6 +44,24 @@ struct DevPipAPI {
     private let transport: Transport
     init(transport: @escaping Transport = { try await DebugActivity.send($0, using: Self.session) }) {
         self.transport = transport
+    }
+
+    static var tester: Self {
+        Self { try await Self.session.data(for: $0) }
+    }
+
+    func invoke(_ test: DevAPITestRequest, token: String = "") async throws -> DevAPITestExchange {
+        let request = try test.urlRequest(base: Self.base, token: token)
+        try Task.checkCancellation()
+        let started = ContinuousClock.now
+        let result = try? await transport(request)
+        let duration = started.duration(to: .now).components
+        try Task.checkCancellation()
+        let milliseconds = Int(duration.seconds * 1_000 + duration.attoseconds / 1_000_000_000_000_000)
+        let response = result.flatMap { data, response in
+            (response as? HTTPURLResponse).map { DevAPITestResponse(http: $0, data: data) }
+        }
+        return DevAPITestExchange(request: .init(request), response: response, elapsedMilliseconds: milliseconds)
     }
 
     func checkHealth() async throws {

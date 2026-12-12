@@ -16,27 +16,37 @@ final class Account {
         let ChallengeParameters: [String: String]?
     }
 
-    private static let clientID = "uitiajod8jvlp1n2bm43itppd"
+    private struct ErrorReply: Decodable {
+        let __type: String?
+        let code: String?
+    }
+
+    private static let clientID = "7d6l5rgl73l1ifgec9iog4ksd"
+    static let minimumPasswordLength = 8
     private static let endpoint = URL(string: "https://cognito-idp.us-west-2.amazonaws.com/")!
     private let session = URLSession(configuration: .ephemeral)
     private let keychain: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: "com.agentbaby.account",
-        kSecAttrAccount as String: "dev-refresh"
+        kSecAttrAccount as String: "dev-refresh-\(Account.clientID)"
     ]
     private var current: (token: String, expires: Date)?
     private var generation = UUID()
     private(set) var signedIn = false
 
     enum Failure: LocalizedError {
-        case rejected(String), incomplete, storage, signedOut
+        case rejected(String), signupUnavailable, incomplete, storage, signedOut
         var errorDescription: String? {
             switch self {
             case .rejected("NotAuthorizedException"): "Check your username and password, or sign in again."
             case .rejected("CodeMismatchException"), .rejected("ExpiredCodeException"): "The verification code is incorrect or expired."
-            case .rejected("InvalidPasswordException"): "Choose a stronger password."
+            case .rejected("InvalidPasswordException"): "Use at least 8 characters, including an uppercase letter, a lowercase letter, a number, and a symbol."
             case .rejected("UsernameExistsException"): "That username is already in use."
             case .rejected("UserNotConfirmedException"): "Verify your email to finish creating your account."
+            case .rejected("ResourceNotFoundException"): "This build’s account service is unavailable. Update AgentBaby and try again."
+            case .rejected("LimitExceededException"), .rejected("TooManyRequestsException"):
+                "The account service is busy. Wait a few minutes before trying again."
+            case .signupUnavailable: "Sign-up is unavailable right now. You can still sign in to an existing account."
             case .rejected: "Cognito could not complete the request. Try again."
             case .incomplete: "This account requires an authentication step the app cannot complete."
             case .storage: "The device could not save your session securely."
@@ -48,6 +58,7 @@ final class Account {
     init() { signedIn = refreshToken() != nil }
 
     func signUp(username: String, email: String, password: String) async throws {
+        guard password.count >= Self.minimumPasswordLength else { throw Failure.rejected("InvalidPasswordException") }
         _ = try await call("SignUp", ["Username": username, "Password": password,
                                       "UserAttributes": [["Name": "email", "Value": email]]])
     }
@@ -124,8 +135,10 @@ final class Account {
         #endif
         try Task.checkCancellation()
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            let type = (try? JSONDecoder().decode([String: String].self, from: data))?["__type"]
-            throw Failure.rejected(type?.split(separator: "#").last.map(String.init) ?? "")
+            let error = try? JSONDecoder().decode(ErrorReply.self, from: data)
+            let type = (error?.__type ?? error?.code)?.split(separator: "#").last.map(String.init) ?? ""
+            if action == "SignUp", type == "NotAuthorizedException" { throw Failure.signupUnavailable }
+            throw Failure.rejected(type)
         }
         return data
     }
@@ -157,6 +170,7 @@ final class Account {
 
 struct AccountView: View {
     private enum Step { case signIn, signUp, verify, replacePassword }
+    @Environment(\.colorScheme) private var appearance
     let account: Account
     @State private var step = Step.signIn
     @State private var username = ""
@@ -174,23 +188,31 @@ struct AccountView: View {
                 Button("Sign out") { account.signOut(); message = "" }
             } else {
                 Section {
-                    TextField("Username", text: $username).textContentType(.username)
+                    TextField("Username", text: $username, prompt: Text("Username").foregroundStyle(placeholderInk)).textContentType(.username)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .disabled(step == .verify || step == .replacePassword)
                     if step == .signUp {
-                        TextField("Email", text: $email).keyboardType(.emailAddress)
+                        TextField("Email", text: $email, prompt: Text("Email").foregroundStyle(placeholderInk)).keyboardType(.emailAddress)
                             .textContentType(.emailAddress).textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
                     }
                     if step == .verify {
-                        TextField("Verification code", text: $code).textContentType(.oneTimeCode).keyboardType(.numberPad)
+                        TextField("Verification code", text: $code, prompt: Text("Verification code").foregroundStyle(placeholderInk)).textContentType(.oneTimeCode).keyboardType(.numberPad)
                     } else {
-                        SecureField(step == .replacePassword ? "New password" : "Password", text: $password)
+                        SecureField(step == .replacePassword ? "New password" : "Password", text: $password,
+                                    prompt: Text(step == .replacePassword ? "New password" : "Password").foregroundStyle(placeholderInk))
                             .textContentType(step == .signIn ? .password : .newPassword)
+                    }
+                    if step == .signUp || step == .replacePassword {
+                        Text("Use 8 or more characters with upper- and lowercase letters, a number, and a symbol.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                     Button(title) { run(submit) }
                         .disabled(username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                   || (step == .verify ? code.isEmpty : password.isEmpty)
-                                  || (step == .signUp && email.isEmpty))
+                                  || (step == .signUp && trimmedEmail.isEmpty)
+                                  || ((step == .signUp || step == .replacePassword) && password.count < Account.minimumPasswordLength))
                     if step == .verify {
                         Button("Resend code") { run { try await account.resend(username: trimmedUsername); message = "Verification code sent." } }
                     }
@@ -203,10 +225,13 @@ struct AccountView: View {
                 if busy { ProgressView() }
             }
             if !message.isEmpty { Text(message) }
-        }.navigationTitle("Account")
+        }.navigationTitle("Account").modifier(ThemedPage())
     }
 
+    private var placeholderInk: Color { appearance == .dark ? Color(white: 0.72) : Color(white: 0.35) }
+
     private var trimmedUsername: String { username.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmedEmail: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var title: String {
         switch step {
@@ -220,7 +245,7 @@ struct AccountView: View {
     @MainActor private func submit() async throws {
         switch step {
         case .signUp:
-            try await account.signUp(username: trimmedUsername, email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
+            try await account.signUp(username: trimmedUsername, email: trimmedEmail, password: password)
             password = ""
             step = .verify
             message = "Check your email for a verification code."

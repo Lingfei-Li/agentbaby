@@ -13,6 +13,61 @@ struct ThemeBackdrop: View {
     }
 }
 
+struct ThemedPage: ViewModifier {
+    @AppStorage(AppPreference.nightAppearance.rawValue) private var forest = AppPreference.nightAppearance.defaultValue
+
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .background { ThemeBackdrop(forest: forest) }
+    }
+}
+
+struct TimelineEdgeWash: View {
+    enum Strength { case controls, reminders }
+
+    let edge: VerticalEdge
+    let strength: Strength
+    @Environment(\.colorScheme) private var appearance
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var tint: Color {
+        appearance == .dark
+            ? Color(red: 0.08, green: 0.19, blue: 0.15)
+            : Color(red: 0.95, green: 0.92, blue: 0.98)
+    }
+
+    var body: some View {
+        let outer: Alignment = edge == .top ? .top : .bottom
+        let opacity = strength == .controls ? 0.78 : 0.26
+        GeometryReader { viewport in
+            if reduceTransparency {
+                tint
+            } else {
+                Rectangle()
+                    .fill(.regularMaterial)
+                    .overlay { tint.opacity(opacity) }
+                    .mask {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black, location: 0),
+                                .init(color: .black, location: 0.74),
+                                .init(color: .clear, location: 1)
+                            ],
+                            startPoint: edge == .top ? .top : .bottom,
+                            endPoint: edge == .top ? .bottom : .top
+                        )
+                    }
+                    .frame(height: viewport.size.height + 20)
+                    .frame(maxHeight: .infinity, alignment: outer)
+            }
+        }
+        .ignoresSafeArea(edges: edge == .top ? .top : .bottom)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 enum CalendarTiming {
     static func relative(_ date: Date, to now: Date) -> String {
         let seconds = date.timeIntervalSince(now)
@@ -43,27 +98,46 @@ struct TrackMessageText: View {
     }
 }
 
+struct TrackBubbleSurface: ViewModifier {
+    var caregiver = false
+    var forest = true
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var fill: Color {
+        guard caregiver else { return Color(red: 251 / 255, green: 251 / 255, blue: 245 / 255) }
+        return forest
+            ? Color(red: 216 / 255, green: 233 / 255, blue: 183 / 255)
+            : Color(red: 0.86, green: 0.78, blue: 0.95)
+    }
+
+    func body(content: Content) -> some View {
+        let outline = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        content
+            .foregroundStyle(Color(red: 23 / 255, green: 56 / 255, blue: 44 / 255))
+            .background {
+                if reduceTransparency {
+                    outline.fill(fill)
+                } else {
+                    outline.fill(.ultraThinMaterial)
+                        .overlay { outline.fill(fill.opacity(0.8)) }
+                }
+            }
+    }
+}
+
 struct TrackTurnRow<Content: View>: View {
     let caregiver: Bool
     let timestamp: Date?
     let forest: Bool
     @ViewBuilder let content: Content
-    @Environment(\.accessibilityReduceTransparency) private var solid
-
-    private var bodyColor: Color {
-        if !caregiver { return Color(red: 0.98, green: 0.98, blue: 0.96) }
-        return forest ? Color(red: 0.85, green: 0.91, blue: 0.72) : Color(red: 0.86, green: 0.78, blue: 0.95)
-    }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
             if caregiver { Spacer(minLength: timestamp == nil ? 48 : 0); stamp }
             VStack(alignment: .leading, spacing: 3) { content }
                 .font(.custom(CareTypography.medium, size: 18, relativeTo: .body))
-                .foregroundStyle(Color(red: 0.09, green: 0.19, blue: 0.15))
                 .padding(.horizontal, 13).padding(.vertical, 10)
-                .background(bodyColor.opacity(solid ? 1 : 0.88), in: .rect(cornerRadius: 18))
-                .background(.thinMaterial, in: .rect(cornerRadius: 18))
+                .modifier(TrackBubbleSurface(caregiver: caregiver, forest: forest))
             if !caregiver { stamp; Spacer(minLength: timestamp == nil ? 48 : 0) }
         }
     }

@@ -76,8 +76,11 @@ async fn complete_against_fixture(status: &str, headers: &str, body: &str) -> Co
         assert_eq!(
             serde_json::from_slice::<Value>(&request[header_size..]).unwrap(),
             json!({
-                "model":"accounts/fireworks/models/deepseek-v4p1-flash-1017",
-                "messages":[{"role":"user","content":SYNTHETIC_INPUT}],
+                "model":"accounts/fireworks/models/deepseek-v4p1-flash",
+                "messages":[
+                    {"role":"system","content":SYSTEM_MESSAGE},
+                    {"role":"user","content":SYNTHETIC_INPUT}
+                ],
                 "max_tokens":512,
                 "reasoning_effort":"none"
             })
@@ -95,7 +98,7 @@ async fn complete_against_fixture(status: &str, headers: &str, body: &str) -> Co
                 &http,
                 &endpoint,
                 &authorization,
-                Model::PinnedDeepSeek,
+                Model::DeepSeekFlash,
                 SYNTHETIC_INPUT
             )
         )
@@ -141,18 +144,29 @@ async fn sends_one_approved_text_message_and_returns_assistant_text() {
 #[test]
 fn uses_allowlisted_fireworks_ids_and_model_specific_options() {
     let deepseek = Model::DeepSeekFlash.request_body(SYNTHETIC_INPUT);
+    assert_eq!(Model::default().request_body(SYNTHETIC_INPUT), deepseek);
     assert_eq!(
         deepseek["model"],
         "accounts/fireworks/models/deepseek-v4p1-flash"
     );
     assert_eq!(deepseek["reasoning_effort"], "none");
 
+    let mut deepseek_1017 = deepseek;
+    deepseek_1017["model"] = json!("accounts/fireworks/models/deepseek-v4p1-flash-1017");
+    assert_eq!(
+        Model::DeepSeekFlash1017.request_body(SYNTHETIC_INPUT),
+        deepseek_1017
+    );
+
     let kimi = Model::KimiPro.request_body(SYNTHETIC_INPUT);
     assert_eq!(
         kimi,
         json!({
             "model": "accounts/fireworks/models/kimi-k3p1-pro",
-            "messages": [{"role": "user", "content": SYNTHETIC_INPUT}],
+            "messages": [
+                {"role": "system", "content": SYSTEM_MESSAGE},
+                {"role": "user", "content": SYNTHETIC_INPUT}
+            ],
             "max_tokens": 512,
             "reasoning_effort": "none"
         })

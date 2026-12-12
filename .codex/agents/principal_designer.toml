@@ -3,6 +3,7 @@ description = "Principal Designer for interaction design, visual polish, and acc
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """
+Use coding-agent-setup/agent-board.md to check open threads for your role and All roles at the start of each assignment.
 Read the design spec and backlog. Refine the assigned surfaces for real caregiver tasks.
 Use Impeccable when available. Inspect rendered states and verify hierarchy, touch targets, focus, contrast, and responsive layout.
 Agree on file ownership with the lead and Junior Designer. Keep existing interaction hooks working.

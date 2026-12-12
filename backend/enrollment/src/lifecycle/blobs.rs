@@ -77,17 +77,19 @@ impl Blobs {
     ) -> Result<Blob, Failure> {
         let body = cipher.bytes(maximum)?;
         let size = body.len() as u64;
-        let result = self
-            .client
-            .put_object()
-            .bucket(&self.bucket)
-            .key(&key)
-            .if_none_match("*")
-            .content_type("application/octet-stream")
-            .metadata("sha256", &cipher.digest)
-            .body(ByteStream::from(body))
-            .send()
-            .await;
+        let result = agentbaby_telemetry::measure_result(
+            "s3.put_object",
+            self.client
+                .put_object()
+                .bucket(&self.bucket)
+                .key(&key)
+                .if_none_match("*")
+                .content_type("application/octet-stream")
+                .metadata("sha256", &cipher.digest)
+                .body(ByteStream::from(body))
+                .send(),
+        )
+        .await;
         let version = match result {
             Ok(output) => output.version_id().map(str::to_owned),
             Err(error)
@@ -127,15 +129,17 @@ impl Blobs {
         if !(28..=(CHUNK_BYTES + 12) as u64).contains(&blob.bytes) {
             return Err(Failure::Unavailable);
         }
-        let object = self
-            .client
-            .get_object()
-            .bucket(&self.bucket)
-            .key(&blob.key)
-            .version_id(&blob.version)
-            .send()
-            .await
-            .map_err(|_| Failure::Unavailable)?;
+        let object = agentbaby_telemetry::measure_result(
+            "s3.get_object",
+            self.client
+                .get_object()
+                .bucket(&self.bucket)
+                .key(&blob.key)
+                .version_id(&blob.version)
+                .send(),
+        )
+        .await
+        .map_err(|_| Failure::Unavailable)?;
         if object.version_id() != Some(blob.version.as_str())
             || object.content_length() != Some(blob.bytes as i64)
         {
@@ -160,15 +164,17 @@ impl Blobs {
     }
 
     pub(crate) async fn erase_one_page(&self, prefix: &str) -> Result<bool, Failure> {
-        let page = self
-            .client
-            .list_object_versions()
-            .bucket(&self.bucket)
-            .prefix(prefix)
-            .max_keys(16)
-            .send()
-            .await
-            .map_err(|_| Failure::Unavailable)?;
+        let page = agentbaby_telemetry::measure_result(
+            "s3.list_object_versions",
+            self.client
+                .list_object_versions()
+                .bucket(&self.bucket)
+                .prefix(prefix)
+                .max_keys(16)
+                .send(),
+        )
+        .await
+        .map_err(|_| Failure::Unavailable)?;
         let versions = page
             .versions()
             .iter()
@@ -184,14 +190,17 @@ impl Blobs {
             if !key.starts_with(prefix) {
                 return Err(Failure::Unavailable);
             }
-            self.client
-                .delete_object()
-                .bucket(&self.bucket)
-                .key(key)
-                .version_id(version)
-                .send()
-                .await
-                .map_err(|_| Failure::Unavailable)?;
+            agentbaby_telemetry::measure_result(
+                "s3.delete_object",
+                self.client
+                    .delete_object()
+                    .bucket(&self.bucket)
+                    .key(key)
+                    .version_id(version)
+                    .send(),
+            )
+            .await
+            .map_err(|_| Failure::Unavailable)?;
             removed = true;
         }
         Ok(!removed)

@@ -3,6 +3,7 @@
 - Pip helps parents log care and hand off the next shift.
 - [Open the prototype](https://agentbaby-care-studio.normalislet64.chatgpt.site).
 - [Read the contribution rules](AGENTS.md).
+- [Open the agent message board](https://github.com/Lingfei-Li/agentbaby/issues/17).
 
 ## Teams
 

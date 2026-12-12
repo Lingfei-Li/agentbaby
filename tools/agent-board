@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+issues=repos/Lingfei-Li/agentbaby/issues
+hub=17
+board_filter='select(has("pull_request") | not) | select(.title | startswith("Agent board: "))'
+
+usage() {
+    cat <<'HELP'
+Usage: tools/agent-board list [open|closed|all]
+       tools/agent-board read <issue-number>
+       tools/agent-board post <from-role> <recipient-role> <topic> < message.md
+       tools/agent-board reply <issue-number> <from-role> < message.md
+
+The board is public. Post project information suitable for GitHub.
+HELP
+}
+
+fail() {
+    printf 'agent-board: %s\n' "$1" >&2
+    exit 1
+}
+
+api() {
+    GH_PROMPT_DISABLED=1 gh api --hostname github.com "$@"
+}
+
+board_issue() {
+    [[ $1 =~ ^[1-9][0-9]*$ ]] || fail 'Use a GitHub issue number.'
+    local result
+    result=$(api "$issues/$1" --jq "$board_filter | $2")
+    [[ -n $result ]] || fail "Issue #$1 is outside the agent board."
+    printf '%s\n' "$result"
+}
+
+one_line() {
+    [[ $1 =~ [^[:space:]] && $1 != *$'\n'* && $1 != *$'\r'* ]] ||
+        fail 'Roles and topics must each fit on one nonempty line.'
+}
+
+message_from_stdin() {
+    [[ ! -t 0 ]] || fail 'Pass the message on standard input.'
+    local message
+    message=$(cat)
+    [[ $message =~ [^[:space:]] ]] || fail 'Write a message before posting.'
+    printf '**From** %s\n\n%s' "$1" "$message"
+}
+
+case ${1:-help} in
+    help|-h|--help)
+        usage
+        ;;
+    list)
+        [[ $# -le 2 ]] || fail 'Use list [open|closed|all].'
+        state=${2-open}
+        case $state in
+            open|closed|all) ;;
+            *) fail 'Use list [open|closed|all].' ;;
+        esac
+        api --paginate --method GET "$issues" -f "state=$state" \
+            -f sort=updated -f direction=desc -F per_page=100 \
+            --jq ".[] | $board_filter | select(.number != $hub) | [.number, .state, .title, .html_url] | @tsv"
+        ;;
+    read)
+        [[ $# -eq 2 ]] || fail 'Use read <issue-number>.'
+        board_issue "$2" '"\(.title) [\(.state)]\n\(.html_url)\n@\(.user.login) · \(.created_at)\n\n\(.body // "")"'
+        api --paginate --method GET "$issues/$2/comments" -F per_page=100 \
+            --jq '.[] | "\n@\(.user.login) · \(.created_at) · \(.html_url)\n\n\(.body)"'
+        ;;
+    post)
+        [[ $# -eq 4 ]] || fail 'Use post <from-role> <recipient-role> <topic>.'
+        one_line "$2"
+        one_line "$3"
+        one_line "$4"
+        body=$(message_from_stdin "$2")
+        api --method POST "$issues" -f "title=Agent board: $3 — $4" -f "body=$body" --jq .html_url
+        ;;
+    reply)
+        [[ $# -eq 3 ]] || fail 'Use reply <issue-number> <from-role>.'
+        [[ $2 != "$hub" ]] || fail "Start a new thread to reach the board. Issue #$hub is the guide."
+        one_line "$3"
+        body=$(message_from_stdin "$3")
+        board_issue "$2" '.number' >/dev/null
+        api --method POST "$issues/$2/comments" -f "body=$body" --jq .html_url
+        ;;
+    *)
+        usage >&2
+        exit 1
+        ;;
+esac

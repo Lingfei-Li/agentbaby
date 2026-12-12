@@ -6,6 +6,34 @@ Parameters:
     Type: String
     Default: dev
     AllowedValues: [dev, prod]
+  EnableGoogleLogin:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  CreateCognitoDomain:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['false', 'true']
+    Description: Create a Cognito prefix domain with this stack. Set false to reuse a domain on the same pool.
+  CognitoDomainPrefix:
+    Type: String
+    Default: agentbaby-dev-023840373516
+    MinLength: 1
+    MaxLength: 63
+    AllowedPattern: '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$'
+  GoogleOAuthClientId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Za-z0-9-]+[.]apps[.]googleusercontent[.]com)?$'
+  GoogleOAuthSecretArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/google-oauth-[A-Za-z0-9]{6})?$'
+  GoogleOAuthSecretVersionId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Za-z0-9-]{32,64})?$'
+    Description: Optional Secrets Manager version ID to select when rotating the Google client secret.
   ErasureStateStackName:
     Type: String
     Default: agentbaby-dev-retention
@@ -112,19 +140,33 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
-  PipApprovedInputSha256:
+  EnablePipStreaming:
     Type: String
-    Default: ''
-    AllowedValues:
-      - ''
-      # SHA-256 of the JSON string "Explain how a prism separates white light."
-      - 1c660b8ddbe22323b6ed4c39827ddad662e70f437c7013e3c6eb091023cdde30
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  EnableGuestIdentity:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  GuestAppAttestAppId:
+    Type: String
+    Default: '5V6E6Z26D5.com.agentbaby.ios'
+    AllowedPattern: '^[A-Z0-9]{10}\.[A-Za-z0-9.-]+$'
+  GuestAppAttestEnvironment:
+    Type: String
+    Default: development
+    AllowedValues: [development, production]
   PipFireworksSecretArn:
     Type: String
     Default: ''
     AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/fireworks-api-key-[A-Za-z0-9]{6})?$'
 Conditions:
   DevelopmentDeployment: !Equals [!Ref DeploymentEnvironment, dev]
+  GoogleLoginEnabled: !Equals [!Ref EnableGoogleLogin, 'true']
+  ManageCognitoDomain: !And
+    - !Condition GoogleLoginEnabled
+    - !Equals [!Ref CreateCognitoDomain, 'true']
+  UseGoogleOAuthSecretVersion: !Not [!Equals [!Ref GoogleOAuthSecretVersionId, '']]
   ErasureRestoreLedgerEnabled: !And
     - !Equals [!Ref EnableErasureRestoreLedger, 'true']
     - !Equals [!Ref AWS::StackName, agentbaby-dev]
@@ -164,11 +206,31 @@ Conditions:
     - !Condition DevelopmentDeployment
   PipAgentEnabled: !And
     - !Equals [!Ref EnablePipAgent, 'true']
-    - !Not [!Equals [!Ref PipApprovedInputSha256, '']]
     - !Equals [!Ref 'AWS::Region', us-west-2]
     - !Equals [!Ref 'AWS::StackName', agentbaby-dev]
     - !Condition DevelopmentDeployment
+  GuestIdentityEnabled: !And
+    - !Condition PipAgentEnabled
+    - !Equals [!Ref EnableGuestIdentity, 'true']
+  PipStreamingEnabled: !And
+    - !Condition PipAgentEnabled
+    - !Equals [!Ref EnablePipStreaming, 'true']
+  TurnAuthorizerEnabled: !Or
+    - !Condition GuestIdentityEnabled
+    - !Condition PipStreamingEnabled
 Rules:
+  GoogleLoginConfiguration:
+    RuleCondition:
+      Fn::Equals: [!Ref EnableGoogleLogin, 'true']
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Equals: [!Ref DeploymentEnvironment, dev]
+            - Fn::Not:
+                - Fn::Equals: [!Ref GoogleOAuthClientId, '']
+            - Fn::Not:
+                - Fn::Equals: [!Ref GoogleOAuthSecretArn, '']
+        AssertDescription: Enable Google login in dev with a domain, Google Web client ID, and secret ARN.
   PushDeliveryCredentials:
     RuleCondition:
       Fn::Equals: [!Ref EnablePushDelivery, 'true']
@@ -226,9 +288,193 @@ Globals:
         RATE_MODEL_GLOBAL_PER_DAY: !Ref RateModelGlobalPerDay
 Resources:
   ServiceApi:
-    Type: AWS::Serverless::HttpApi
+    Type: AWS::ApiGatewayV2::Api
     Properties:
-      Name: !Sub ${AWS::StackName}-api
+      Body:
+        openapi: 3.0.1
+        info:
+          title: !Sub ${AWS::StackName}-api
+          version: '1.0'
+        tags:
+          - name: httpapi:createdBy
+            x-amazon-apigateway-tag-value: SAM
+        components:
+          securitySchemes:
+            PipGuestAndCognito: !If
+              - GuestIdentityEnabled
+              - type: apiKey
+                name: Authorization
+                in: header
+                x-amazon-apigateway-authorizer:
+                  type: request
+                  identitySource: '$request.header.Authorization'
+                  authorizerPayloadFormatVersion: '2.0'
+                  enableSimpleResponses: true
+                  authorizerResultTtlInSeconds: 0
+                  authorizerUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${PipGuestAuthorizerFunctionAliaslive}/invocations
+              - !Ref 'AWS::NoValue'
+            EnrollmentJwt:
+              type: oauth2
+              x-amazon-apigateway-authorizer:
+                type: jwt
+                identitySource: "$request.header.Authorization"
+                jwtConfiguration:
+                  issuer: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
+                  audience: [!Ref EnrollmentUserPoolClient]
+        paths:
+          /health:
+            get: &PublicApiRoute
+              responses: {}
+              x-amazon-apigateway-integration: &ApiAliasIntegration
+                type: aws_proxy
+                httpMethod: POST
+                payloadFormatVersion: '2.0'
+                uri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiFunctionAliaslive}/invocations
+          /v1/agent/turns: !If
+            - PipAgentEnabled
+            - post:
+                responses: {}
+                security: !If
+                  - GuestIdentityEnabled
+                  - [{PipGuestAndCognito: []}]
+                  - [{EnrollmentJwt: []}]
+                x-amazon-apigateway-integration: *ApiAliasIntegration
+            - !Ref AWS::NoValue
+          /v1/content/manifest:
+            get: *PublicApiRoute
+          /v1/crypto/scopes/{scopeId}/epochs/{epoch}: !If
+            - ProtectedLifecycleEnabled
+            - put: &ProtectedApiRoute
+                responses: {}
+                security: [{EnrollmentJwt: []}]
+                x-amazon-apigateway-integration: *ApiAliasIntegration
+            - !Ref AWS::NoValue
+          /v1/crypto/scopes/{scopeId}/keys: !If
+            - ProtectedLifecycleEnabled
+            - get: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/erasures/{erasureId}: !If
+            - LifecycleErasureEnabled
+            - get: *PublicApiRoute
+            - !Ref AWS::NoValue
+          /v1/guide/help: !If
+            - GuideHelpEnabled
+            - post: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/guest/challenges: !If
+            - GuestIdentityEnabled
+            - post: &GuestIdentityApiRoute
+                responses: {}
+                x-amazon-apigateway-integration:
+                  type: aws_proxy
+                  httpMethod: POST
+                  payloadFormatVersion: '2.0'
+                  uri: !Ref GuestIdentityFunctionAliaslive
+            - !Ref AWS::NoValue
+          /v1/guest/sessions: !If
+            - GuestIdentityEnabled
+            - post: *GuestIdentityApiRoute
+            - !Ref AWS::NoValue
+          /v1/households:
+            get: *ProtectedApiRoute
+            post: *ProtectedApiRoute
+          /v1/households/{householdId}:
+            get: *ProtectedApiRoute
+            patch: *ProtectedApiRoute
+            delete: !If [LifecycleErasureEnabled, *ProtectedApiRoute, !Ref AWS::NoValue]
+          /v1/households/{householdId}/caregivers:
+            get: *ProtectedApiRoute
+          /v1/households/{householdId}/changes: !If
+            - ProtectedLifecycleEnabled
+            - get: *ProtectedApiRoute
+              post: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/households/{householdId}/devices/claims:
+            post: *ProtectedApiRoute
+          /v1/households/{householdId}/devices/{id}: !If
+            - ProtectedLifecycleEnabled
+            - get: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/households/{householdId}/devices/{id}/approve: !If
+            - ProtectedLifecycleEnabled
+            - post: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/households/{householdId}/devices/{id}/grant: !If
+            - ProtectedLifecycleEnabled
+            - delete: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/households/{householdId}/invites:
+            post: *ProtectedApiRoute
+          /v1/memory/scopes: !If
+            - ProtectedLifecycleEnabled
+            - get: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/memory/scopes/{scopeId}:
+            delete: !If [LifecycleErasureEnabled, *ProtectedApiRoute, !Ref AWS::NoValue]
+            get: !If [ProtectedLifecycleEnabled, *ProtectedApiRoute, !Ref AWS::NoValue]
+          /v1/memory/scopes/{scopeId}/changes: !If
+            - ProtectedLifecycleEnabled
+            - get: *ProtectedApiRoute
+              post: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/memory/scopes/{scopeId}/generation-requests: !If
+            - ProtectedLifecycleEnabled
+            - post: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/memory/scopes/{scopeId}/generation-requests/{jobId}: !If
+            - ProtectedLifecycleEnabled
+            - get: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/memory/scopes/{scopeId}/generation-results: !If
+            - ProtectedLifecycleEnabled
+            - get: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/memory/scopes/{scopeId}/snapshot: !If
+            - ProtectedLifecycleEnabled
+            - get: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/memory/sync-sessions/{syncId}: !If
+            - ProtectedLifecycleEnabled
+            - delete: *ProtectedApiRoute
+              get: *ProtectedApiRoute
+              put: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/memory/sync-sessions/{syncId}/chunks/{chunkId}: !If
+            - ProtectedLifecycleEnabled
+            - get: *ProtectedApiRoute
+              put: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/memory/sync-sessions/{syncId}/commit: !If
+            - ProtectedLifecycleEnabled
+            - post: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/users/me:
+            get: *ProtectedApiRoute
+            patch: *ProtectedApiRoute
+            put: *ProtectedApiRoute
+            delete: !If [LifecycleErasureEnabled, *ProtectedApiRoute, !Ref AWS::NoValue]
+          /v1/users/me/devices: !If
+            - ProtectedLifecycleEnabled
+            - get: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/users/me/devices/{deviceId}/push-registration: !If
+            - ProtectedLifecycleEnabled
+            - delete: *ProtectedApiRoute
+              put: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+          /v1/users/me/devices/{id}: !If
+            - ProtectedLifecycleEnabled
+            - delete: *ProtectedApiRoute
+              put: *ProtectedApiRoute
+            - !Ref AWS::NoValue
+  ServiceApiApiGatewayDefaultStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref ServiceApi
+      StageName: $default
+      AutoDeploy: true
+      Tags:
+        httpapi:createdBy: SAM
       DefaultRouteSettings:
         ThrottlingRateLimit: !Ref GatewayDefaultRequestsPerSecond
         ThrottlingBurstLimit: !Ref GatewayDefaultBurst
@@ -251,14 +497,6 @@ Resources:
               ThrottlingBurstLimit: 2
               ThrottlingRateLimit: 1
           - !Ref 'AWS::NoValue'
-      Auth:
-        Authorizers:
-          EnrollmentJwt:
-            IdentitySource: "$request.header.Authorization"
-            JwtConfiguration:
-              issuer: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
-              audience:
-                - !Ref EnrollmentUserPoolClient
   RateCounters:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: RetainExceptOnCreate
@@ -290,10 +528,15 @@ Resources:
           KeyType: HASH
       SSESpecification:
         SSEEnabled: true
-  ProbeRuntimeRole:
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/api
+      RetentionInDays: 14
+  ApiRuntimeRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: !Sub ${AWS::StackName}-ProbeRuntime
+      RoleName: !Sub ${AWS::StackName}-ApiRuntime
       Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
       PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
       AssumeRolePolicyDocument:
@@ -304,80 +547,25 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
-        - PolicyName: ProbeExecution
+        - PolicyName: ApiExecution
           PolicyDocument:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
                 Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt ProbeLogs.Arn
+                Resource: !GetAtt ApiLogs.Arn
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
               - Effect: Allow
                 Action: dynamodb:UpdateItem
                 Resource: !GetAtt RateCounters.Arn
                 Condition:
                   ForAllValues:StringLike:
-                    dynamodb:LeadingKeys: request#guest#*
-                  'Null':
-                    dynamodb:LeadingKeys: 'false'
-  ContentManifestRateFunctionRole:
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: !Sub ${AWS::StackName}-ContentManifestRateRuntime
-      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: lambda.amazonaws.com
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: ContentManifestRateExecution
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt ContentManifestLogs.Arn
-              - Effect: Allow
-                Action: dynamodb:UpdateItem
-                Resource: !GetAtt RateCounters.Arn
-                Condition:
-                  ForAllValues:StringLike:
-                    dynamodb:LeadingKeys: request#guest#*
-                  'Null':
-                    dynamodb:LeadingKeys: 'false'
-              - Effect: Allow
-                Action: s3:GetObjectVersion
-                Resource: !Sub ${ContentBucket.Arn}/bundles/*
-  EnrollmentRateFunctionRole:
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: !Sub ${AWS::StackName}-EnrollmentRateRuntime
-      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: lambda.amazonaws.com
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: EnrollmentRateExecution
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt EnrollmentLogs.Arn
-              - Effect: Allow
-                Action: dynamodb:UpdateItem
-                Resource: !GetAtt RateCounters.Arn
-                Condition:
-                  ForAllValues:StringLike:
-                    dynamodb:LeadingKeys: request#account#*
+                    dynamodb:LeadingKeys: !If
+                      - PipAgentEnabled
+                      - [request#guest#*, request#guest-installation#*, request#account#*, model#minute#*, model#day#*, model#global#*]
+                      - [request#guest#*, request#account#*]
                   'Null':
                     dynamodb:LeadingKeys: 'false'
               - Effect: Allow
@@ -388,51 +576,61 @@ Resources:
                 Resource:
                   - !GetAtt EnrollmentTable.Arn
                   - !Sub ${EnrollmentTable.Arn}/index/MembershipByUser
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource: !Sub ${ContentBucket.Arn}/bundles/*
               - !If
                 - ErasureRestoreLedgerEnabled
                 - Effect: Allow
                   Action: dynamodb:GetItem
                   Resource: {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerArn'}
                 - !Ref AWS::NoValue
-  GuideHelpRateFunctionRole:
-    Condition: GuideHelpEnabled
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: !Sub ${AWS::StackName}-GuideHelpRateRuntime
-      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: lambda.amazonaws.com
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: GuideHelpRateExecution
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt GuideHelpLogs.Arn
-              - Effect: Allow
-                Action: dynamodb:UpdateItem
-                Resource: !GetAtt RateCounters.Arn
-                Condition:
-                  ForAllValues:StringLike:
-                    dynamodb:LeadingKeys: request#account#*
-                  'Null':
-                    dynamodb:LeadingKeys: 'false'
-              - Effect: Allow
-                Action: bedrock:InvokeModel
-                Resource: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
-  ProbeLogs:
-    Type: AWS::Logs::LogGroup
-    Properties:
-      LogGroupName: !Sub /agentbaby/${AWS::StackName}/probe
-      RetentionInDays: 14
-  ProbeFunction:
+              - !If
+                - LifecycleErasureEnabled
+                - Effect: Allow
+                  Action: dynamodb:PutItem
+                  Resource: {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerArn'}
+                  Condition:
+                    ForAllValues:StringEquals:
+                      dynamodb:LeadingKeys: RESTORE-SUPPRESSION
+                    'Null':
+                      dynamodb:LeadingKeys: 'false'
+                - !Ref AWS::NoValue
+              - !If
+                - ProtectedLifecycleEnabled
+                - Effect: Allow
+                  Action: [s3:PutObject, s3:GetObject, s3:GetObjectVersion]
+                  Resource: !Sub ${LifecycleCiphertextBucket.Arn}/scopes/*
+                - !Ref AWS::NoValue
+              - !If
+                - GuideHelpEnabled
+                - Effect: Allow
+                  Action: bedrock:InvokeModel
+                  Resource: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
+                - !Ref AWS::NoValue
+              - !If
+                - PipAgentEnabled
+                - Effect: Allow
+                  Action: secretsmanager:GetSecretValue
+                  Resource: !Ref PipFireworksSecretArn
+                  Condition:
+                    StringEquals:
+                      aws:ResourceAccount: !Ref AWS::AccountId
+                      secretsmanager:VersionStage: AWSCURRENT
+                - !Ref AWS::NoValue
+              - !If
+                - PipAgentEnabled
+                - Effect: Allow
+                  Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+                  Resource: !GetAtt PipTurnReceipts.Arn
+                - !Ref AWS::NoValue
+              - !If
+                - PipAgentEnabled
+                - Effect: Allow
+                  Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+                  Resource: !GetAtt RateEntitlements.Arn
+                - !Ref AWS::NoValue
+  ApiFunction:
     Type: AWS::Serverless::Function
     Metadata:
       BuildMethod: makefile
@@ -441,21 +639,55 @@ Resources:
       Architectures: [x86_64]
       Handler: bootstrap
       CodeUri: .
-      Role: !GetAtt ProbeRuntimeRole.Arn
-      Timeout: 3
+      Role: !GetAtt ApiRuntimeRole.Arn
+      Tracing: Active
+      MemorySize: 2048
+      Timeout: 20
+      AutoPublishAlias: live
+      AutoPublishAliasAllProperties: true
+      ProvisionedConcurrencyConfig:
+        ProvisionedConcurrentExecutions: 1
       LoggingConfig:
-        LogGroup: !Ref ProbeLogs
+        LogGroup: !Ref ApiLogs
       Environment:
         Variables:
+          ENROLLMENT_TABLE: !Ref EnrollmentTable
+          ENROLLMENT_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
           RATE_GUEST_PEPPER: !Ref RateGuestPepper
-      Events:
-        GetProbe:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /health
-            PayloadFormatVersion: '2.0'
+          CONTENT_BUCKET: !Ref ContentBucket
+          CONTENT_BUNDLE_SHA256: !Ref ContentBundleSha256
+          CONTENT_BUNDLE_VERSION_ID: !Ref ContentBundleVersionId
+          GUIDE_ENABLED: !If [GuideHelpEnabled, '1', '0']
+          PIP_ENABLED: !If [PipAgentEnabled, '1', '0']
+          PIP_STREAM_ENABLED: !If [PipStreamingEnabled, '1', '0']
+          RATE_ENTITLEMENTS_TABLE: !If [PipAgentEnabled, !Ref RateEntitlements, !Ref AWS::NoValue]
+          PIP_FIREWORKS_SECRET_ARN: !If [PipAgentEnabled, !Ref PipFireworksSecretArn, !Ref AWS::NoValue]
+          PIP_TURNS_TABLE: !If [PipAgentEnabled, !Ref PipTurnReceipts, !Ref AWS::NoValue]
+          LIFECYCLE_ENABLED: !If [ProtectedLifecycleEnabled, '1', '0']
+          LIFECYCLE_ERASURE_ENABLED: !If [LifecycleErasureEnabled, '1', '0']
+          LIFECYCLE_ERASURE_LEDGER: !If [ErasureRestoreLedgerEnabled, {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerName'}, !Ref AWS::NoValue]
+          LIFECYCLE_ERASURE_POOL: !If [LifecycleErasureEnabled, !Ref EnrollmentUserPool, !Ref AWS::NoValue]
+          LIFECYCLE_DEV_ACTORS: !If [ProtectedLifecycleEnabled, !Ref DevLifecycleActors, !Ref AWS::NoValue]
+          LIFECYCLE_DEV_ACTORS_EXPIRE_AT: !If [ProtectedLifecycleEnabled, !Ref DevLifecycleActorsExpireAt, !Ref AWS::NoValue]
+          LIFECYCLE_CIPHERTEXT_BUCKET: !If [ProtectedLifecycleEnabled, !Ref LifecycleCiphertextBucket, !Ref AWS::NoValue]
+          LIFECYCLE_CURSOR_KEY: !If [ProtectedLifecycleEnabled, !Ref DevLifecycleCursorKey, !Ref AWS::NoValue]
+          LIFECYCLE_ORIGIN: !If [ProtectedLifecycleEnabled, !Ref DevLifecycleOrigin, !Ref AWS::NoValue]
+          LIFECYCLE_PUSH_ENABLED: !If [PushDeliveryEnabled, '1', '0']
+          LIFECYCLE_PUSH_TOKEN_KEY: !If [PushDeliveryEnabled, !Ref DevPushTokenKey, !Ref AWS::NoValue]
+          LIFECYCLE_GENERATION_ENABLED: !If [SyntheticMemoryGenerationEnabled, '1', '0']
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunctionAliaslive
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ServiceApi}/*/*/*
+  # Keep pre-cutover logs on their existing retention schedule.
+  ProbeLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/probe
+      RetentionInDays: 14
   ContentBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: RetainExceptOnCreate
@@ -499,34 +731,6 @@ Resources:
     Properties:
       LogGroupName: !Sub /agentbaby/${AWS::StackName}/content-manifest
       RetentionInDays: 14
-  ContentManifestFunction:
-    Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: makefile
-    Properties:
-      Runtime: provided.al2023
-      Architectures: [x86_64]
-      Handler: bootstrap
-      CodeUri: .
-      Role: !GetAtt ContentManifestRateFunctionRole.Arn
-      MemorySize: 128
-      Timeout: 3
-      LoggingConfig:
-        LogGroup: !Ref ContentManifestLogs
-      Environment:
-        Variables:
-          RATE_GUEST_PEPPER: !Ref RateGuestPepper
-          CONTENT_BUCKET: !Ref ContentBucket
-          CONTENT_BUNDLE_SHA256: !Ref ContentBundleSha256
-          CONTENT_BUNDLE_VERSION_ID: !Ref ContentBundleVersionId
-      Events:
-        GetContentManifest:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/content/manifest
-            PayloadFormatVersion: '2.0'
   EnrollmentUserPool:
     Type: AWS::Cognito::UserPool
     DeletionPolicy: RetainExceptOnCreate
@@ -534,8 +738,8 @@ Resources:
     Properties:
       UserPoolName: !Sub ${AWS::StackName}-accounts
       AdminCreateUserConfig:
-        AllowAdminCreateUserOnly: !If [DevelopmentDeployment, true, false]
-      AutoVerifiedAttributes: !If [DevelopmentDeployment, !Ref AWS::NoValue, [email]]
+        AllowAdminCreateUserOnly: false
+      AutoVerifiedAttributes: [email]
       UsernameConfiguration:
         CaseSensitive: false
   EnrollmentUserPoolClient:
@@ -548,13 +752,45 @@ Resources:
       GenerateSecret: false
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
-      ExplicitAuthFlows: !If
-        - DevelopmentDeployment
-        - [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
-        - [ALLOW_USER_SRP_AUTH, ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      AllowedOAuthFlowsUserPoolClient: !If [GoogleLoginEnabled, true, !Ref 'AWS::NoValue']
+      AllowedOAuthFlows: !If [GoogleLoginEnabled, [code], !Ref 'AWS::NoValue']
+      AllowedOAuthScopes: !If
+        - GoogleLoginEnabled
+        - [openid, email, profile, aws.cognito.signin.user.admin]
+        - !Ref 'AWS::NoValue'
+      SupportedIdentityProviders: !If
+        - GoogleLoginEnabled
+        - [COGNITO, !Ref GoogleIdentityProvider]
+        - !Ref 'AWS::NoValue'
+      CallbackURLs: !If [GoogleLoginEnabled, ['com.agentbaby.ios://oauth/callback'], !Ref 'AWS::NoValue']
+      LogoutURLs: !If [GoogleLoginEnabled, ['com.agentbaby.ios://oauth/signout'], !Ref 'AWS::NoValue']
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       AccessTokenValidity: 15
       TokenValidityUnits:
         AccessToken: minutes
+  EnrollmentUserPoolDomain:
+    Condition: ManageCognitoDomain
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref CognitoDomainPrefix
+      UserPoolId: !Ref EnrollmentUserPool
+  GoogleIdentityProvider:
+    Condition: GoogleLoginEnabled
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Properties:
+      UserPoolId: !Ref EnrollmentUserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleOAuthClientId
+        client_secret: !If
+          - UseGoogleOAuthSecretVersion
+          - !Sub '{{resolve:secretsmanager:${GoogleOAuthSecretArn}:SecretString:clientSecret::${GoogleOAuthSecretVersionId}}}'
+          - !Sub '{{resolve:secretsmanager:${GoogleOAuthSecretArn}:SecretString:clientSecret}}'
+        authorize_scopes: openid email profile
+      AttributeMapping:
+        email: email
+        email_verified: email_verified
   EnrollmentTable:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: RetainExceptOnCreate
@@ -600,35 +836,6 @@ Resources:
     Properties:
       LogGroupName: !Sub /agentbaby/${AWS::StackName}/guide-help
       RetentionInDays: 14
-  GuideHelpFunction:
-    Condition: GuideHelpEnabled
-    Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: makefile
-    Properties:
-      Runtime: provided.al2023
-      Architectures: [x86_64]
-      Handler: bootstrap
-      CodeUri: .
-      Role: !GetAtt GuideHelpRateFunctionRole.Arn
-      MemorySize: 256
-      Timeout: 4
-      ReservedConcurrentExecutions: 2
-      LoggingConfig:
-        LogGroup: !Ref GuideHelpLogs
-      Environment:
-        Variables:
-          GUIDE_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
-      Events:
-        ChooseAppHelp:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: POST
-            Path: /v1/guide/help
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
   PipAgentLogs:
     Condition: PipAgentEnabled
     Type: AWS::Logs::LogGroup
@@ -651,77 +858,191 @@ Resources:
         Enabled: true
       SSESpecification:
         SSEEnabled: true
-  PipFireworksFunctionRole:
-    Condition: PipAgentEnabled
-    Type: AWS::IAM::Role
+  GuestIdentityTable:
+    Condition: GuestIdentityEnabled
+    Type: AWS::DynamoDB::Table
     Properties:
-      RoleName: !Sub ${AWS::StackName}-PipFireworksRuntime
-      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
-      AssumeRolePolicyDocument:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: deleteAt
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+  GuestIdentityLogs:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/guest-identity
+      RetentionInDays: 14
+  PipGuestAuthorizerLogs:
+    Condition: TurnAuthorizerEnabled
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /agentbaby/${AWS::StackName}/pip-guest-authorizer
+      RetentionInDays: 14
+  GuestApiXRayPolicy:
+    Condition: TurnAuthorizerEnabled
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: ApiXRay
+      Roles:
+        - agentbaby-dev-PipGuestAuthorizerRuntime
+        - !If [GuestIdentityEnabled, agentbaby-dev-GuestIdentityRuntime, !Ref 'AWS::NoValue']
+      PolicyDocument:
         Version: '2012-10-17'
         Statement:
           - Effect: Allow
-            Principal:
-              Service: lambda.amazonaws.com
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: PipFireworksExecution
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: secretsmanager:GetSecretValue
-                Resource: !Ref PipFireworksSecretArn
-                Condition:
-                  StringEquals:
-                    aws:ResourceAccount: !Ref AWS::AccountId
-                    secretsmanager:VersionStage: AWSCURRENT
-              - Effect: Allow
-                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
-                Resource: !GetAtt PipTurnReceipts.Arn
-              - Effect: Allow
-                Action: dynamodb:UpdateItem
-                Resource: !GetAtt RateCounters.Arn
-              - Effect: Allow
-                Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
-                Resource: !GetAtt RateEntitlements.Arn
-              - Effect: Allow
-                Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt PipAgentLogs.Arn
-  PipAgentFunction:
-    Condition: PipAgentEnabled
+            Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+            Resource: '*'
+  GuestIdentityFunction:
+    Condition: GuestIdentityEnabled
     Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: makefile
     Properties:
-      Runtime: provided.al2023
+      Tracing: Active
+      Runtime: python3.12
       Architectures: [x86_64]
-      Handler: bootstrap
-      CodeUri: .
-      Role: !GetAtt PipFireworksFunctionRole.Arn
-      MemorySize: 256
-      Timeout: 8
-      ReservedConcurrentExecutions: 2
+      CodeUri: guest-identity/
+      Handler: session.handler
+      MemorySize: 2048
+      Timeout: 12
+      AutoPublishAlias: live
+      AutoPublishAliasAllProperties: true
+      ProvisionedConcurrencyConfig:
+        ProvisionedConcurrentExecutions: 1
+      ReservedConcurrentExecutions: 4
+      Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-GuestIdentityRuntime
       LoggingConfig:
-        LogGroup: !Ref PipAgentLogs
+        LogGroup: !Ref GuestIdentityLogs
       Environment:
         Variables:
-          RATE_ENTITLEMENTS_TABLE: !Ref RateEntitlements
+          GUEST_IDENTITY_TABLE: !Ref GuestIdentityTable
+          RATE_GUEST_PEPPER: !Ref RateGuestPepper
+          APP_ATTEST_APP_ID: !Ref GuestAppAttestAppId
+          APP_ATTEST_ENVIRONMENT: !Ref GuestAppAttestEnvironment
+  GuestIdentityInvokePermission:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref GuestIdentityFunctionAliaslive
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ServiceApi}/*/POST/v1/guest/*
+  PipGuestAuthorizerFunction:
+    Condition: TurnAuthorizerEnabled
+    Type: AWS::Serverless::Function
+    Properties:
+      Tracing: Active
+      Runtime: python3.12
+      Architectures: [x86_64]
+      CodeUri: guest-identity/
+      Handler: authorize.handler
+      MemorySize: 2048
+      Timeout: 6
+      AutoPublishAlias: live
+      AutoPublishAliasAllProperties: true
+      ProvisionedConcurrencyConfig:
+        ProvisionedConcurrentExecutions: 1
+      Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-PipGuestAuthorizerRuntime
+      LoggingConfig:
+        LogGroup: !Ref PipGuestAuthorizerLogs
+      Environment:
+        Variables:
+          GUEST_IDENTITY_TABLE: !If [GuestIdentityEnabled, !Ref GuestIdentityTable, !Ref 'AWS::NoValue']
           PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
-          PIP_APPROVED_INPUT_SHA256: !Ref PipApprovedInputSha256
-          PIP_FIREWORKS_SECRET_ARN: !Ref PipFireworksSecretArn
-          PIP_TURNS_TABLE: !Ref PipTurnReceipts
-      Events:
-        RunPipTurn:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: POST
-            Path: /v1/agent/turns
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
+          PIP_CLIENT_ID: !Ref EnrollmentUserPoolClient
+  PipGuestAuthorizerAliasInvokePermission:
+    Condition: GuestIdentityEnabled
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PipGuestAuthorizerFunctionAliaslive
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ServiceApi}/authorizers/*
+  PipStreamApi:
+    Condition: PipStreamingEnabled
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Name: !Sub ${AWS::StackName}-pip-stream
+      EndpointConfiguration:
+        Types: [REGIONAL]
+      FailOnWarnings: true
+      Mode: overwrite
+      Tags:
+        - Key: agentbaby:deployment
+          Value: pip-stream
+      Body:
+        swagger: '2.0'
+        info:
+          title: !Sub ${AWS::StackName}-pip-stream
+          version: '1.0'
+        securityDefinitions:
+          PipTurnIdentity:
+            type: apiKey
+            name: Authorization
+            in: header
+            x-amazon-apigateway-authtype: custom
+            x-amazon-apigateway-authorizer:
+              type: request
+              identitySource: method.request.header.Authorization
+              authorizerResultTtlInSeconds: 0
+              authorizerUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${PipGuestAuthorizerFunctionAliaslive}/invocations
+        paths:
+          /v1/agent/turns:
+            post:
+              security: [{PipTurnIdentity: []}]
+              responses:
+                '200':
+                  description: Pip turn result
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                responseTransferMode: STREAM
+                timeoutInMillis: 20000
+                uri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2021-11-15/functions/${ApiFunctionAliaslive}/response-streaming-invocations
+  # Change the deployment logical ID when changing the REST API definition.
+  PipStreamDeploymentV1:
+    Condition: PipStreamingEnabled
+    Type: AWS::ApiGateway::Deployment
+    Properties:
+      RestApiId: !Ref PipStreamApi
+  PipStreamStage:
+    Condition: PipStreamingEnabled
+    Type: AWS::ApiGateway::Stage
+    DependsOn: [PipStreamInvokePermission, PipStreamAuthorizerInvokePermission]
+    Properties:
+      RestApiId: !Ref PipStreamApi
+      DeploymentId: !Ref PipStreamDeploymentV1
+      StageName: dev
+      Tags:
+        - Key: agentbaby:deployment
+          Value: pip-stream
+      MethodSettings:
+        - ResourcePath: /~1v1~1agent~1turns
+          HttpMethod: POST
+          ThrottlingBurstLimit: 2
+          ThrottlingRateLimit: 1
+  PipStreamInvokePermission:
+    Condition: PipStreamingEnabled
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ApiFunctionAliaslive
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${PipStreamApi}/dev/POST/v1/agent/turns
+  PipStreamAuthorizerInvokePermission:
+    Condition: PipStreamingEnabled
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PipGuestAuthorizerFunctionAliaslive
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${PipStreamApi}/authorizers/*
   LifecycleCiphertextBucket:
     Condition: ProtectedLifecycleEnabled
     Type: AWS::S3::Bucket
@@ -766,322 +1087,6 @@ Resources:
     Properties:
       LogGroupName: !Sub /agentbaby/${AWS::StackName}/lifecycle
       RetentionInDays: 14
-  LifecycleRuntimeRole:
-    Condition: ProtectedLifecycleEnabled
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: !Sub ${AWS::StackName}-LifecycleRuntime
-      Path: !Sub /agentbaby/${DeploymentEnvironment}/runtime/
-      PermissionsBoundary: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/agentbaby/${DeploymentEnvironment}/${AWS::StackName}-app-runtime-boundary
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: lambda.amazonaws.com
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: LifecycleRuntime
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt LifecycleLogs.Arn
-              - Effect: Allow
-                Action: [dynamodb:UpdateItem]
-                Resource: !GetAtt RateCounters.Arn
-                Condition:
-                  ForAllValues:StringLike:
-                    dynamodb:LeadingKeys: [request#account#*, request#guest#*]
-                  'Null':
-                    dynamodb:LeadingKeys: 'false'
-              - Effect: Allow
-                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:ConditionCheckItem, dynamodb:Query]
-                Resource: !GetAtt EnrollmentTable.Arn
-              - Effect: Allow
-                Action: [s3:PutObject, s3:GetObject, s3:GetObjectVersion]
-                Resource: !Sub ${LifecycleCiphertextBucket.Arn}/scopes/*
-              - !If
-                - ErasureRestoreLedgerEnabled
-                - Effect: Allow
-                  Action: [dynamodb:GetItem, dynamodb:PutItem]
-                  Resource: {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerArn'}
-                  Condition:
-                    ForAllValues:StringEquals:
-                      dynamodb:LeadingKeys: RESTORE-SUPPRESSION
-                    'Null':
-                      dynamodb:LeadingKeys: 'false'
-                - !Ref AWS::NoValue
-  LifecycleFunction:
-    Condition: ProtectedLifecycleEnabled
-    Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: makefile
-    Properties:
-      Runtime: provided.al2023
-      Architectures: [x86_64]
-      Handler: bootstrap
-      CodeUri: .
-      Role: !GetAtt LifecycleRuntimeRole.Arn
-      MemorySize: 384
-      Timeout: 20
-      ReservedConcurrentExecutions: 3
-      LoggingConfig:
-        LogGroup: !Ref LifecycleLogs
-      Environment:
-        Variables:
-          ENROLLMENT_TABLE: !Ref EnrollmentTable
-          LIFECYCLE_ERASURE_LEDGER:
-            Fn::If:
-              - ErasureRestoreLedgerEnabled
-              - {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerName'}
-              - !Ref AWS::NoValue
-          ENROLLMENT_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
-          LIFECYCLE_DEV_ACTORS: !Ref DevLifecycleActors
-          LIFECYCLE_DEV_ACTORS_EXPIRE_AT: !Ref DevLifecycleActorsExpireAt
-          LIFECYCLE_CIPHERTEXT_BUCKET: !Ref LifecycleCiphertextBucket
-          LIFECYCLE_CURSOR_KEY: !Ref DevLifecycleCursorKey
-          LIFECYCLE_ORIGIN: !Ref DevLifecycleOrigin
-          LIFECYCLE_PUSH_ENABLED: !If [PushDeliveryEnabled, '1', '0']
-          LIFECYCLE_PUSH_TOKEN_KEY: !If [PushDeliveryEnabled, !Ref DevPushTokenKey, !Ref AWS::NoValue]
-          LIFECYCLE_GENERATION_ENABLED: !If [SyntheticMemoryGenerationEnabled, '1', '0']
-          RATE_GUEST_PEPPER: !Ref RateGuestPepper
-      Events:
-        RegisterPush:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: PUT
-            Path: /v1/users/me/devices/{deviceId}/push-registration
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        RemovePush:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: DELETE
-            Path: /v1/users/me/devices/{deviceId}/push-registration
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        RequestMemoryGeneration:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: POST
-            Path: /v1/memory/scopes/{scopeId}/generation-requests
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        ReadMemoryGeneration:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/memory/scopes/{scopeId}/generation-requests/{jobId}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        ReadMemoryGenerationResults:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/memory/scopes/{scopeId}/generation-results
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        GetHouseholdDevice:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/households/{householdId}/devices/{id}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        ApproveHouseholdDevice:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: POST
-            Path: /v1/households/{householdId}/devices/{id}/approve
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        RevokeHouseholdDevice:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: DELETE
-            Path: /v1/households/{householdId}/devices/{id}/grant
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        HouseholdAppendChange:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: POST
-            Path: /v1/households/{householdId}/changes
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        HouseholdReadChanges:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/households/{householdId}/changes
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        StartMemorySync:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: PUT
-            Path: /v1/memory/sync-sessions/{syncId}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        GetMemorySync:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/memory/sync-sessions/{syncId}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        AbortMemorySync:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: DELETE
-            Path: /v1/memory/sync-sessions/{syncId}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        PutMemoryChunk:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: PUT
-            Path: /v1/memory/sync-sessions/{syncId}/chunks/{chunkId}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        ReadMemoryChunk:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/memory/sync-sessions/{syncId}/chunks/{chunkId}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        CommitMemorySync:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: POST
-            Path: /v1/memory/sync-sessions/{syncId}/commit
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        MemoryAppendChange:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: POST
-            Path: /v1/memory/scopes/{scopeId}/changes
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        MemoryReadChanges:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/memory/scopes/{scopeId}/changes
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        GetMemoryScope:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/memory/scopes/{scopeId}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        EnrollPersonalDevice:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: PUT
-            Path: /v1/users/me/devices/{id}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        RevokePersonalDevice:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: DELETE
-            Path: /v1/users/me/devices/{id}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        ReadScopeKeys:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/crypto/scopes/{scopeId}/keys
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        WriteKeyEpoch:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: PUT
-            Path: /v1/crypto/scopes/{scopeId}/epochs/{epoch}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        ListMemoryScopes:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/memory/scopes
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        ListPersonalDevices:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/users/me/devices
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        GetMemorySnapshot:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/memory/scopes/{scopeId}/snapshot
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
   ChangeDeliveryDeadLetters:
     Condition: ChangeDeliveryEnabled
     Type: AWS::SQS::Queue
@@ -1289,73 +1294,6 @@ Resources:
       Threshold: 1
       ComparisonOperator: GreaterThanOrEqualToThreshold
       TreatMissingData: notBreaching
-  LifecycleEraseFunction:
-    Condition: LifecycleErasureEnabled
-    Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: makefile
-    Properties:
-      Runtime: provided.al2023
-      Architectures: [x86_64]
-      Handler: bootstrap
-      CodeUri: .
-      Role: !GetAtt LifecycleRuntimeRole.Arn
-      MemorySize: 384
-      Timeout: 20
-      ReservedConcurrentExecutions: 3
-      LoggingConfig:
-        LogGroup: !Ref LifecycleLogs
-      Environment:
-        Variables:
-          ENROLLMENT_TABLE: !Ref EnrollmentTable
-          LIFECYCLE_ERASURE_LEDGER:
-            Fn::If:
-              - ErasureRestoreLedgerEnabled
-              - {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerName'}
-              - !Ref AWS::NoValue
-          LIFECYCLE_ERASURE_POOL: !Ref EnrollmentUserPool
-          ENROLLMENT_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
-          LIFECYCLE_DEV_ACTORS: !Ref DevLifecycleActors
-          LIFECYCLE_DEV_ACTORS_EXPIRE_AT: !Ref DevLifecycleActorsExpireAt
-          LIFECYCLE_CIPHERTEXT_BUCKET: !Ref LifecycleCiphertextBucket
-          LIFECYCLE_CURSOR_KEY: !Ref DevLifecycleCursorKey
-          LIFECYCLE_ORIGIN: !Ref DevLifecycleOrigin
-          RATE_GUEST_PEPPER: !Ref RateGuestPepper
-      Events:
-        EraseProfile:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: DELETE
-            Path: /v1/users/me
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        EraseHousehold:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: DELETE
-            Path: /v1/households/{householdId}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        EraseMemoryScope:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: DELETE
-            Path: /v1/memory/scopes/{scopeId}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        GetErasureStatus:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/erasures/{erasureId}
-            PayloadFormatVersion: '2.0'
   LifecycleErasureWorkerRole:
     Condition: LifecycleErasureEnabled
     Type: AWS::IAM::Role
@@ -1428,125 +1366,20 @@ Resources:
           Properties:
             Name: !Sub ${AWS::StackName}-erasure-worker
             Schedule: rate(1 minute)
-  EnrollmentFunction:
-    Type: AWS::Serverless::Function
-    Metadata:
-      BuildMethod: makefile
-    Properties:
-      Runtime: provided.al2023
-      Architectures: [x86_64]
-      Handler: bootstrap
-      CodeUri: .
-      Role: !GetAtt EnrollmentRateFunctionRole.Arn
-      MemorySize: 256
-      Timeout: 8
-      LoggingConfig:
-        LogGroup: !Ref EnrollmentLogs
-      Environment:
-        Variables:
-          ENROLLMENT_TABLE: !Ref EnrollmentTable
-          LIFECYCLE_ERASURE_LEDGER:
-            Fn::If:
-              - ErasureRestoreLedgerEnabled
-              - {'Fn::ImportValue': !Sub '${ErasureStateStackName}:LedgerName'}
-              - !Ref AWS::NoValue
-          ENROLLMENT_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
-      Events:
-        PatchUserPreference:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: PATCH
-            Path: /v1/users/me
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        PatchHouseholdPreference:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: PATCH
-            Path: /v1/households/{householdId}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        GetUser:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/users/me
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        ListHouseholds:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/households
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        GetHousehold:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/households/{householdId}
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        ListCaregivers:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: GET
-            Path: /v1/households/{householdId}/caregivers
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        ProvisionUser:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: PUT
-            Path: /v1/users/me
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        CreateHousehold:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: POST
-            Path: /v1/households
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        IssueInvite:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: POST
-            Path: /v1/households/{householdId}/invites
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
-        ClaimDevice:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref ServiceApi
-            Method: POST
-            Path: /v1/households/{householdId}/devices/claims
-            PayloadFormatVersion: '2.0'
-            Auth:
-              Authorizer: EnrollmentJwt
 Outputs:
+  CognitoHostedLoginDomain:
+    Condition: GoogleLoginEnabled
+    Value: !Sub https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com
+  GoogleOAuthRedirectUri:
+    Condition: GoogleLoginEnabled
+    Value: !Sub https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com/oauth2/idpresponse
   ApiId:
     Value: !Ref ServiceApi
   ApiUrl:
     Value: !Sub https://${ServiceApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+  PipStreamUrl:
+    Condition: PipStreamingEnabled
+    Value: !Sub https://${PipStreamApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/dev/v1/agent/turns
   ProbeUrl:
     Value: !Sub https://${ServiceApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/health
   ContentBucketName:
@@ -1557,3 +1390,7 @@ Outputs:
     Value: !Ref EnrollmentUserPool
   EnrollmentUserPoolClientId:
     Value: !Ref EnrollmentUserPoolClient
+  ApiFunctionName:
+    Value: !Ref ApiFunction
+  ApiFunctionAlias:
+    Value: !Ref ApiFunctionAliaslive

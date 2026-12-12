@@ -42,6 +42,7 @@ name = "agentbaby-enrollment"
 version = "0.1.0"
 dependencies = [
  "agentbaby-rate-limit",
+ "agentbaby-telemetry",
  "aws-lc-rs",
  "aws-sdk-cognitoidentityprovider",
  "aws-sdk-dynamodb",
@@ -66,11 +67,22 @@ dependencies = [
 name = "agentbaby-rate-limit"
 version = "0.1.0"
 dependencies = [
+ "agentbaby-telemetry",
  "aws-sdk-dynamodb",
  "hex",
  "hmac 0.13.0",
  "serde_json",
  "sha2 0.11.3",
+]
+
+[[package]]
+name = "agentbaby-telemetry"
+version = "0.1.0"
+dependencies = [
+ "lambda_runtime",
+ "rand 0.9.5",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

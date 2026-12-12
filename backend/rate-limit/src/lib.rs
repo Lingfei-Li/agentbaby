@@ -8,7 +8,7 @@ use std::{
 
 use aws_sdk_dynamodb::{
     Client,
-    config::{Credentials, Region, retry::RetryConfig, timeout::TimeoutConfig},
+    config::{Credentials, Region, SharedHttpClient, retry::RetryConfig, timeout::TimeoutConfig},
     types::{AttributeValue, Update},
 };
 use hmac::{Hmac, KeyInit, Mac};
@@ -23,6 +23,7 @@ pub type SetupError = Box<dyn Error + Send + Sync>;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Actor {
     Guest(String),
+    GuestInstallation(String),
     Account(String),
 }
 
@@ -33,10 +34,15 @@ impl Actor {
         {
             return None;
         }
-        let subject = claims["sub"].as_str().filter(|subject| {
-            (1..=255).contains(&subject.len())
-                && subject.bytes().all(|b| (b' '..=b'~').contains(&b))
-        })?;
+        Self::verified_account(issuer, claims["sub"].as_str()?)
+    }
+
+    pub fn verified_account(issuer: &str, subject: &str) -> Option<Self> {
+        if !(1..=255).contains(&subject.len())
+            || !subject.bytes().all(|b| (b' '..=b'~').contains(&b))
+        {
+            return None;
+        }
         let mut hash = Sha256::new();
         hash.update(issuer);
         hash.update([0]);
@@ -133,7 +139,7 @@ pub struct Limiter {
 }
 
 impl Limiter {
-    pub fn configured() -> Result<Self, SetupError> {
+    pub fn configured(http: SharedHttpClient) -> Result<Self, SetupError> {
         let config = aws_sdk_dynamodb::Config::builder()
             .behavior_version_latest()
             .region(Region::new(env::var("AWS_REGION")?))
@@ -144,6 +150,7 @@ impl Limiter {
                 None,
                 "LambdaExecutionRole",
             ))
+            .http_client(http)
             // An uncertain UpdateItem outcome cannot be safely retried.
             .retry_config(RetryConfig::disabled())
             .timeout_config(
@@ -178,21 +185,28 @@ impl Limiter {
     pub async fn admit(&self, actor: &Actor, now: u64) -> Result<(), Rejection> {
         let (scope, id, cap) = match actor {
             Actor::Guest(id) => ("request#guest", id, self.limits.guest_per_minute),
+            Actor::GuestInstallation(id) => (
+                "request#guest-installation",
+                id,
+                self.limits.guest_per_minute,
+            ),
             Actor::Account(id) => ("request#account", id, self.limits.account_per_minute),
         };
         let counter = Counter::new(scope, id, now, MINUTE, cap);
-        let result = self
-            .client
-            .update_item()
-            .table_name(&self.table)
-            .key("pk", text(&counter.key))
-            .condition_expression(Counter::CONDITION)
-            .update_expression(Counter::UPDATE)
-            .expression_attribute_values(":cap", number(counter.cap))
-            .expression_attribute_values(":delete", number(counter.delete_at))
-            .expression_attribute_values(":one", number(1))
-            .send()
-            .await;
+        let result = agentbaby_telemetry::measure_result(
+            "dynamodb.update_item",
+            self.client
+                .update_item()
+                .table_name(&self.table)
+                .key("pk", text(&counter.key))
+                .condition_expression(Counter::CONDITION)
+                .update_expression(Counter::UPDATE)
+                .expression_attribute_values(":cap", number(counter.cap))
+                .expression_attribute_values(":delete", number(counter.delete_at))
+                .expression_attribute_values(":one", number(1))
+                .send(),
+        )
+        .await;
         match result {
             Ok(_) => Ok(()),
             Err(error)
@@ -220,17 +234,22 @@ impl Limiter {
     }
 
     pub async fn model_budget(&self, account: &str, now: u64) -> Result<ModelBudget, Rejection> {
+        if account.starts_with("guest#") {
+            return Ok(self.basic_model_budget(account, now));
+        }
         let entitlement_table = self.entitlements.as_deref().ok_or(Rejection::Unavailable)?;
         let entitlement_key = format!("entitlement#{account}");
-        let row = self
-            .client
-            .get_item()
-            .table_name(entitlement_table)
-            .key("pk", text(&entitlement_key))
-            .consistent_read(true)
-            .send()
-            .await
-            .map_err(|_| Rejection::Unavailable)?;
+        let row = agentbaby_telemetry::measure_result(
+            "dynamodb.get_item",
+            self.client
+                .get_item()
+                .table_name(entitlement_table)
+                .key("pk", text(&entitlement_key))
+                .consistent_read(true)
+                .send(),
+        )
+        .await
+        .map_err(|_| Rejection::Unavailable)?;
         let elevated = match row.item() {
             None => false,
             Some(row) => match row
@@ -243,20 +262,30 @@ impl Limiter {
                 _ => return Err(Rejection::Unavailable),
             },
         };
-        let day_cap = if elevated {
-            self.limits.model_elevated_per_day
-        } else {
-            self.limits.model_basic_per_day
-        };
-        Ok(ModelBudget {
+        let mut budget = self.basic_model_budget(account, now);
+        if elevated {
+            budget.day.cap = self.limits.model_elevated_per_day;
+            budget.elevated_entitlement = Some((entitlement_table.to_owned(), entitlement_key));
+        }
+        Ok(budget)
+    }
+
+    fn basic_model_budget(&self, principal: &str, now: u64) -> ModelBudget {
+        ModelBudget {
             minute: Counter::new(
                 "model#minute",
-                account,
+                principal,
                 now,
                 MINUTE,
                 self.limits.model_per_minute,
             ),
-            day: Counter::new("model#day", account, now, DAY, day_cap),
+            day: Counter::new(
+                "model#day",
+                principal,
+                now,
+                DAY,
+                self.limits.model_basic_per_day,
+            ),
             global: Counter::new(
                 "model#global",
                 "dev",
@@ -264,8 +293,8 @@ impl Limiter {
                 DAY,
                 self.limits.model_global_per_day,
             ),
-            elevated_entitlement: elevated.then(|| (entitlement_table.to_owned(), entitlement_key)),
-        })
+            elevated_entitlement: None,
+        }
     }
 
     pub fn table(&self) -> &str {

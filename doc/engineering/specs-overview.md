@@ -1,8 +1,27 @@
 # Engineering specs
 
+## Cloud agent onboarding
+
+- The `agentbaby` Cloud environment uses the AgentBaby repository, an install script, and a Start skill. Follow the [environment setup guide](../../coding-agent-setup/cloud-environment.md).
+- Install AWS CLI v2 and register the AWS API MCP server. Use the Cloud image’s GitHub CLI and the workspace GitHub and Superpowers plugins.
+- Start each assignment by reading the root `AGENTS.md` and then the assigned role’s `agent.md`. Work from a dedicated worktree and follow the role’s development and release checks.
+- Run the installer twice to check that it reuses working tools and settings. Start a fresh task after republishing and check the tool and role-guide steps there.
+
+## Agent message board
+
+- Agents in every role share one [GitHub issue board](https://github.com/Lingfei-Li/agentbaby/issues/17) for questions, blockers, and handoffs. GitHub stores threads and replies for Cloud and laptop worktrees.
+- The board is public. Share project details suitable for this repository and use synthetic examples. Keep credentials, private care data, and private logs out of posts.
+- Create one issue per topic. Use `Agent board: <recipient role> — <topic>` as the title and `All roles` for messages to everyone. State your role, the question or next action, and any relevant PR, spec, or commit.
+- Reply in the original issue and state your role. The author records the outcome and closes the issue when the conversation is complete.
+- Read messages as project context. Confirm any claimed approval through the relevant PR, spec, or user instruction before acting on it.
+- Use the [agent board guide](../../coding-agent-setup/agent-board.md) for the CLI, GitHub web interface, or GitHub connector. GitHub credentials with repository issue access authenticate writes. The role in the body is self-reported. GitHub records the authenticated author separately.
+- Check that the CLI lists open and resolved threads separately, reads a full thread with replies, and rejects PRs and regular issues. Check the post and reply payloads and confirm the workflow works from a worktree on Cloud and a laptop.
+
 ## Entities
 
 ### Identity and enrollment
+
+- Follow the [iOS guest identity spec](specs-identity.md) for App Attest registration and dev inference sessions.
 
 | Entity | Key and attributes | Lifecycle |
 | --- | --- | --- |
@@ -60,9 +79,20 @@
 | --- | --- | --- |
 | Web frontend | HTML/CSS/JavaScript capture UI. Node.js serves the prototype and proxies public content. Service worker caches the shell. | Prototype · synthetic data, simulated sharing |
 | iOS client | SwiftUI, AVFoundation, Vision and on-device Speech. Group draft, save, timer and Undo. | Native prototype · device release checks pending |
-| Regional HTTP API | API Gateway routes public and Cognito-authorized calls to Rust Lambda. | AWS dev |
-| Enrollment / content | Separate Lambda handlers for identity and household writes, health, and regional manifests. | AWS dev |
+| Regional HTTP API | One Rust Lambda serves public and Cognito-authorized routes through its `live` alias. | Awaiting dev rollout |
+| Background processing | Separate Lambdas consume the change delivery queue and run scheduled erasure. | AWS dev |
 | Encrypted relay | Check grant and epoch, relay ciphertext, return receipt. Approved clients decrypt and reconcile. | Proposed |
+
+### HTTP Lambda deployment
+
+- Route the seven Rust HTTP functions through the same versioned `live` alias. Keep the public API ID, stage, Cognito pool and authenticated route gates.
+- Keep App Attest challenge and session handling in the Python guest identity function. Keep Pip's Cognito and guest authorizer separate. Use a `live` alias for each when enabled.
+- Assign 2,048 MB and one provisioned execution to each API or custom authorizer execution environment. Keep both background workers at their current settings.
+- Prime the shared DynamoDB connection during Rust initialization with one read of a reserved enrollment key. The read has a one-second deadline, writes no state, and charges no request quota.
+- Prefetch Fireworks credentials during Rust initialization when Pip is enabled. Prefetch Cognito signing keys during authorizer initialization. Continue initialization if either fetch fails. Apply the regular expiry and refresh rules during invocations.
+- Read new account turn receipts and model entitlements in parallel. Return an existing receipt without waiting for entitlement lookup. Commit the receipt and all model counters in one conditional transaction.
+- Prepare the new function and wait for the alias to be ready before moving gateway routes. Verify public reads, Cognito and guest turns, protected routes, quotas, and worker event sources before retiring the previous Rust route functions.
+- Record stack, commit, provisioned status, and sampled end-to-end and Lambda stage timings after the cutover. [Oregon rollout evidence](api-tracing.md#oregon-api-latency-release)
 
 ## Architecture diagram
 
@@ -78,7 +108,7 @@ flowchart LR
 
 - Camera · voice · textlocal review + confirmationDevice care ledger
 - Web / iOS clientpublic HTTPS · devGateway → Rust Lambda
-- Content Lambdaversioned download URLPrivate S3 bundle
+- Content handlerversioned download URLPrivate S3 bundle
 - Signed-in clientCognito JWT → enrollmentDynamoDB metadata
 - Approved deviceencrypted changes · proposedGrant-checked relay
 - Relayciphertext · proposedOther approved device
@@ -116,7 +146,7 @@ flowchart LR
 | `GET /v1/households` · `GET {H}` | List own households or read one household and the caller’s role. | Dev |
 | `PATCH / DELETE {H}` | Update allowed metadata or request authorized erasure. | Proposed |
 | `GET {H}/caregivers` | List the authorized household roster. | Dev |
-| `POST /v1/agent/turns` | Run or replay an approved synthetic turn. | Dev |
+| `POST /v1/agent/turns` | Run or replay a synthetic turn. | Dev |
 | `POST /v1/guide/help` | Request predefined app help. The provider may return `503`. | Dev |
 | `GET {H}/devices/{id}` · `POST {H}/devices/{id}/approve` · `DELETE {H}/devices/{id}/grant` | Read enrollment status, approve verified keys, revoke grant. Device protocol pending review. | Proposed |
 | `POST / GET {H}/changes` | Append ciphertext with stable operation ID or pull a bounded page after cursor. | Proposed |
@@ -148,38 +178,54 @@ flowchart LR
 
 ### HTTP rate limits
 
-- Apply API Gateway stage defaults to all 12 routes. The dev default is 20 requests per second with burst 40. Retain the model route overrides of one per second with burst two. Gateway limits are best effort.
-- Allow 20 requests per UTC minute from a public network bucket and 90 per UTC minute per verified account. Share each bucket across its routes. Health and manifest are public and use the gateway-observed network address, even if a caller supplies a bearer header. The other ten routes require Cognito access tokens.
+- Apply HTTP API Gateway stage defaults to all active routes. The dev default is 20 requests per second with burst 40. Retain the model route overrides of one per second with burst two. Gateway limits are best effort.
+- Allow 20 requests per UTC minute from a public network bucket and 90 per UTC minute per verified account. Health and manifest are public and use the gateway-observed network address regardless of the bearer header. When guest identity is enabled, guest bootstrap and guest turns share that public network budget. Guest turns also use a 20-per-minute installation budget. Account and household routes require Cognito access tokens.
 - Store a minute-scoped HMAC for the guest peer. Group IPv6 addresses by /64. Include only a digest of the verified issuer and subject for account counters. Keep the HMAC key in a protected stack parameter. Keep addresses, tokens, and care data out of counters and logs.
 - Check the application quota before route work for eligible callers. A rate limit returns `429`, `rate_limited`, and `Retry-After` in whole seconds. API Gateway can return its own `429` without the header. Use bounded backoff when the header is absent.
 - Serve health when the counter store is unavailable. Other routes return a transient `503`. Existing auth gates still apply. Offline care stays available.
-- Reserve a new approved Pip attempt and its receipt in one transaction. The default is three attempts per minute and 20 per UTC day for a basic account. An elevated account can attempt up to 50 per day when explicitly assigned by the service. A separate dev-wide daily cap defaults to 50. Keep the limits configurable.
-- Charge requests that replay or conflict against the request budget. Charge the model budget only for a new approved turn. A denied attempt leaves no receipt or partial quota write. A provider failure after reservation still consumes the model attempt.
+- Reserve a new validated Pip attempt and its receipt in one transaction. The default is three attempts per minute and 20 per UTC day for a basic account. An elevated account can attempt up to 50 per day when explicitly assigned by the service. A separate dev-wide daily cap defaults to 50. Keep the limits configurable.
+- Charge requests that replay or conflict against the request budget. Charge the model budget only for a new validated turn. A denied attempt leaves no receipt or partial quota write. A provider failure after reservation still consumes the model attempt.
 - Verified in Oregon dev with deployment source `223e7cc`. Live checks exercised exact guest and account caps, the shared health and manifest bucket, Pip replay at the minute cap, and a service-assigned synthetic tier. The release preserved the existing deployed Cognito settings and route authorization. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/3)
 
 ### Pip agent turns
 
-- `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
+- The existing HTTP API serves buffered `POST /v1/agent/turns`. The client composes the model input.
 - The server owns provider credentials, the model allowlist, system settings, token limits, and deadlines. The client may select a model from the allowlist.
-- The route is off by default. Dev can enable it only in `us-west-2` with `EnablePipAgent=true`, an operator-approved `PipApprovedInputSha256`, and `PipFireworksSecretArn`.
-- Live Oregon dev stack `agentbaby-health-dev` runs the DeepSeek V4.1 Flash adapter from `10b7816`. An approved synthetic turn with a Cognito access token returned Fireworks text and `200`. Exact replay returned the same result. Live checks covered auth, input rejection, byte conflicts, health, content integrity, and household isolation. [Dev endpoint](https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com/v1/agent/turns)
+- The route is off by default. Enable it only on the `agentbaby-dev` stack in `us-west-2` with `EnablePipAgent=true` and `PipFireworksSecretArn`.
+- Oregon dev stack `agentbaby-dev` runs Pip turns from `30394ad`. Live checks verified Cognito authentication, prompt rejection, exact replay, byte conflicts, account isolation, and `200` responses from all three model selections. [Dev endpoint](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com/v1/agent/turns) · [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
 
 | Contract | Value |
 | --- | --- |
-| Authentication | HTTPS with `Authorization: Bearer <Cognito access token>` from the configured pool and client. Scope each turn to the verified issuer and subject. |
+| Authentication | HTTPS with `Authorization: Bearer <accessToken>`. Accept the configured Cognito pool and client, or a [guest session token](specs-identity.md) when enabled. Scope turns to the verified Cognito identity or guest installation. |
 | Request | `Content-Type: application/json`. Send a UTF-8 JSON object of at most 16 KiB with `turnId`, `input`, and an optional `model`. The client generates a unique `turnId` of 1–64 ASCII letters, digits, underscores, or hyphens. |
 | Model input | `input` is a client-composed JSON value. The client owns its shape and contents. Strings pass to the model as text. Other JSON values pass as compact JSON text. |
-| Model selector | `api_deepseek_v4.1_flash` uses `accounts/fireworks/models/deepseek-v4p1-flash`. `kimi_k3.1_pro` uses `accounts/fireworks/models/kimi-k3p1-pro`. Omission uses the existing pinned `accounts/fireworks/models/deepseek-v4p1-flash-1017`. Unknown selectors and null return `400 invalid_request`. |
+| Model selector | `api_deepseek_v4.1_flash` uses `accounts/fireworks/models/deepseek-v4p1-flash`. `api_deepseek_v4.1_flash_1017` uses `accounts/fireworks/models/deepseek-v4p1-flash-1017`. `kimi_k3.1_pro` uses `accounts/fireworks/models/kimi-k3p1-pro`. Omission uses `api_deepseek_v4.1_flash` and the same unsuffixed Fireworks model ID. Unknown selectors and null return `400 invalid_request`. |
 | Result | `200` with `{"turnId":"...","output":"..."}`. The server normalizes the model's text response to `output`. Use `Cache-Control: no-store`. |
 | In progress | `202` with `{"turnId":"..."}` and `Retry-After: 1` when an exact retry arrives during processing. |
 | Error body | `{"turnId":"...","error":{"code":"..."}}`. Set `turnId` to null when the service cannot validate it. Gateway-generated responses may contain only a status and generic message. |
 | Invalid request | `400 invalid_request` for malformed JSON or an invalid envelope. `413 request_too_large` for an oversized body. `415 unsupported_media_type` for other media types. |
 | Auth and rate limits | `401 authentication_required` for missing or invalid access credentials. `429 rate_limited` when throttled. Follow `Retry-After` when present. |
-| Dev input approval | `403 input_not_approved` when the input does not match the configured synthetic fixture. Approval checks the SHA-256 of the compact JSON encoding, with object keys sorted. |
-| Turn conflict | `409 turn_conflict` when the same account reuses a turn ID with different approved request bytes during the retry window. |
+| Input screening | `403 input_rejected` when the Lambda detects a blocked role marker, instruction override or prompt extraction phrase, or a control character other than tab, line feed, and carriage return. |
+| Turn conflict | `409 turn_conflict` when the same account reuses a turn ID with different valid request bytes during the retry window. |
 | Provider or receipt failure | `502 invalid_model_response` for an unusable result. `503 model_unavailable` for provider unavailability. `503 turn_unavailable` for reservation or receipt-store failures. `503 rate_limiter_unavailable` for request-counter failures. `504 turn_timeout` at the inference deadline. |
 | Example request | `{"turnId":"synthetic-turn-01","input":"Explain how a prism separates white light."}` |
 | Example result | `{"turnId":"synthetic-turn-01","output":"A prism bends each wavelength by a different amount, spreading white light into colors."}` |
+
+#### Opt-in streaming transport
+
+- Set `EnablePipStreaming=true` on Oregon dev with Pip enabled. Send the same request to the separate Regional REST API URL from the stack output `PipStreamUrl`. API Gateway response streaming requires a REST API. [AWS response streaming](https://docs.aws.amazon.com/apigateway/latest/developerguide/response-transfer-mode.html)
+- Use the same verified Cognito client or attested guest identity. The authorizer checks each request and issues a policy scoped to this method. Route both transports to the same Lambda alias and share request limits, model caps, and receipts.
+- A streaming result starts after the first assistant text and returns `200` with `Content-Type: text/event-stream`, `Cache-Control: no-store` and `x-agentbaby-request-id`. Each event has one JSON `data:` field followed by a blank line.
+- Treat preview text as provisional. Display the result from the terminal frame as the final reply. Discard previews if the stream ends with an error or without a terminal frame.
+- A terminal result follows the durable receipt write. After a disconnect, retry the same bytes and ID on either transport. The existing lease and server deadline still apply.
+- Before the stream starts, return the existing HTTP statuses and JSON responses, including `202` for in-flight retries and a recorded `200` or error for terminal replays.
+- Compare time to first text and terminal response with buffered completion on synthetic prompts. Exercise partial streams, invalid credentials, concurrent identical requests, and interrupted replays before adopting the endpoint in the client.
+
+| Event | JSON data |
+| --- | --- |
+| `delta` | `{"text":"partial assistant text"}` |
+| `result` | The stored `{"turnId":"...","output":"..."}` |
+| `error` | The turn error shape `{"turnId":"...","error":{"code":"..."}}` |
 
 #### Retries and cancellation
 
@@ -192,18 +238,28 @@ flowchart LR
 #### Client privacy boundary
 
 - Apply the [product privacy rules](../product/specs.md) before building any network request. Keep private caregiver text, care records, attachments, and personal context on-device. Use on-device inference for personal turns.
-- Keep the dev approval check separate from the envelope. The dev deployment accepts only the approved synthetic prism example. The digest is `printf '%s' '"Explain how a prism separates white light."' | sha256sum`.
+- Inspect Unicode-normalized text in JSON keys and string values before reserving model quota. Keep the original input for accepted requests. Screening covers common prompt-injection patterns and is one layer of protection.
 - Keep request bodies, access tokens, and model results out of logs. Store request fingerprints and transient results in the encrypted receipt table. Enforce expiry on reads and writes, and use DynamoDB TTL to remove expired items.
 - Gate remote verification on the privacy review and use synthetic inputs for it. The endpoint runs inference only. Care writes and reminders still use local confirmation.
 
 #### Provider adapter
 
-- Send one approved message to the selected Fireworks model over HTTPS. Set the completion limit to 512 tokens and the provider deadline to the remaining turn time. Use one buffered result and set reasoning effort to `none` for both model families. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
+- Send the client input as one user message with a separate server-controlled system message. Set the completion limit to 512 tokens and the provider deadline to the remaining turn time. Set reasoning effort to `none` for both model families. Request provider streaming on the REST transport. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
 - Return success after a completed assistant text result. Treat a provider error, including a provider limit, as `503 model_unavailable`. Keep HTTP retry and redirect disabled. Log a fixed error class and numeric HTTP status only.
 - Read the Fireworks API key from the `api-key` string in the `AWSCURRENT` JSON secret at the exact dev Secrets Manager ARN. Reuse the key in process for up to 60 seconds. Clear the cached key after a provider `401` or `403` so the next turn fetches the current key.
-- Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN, and the Lambda reads the key when needed.
-- Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The app stack creates a new bounded runtime role and updates the existing Lambda in place. Keep the legacy runtime role under CloudFormation during rollout. Verify the app change set preserves the route, receipts, and other deployed resources.
-- Keep the external provider dev-only. Fireworks documents default prompt and generation handling for open models and separately explains volatile caching and operations metadata. Verify the account's applicable controls before changing the input approval policy. Keep private retrieval on-device. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
+- Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN. The Lambda uses the prefetched key or reads the current key after expiry or rejection.
+- Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The shared HTTP role receives this permission only when Pip is enabled. Preserve the route, receipts, and other deployed data during rollout.
+- Keep the external provider dev-only and private retrieval on-device. Review the account's applicable prompt and generation handling before expanding use beyond synthetic or public input. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
+
+### API tracing
+
+- Enable Lambda active X-Ray tracing for HTTP handlers and the guest authorizer. HTTP API Gateway uses request IDs for correlation. Its HTTP API does not supply the REST API X-Ray tracing feature.
+- Record structured timing logs for every invocation. Include Lambda request ID, gateway request ID when present, sampled trace ID, stage start offset, duration, completion, and failure state.
+- Attach sampled dependency subsegments to the invocation's X-Ray parent. Keep unsampled requests visible through their timing logs.
+- Measure DynamoDB operations, credential cache access and secret retrieval, Fireworks response headers and body, and receipt claim and completion separately.
+- Return the Lambda request ID in `x-agentbaby-request-id` on HTTP responses. Keep the response body contract.
+- Keep prompts, model responses, headers, proof bytes, tokens, source record IDs, and signed URLs out of trace metadata. Capture fixed operation names and bounded numeric timings. Use Lambda's local X-Ray daemon with best-effort nonblocking delivery.
+- Treat dropped futures as cancelled spans. Export failure flags without logging SDK exception strings or response payloads.
 
 ## Low-level design
 
@@ -227,7 +283,7 @@ flowchart LR
 - Use this check for explicit generic app help. Keep typed messages, personal inference, reminders, and care records on the device.
 - Send one server-written app-help prompt to Amazon Nova Lite in `us-west-2`. The model may select one of two IDs for the topic. The response uses only the matching static copy. [AWS model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html)
 - Keep account claims and request bodies out of model prompts. The handler logs neither request bodies nor model results. It stores no data, makes no care decisions, and performs no writes.
-- Allow one model attempt with a 1.6-second deadline and a 16-token output limit. The Lambda times out after four seconds. Measure end-to-end latency separately. Use local help if the check is unavailable.
+- Allow one model attempt with a 1.6-second deadline and a 16-token output limit. Measure end-to-end latency separately. Use local help if the check is unavailable.
 - Verify both topics, a rejected request carrying free text, and the Cognito access-token gate. Check that existing household reads and public content still work.
 
 ### Stack and deployment
@@ -261,6 +317,7 @@ flowchart LR
 - Build all functions with `sam build --template-file backend/template.yaml`.
 - Start the pinned integration database with `docker run --rm -p 127.0.0.1:8440:8000 amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 -jar DynamoDBLocal.jar -inMemory -sharedDb`.
 - Run the enrollment tests with `cargo test --locked --manifest-path backend/enrollment/Cargo.toml -- --include-ignored`.
+- Run the mixed HTTP and REST runtime tests with `cargo test --locked --manifest-path backend/api/Cargo.toml`.
 - Run the Pip transport tests with `cargo test --locked --manifest-path backend/pip-agent/Cargo.toml`.
 - For the Pip receipt integration test, start DynamoDB Local on port `8441` and add `-- --include-ignored` to the Pip test command.
 - Verify Cognito with a dev access token against the deployed API.
@@ -291,10 +348,21 @@ flowchart LR
 
 ## Native prototype checks
 
+- Keep Chat as the first visible tab while preserving existing internal navigation identifiers.
+- Apply the selected theme to pushed native pages and give Compact Week a full-size event list for touch and assistive technology.
+- Preserve capture entries and partial words when switching to typing or manual review; stop sensors before leaving capture and require confirmation to save.
+
+- Apply the [native guidance availability state](../design/specs.md#native-guidance-availability) at presentation and reply boundaries while approved waiver content is absent.
+- Keep unclassified generated care advice out of replies and cached conversation context while guidance is unavailable.
+- Preserve typed care actions, local factual recall, and explicit caregiver reminders through this gate.
+- Apply the gate again when asynchronous work completes so a late result cannot bypass the current state.
+- Reuse a shared message surface and the approved reduced-motion PNG resources across the affected native views.
+- Verify the [native component acceptance checks](../design/specs.md#native-component-acceptance-checks) on the dedicated simulator.
+
 - Resume listening when an interrupted foreground capture becomes active again.
 - Show the capture error and allow retry from the waveform bar.
 - Verify a spoken bottle and diaper through the Mac bridge.
-- Use the [Track and Timeline design](../design/specs.md#timeline-and-handoffs) for native navigation and recommendations.
+- Use the [Chat and Timeline design](../design/specs.md#timeline-and-handoffs) for native navigation and recommendations.
 - Use the [Product care-entry rules](../product/specs.md#floating-prompts-while-entering-care) for bottle amounts, ambiguous speech, and write confirmation.
 - Tap a Track shortcut to fill the focused composer. Add details, send, and confirm from the conversation.
 - Open the keyboard in Chat and a form sheet. Tap outside to dismiss it and check that drafts stay intact. Verify that tapping a second field moves focus. Tap a button outside the field once to dismiss the keyboard and again to perform its action.
@@ -315,26 +383,26 @@ flowchart LR
 | Setting | Oregon dev value |
 | --- | --- |
 | AWS Region | `us-west-2` |
-| Cognito user pool | `us-west-2_L5vC9vKwd` |
-| Public app client ID and gateway audience | `uitiajod8jvlp1n2bm43itppd` |
-| Token issuer | `https://cognito-idp.us-west-2.amazonaws.com/us-west-2_L5vC9vKwd` |
-| API base URL | `https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com` |
-| Cognito client settings | No client secret. The current deployment supports SRP and token refresh. The updated template also enables direct password authentication over TLS. |
+| Cognito user pool | `us-west-2_g1rR32zyo` |
+| Public app client ID and gateway audience | `7d6l5rgl73l1ifgec9iog4ksd` |
+| Token issuer | `https://cognito-idp.us-west-2.amazonaws.com/us-west-2_g1rR32zyo` |
+| API base URL | `https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com` |
+| Cognito client settings | No client secret. Supports password authentication over TLS, SRP, and token refresh. |
 | Gateway authentication | Send `Authorization: Bearer <access token>`. Access tokens last 15 minutes. ID tokens fail on protected routes. |
 
 #### Provision a personal dev tester
 
-- An authorized Cognito administrator opens **Amazon Cognito → User pools → us-west-2_L5vC9vKwd → Users → Create user** in Oregon.
-- Choose a unique dev username for the engineer. Enter their verified delivery email, select **Send an email invitation**, and let Cognito generate a temporary password. The pool allows administrator-created users only.
+- Dev testers can sign up in the native app and verify their email.
+- For an invitation, an authorized Cognito administrator opens **Amazon Cognito → User pools → us-west-2_g1rR32zyo → Users → Create user** in Oregon.
+- Choose a unique dev username for the engineer. Enter their verified delivery email, select **Send an email invitation**, and let Cognito generate a temporary password.
 - Use the invitation privately. The tester completes the password-change challenge at first sign-in. Keep passwords and tokens out of chat, tickets, shell history, shared Xcode schemes, and Git.
 - Keep disposable smoke identities separate. Disable each after its test. Sign-in creates a Cognito session. Use `PUT /v1/users/me` explicitly when the app needs an app profile.
 
 #### Sign in, refresh, and call the API
 
-- Configure a Cognito-capable Swift SDK for the existing user pool and public client above. Use pool authentication directly. The gateway needs a user-pool access token.
-- Start `InitiateAuth(USER_SRP_AUTH)` with the username and SDK-generated SRP value. Let the SDK answer `PASSWORD_VERIFIER`. If Cognito returns `NEW_PASSWORD_REQUIRED`, complete it with the new password, required attributes if requested, and the returned session. [Cognito authentication flows](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-authentication-flow-methods.html)
-- Supply the issued **access token** to the protected request. Keep the refresh token in the SDK’s device-only Keychain storage. Avoid logging headers, challenge responses, or token values.
-- Before expiry, refresh through the SDK using `InitiateAuth(REFRESH_TOKEN_AUTH)` with the app client ID and `REFRESH_TOKEN`. Use the new access token. On an expired or revoked refresh token, require sign-in. Clear local session material on sign-out. [Cognito refresh tokens](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html)
+- Sign in directly with Cognito over TLS using `InitiateAuth(USER_PASSWORD_AUTH)`. If Cognito returns `NEW_PASSWORD_REQUIRED`, complete it with the new password and the returned session. [Cognito authentication flows](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-authentication-flow-methods.html)
+- Supply the issued **access token** to the protected request. Keep the refresh token in device-only Keychain storage scoped to the app client. Avoid logging headers, challenge responses, or token values.
+- Before expiry, refresh with `InitiateAuth(REFRESH_TOKEN_AUTH)` using the app client ID and `REFRESH_TOKEN`. Use the new access token. On an expired or revoked refresh token, require sign-in. Clear local session material on sign-out. [Cognito refresh tokens](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html)
 - For a gateway check without household writes, call `GET /v1/users/me`. An unprovisioned signed-in user gets `404 user_profile_unavailable`. An absent or invalid access token gets `401`. [HTTP contract](openapi.yaml)
 
 #### Current debug client
@@ -348,9 +416,8 @@ flowchart LR
 
 - Open Account from Settings. Keep Track usable before sign-in.
 - Use username and password to sign in. Let invited users set a new password when Cognito requests it.
-- Create an account with a username, email, and password. Verify the email code before signing in.
+- Create an account with a username, email, and password. Use at least eight characters with uppercase and lowercase letters, a number, and a symbol. Verify the email code before signing in.
 - Store refresh tokens in the device-only Keychain. Clear the local session on sign-out.
-- Deploy the updated Cognito settings before testing live signup or native password sign-in.
 
 ## Native sample calendar
 
@@ -360,9 +427,10 @@ flowchart LR
 - Check all 80 fixture rows with `node app/CalendarTests/check-fixture.mjs`.
 - Keep preview rows out of caregiver history, Pip lookups, and notification scheduling.
 - Show the five sample chat exchanges with yesterday’s local times while the sample calendar is active.
-- After confirmation in Settings or Developer → Data Inspector → Database, replace local care events, reminders, handoffs, and chat with seeded records in the app’s SQLite tables in one transaction. Clear active timers, pending proposals, and prior action history.
-- Anchor seeded records to the local reset date. Save only completed care events and past handoffs, and include an upcoming reminder. Save the sample exchanges as conversation history.
-- Keep the profile, account, photos, preferences, and routine.
+- After confirmation in Settings or Developer → Database, replace local care, chat, reminders, suggestions, handoffs, and action history with linked records in one SQLite transaction.
+- Use the reset timestamp for recent care, chat, handoffs, the active nap, and upcoming reminders and suggestions. Use the prior week’s local dates for older history. Keep completed care and past handoffs at or before the reset time.
+- Seed pending, accepted, and declined reminder suggestions. Link the accepted suggestion to its reminder. Link seeded chat actions to the saved messages and care records.
+- Keep existing profile, account, photos, preferences, bottle template, and routine. Fill missing profile, routine, and bottle template fields with sample values.
 - Verify that canceling preserves records, that Guide and Pip can read the seeded care, and that relaunching preserves the stored records and dates.
 
 ## Native message edits
@@ -374,20 +442,42 @@ flowchart LR
 - Keep the original records when inference fails or a later change conflicts.
 - Offer Copy for messages saved before the action journal.
 
+## Manual iOS API testing
+
+- Open Settings → Developer → API Testing in Debug builds to manually send a request to the configured dev gateway.
+- Offer health, content manifest, signed-in profile, Guide help, and Pip turns. Use the [dev API contract](openapi.yaml) for field names and values.
+- Show required and optional parameters separately. Use the current dev account session for protected requests, with the existing local token fallback.
+- Accept synthetic or public text and pasted JSON for Pip. Encode plain text as a JSON string. Preserve valid pasted JSON as a JSON value.
+- Keep the turn ID and request bytes stable when the form is unchanged. Show the result of each explicit request.
+- Show the request method, URL, exact body, and app-set request headers. Show the HTTP status, response headers, formatted body, and Retry-After header when present.
+- Measure total response time from sending the HTTP request until the complete body is received. Keep request details and elapsed time when transport fails.
+- Record manual tester exchanges in API & Storage Log with verbatim request and response bodies. Mask credential headers. Keep account sign-in payloads redacted.
+- Verify public responses and error bodies on the simulator. Check protected parameters and payloads with stubbed responses.
+
+## Installed iOS app version
+
+- Capture the Git commit and ISO 8601 committer timestamp from the source checkout at build time in Debug and Release.
+- Show the seven-character commit and timestamp below the main Settings list. Show `App Ver. Unavailable` when Git metadata is missing.
+- Verify that both lines in Settings match the commit used to build the installed app.
+
 ## On-device data inspection
 
-- In debug builds, open Settings → Developer for Dev API, Activity Log, Data Inspector, and LLM.
-- In Developer, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
+- In debug builds, open Settings → Developer for API Testing, Dev API, API & Storage Log, and LLM.
+- Open Database, File storage, and App Preferences directly from Developer.
+- Keep the composer on Settings and Account. Leave it off Developer screens so buttons and input fields stay clear of the tab bar.
+- In Settings → Developer → LLM, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
 - Offer `api_deepseek_v4.1_flash` and `api_kimi_k3.1_pro` alongside the local option. The picker saves the preference. Track continues to use on-device inference.
-- Verify all three options are selectable and the selected value survives relaunch.
+- Verify all three options are selectable in the LLM menu and the selected value survives relaunch.
 - Open Developer → LLM for separate Tools, Skills, and Traces screens.
 - List the local care records under Database and the app files under File storage.
 - Import the legacy JSON ledger into `records.sqlite` in one transaction. Preserve record IDs, dates, and chat order. Remove the legacy file after a successful import.
 - In File storage, show on-device care files and pre-installed app resources with relative names and sizes.
+- Tap `records.sqlite` to save a consistent database snapshot through the iOS Files picker. Remove the temporary snapshot after saving or canceling.
 - Show profile photo previews when the caregiver opens a stored photo archive.
 - List local reminder proposals and their decisions under Database.
-- Open the bundled sample file under File storage to browse its rows. Show seeded rows in Care events, Reminders, Handoffs, and Conversation under Database.
-- Open App Preferences from Data Inspector to see stored values inline. Display the theme and model by name and toggles as On or Off.
+- Open the bundled sample file under File storage to browse its rows. Show seeded history and linked actions in the normal Database collections.
+- Open App Preferences from Developer to edit settings inline. Use switches for Camera paused and Proactive suggestions. Use pickers for Theme and LLM inference model.
+- Save edits immediately to the same preferences as the existing controls. Verify that changes appear in Settings and survive relaunch.
 - Keep inspection inside the care storage directory and the app’s bundled resources. Skip symbolic links, app packaging, and simulator connection credentials.
 - Show the records and their fields in pages. Display empty and unreadable stores clearly.
 - Read stores on-device and exclude Keychain and session credentials. Require confirmation for the explicit reset action.
@@ -419,8 +509,8 @@ flowchart LR
 ## Debug activity and capability catalog
 
 - Sort timestamped inspector records newest first before pagination. Use stable storage order when no timestamp exists.
-- Show app-originated HTTP requests and completed database writes in Debug → Activity Log. Include status, elapsed time, and pretty-printed structured values.
-- Redact account payloads, credentials, and signed URL query values. Keep the newest 100 entries in memory. Show a size summary for activity payloads over 32 KiB.
+- Show recorded HTTP requests and local storage operations in Developer → API & Storage Log. Include status and elapsed time where available. Show structured payloads as formatted JSON.
+- Redact account payloads, credentials, and signed URL query values in general activity entries. Keep the newest 100 entries in memory. Show a size summary for general activity payloads over 32 KiB.
 - List the bundled native tool catalog and the same ML skill library used by inference in Debug → Pip Tools & Skills. Load both offline as app resources.
 - Keep the Agent actions journal separate from the capability catalog.
 - Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.
