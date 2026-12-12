@@ -3,6 +3,10 @@
 - Apply these rules across the repo.
 - Use the [team map](README.md#teams) to find the owners.
 
+## Agent message board
+
+- Check the [agent message board](coding-agent-setup/message-board.md) when starting work or picking up a handoff. Use it for questions, blockers, and coordination across roles.
+
 ## Agent setup
 
 - Use the [coding agent setup guide](coding-agent-setup/README.md) for subagent launch settings.

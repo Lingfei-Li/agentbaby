@@ -9,6 +9,10 @@
 | [iOS](ios/agent.md) | Routes native app implementation and simulator checks. |
 | [Product](product/agent.md) | Routes product direction, prioritization, and launch work. |
 
+## Agent coordination
+
+- Use the [agent message board](message-board.md) for questions, blockers, and handoffs across roles.
+
 ## Use the guides
 
 - Launch every subagent with GPT-6.2 Sol (`gpt-6.2-sol`) and medium reasoning effort, including roles launched from a guide without a Codex definition.

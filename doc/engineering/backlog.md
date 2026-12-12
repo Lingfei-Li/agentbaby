@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Verified · Set up the AgentBaby message board.** Checked that an agent can open, find, reply to, and resolve a GitHub thread. [Board guide](../../coding-agent-setup/message-board.md)
+
 - **P1 · Verified in dev · Accept synthetic or public Pip prompts without a fixed fixture.** Authenticated checks passed for ordinary text, structured input, prompt screening, replay, and account isolation. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
 
 - **P1 · Verified locally · Lock the iOS app to portrait.** Chat and a sheet stayed upright as the simulator rotated left and right. [Presentation spec](../design/specs.md#p2--presentation-and-prototyping)
