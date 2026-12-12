@@ -50,7 +50,7 @@ struct SampleDataResetButton: View {
                     } catch { status = "Couldn’t replace the care data. Try again." }
                 }
             } message: {
-                Text("This replaces care records, reminders, handoffs, and chat on this device with sample data and clears active timers. Your profile and account are kept.")
+                Text("This replaces care history, chat, reminders, handoffs, and the nap timer with sample data. Existing profile and account details are kept.")
             }
         if let status { Text(status) }
     }
@@ -246,13 +246,11 @@ struct CareHome: View {
                                 .navigationTitle("LLM")
                             }.frame(minHeight: 48)
                             NavigationLink("API & Storage Log") { DebugActivityView() }.frame(minHeight: 48)
-                            NavigationLink("Data Inspector") {
-                                DataInspector(store: store, reset: resetSampleData, cameraPaused: $cameraPaused,
-                                              nightAppearance: $nightAppearance, showSuggestions: $showSuggestions,
-                                              llmInferenceModel: $llmInferenceModel)
-                            }.frame(minHeight: 48)
                             NavigationLink("API Testing") { DevAPITestView(account: account) }.frame(minHeight: 48)
                             NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
+                            DataInspectorLinks(store: store, reset: resetSampleData, cameraPaused: $cameraPaused,
+                                               nightAppearance: $nightAppearance, showSuggestions: $showSuggestions,
+                                               llmInferenceModel: $llmInferenceModel)
                         }
                         .navigationTitle("Developer")
                     }.frame(minHeight: 48)

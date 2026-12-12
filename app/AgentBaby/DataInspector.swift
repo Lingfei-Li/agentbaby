@@ -57,7 +57,7 @@ struct InspectorRecord {
     }
 }
 
-struct DataInspector: View {
+struct DataInspectorLinks: View {
     let store: CareStore
     let reset: () throws -> Void
     @Binding var cameraPaused: Bool
@@ -66,37 +66,34 @@ struct DataInspector: View {
     @Binding var llmInferenceModel: AppPreference.LLMInferenceModel
 
     var body: some View {
-        List {
-            Section {
-                NavigationLink {
-                    CareLedgerInspector(store: store, reset: reset)
-                } label: {
-                    storeLabel("Database", file: LocalizedStringResource(stringLiteral: CareStore.databaseFilename))
-                }
-                NavigationLink {
-                    FileStorageInspector(store: store)
-                } label: {
-                    storeLabel("File storage", file: "On-device and pre-installed files")
-                }
-                NavigationLink("App Preferences") {
-                    List {
-                        Toggle("Camera paused", isOn: $cameraPaused)
-                            .frame(minHeight: 48)
-                            .accessibilityIdentifier("inspectorPreference-cameraPaused")
-                        ThemePreferencePicker(forest: $nightAppearance)
-                            .accessibilityIdentifier("inspectorPreference-nightAppearance")
-                        Toggle("Proactive suggestions", isOn: $showSuggestions)
-                            .frame(minHeight: 48)
-                            .accessibilityIdentifier("inspectorPreference-showSuggestions")
-                        InferenceModelPreferencePicker(model: $llmInferenceModel)
-                            .accessibilityIdentifier("inspectorPreference-llm_inference_model")
-                    }
-                    .navigationTitle("App Preferences")
-                }
-                .frame(minHeight: 48)
+        Section {
+            NavigationLink {
+                CareLedgerInspector(store: store, reset: reset)
+            } label: {
+                storeLabel("Database", file: LocalizedStringResource(stringLiteral: CareStore.databaseFilename))
             }
+            NavigationLink {
+                FileStorageInspector(store: store)
+            } label: {
+                storeLabel("File storage", file: "On-device and pre-installed files")
+            }
+            NavigationLink("App Preferences") {
+                List {
+                    Toggle("Camera paused", isOn: $cameraPaused)
+                        .frame(minHeight: 48)
+                        .accessibilityIdentifier("inspectorPreference-cameraPaused")
+                    ThemePreferencePicker(forest: $nightAppearance)
+                        .accessibilityIdentifier("inspectorPreference-nightAppearance")
+                    Toggle("Proactive suggestions", isOn: $showSuggestions)
+                        .frame(minHeight: 48)
+                        .accessibilityIdentifier("inspectorPreference-showSuggestions")
+                    InferenceModelPreferencePicker(model: $llmInferenceModel)
+                        .accessibilityIdentifier("inspectorPreference-llm_inference_model")
+                }
+                .navigationTitle("App Preferences")
+            }
+            .frame(minHeight: 48)
         }
-        .navigationTitle("Data Inspector")
     }
 
     private func storeLabel(_ title: LocalizedStringResource, file: LocalizedStringResource) -> some View {

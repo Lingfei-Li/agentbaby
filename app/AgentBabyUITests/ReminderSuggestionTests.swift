@@ -46,7 +46,6 @@ final class ReminderSuggestionTests: XCTestCase {
         app.launch()
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Developer"].tap()
-        app.buttons["Data Inspector"].tap()
         app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
         app.buttons.containing(.staticText, identifier: "Reminders").firstMatch.tap()
         app.buttons["inspectorRecord-0"].tap()

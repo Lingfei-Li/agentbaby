@@ -25,7 +25,6 @@ final class DebugCenterTests: XCTestCase {
         app.buttons["LLM"].tap()
         XCTAssertEqual(picker.value as? String, "API · Kimi K3.1 Pro")
         app.navigationBars.buttons["Developer"].tap()
-        app.buttons["Data Inspector"].tap()
         app.buttons["App Preferences"].tap()
         let storedModel = app.descendants(matching: .any)["inspectorPreference-llm_inference_model"]
         XCTAssertEqual(storedModel.value as? String, "API · Kimi K3.1 Pro")
@@ -71,7 +70,6 @@ final class DebugCenterTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 45))
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Developer"].tap()
-        app.buttons["Data Inspector"].tap()
         app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
         app.buttons.containing(.staticText, identifier: "Agent actions").firstMatch.tap()
         let shot = XCTAttachment(screenshot: app.screenshot())

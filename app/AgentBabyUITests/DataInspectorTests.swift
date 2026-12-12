@@ -7,7 +7,7 @@ final class DataInspectorTests: XCTestCase {
         app.buttons["Manual entry"].tap()
         app.buttons["Bottle"].tap()
         app.buttons["Confirm entry"].tap()
-        openInspector(in: app)
+        openDeveloper(in: app)
         let overview = XCTAttachment(screenshot: app.screenshot())
         overview.name = "Data Inspector stores"
         overview.lifetime = .keepAlways
@@ -17,7 +17,7 @@ final class DataInspectorTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["records.sqlite"].exists)
         XCTAssertFalse(app.buttons["inspectorPhotoArchive"].exists)
         XCTAssertFalse(app.staticTexts["simulator-capture.json"].exists)
-        app.navigationBars.buttons["Data Inspector"].tap()
+        app.navigationBars.buttons["Developer"].tap()
         app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
         app.buttons.containing(.staticText, identifier: "Care events").firstMatch.tap()
         app.buttons["inspectorRecord-0"].tap()
@@ -33,7 +33,7 @@ final class DataInspectorTests: XCTestCase {
 
     @MainActor func testFileInventoryShowsBundledFilesAndStoredPhotos() {
         let app = launchInspectorApp(profilePhoto: true)
-        openInspector(in: app)
+        openDeveloper(in: app)
         openFileStorage(in: app)
         XCTAssertTrue(app.staticTexts["On this device"].exists)
         XCTAssertTrue(app.staticTexts["Pre-installed"].exists)
@@ -59,10 +59,10 @@ final class DataInspectorTests: XCTestCase {
 
     @MainActor func testPagesEverySampleRecord() {
         let app = launchInspectorApp()
-        openInspector(in: app)
+        openDeveloper(in: app)
         app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
         XCTAssertFalse(app.staticTexts["Sample week"].exists)
-        app.navigationBars.buttons["Data Inspector"].tap()
+        app.navigationBars.buttons["Developer"].tap()
         openFileStorage(in: app)
         let sample = app.buttons["inspectorBundleFile-sample-care-week.json"]
         for _ in 0..<4 where !sample.isHittable { app.swipeUp() }
@@ -100,7 +100,7 @@ final class DataInspectorTests: XCTestCase {
 
     @MainActor func testEditsPreferencesInlineAndPersistsThem() throws {
         let app = launchInspectorApp()
-        openInspector(in: app)
+        openDeveloper(in: app)
         app.buttons["App Preferences"].tap()
 
         let camera = app.switches["inspectorPreference-cameraPaused"]
@@ -129,7 +129,6 @@ final class DataInspectorTests: XCTestCase {
         XCTAssertEqual(theme.value as? String, newTheme)
         XCTAssertEqual(model.value as? String, newModel)
 
-        app.navigationBars.buttons["Data Inspector"].tap()
         app.navigationBars.buttons["Developer"].tap()
         app.navigationBars.buttons["Settings"].tap()
         XCTAssertEqual(app.switches["Proactive suggestions"].value as? String, newSuggestions)
@@ -138,7 +137,7 @@ final class DataInspectorTests: XCTestCase {
         app.terminate()
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = nil
         app.launch()
-        openInspector(in: app)
+        openDeveloper(in: app)
         app.buttons["App Preferences"].tap()
         XCTAssertEqual(camera.value as? String, newCamera)
         XCTAssertEqual(suggestions.value as? String, newSuggestions)
@@ -159,7 +158,7 @@ final class DataInspectorTests: XCTestCase {
         app.buttons["Manual entry"].tap()
         app.buttons["Bottle"].tap()
         app.buttons["Confirm entry"].tap()
-        openInspector(in: app)
+        openDeveloper(in: app)
         app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
 
         let reset = app.buttons["Reset to sample data"]
@@ -175,8 +174,10 @@ final class DataInspectorTests: XCTestCase {
         let care = app.buttons.containing(.staticText, identifier: "Care events").firstMatch
         for _ in 0..<8 where !care.isHittable { app.swipeDown() }
         XCTAssertFalse(app.staticTexts["Sample week"].exists)
-        for collection in ["Care events", "Conversation", "Reminders", "Handoffs"] {
+        for collection in ["Care events", "Conversation", "Agent actions", "Reminders", "Active nap", "Handoffs",
+                           "Baby profile", "Approved routine", "Saved bottle amount", "Record links and state", "Reminder suggestions"] {
             let row = app.buttons.containing(.staticText, identifier: collection).firstMatch
+            for _ in 0..<4 where !row.isHittable { app.swipeUp() }
             row.tap()
             let record = app.buttons["inspectorRecord-0"]
             XCTAssertTrue(record.exists)
@@ -190,7 +191,7 @@ final class DataInspectorTests: XCTestCase {
         app.tabBars.buttons["Timeline"].tap()
         XCTAssertFalse(app.staticTexts["Sample calendar"].exists)
         app.tabBars.buttons["Settings"].tap()
-        app.navigationBars.buttons["Data Inspector"].tap()
+        app.navigationBars.buttons["Developer"].tap()
         openFileStorage(in: app)
         XCTAssertTrue(app.buttons["inspectorPhotoArchive"].exists)
     }
@@ -210,10 +211,10 @@ final class DataInspectorTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["File storage"].exists)
     }
 
-    @MainActor private func openInspector(in app: XCUIApplication) {
+    @MainActor private func openDeveloper(in app: XCUIApplication) {
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Developer"].tap()
-        app.buttons["Data Inspector"].tap()
-        XCTAssertTrue(app.navigationBars["Data Inspector"].exists)
+        XCTAssertTrue(app.navigationBars["Developer"].exists)
+        XCTAssertFalse(app.buttons["Data Inspector"].exists)
     }
 }

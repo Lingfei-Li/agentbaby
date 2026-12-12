@@ -268,37 +268,75 @@ final class CareStore {
     }
 
     func resetToSampleData(now: Date = .now) throws {
-        let calendar = Calendar.current
-        let week = try SampleCareWeek.load(ending: now, calendar: calendar)
+        let week = try SampleCareWeek.load(ending: now)
+        let cutoff = now.addingTimeInterval(-6 * 3600)
+        let exchanges = SampleCareExchange.recent(relativeTo: now)
+        let reminders = [
+            CareReminderSuggestion(id: UUID(), title: "Restock the changing bag",
+                                   due: now.addingTimeInterval(45 * 60), source: "sample-changing-bag"),
+            CareReminderSuggestion(id: UUID(), title: "Pack a spare bottle",
+                                   due: now.addingTimeInterval(80 * 60), source: "sample-spare-bottle", decision: .accepted),
+            CareReminderSuggestion(id: UUID(), title: "Check the spare clothes",
+                                   due: now.addingTimeInterval(120 * 60), source: "sample-spare-clothes", decision: .declined)
+        ]
         var next = state
-        next.entries = week.entries.filter { ($0.end ?? $0.date) <= now }.map { entry in
+        next.entries = week.entries.filter { ($0.end ?? $0.date) <= cutoff }.map { entry in
             var entry = entry
             entry.id = UUID()
             entry.isSample = nil
             return entry
-        }
-        next.checkIns = week.checkIns.map {
+        } + exchanges.compactMap(\.entry)
+        next.checkIns = week.checkIns.filter { $0.due <= cutoff }.map {
             AgreedCheckIn(id: UUID(), title: $0.title, due: $0.due)
+        } + reminders.filter { $0.decision == .accepted }.map {
+            AgreedCheckIn(id: $0.id, title: $0.title, due: $0.due)
         }
-        next.reminderSuggestions = []
+        next.reminderSuggestions = reminders
         let latestFirst = next.entries.sorted { $0.date > $1.date }
-        next.handoffs = week.handoffs.filter { $0.date <= now }.map { handoff in
+        let checkIns = next.checkIns
+        func snapshot(at date: Date, author: String, note: String?) -> HandoffSnapshot {
             let latest = CareKind.allCases.compactMap { kind in
-                latestFirst.first { $0.kind == kind && ($0.end ?? $0.date) <= handoff.date }
+                latestFirst.first { $0.kind == kind && ($0.end ?? $0.date) <= date }
             }
-            let upcoming = next.checkIns.filter { $0.due > handoff.date && $0.due.timeIntervalSince(handoff.date) <= 86_400 }
-            return HandoffSnapshot(id: UUID().uuidString, date: handoff.date, author: handoff.author,
-                                   entries: latest, napStart: nil, routine: nil, checkIns: upcoming, note: handoff.note)
+            let upcoming = checkIns.filter { (0...86_400).contains($0.due.timeIntervalSince(date)) }
+            return HandoffSnapshot(id: UUID().uuidString, date: date, author: author,
+                                   entries: latest, napStart: nil, routine: nil, checkIns: upcoming, note: note)
         }
-        next.preferences.napStart = nil
-        next.preferences.lastChatEntry = nil
-        next.preferences.lastChatWriter = nil
+        next.handoffs = week.handoffs.filter { $0.date <= cutoff }.map {
+            snapshot(at: $0.date, author: $0.author, note: $0.note)
+        } + [snapshot(at: now.addingTimeInterval(-28 * 60), author: "Sam",
+                       note: "The last bottle and diaper change are both logged.")]
+
+        next.preferences.napStart = now.addingTimeInterval(-18 * 60)
+        next.preferences.profile = next.preferences.profile ?? BabyProfile(name: "Milo")
+        next.preferences.routine = next.preferences.routine ?? "Keep a spare bottle and burp cloth by the rocker."
+        next.preferences.savedBottleAmount = next.preferences.savedBottleAmount ?? "80 mL"
         next.preferences.hiddenSuggestion = nil
-        next.preferences.undo = nil
-        let chat = SampleChatTurn.yesterday(relativeTo: now, calendar: calendar).map {
-            ChatLine(date: $0.date, caregiver: $0.caregiver, text: $0.text)
+        let latestWrite = exchanges.last { $0.entry != nil }
+        next.preferences.lastChatEntry = latestWrite?.entry?.id
+        next.preferences.lastChatWriter = latestWrite?.message.id
+        next.preferences.undo = latestWrite.flatMap { exchange in
+            exchange.entry.map { UndoReceipt(id: exchange.reply.id, changes: [EntryChange(before: nil, after: $0)]) }
         }
-        try persist(next, appending: chat, clearingConversation: true)
+
+        try persist(next, appending: exchanges.flatMap { [$0.message, $0.reply] }, clearingConversation: true) { database in
+            var priorEntry: CareEntry?
+            var priorWriter: UUID?
+            for exchange in exchanges {
+                let changes = exchange.entry.map { [EntryChange(before: nil, after: $0)] } ?? []
+                let action = MessageAction(replyID: exchange.reply.id, prior: priorEntry, priorWriter: priorWriter,
+                                           changes: changes, finished: true)
+                try database.writeMessageAction(action, message: exchange.message.id, reply: exchange.reply.id)
+                try database.appendAgentAction(AgentAction(date: exchange.reply.date, name: exchange.actionName,
+                                                           trigger: .reactive, outcome: .completed,
+                                                           messageID: exchange.message.id, replyID: exchange.reply.id,
+                                                           revision: nil, recordIDs: changes.map { $0.after.id }))
+                if let entry = exchange.entry {
+                    priorEntry = entry
+                    priorWriter = exchange.message.id
+                }
+            }
+        }
     }
 
     var checkIns: [AgreedCheckIn] { state.checkIns.sorted { $0.due < $1.due } }
@@ -876,7 +914,8 @@ final class CareStore {
 
     private func persist(_ next: State, updating: [ChatLine] = [], appending: [ChatLine] = [],
                          messageAction: (key: UUID, value: MessageAction)? = nil, journal: AgentAction? = nil,
-                         clearingConversation: Bool = false, startingReply: UUID? = nil) throws {
+                         clearingConversation: Bool = false, startingReply: UUID? = nil,
+                         additionalWrites: ((CareDatabase) throws -> Void)? = nil) throws {
         let database = try requireDatabase()
         let preferencesChanged = next.preferences != state.preferences
         let chatChanged = clearingConversation || !updating.isEmpty || !appending.isEmpty
@@ -898,6 +937,7 @@ final class CareStore {
                 try database.writeMessageAction(action, message: id, reply: action.replyID)
             }
             if let journal { try database.appendAgentAction(journal) }
+            try additionalWrites?(database)
             guard chatChanged else { return nil }
             let page: CareDatabase.ChatPage
             if hasLoadedOlderChat, !clearingConversation, let oldestChatPosition {

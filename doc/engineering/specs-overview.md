@@ -369,9 +369,10 @@ flowchart LR
 - Check all 80 fixture rows with `node app/CalendarTests/check-fixture.mjs`.
 - Keep preview rows out of caregiver history, Pip lookups, and notification scheduling.
 - Show the five sample chat exchanges with yesterday’s local times while the sample calendar is active.
-- After confirmation in Settings or Developer → Data Inspector → Database, replace local care events, reminders, handoffs, and chat with seeded records in the app’s SQLite tables in one transaction. Clear active timers, pending proposals, and prior action history.
-- Anchor seeded records to the local reset date. Save only completed care events and past handoffs, and include an upcoming reminder. Save the sample exchanges as conversation history.
-- Keep the profile, account, photos, preferences, and routine.
+- After confirmation in Settings or Developer → Database, replace local care, chat, reminders, suggestions, handoffs, and action history with linked records in one SQLite transaction.
+- Use the reset timestamp for recent care, chat, handoffs, the active nap, and upcoming reminders and suggestions. Use the prior week’s local dates for older history. Keep completed care and past handoffs at or before the reset time.
+- Seed pending, accepted, and declined reminder suggestions. Link the accepted suggestion to its reminder. Link seeded chat actions to the saved messages and care records.
+- Keep existing profile, account, photos, preferences, bottle template, and routine. Fill missing profile, routine, and bottle template fields with sample values.
 - Verify that canceling preserves records, that Guide and Pip can read the seeded care, and that relaunching preserves the stored records and dates.
 
 ## Native message edits
@@ -395,7 +396,8 @@ flowchart LR
 
 ## On-device data inspection
 
-- In debug builds, open Settings → Developer for API Testing, Dev API, API & Storage Log, Data Inspector, and LLM.
+- In debug builds, open Settings → Developer for API Testing, Dev API, API & Storage Log, and LLM.
+- Open Database, File storage, and App Preferences directly from Developer.
 - Keep the composer on Settings and Account. Leave it off Developer screens so buttons and input fields stay clear of the tab bar.
 - In Settings → Developer → LLM, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
 - Offer `api_deepseek_v4.1_flash` and `api_kimi_k3.1_pro` alongside the local option. The picker saves the preference. Track continues to use on-device inference.
@@ -406,8 +408,8 @@ flowchart LR
 - In File storage, show on-device care files and pre-installed app resources with relative names and sizes.
 - Show profile photo previews when the caregiver opens a stored photo archive.
 - List local reminder proposals and their decisions under Database.
-- Open the bundled sample file under File storage to browse its rows. Show seeded rows in Care events, Reminders, Handoffs, and Conversation under Database.
-- Open App Preferences from Data Inspector to edit settings inline. Use switches for Camera paused and Proactive suggestions. Use pickers for Theme and LLM inference model.
+- Open the bundled sample file under File storage to browse its rows. Show seeded history and linked actions in the normal Database collections.
+- Open App Preferences from Developer to edit settings inline. Use switches for Camera paused and Proactive suggestions. Use pickers for Theme and LLM inference model.
 - Save edits immediately to the same preferences as the existing controls. Verify that changes appear in Settings and survive relaunch.
 - Keep inspection inside the care storage directory and the app’s bundled resources. Skip symbolic links, app packaging, and simulator connection credentials.
 - Show the records and their fields in pages. Display empty and unreadable stores clearly.

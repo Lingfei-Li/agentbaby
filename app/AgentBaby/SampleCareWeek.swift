@@ -94,3 +94,38 @@ struct SampleChatTurn: Identifiable {
         }
     }
 }
+
+struct SampleCareExchange {
+    let message: ChatLine
+    let reply: ChatLine
+    let actionName: String
+    let entry: CareEntry?
+
+    private init(at date: Date, message: String, reply: String, actionName: String, entry: CareEntry? = nil) {
+        self.message = ChatLine(date: date, caregiver: true, text: message)
+        self.reply = ChatLine(date: date.addingTimeInterval(2), caregiver: false, text: reply)
+        self.actionName = actionName
+        self.entry = entry
+    }
+
+    static func recent(relativeTo now: Date) -> [Self] {
+        func ago(_ minutes: Double) -> Date { now.addingTimeInterval(-60 * minutes) }
+
+        let nursing = CareEntry(kind: .nursing, date: ago(265), side: "left", nursingMinutes: 12)
+        let nap = CareEntry(kind: .nap, date: ago(215), end: ago(151))
+        let bottle = CareEntry(kind: .bottle, date: ago(107), milk: "Breast milk", amount: 80)
+        let diaper = CareEntry(kind: .diaper, date: ago(47), diaper: .wet)
+        return [
+            Self(at: ago(253), message: "Nursed on the left for 12 minutes.",
+                 reply: "I logged my 12-minute nursing session on the left.", actionName: "logNursing", entry: nursing),
+            Self(at: ago(150), message: "Just woke up from a 64-minute nap.",
+                 reply: "I logged my 64-minute nap.", actionName: "logNap", entry: nap),
+            Self(at: bottle.date, message: "Finished an 80 mL bottle of breast milk.",
+                 reply: "I logged my 80 mL bottle of breast milk.", actionName: "logBottle", entry: bottle),
+            Self(at: diaper.date, message: "Changed a wet diaper.",
+                 reply: "I logged my wet diaper.", actionName: "logDiaper", entry: diaper),
+            Self(at: ago(34), message: "How much was the last bottle?",
+                 reply: "My last bottle was 80 mL of breast milk.", actionName: "latestBottle")
+        ]
+    }
+}
