@@ -853,7 +853,7 @@ Resources:
           - UseApplePrivateKeySecretVersion
           - !Sub '{{resolve:secretsmanager:${ApplePrivateKeySecretArn}:SecretString:privateKey::${ApplePrivateKeySecretVersionId}}}'
           - !Sub '{{resolve:secretsmanager:${ApplePrivateKeySecretArn}:SecretString:privateKey}}'
-        authorize_scopes: email name
+        authorize_scopes: email
       AttributeMapping:
         email: email
         email_verified: email_verified

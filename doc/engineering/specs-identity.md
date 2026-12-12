@@ -159,7 +159,7 @@
 | iOS callback | `com.agentbaby.ios://oauth/callback` |
 | iOS sign-out callback | `com.agentbaby.ios://oauth/signout` |
 | Cognito provider name | `SignInWithApple` |
-| Provider scopes | `email name` |
+| Provider scopes | `email` |
 | Secrets Manager name | `agentbaby-dev/apple-signin` in `us-west-2` |
 | Private-key JSON field | `privateKey` |
 | iOS web sign-in call | `Amplify.Auth.signInWithWebUI(for: .apple, presentationAnchor:)` |
@@ -194,7 +194,7 @@
 - Use the existing Amplify session and Cognito access-token path for APIs, refresh, relaunch, and sign-out.
 - Accept Share My Email and Hide My Email. Treat the stable Cognito subject as the account identifier. The private relay address can differ from the email used for Google or password login.
 - Require proof of control of both identities before linking accounts. Retain local guest data and the existing sync-consent boundary.
-- Treat the user's name as optional. Apple supplies it on first authorization only. Persist a supplied name during that first flow if the app uses it.
+- Keep the local profile name optional. This login integration requests email and maps email verification.
 - If sending email to Apple private relay addresses, register the sending domains and addresses with Apple's email relay service before relying on delivery.
 - Test first and repeat sign-in, both email choices, cancellation, consent revocation, token expiry and refresh, relaunch, and sign-out.
 - Recheck Google login, password login, existing guest access, and rejection of direct Apple ID tokens at the APIs.
