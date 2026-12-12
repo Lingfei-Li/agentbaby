@@ -54,6 +54,10 @@ final class SimulatorCaptureClient {
         }
     }
 
+    func finishUtterance() {
+        Task { [socket] in try? await socket.send(.string("finish")) }
+    }
+
     func stop() {
         reader?.cancel()
         socket.cancel(with: .goingAway, reason: nil)

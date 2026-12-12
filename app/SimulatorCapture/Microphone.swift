@@ -10,10 +10,11 @@ final class Microphone {
     private var work: Task<Void, Never>?
     private var results: Task<Void, Never>?
     private var tapped = false
+    private var finishing = false
     private var transcript = ""
     private var lastUpdate = -Double.infinity
 
-    func start(locale requestedLocale: Locale, update: @escaping (SimulatorVoiceUpdate) -> Void) {
+    func start(locale requestedLocale: Locale, held: Bool, update: @escaping (SimulatorVoiceUpdate) -> Void) {
         work = Task { [self] in
             do {
                 guard await AVCaptureDevice.requestAccess(for: .audio) else {
@@ -45,12 +46,31 @@ final class Microphone {
                 try await analyzer.start(inputSequence: stream)
                 try Task.checkCancellation()
                 results = Task {
+                    var finalized: [String] = []
                     do {
                         for try await result in module.results {
                             guard !Task.isCancelled else { return }
-                            transcript = String(result.text.characters)
-                            update(.init(recording: !result.isFinal, transcript: transcript, level: 0, final: result.isFinal, failed: false))
-                            if result.isFinal { stop(); return }
+                            let words = String(result.text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+                            if held {
+                                if result.isFinal, !words.isEmpty { finalized.append(words) }
+                                let partial = !result.isFinal && !words.isEmpty ? [words] : []
+                                transcript = (finalized + partial).joined(separator: " ")
+                                if !finishing {
+                                    update(.init(recording: true, transcript: transcript, level: 0, final: false, failed: false))
+                                }
+                            } else {
+                                transcript = words
+                                update(.init(recording: !result.isFinal, transcript: transcript, level: 0, final: result.isFinal, failed: false))
+                                if result.isFinal { stop(); return }
+                            }
+                        }
+                        if held && !Task.isCancelled {
+                            if finishing {
+                                update(.init(recording: false, transcript: finalized.joined(separator: " "), level: 0, final: true, failed: false))
+                                stop()
+                            } else {
+                                fail(update)
+                            }
                         }
                     } catch { if !Task.isCancelled { fail(update) } }
                 }
@@ -94,16 +114,33 @@ final class Microphone {
         stop()
     }
 
+    func finishUtterance() {
+        guard tapped, let analyzer else { return }
+        finishing = true
+        stopInput()
+        work = Task {
+            do { try await analyzer.finalizeAndFinishThroughEndOfInput() }
+            catch {
+                if !Task.isCancelled { await analyzer.cancelAndFinishNow() }
+            }
+        }
+    }
+
     func stop() {
         work?.cancel()
         results?.cancel()
+        stopInput()
+        if let analyzer { Task { await analyzer.cancelAndFinishNow() } }
+        analyzer = nil
+    }
+
+    private func stopInput() {
         if tapped {
             tapped = false
             engine.stop()
             engine.inputNode.removeTap(onBus: 0)
         }
         input?.finish()
-        if let analyzer { Task { await analyzer.cancelAndFinishNow() } }
-        analyzer = nil
+        input = nil
     }
 }

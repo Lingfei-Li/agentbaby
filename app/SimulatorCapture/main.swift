@@ -94,10 +94,18 @@ final class Client {
         let parts = command.split(separator: " ")
         guard parts.first == Substring(token) else { close(); return }
         authenticated = true
+        let held = parts.count == 3 && parts[1] == "hold"
         if parts.count == 2, parts[1] == "camera" { camera() }
-        else if parts.count == 3, parts[1] == "voice" { microphone(locale: Locale(identifier: String(parts[2]))) }
-        else { close(); return }
-        connection.receiveMessage { _, _, _, _ in MainActor.assumeIsolated { self.close() } }
+        else if parts.count == 3, parts[1] == "voice" || held {
+            microphone(locale: Locale(identifier: String(parts[2])), held: held)
+        } else { close(); return }
+        connection.receiveMessage { data, _, _, _ in
+            MainActor.assumeIsolated {
+                guard held, data == Data("finish".utf8) else { self.close(); return }
+                self.voice.finishUtterance()
+                self.connection.receiveMessage { _, _, _, _ in MainActor.assumeIsolated { self.close() } }
+            }
+        }
     }
 
     func camera() {
@@ -110,8 +118,8 @@ final class Client {
         }
     }
 
-    func microphone(locale: Locale) {
-        voice.start(locale: locale) { [weak self] update in
+    func microphone(locale: Locale, held: Bool) {
+        voice.start(locale: locale, held: held) { [weak self] update in
             guard let self, !closed, let bytes = try? JSONEncoder().encode(update) else { return }
             send(bytes, .binary, connection)
         }

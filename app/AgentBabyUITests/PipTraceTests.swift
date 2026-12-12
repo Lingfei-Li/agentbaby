@@ -151,7 +151,7 @@ final class PipTraceTests: XCTestCase {
     }
 
     @MainActor private func send(_ text: String, in app: XCUIApplication) {
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         composer.tap()
         composer.typeText(text + "\n")
     }

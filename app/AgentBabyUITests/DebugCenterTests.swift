@@ -113,7 +113,7 @@ final class DebugCenterTests: XCTestCase {
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         composer.tap()
         composer.typeText("When was my last bottle?\n")
         XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 45))

@@ -41,7 +41,7 @@ final class ChatHistoryTests: XCTestCase {
         }
         XCTAssertTrue(oldest.isHittable)
 
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         composer.tap()
         composer.typeText("A new chat message\n")
         let sent = app.staticTexts["A new chat message"]

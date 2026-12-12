@@ -274,6 +274,7 @@ struct CaptureBatch {
 
 struct MicWave: View {
     let levels: [Double]
+    var color: Color = .white
     var body: some View {
         Canvas { context, size in
             let step = size.width / 42
@@ -282,7 +283,7 @@ struct MicWave: View {
                 let amplitude = index >= 0 ? levels[index] : 0
                 let height = max(2, amplitude * size.height)
                 let rect = CGRect(x: CGFloat(i) * step, y: (size.height - height) / 2, width: max(1, step * 0.48), height: height)
-                context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(.white))
+                context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(color))
             }
         }.frame(height: 28).accessibilityHidden(true)
     }

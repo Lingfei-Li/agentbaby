@@ -63,7 +63,11 @@
 - Use the selected Forest or Dusk gradient behind chat until photos are added. Give the composer a neutral, translucent glass surface with a visible rim.
 - Use the same 42–44 px glass shell for Hold to talk, typing, and the waveform. Keep its edges and distance from the tab bar fixed across modes.
 - Draw the plus, AI, and capture Back controls as 40 px circles. Align them to the bar edges and preserve 48 px touch areas.
-- Open the shared composer on “Hold to talk”. Hold it to start on-device speech.
+- On first open, show a welcome screen that explains Microphone and Speech Recognition. Offer Enable voice input and Continue with typing.
+- Keep welcome button labels and permission explanations at 4.5:1 contrast or higher in Forest and Dusk.
+- Open the shared composer on “Hold to talk” when both voice permissions are granted. Hold it to start on-device speech.
+- Default to typing when either voice permission is missing. Keep the mic toggle available.
+- When the caregiver taps the mic toggle after denying access, show where to re-enable permissions in Settings. Keep the typed draft.
 - Center Hold to talk and Listening… between the composer controls.
 - Show a temporary outgoing bubble with microphone activity during a hold. Use a status label if audio levels are unavailable.
 - Replace the waveform with the live transcript in that bubble. Send the final transcript once on release.
@@ -250,6 +254,7 @@
 - Type capture details in the same bottom composer. Keep pending cards visible and require Confirm to save them.
 - When camera access fails, explain that typing and available voice input still work.
 - When Hold to talk fails after speech arrives, keep the recognized words in the typing composer. Let the caregiver check and send them.
+- When speech recognition stops before capturing words, keep Hold to talk available. Offer a retry and keep typing one tap away.
 - Check a 375 px Fit preview, desktop device previews, both themes, and enlarged text.
 - Check a saved feed edit, a handoff with no timer or reminder, and unavailable capture with an existing pending card.
 

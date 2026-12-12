@@ -29,4 +29,4 @@ for ((i=0; i<50; i++)); do
     sleep .1
 done
 [[ -s "$cache" ]] || { echo "Capture bridge failed to start." >&2; exit 1; }
-echo "Capture bridge ready. Tap the star in Track."
+echo "Capture bridge ready. Use Hold to talk or tap the star in Chat."

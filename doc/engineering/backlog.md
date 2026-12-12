@@ -1,5 +1,13 @@
 # Engineering backlog
 
+- **P1 · Simulator verified · Improve welcome screen contrast.** The Forest primary label measured 8.38:1. The Dusk explanations measured 5.34:1 to 5.43:1. [Native verification](../design/reviews/ios-welcome/handoff.md#contrast-verification)
+
+- **P1 · Simulator verified · Recover from an early Hold to talk error.** Checked retry without a transcript in the app and confirmed that the Mac capture bridge returns one final result on release. [Native checks](specs-overview.md#native-prototype-checks)
+
+- **P1 · Simulator verified · Explain voice permissions on first open.** Checked welcome, typing fallback, and Settings instructions with simulated permission states. Verify the system prompts and Settings return on an iPhone. [Native checks](specs-overview.md#native-prototype-checks) · [Welcome screen design handoff](../design/reviews/ios-welcome/handoff.md)
+
+- **P1 · Simulator verified · Default the iOS composer to Hold to talk.** Checked draft preservation, release, slide-away cancellation, silence, and fallback with synthetic speech. Verify live speech on an iPhone. [Composer design](../design/specs.md#p2--presentation-and-prototyping)
+
 - **P1 · Handoff ready; native implementation pending · Integrate streaming turns and recovery on iOS.** iOS Integration leads transport, pending storage and UI coordination; Backend API supports contract and live checks. Verify incremental preview, one final local commit, same-identity exact replay, relaunch, cancellation, expiry and privacy. [Joint implementation plan](streaming-ios-handoff.md)
 
 - **P1 · Verified locally · Integrate iOS health diagnostics.** [PR 37](https://github.com/Lingfei-Li/agentbaby/pull/37) preserves current account, care-write, capture recovery, and Developer Log behavior. Host checks, eleven Debug UI cases, Release privacy, and a synthetic bridge case passed. The source review found no remaining merge blockers. [Contract](specs-overview.md#native-ios-observability) · [Evidence](ios-observability-runbook.md#simulator-evidence)

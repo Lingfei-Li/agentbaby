@@ -44,7 +44,7 @@ final class SampleResetTests: XCTestCase {
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
-        let field = app.textFields["homeNote"]
+        let field = app.typedComposer()
         field.tap()
         field.typeText("Bottle 70 mL\n")
         XCTAssertTrue(app.staticTexts["Entry saved."].waitForExistence(timeout: 55))
@@ -74,7 +74,7 @@ final class SampleResetTests: XCTestCase {
         app.launch()
         continueAfterFailure = false
         app.tabBars.buttons["Timeline"].tap()
-        let field = app.textFields["homeNote"]
+        let field = app.typedComposer()
         field.tap()
         field.typeText("Hello Pip")
         app.tabBars.buttons["Guide"].tapAfterDismissingKeyboard(in: app)

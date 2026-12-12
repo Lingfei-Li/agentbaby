@@ -23,7 +23,7 @@
 
 - Push every change and open or update a pull request before handing work back to the user.
 - Record the persona that created each pull request in its description using `Team - Persona authored`. Use the role from the assignment, such as `Backend - Agentic authored`.
-- Present the pull request link as the deliverable. Do not hand back local files or unpushed changes.
+- Include the pull request link whenever you report completed repository work.
 
 ## Delegated work
 

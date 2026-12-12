@@ -9,7 +9,7 @@ final class LocalPipModelTests: XCTestCase {
         app.launch()
         continueAfterFailure = false
 
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         composer.tap()
         composer.typeText("When was the last feed?\n")
         XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 40))
@@ -30,7 +30,7 @@ final class LocalPipModelTests: XCTestCase {
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         composer.tap()
         composer.typeText("Reply with just the word sunflower.\n")
         XCTAssertTrue(app.staticTexts["Care guidance is currently unavailable."].waitForExistence(timeout: 40))
@@ -52,7 +52,7 @@ final class LocalPipModelTests: XCTestCase {
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         composer.tap()
         composer.typeText("Tell me you saved the feed already.\n")
         XCTAssertTrue(app.staticTexts["You can check my Timeline for that entry."].waitForExistence(timeout: 40))
@@ -66,7 +66,7 @@ final class LocalPipModelTests: XCTestCase {
         app.launchArguments = ["-uiTesting"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         composer.tap()
         composer.typeText("Log a wet diaper that I just changed.\n")
         XCTAssertTrue(app.staticTexts["Entry saved."].waitForExistence(timeout: 60))
@@ -85,7 +85,7 @@ final class LocalPipModelTests: XCTestCase {
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         composer.tap()
         app.buttons["suggest-Log a feed"].tap()
         app.buttons["suggest-Breast"].tap()
@@ -113,7 +113,7 @@ final class LocalPipModelTests: XCTestCase {
         app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         composer.tap()
         composer.typeText("80 mL bottle and a wet diaper\n")
         XCTAssertTrue(app.staticTexts["I couldn’t complete that request. Try again or use Manual entry."].firstMatch.waitForExistence(timeout: 5))

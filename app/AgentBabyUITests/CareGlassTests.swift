@@ -82,7 +82,7 @@ final class CareGlassTests: XCTestCase {
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Account"].tap()
         XCTAssertTrue(app.textFields["Username"].exists)
-        XCTAssertTrue(app.textFields["homeNote"].isHittable)
+        XCTAssertTrue(app.buttons["holdToTalk"].isHittable)
         attach(app, name: "\(theme) Account theme")
         app.navigationBars.buttons["Settings"].tap()
         app.buttons["Developer"].tap()
@@ -102,10 +102,10 @@ final class CareGlassTests: XCTestCase {
         let theme = forest ? "Forest" : "Dusk"
 
         tabs["Settings"].tap()
-        XCTAssertTrue(app.textFields["homeNote"].isHittable)
+        XCTAssertTrue(app.buttons["holdToTalk"].isHittable)
         attach(app, name: "\(theme) Settings composer")
         tabs["Timeline"].tap()
-        XCTAssertTrue(app.textFields["homeNote"].isHittable)
+        XCTAssertTrue(app.buttons["holdToTalk"].isHittable)
         let reminder = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "timelineReminder-")).firstMatch
         XCTAssertTrue(reminder.waitForExistence(timeout: 5))
         XCTAssertTrue(reminder.label.contains("Next up"))
@@ -116,7 +116,7 @@ final class CareGlassTests: XCTestCase {
         app.buttons["Done"].tap()
         for name in ["Chat", "Guide", "Memory"] {
             tabs[name].tap()
-            XCTAssertTrue(app.textFields["homeNote"].isHittable)
+            XCTAssertTrue(app.buttons["holdToTalk"].isHittable)
         }
     }
 

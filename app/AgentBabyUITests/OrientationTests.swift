@@ -15,7 +15,7 @@ final class OrientationTests: XCTestCase {
 
         device.orientation = .landscapeLeft
         XCTAssertGreaterThan(app.frame.height, app.frame.width)
-        XCTAssertTrue(app.textFields["homeNote"].isHittable)
+        XCTAssertTrue(app.buttons["holdToTalk"].isHittable)
 
         app.buttons["More actions"].tap()
         device.orientation = .landscapeRight
