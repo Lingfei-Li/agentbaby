@@ -73,7 +73,7 @@ final class DataInspectorTests: XCTestCase {
         app.navigationBars.buttons["File storage"].tap()
 
         let seed = app.buttons["inspectorBundleFile-sample-care-week.json"]
-        for _ in 0..<4 where !seed.isHittable { app.swipeUp() }
+        for _ in 0..<12 where !seed.isHittable { app.swipeUp(velocity: .fast) }
         XCTAssertTrue(seed.isHittable)
         XCTAssertFalse(app.staticTexts["embedded.mobileprovision"].exists)
     }
