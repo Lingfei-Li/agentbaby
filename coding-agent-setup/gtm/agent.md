@@ -13,7 +13,8 @@
 
 ## Exit criteria
 
-- Record the plan, assumptions, evidence, and open decisions in the [GTM spec](../../doc/product/specs-gtm.md).
+- Record the plan, assumptions, evidence, and open decisions in the [GTM spec](../../doc/gtm/specs.md).
+- Track GTM priorities, ownership, and status in the [GTM backlog](../../doc/gtm/backlog.md).
 - Hand off launch material with its owner and approval status.
 
 ## Rules
