@@ -6,6 +6,7 @@
 ## Proposed principles
 
 - **Choose a reachable market with a reason to buy now.** Define the initial customer segment, purchase trigger, and budget. Distinguish the user, payer, purchase decision-maker, and people who influence the choice. A large audience is useful only when we can reach and convert a specific part of it.
+- **Build for international reach; earn adoption locally.** Treat each market as a distinct commercial hypothesis. Adapt positioning, language, channels, trusted partners, pricing, payment methods, and offers to local buying behavior. Validate demand and acquisition economics in each market before scaling there.
 - **Position against the customer’s real alternatives.** Learn what buyers use today, including free tools and existing habits. Make the reason to choose agentbaby clear, meaningful, and supported by evidence. The benefit must justify the price and effort of switching.
 - **Build distribution into the market strategy.** Choose channels that reach buyers when they are considering a solution. Establish how each channel earns attention, trust, and access, and why a partner would participate. Prove a repeatable way to acquire customers before broadening channel spend.
 - **Price and package around willingness to pay.** Establish who pays, what they buy, and which value makes payment worthwhile. Test the offer, price, payment model, and buying terms together. Account for how long a household needs the service and how it renews or leaves.
@@ -17,6 +18,7 @@
 
 - The current audience hypothesis is first-time parents sharing bottle feeds. Test who pays, what triggers the purchase, and why agentbaby earns a place alongside their current tools.
 - Postpartum doulas and parent groups are proposed routes to households. Test access, incentives, conversion, and acquisition costs before treating either as a proven distribution channel.
+- Use the proposed US pilot to test its defined audience and channels. Establish local parenting context, household buying roles, trusted sources, claim evidence, payment preferences, and acquisition costs separately for each additional market.
 - The proposed free pilot would test use of shared handoff. Pricing, paid conversion, and sustainable customer acquisition remain open commercial questions.
 - Keep segment definitions, competitive positioning, channel plans, pricing tests, funnel measures, and experiment decisions in the [GTM specs](specs.md). Track owners and status in the [GTM backlog](backlog.md).
 - Ground commercial claims in verified behavior and the [Product specs](../product/specs.md). Follow the existing [privacy and processing requirements](../product/specs-data-sync.md) when measuring demand or preparing demonstrations.
@@ -26,7 +28,7 @@
 
 | Team | Responsibility and proposed impact | Decision |
 | --- | --- | --- |
-| GTM | Own target buyers, positioning, distribution, pricing proposals, demand generation, commercial conversion, and acquisition economics. | Proposed by GTM. |
-| Product | Own product direction, scope, behavior, and acceptance criteria. Partner on customer evidence, activation, and retention; assess whether the offer can be delivered. | Pending. |
-| Design | Own the product experience. Partner on brand expression, campaign assets, and purchase flows so the offer is clear and credible. | Pending. |
-| Engineering | Own technical delivery and feasibility. Verify capability claims, payment and measurement dependencies, and cost inputs for commercial decisions. | Pending. |
+| GTM | Own target buyers, market entry, local positioning and channels, pricing proposals, demand generation, commercial conversion, and acquisition economics. | Proposed by GTM. |
+| Product | Own product direction, scope, behavior, and acceptance criteria. Partner on customer evidence, activation, and retention; assess product requirements and readiness for each proposed market. | Pending. |
+| Design | Own the product experience. Partner on local language, brand expression, campaign assets, and purchase flows so the offer is clear and credible. | Pending. |
+| Engineering | Own technical delivery and feasibility. Verify capability claims, local payment and measurement dependencies, technical readiness, and cost inputs for commercial decisions. | Pending. |
