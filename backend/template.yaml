@@ -142,7 +142,7 @@ Parameters:
     MinValue: 1
   RateModelGlobalPerDay:
     Type: Number
-    Default: 50
+    Default: 5000
     MinValue: 1
   GatewayDefaultRequestsPerSecond:
     Type: Number

@@ -609,7 +609,7 @@ async fn dynamo_reservations_and_terminal_results_are_conditional() {
             model_basic_per_day: 500,
             model_guest_per_day: 20,
             model_elevated_per_day: 500,
-            model_global_per_day: 500,
+            model_global_per_day: 5000,
         },
     )
     .with_entitlements(table.clone());
@@ -702,6 +702,70 @@ async fn dynamo_reservations_and_terminal_results_are_conditional() {
         .await
         .unwrap();
     assert_eq!(global.item().unwrap()["hits"].as_n().unwrap(), "3");
+    let global_key = format!("model#global#dev#{}", raised_day / 86_400_000);
+    client
+        .put_item()
+        .table_name(&table)
+        .item(
+            "pk",
+            aws_sdk_dynamodb::types::AttributeValue::S(global_key.clone()),
+        )
+        .item(
+            "hits",
+            aws_sdk_dynamodb::types::AttributeValue::N("4999".into()),
+        )
+        .send()
+        .await
+        .unwrap();
+    assert!(matches!(
+        raised_store
+            .claim(
+                "global-boundary",
+                "global-5000".into(),
+                "approved".into(),
+                raised_day
+            )
+            .await,
+        Ok(Claim::Acquired(_))
+    ));
+    assert!(matches!(
+        raised_store
+            .claim(
+                "global-boundary",
+                "global-5001".into(),
+                "approved".into(),
+                raised_day
+            )
+            .await,
+        Err(Rejection::Limited(_))
+    ));
+    for (counter_key, expected_hits) in [
+        (global_key, Some(5000)),
+        (
+            format!("model#day#global-boundary#{}", raised_day / 86_400_000),
+            Some(1),
+        ),
+        ("global-5001".into(), None),
+    ] {
+        let row = client
+            .get_item()
+            .table_name(&table)
+            .key(
+                "pk",
+                aws_sdk_dynamodb::types::AttributeValue::S(counter_key),
+            )
+            .consistent_read(true)
+            .send()
+            .await
+            .unwrap();
+        match expected_hits {
+            Some(hits) => assert_eq!(
+                row.item().unwrap()["hits"].as_n().unwrap(),
+                &hits.to_string()
+            ),
+            None => assert!(row.item().is_none()),
+        }
+    }
     assert!(matches!(
         raised_store
             .claim(
