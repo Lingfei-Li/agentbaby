@@ -1311,10 +1311,11 @@ struct CareHome: View {
             await HealthDiagnostics.$turn.withValue(span) {
                 defer { if respondingTo == placeholder.id { respondingTo = nil; pendingProse = nil } }
                 do {
+                    let validationStart = ContinuousClock.now
                     if let message = PipConversation.localTrackingResponse(to: submitted, store: store, now: line.date) {
                         try Task.checkCancellation()
                         guard respondingTo == placeholder.id else { return }
-                        span.record(.validation)
+                        span.record(.validation, since: validationStart)
                         try store.updateReply(placeholder.id, text: message, agentAction: "localTrackingReply", verifiedTrackingReply: true)
                         span.record(.finished)
                         return
@@ -1356,13 +1357,14 @@ struct CareHome: View {
                 let prior = PipConversation.trackingContext(try store.recentChat(limit: 6, before: line.id))
                 let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(revised.prefix(1200)))],
                                          lastEntryKind: edit.previousEntry?.kind)
+                let validationStart = ContinuousClock.now
                 if let message = PipConversation.localTrackingResponse(to: revised, store: store, entries: edit.entries, now: edit.submittedAt) {
                     try Task.checkCancellation()
                     guard editLine?.id == line.id else { return }
+                    span.record(.validation, since: validationStart)
                     try store.commitEdit(edit, text: revised, entries: [], reply: message, agentAction: "localTrackingReply",
                                          verifiedTrackingReply: true)
                     replyObservation = .init(row: edit.replyID, span: span)
-                    span.record(.validation)
                     span.record(.finished)
                     editLine = nil
                     return

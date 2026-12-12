@@ -46,11 +46,41 @@
 
 - Run `app/ObservabilityTests/verify.sh "$device" "$derived"` on the dedicated simulator and use the paths from the role guide.
 - The workflow defaults to `agentbaby.cslilingfei.gmail.com` and checks the Debug and Release bundle identifiers. Pass a third bundle ID argument only when explicitly testing another build.
-- The workflow runs host Swift checks, a Debug UI suite, and a Release UI privacy check. It checks the Release binary for detailed diagnostic symbols and scans Release app-owned health events for synthetic private markers.
+- The workflow runs host Swift checks, eleven signed Debug UI tests, and a Release UI privacy check. It checks the Release binary for detailed diagnostic symbols and scans Release app-owned health events for synthetic private markers.
+- The correlation gate separates controlled turns from the bundled-model run and verifies replay validation before its committed write.
 - The Debug suite uses a controlled local provider to verify submission, feedback, provider completion, validation, durable writes, application, and viewport observation. Exercise the shipped model separately to verify generation and measure its latency.
 - Run `app/ObservabilityTests/verify-bridge.sh "$device" "$derived"` after a Debug build to exercise denial, readiness, first result, and failure through a local synthetic WebSocket peer. It uses a generated one-pixel frame and synthetic text. It requires no camera or microphone.
 - The bridge workflow reads the built bundle ID and uses it for installation, container lookup, and the Xcode test override.
 - Keep checks and unverified device scenarios in the [Engineering backlog](backlog.md#ios-observability).
+
+## Simulator evidence
+
+- Integration source: `2439d8d`; verification workflow: `548352d`; main baseline: `20970b2`.
+- Use the dedicated iPhone 18 Pro simulator on iOS 27.2 with Xcode 27.2.
+- Use `agentbaby.cslilingfei.gmail.com` in both configurations.
+- Keep normal simulator signing enabled with `CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-`.
+- The Google cancellation check hung before browser presentation with signing disabled. The same check failed with the unchanged Account implementation from main. Normal simulator signing passed with the integrated code and recorded a cancelled account operation.
+- The full signed workflow passed in worktree `.derivedData/observability.YKOZt0`: host checks, ten Debug UI tests, Release privacy, account cancellation, and turn correlation.
+- The focused local-tracking replay test passed in `.derivedData/pr37-integration/replay-help-tests.xcresult` after correcting its validation timing.
+- The log check confirmed validation before the committed replay write. Its negative fixture rejected a missing validation event.
+- The capture bridge check passed in `.derivedData/observability-bridge.wEGFOk`. It verified denial, readiness, first camera and speech results, disconnect classification, and exclusion of the fixture transcript and credential from health events.
+- The original implementation subagent reviewed the integrated storage, account, model, and capture boundaries. It found no merge blockers and confirmed the timing correction.
+- A current Release SIGABRT report matched the arm64 app and dSYM UUID `EA512B91-AD7F-313E-85B4-EC3ED448B9AD`. The matching entry-point lookup resolved `main`. This idle abort report had no app stack frame; it does not establish app-frame crash symbolication for this run.
+- [Sanitized measurements](measurements/ios-observability-2026-12-12.csv) contain three controlled turns and one bundled-model turn.
+- The controlled provider waits one second. These samples verify stage boundaries and do not establish physical-device latency acceptance.
+
+| Controlled stage | Samples | p50 | p95 |
+| --- | --- | --- | --- |
+| Submit to feedback row | 3 | 19.97 ms | 96.84 ms |
+| Provider | 3 | 1,007.65 ms | 1,036.11 ms |
+| Validation | 3 | 2.13 ms | 3.82 ms |
+| Final write through commit | 3 | 2.03 ms | 8.22 ms |
+| Apply saved state | 3 | 0.07 ms | 0.07 ms |
+| Submit to reply row | 3 | 1,101.14 ms | 1,195.27 ms |
+
+- The bundled-model sample observed 48,759.44 ms in the provider and 48,975.50 ms from submission to the reply row. Host load varied. This is one simulator sample.
+- Preserve raw xcresults and logs locally in ignored DerivedData.
+- Hardware timing, real permission interruptions, protected-data recovery, signed device sessions, MetricKit delivery, and hang profiling remain separate acceptance checks.
 
 ## Earlier simulator evidence
 

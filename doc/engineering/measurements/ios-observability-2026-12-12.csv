@@ -1,0 +1,5 @@
+sample,feedback_ms,provider_ms,validation_ms,write_ms,applied_ms,reply_ms
+controlled-1,96.84,1001.56,2.13,8.22,0.07,1195.27
+controlled-2,19.97,1036.11,1.77,1.63,0.06,1101.14
+controlled-3,15.09,1007.65,3.82,2.03,0.07,1064.91
+bundled-model,81.38,48759.44,3.15,16.07,0.15,48975.5

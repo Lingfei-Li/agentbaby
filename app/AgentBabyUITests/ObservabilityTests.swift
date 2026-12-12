@@ -53,6 +53,32 @@ final class ObservabilityTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["careRecord-diaper"].exists)
     }
 
+    @MainActor func testLocalTrackingReplayKeepsValidationBeforeCommit() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launch()
+        let original = "Who are you?"
+        let revised = "How do I log care?"
+        let composer = app.textFields["homeNote"]
+        composer.tap()
+        composer.typeText(original + "\n")
+        XCTAssertTrue(app.staticTexts["I’m Pip. I help you track my care."].waitForExistence(timeout: 8))
+        app.staticTexts[original].press(forDuration: 1)
+        app.buttons["Edit"].tap()
+        let field = app.descendants(matching: .any)["revisedMessage"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: original.count) + revised)
+        app.navigationBars["Edit message"].staticTexts["Edit message"].tap()
+        app.buttons["Save edit"].tap()
+        XCTAssertTrue(app.navigationBars["Edit message"].waitForNonExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts[revised].exists)
+        XCTAssertTrue(app.staticTexts["Type what happened, or tap + and choose Manual entry."].exists)
+        XCTAssertTrue(app.staticTexts["Edited"].exists)
+    }
+
     @MainActor func testSyntheticCaptureBridge() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -46,6 +46,7 @@ debug_status=0
 xcodebuild "${options[@]}" -configuration Debug -resultBundlePath "$work/debug.xcresult" \
     -only-testing:AgentBabyUITests/ObservabilityTests/testSampleResetClearsBothDetailedLogs \
     -only-testing:AgentBabyUITests/ObservabilityTests/testCorrelatedSyntheticTurns \
+    -only-testing:AgentBabyUITests/ObservabilityTests/testLocalTrackingReplayKeepsValidationBeforeCommit \
     -only-testing:AgentBabyUITests/PipTraceTests/testFailedProviderRetainsInputAndError \
     -only-testing:AgentBabyUITests/PipTraceTests/testDeveloperLogFilterCombinationsAndCareReset \
     -only-testing:AgentBabyUITests/DebugCenterTests/testLogsDatabaseWriteAndLiveHealthRequest \
@@ -77,19 +78,30 @@ import sys
 from pathlib import Path
 
 events = {}
+sequences = {}
 for line in Path(sys.argv[1]).read_text().splitlines():
-    match = re.search(r'AgentBaby\[(\d+):\S+\].*op=turn id=(\d+) stage=(\S+) outcome=(\S+) ms=([\d.]+)', line)
+    match = re.search(r'AgentBaby\[(\d+):\S+\].*op=(turn|replay) id=(\d+) stage=(\S+) outcome=(\S+) ms=([\d.]+)', line)
     if match:
-        pid, turn, stage, outcome, milliseconds = match.groups()
-        events.setdefault((pid, turn), {})[(stage, outcome)] = float(milliseconds)
+        pid, operation, turn, stage, outcome, milliseconds = match.groups()
+        key = (pid, operation, turn)
+        events.setdefault(key, {})[(stage, outcome)] = float(milliseconds)
+        sequences.setdefault(key, []).append((stage, outcome))
 stages = [
     ("submit", "started"), ("feedbackRow", "success"), ("provider", "success"), ("validation", "success"),
     ("write", "committed"), ("applied", "success"), ("replyRow", "success"), ("finished", "success"),
 ]
-matched = [event for event in events.values() if all(stage in event for stage in stages)]
+matched = [event for event in events.values() if all(stage in event for stage in stages)
+           and not any(stage in ("generation", "modelLoad") for stage, outcome in event)]
 if len(matched) < 3:
     sys.exit(f"Expected three correlated successful turns. Found {len(matched)}.")
-writer = csv.writer(sys.stdout)
+replays = [sequence for (_, operation, _), sequence in sequences.items()
+           if operation == "replay" and ("finished", "success") in sequence]
+if not replays or any(("validation", "success") not in sequence or ("write", "committed") not in sequence
+                      or sequence.index(("validation", "success")) >= sequence.index(("write", "committed"))
+                      for sequence in replays):
+    sys.exit("Expected successful replay validation before its committed write.")
+print(f"Verified validation before commit for {len(replays)} replay(s).", file=sys.stderr)
+writer = csv.writer(sys.stdout, lineterminator="\n")
 writer.writerow(["submit-to-feedback ms", "provider ms", "validation ms", "write ms", "apply ms", "submit-to-reply ms"])
 for event in matched:
     writer.writerow([event[stage] for stage in stages[1:-1]])
