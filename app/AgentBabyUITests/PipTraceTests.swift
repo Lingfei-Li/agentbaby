@@ -37,6 +37,23 @@ final class PipTraceTests: XCTestCase {
         for field in ["A 60 mL bottle", "UnavailablePipModel", "error", "Failed", "I couldn’t complete"] {
             XCTAssertTrue(trace.contains(field), "Trace is missing \(field)")
         }
+
+        app.navigationBars.buttons["Traces"].tap()
+        app.navigationBars.buttons["LLM"].tap()
+        app.navigationBars.buttons["Developer"].tap()
+        app.buttons["Developer Log"].tap()
+        let level = app.descendants(matching: .any)["developerLogLevel"].firstMatch
+        level.tap()
+        app.buttons["Error"].tap()
+        let category = app.descendants(matching: .any)["developerLogCategory"].firstMatch
+        category.tap()
+        app.buttons["API"].tap()
+        XCTAssertFalse(app.staticTexts["Chat · Failed"].exists)
+        category.tap()
+        app.buttons["LLM"].tap()
+        XCTAssertTrue(app.staticTexts["Chat · Failed"].exists)
+        app.buttons["Clear"].tap()
+        XCTAssertTrue(app.staticTexts["No log entries yet"].exists)
     }
 
     @MainActor private func launch(providerUnavailable: Bool = false) -> XCUIApplication {

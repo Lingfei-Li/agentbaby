@@ -62,12 +62,18 @@ struct ContractChecks {
         try check(pending.request.headers.contains("Authorization: [redacted]") &&
                   pending.response?.headers.localizedCaseInsensitiveContains("Set-Cookie: [redacted]") == true,
                   "mask credential headers in both directions")
-        let log = await MainActor.run {
-            DebugActivity.shared.record(pending)
-            return DebugActivity.shared.entries.first?.payload
+        try await MainActor.run {
+            let log = DebugActivity()
+            let originalSession = log.session
+            log.clear()
+            log.record(pending, session: originalSession)
+            try check(log.entries.isEmpty, "in-flight manual exchange repopulated cleared log")
+            log.record(pending, session: log.session)
+            let entry = log.entries.first
+            try check(entry?.category == .api && entry?.level == .info, "classify a pending manual response")
+            try check(entry?.payload.contains("fixture-value") == true && entry?.payload.contains("synthetic-output") == true &&
+                      entry?.payload.contains("fixture-cookie") == false, "keep raw payloads and mask credentials in the activity log")
         }
-        try check(log?.contains("fixture-value") == true && log?.contains("synthetic-output") == true &&
-                  log?.contains("fixture-cookie") == false, "keep raw payloads and mask credentials in the activity log")
         let conflict = try await api.invoke(turn, token: "test")
         try check(count == 2 && conflict.response?.status == 409 && conflict.response?.body.contains("manual-1") == true,
                   "show non-success JSON")

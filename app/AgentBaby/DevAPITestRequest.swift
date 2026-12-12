@@ -154,4 +154,22 @@ struct DevAPITestResponse {
         }
     }
 }
+extension DebugActivity {
+    func record(_ exchange: DevAPITestExchange, session: UUID) {
+        guard session == self.session else { return }
+        let request = exchange.request
+        let response = exchange.response
+        let responseStatus = response.map { "HTTP \($0.status)" } ?? "No HTTP response"
+        let payload = [
+            "Total response time: \(exchange.elapsedMilliseconds) ms",
+            "Request: \(request.method) \(request.url)",
+            request.headers,
+            request.body ?? "",
+            "Response: \(responseStatus)",
+            response?.headers ?? "",
+            response?.rawBody ?? ""
+        ].joined(separator: "\n\n")
+        recordHTTPExchange("\(request.method) \(request.path)", status: response?.status, payload: payload, session: session)
+    }
+}
 #endif

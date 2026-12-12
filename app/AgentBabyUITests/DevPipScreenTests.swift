@@ -37,7 +37,7 @@ final class DevPipScreenTests: XCTestCase {
         XCTAssertNotNil(failureJSON?["error"] ?? failureJSON?["message"])
 
         app.navigationBars.buttons["Developer"].tap()
-        app.buttons["API & Storage Log"].tap()
+        app.buttons["Developer Log"].tap()
         app.buttons.containing(.staticText, identifier: "GET /v1/content/manifest").firstMatch.tap()
         let details = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Total response time:")).firstMatch
         XCTAssertTrue(details.exists)

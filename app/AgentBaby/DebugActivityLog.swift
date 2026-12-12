@@ -1,46 +1,69 @@
 #if DEBUG
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Observation
 
 @MainActor @Observable
 final class DebugActivity {
+    enum Category: String, CaseIterable {
+        case api = "API"
+        case database = "Database"
+        case storage = "Storage"
+        case llm = "LLM"
+    }
+
+    enum Level: String, CaseIterable {
+        case info = "Info"
+        case warning = "Warning"
+        case error = "Error"
+    }
+
     struct Entry: Identifiable {
         let id = UUID()
         let date = Date()
-        let category: String
+        let category: Category
+        let level: Level
         let title: String
         let payload: String
     }
 
     static let shared = DebugActivity()
     private(set) var entries: [Entry] = []
+    @ObservationIgnored private(set) var session = UUID()
 
-    func record(_ category: String, _ title: String, _ fields: [String: Any]) {
-        append(category, title, payload: Self.pretty(fields, maximumBytes: 32_768))
+    func record(_ category: Category, _ title: String, level: Level = .info, _ fields: [String: Any]) {
+        append(category, title, level: level, payload: Self.pretty(fields, maximumBytes: 32_768))
     }
 
-    func record(_ exchange: DevAPITestExchange) {
-        let request = exchange.request
-        let response = exchange.response
-        let responseStatus = response.map { "HTTP \($0.status)" } ?? "No HTTP response"
-        let payload = [
-            "Total response time: \(exchange.elapsedMilliseconds) ms",
-            "Request: \(request.method) \(request.url)",
-            request.headers,
-            request.body ?? "",
-            "Response: \(responseStatus)",
-            response?.headers ?? "",
-            response?.rawBody ?? ""
-        ].joined(separator: "\n\n")
-        append("API", "\(request.method) \(request.path)", payload: payload)
-    }
-
-    private func append(_ category: String, _ title: String, payload: String) {
-        entries.insert(Entry(category: category, title: title, payload: payload), at: 0)
+    private func append(_ category: Category, _ title: String, level: Level, payload: String) {
+        entries.insert(Entry(category: category, level: level, title: title, payload: payload), at: 0)
         if entries.count > 100 { entries.removeLast() }
     }
 
-    func clear() { entries.removeAll() }
+    private func recordRequest(_ title: String, level: Level, _ fields: [String: Any], session: UUID) {
+        guard session == self.session else { return }
+        record(.api, title, level: level, fields)
+    }
+
+    func recordHTTPExchange(_ title: String, status: Int?, payload: String, session: UUID) {
+        guard session == self.session else { return }
+        append(.api, title, level: Self.httpLevel(status), payload: payload)
+    }
+
+    nonisolated private static func httpLevel(_ status: Int?) -> Level {
+        switch status ?? 0 {
+        case 200..<300: .info
+        case 300..<400, 429: .warning
+        default: .error
+        }
+    }
+
+    func clear() {
+        session = UUID()
+        entries.removeAll()
+    }
 
     nonisolated static func isSensitiveKey(_ key: String) -> Bool {
         let key = key.lowercased()
@@ -57,7 +80,7 @@ final class DebugActivity {
         }
         if let array = value as? [Any] { return array.map(sanitize) }
         if let string = value as? String, let url = URLComponents(string: string),
-           url.host != nil, url.query != nil { return safeURL(url.url) }
+           url.host != nil { return safeURL(url.url) }
         return value
     }
 
@@ -69,7 +92,7 @@ final class DebugActivity {
         return String(decoding: data, as: UTF8.self)
     }
 
-    private static func safeURL(_ url: URL?) -> String {
+    nonisolated private static func safeURL(_ url: URL?) -> String {
         guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return "" }
         components.user = nil
         components.password = nil
@@ -79,29 +102,33 @@ final class DebugActivity {
         return components.string ?? ""
     }
 
+    nonisolated private static func payload(_ data: Data?, redactAccount: Bool) -> Any {
+        guard !redactAccount else { return "[redacted account payload]" }
+        guard let data, !data.isEmpty else { return NSNull() }
+        return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? ["bytes": data.count]
+    }
+
     nonisolated static func send(_ request: URLRequest, using session: URLSession, accountAction: String? = nil) async throws -> (Data, URLResponse) {
+        let logSession = await shared.session
         let start = ContinuousClock.now
         let title = accountAction ?? "\(request.httpMethod ?? "GET") \(request.url?.path ?? "/")"
-        func payload(_ data: Data?) -> Any {
-            guard accountAction == nil else { return "[redacted account payload]" }
-            guard let data, !data.isEmpty else { return NSNull() }
-            return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? ["bytes": data.count]
-        }
-        let url = await safeURL(request.url)
+        let redactAccount = accountAction != nil
+        let url = safeURL(request.url)
         do {
             let (data, response) = try await session.data(for: request)
-            await shared.record("API", title, [
-                "url": url, "method": request.httpMethod ?? "GET", "request": payload(request.httpBody),
-                "status": (response as? HTTPURLResponse)?.statusCode ?? 0,
-                "elapsed": start.duration(to: .now).description, "response": payload(data)
-            ])
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            await shared.recordRequest(title, level: httpLevel(status), [
+                "url": url, "method": request.httpMethod ?? "GET", "request": payload(request.httpBody, redactAccount: redactAccount),
+                "status": status, "elapsed": start.duration(to: .now).description, "response": payload(data, redactAccount: redactAccount)
+            ], session: logSession)
             return (data, response)
         } catch {
             let failure = error as NSError
-            await shared.record("API", title, [
-                "url": url, "method": request.httpMethod ?? "GET", "request": payload(request.httpBody),
+            let cancelled = error is CancellationError || (error as? URLError)?.code == .cancelled
+            await shared.recordRequest(title, level: cancelled ? .warning : .error, [
+                "url": url, "method": request.httpMethod ?? "GET", "request": payload(request.httpBody, redactAccount: redactAccount),
                 "elapsed": start.duration(to: .now).description, "errorDomain": failure.domain, "errorCode": failure.code
-            ])
+            ], session: logSession)
             throw error
         }
     }
