@@ -14,7 +14,7 @@
   {
     "id": "recordFeed",
     "name": "Record a feed",
-    "description": "Choose bottle or nursing, keep the stated units and side, and ask about an unclear feed.",
+    "description": "Choose bottle or nursing. Preserve offered and consumed volumes separately. Distinguish duration from occurrence time. Ask which type of feed took place when it is unclear.",
     "examples": [
       {"message":"Baby had a bottle and a wet diaper.","action":"logMultiple"},
       {"message":"Baby drank a 60 mL bottle.","action":"logBottle","result":"[{\"kind\":\"bottle\",\"amount\":60,\"unit\":\"mL\"}]"},
@@ -51,5 +51,15 @@
       {"message":"When was the last nap?","action":"latestNap"},
       {"message":"Has she eaten recently?","action":"latestFeed"}
     ]
+  },
+  {
+    "id": "resolveCareMeaning",
+    "name": "Distinguish completed care from plans and reminders",
+    "description": "Use a write tool for reported completed care, a lookup for saved facts, or a reminder for the caregiver’s future task. Keep unknown details unknown."
+  },
+  {
+    "id": "findAppHelp",
+    "name": "Look up app instructions",
+    "description": "Use bundled help for recording care and reviewing drafts. Professional care recommendations require separately approved content."
   }
 ]
