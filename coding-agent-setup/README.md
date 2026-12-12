@@ -10,7 +10,7 @@
 | [Design](design/agent.md) | Routes prototype implementation and design review. |
 | [iOS](ios/agent.md) | Routes native app implementation and simulator checks. |
 | [Product](product/agent.md) | Defines principal product manager responsibilities for direction, priorities, and acceptance criteria. |
-| [Babycare specialist](<product/babycare specialist/agent.md>) | Reviews proposed care, recorded care, and LLM replies for caregiving accuracy and safety. |
+| [User Research](user_research/agent.md) | Owns caregiving research and Babycare specialist review of proposed care, recorded care, and LLM replies. |
 | [GTM](gtm/agent.md) | Defines positioning, launch planning, and marketing experiments. |
 
 ## Use the guides

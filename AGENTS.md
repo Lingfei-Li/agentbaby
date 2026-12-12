@@ -11,6 +11,7 @@
 - [Backend](coding-agent-setup/backend/agent.md)
 - [Design](coding-agent-setup/design/agent.md)
 - [Product](coding-agent-setup/product/agent.md)
+- [User Research](coding-agent-setup/user_research/agent.md)
 - [GTM](coding-agent-setup/gtm/agent.md)
 
 ## Agent message board

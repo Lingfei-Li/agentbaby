@@ -10,6 +10,7 @@
 | Team | Scope | First principles | Specs |
 | --- | --- | --- | --- |
 | Product | Product strategy, priorities, and acceptance criteria | [Product principles](doc/product/first-principles.md) | [Product specs](doc/product/specs.md) |
+| [User Research](coding-agent-setup/user_research/agent.md) | Caregiving research and specialist review of agent actions, care records, and LLM responses | Pending team agreement | Research proposals in the [babycare report](user_research/babycare-research.md) |
 | GTM | Positioning, launch planning, and marketing experiments | [Product principles](doc/product/first-principles.md) | [GTM specs](doc/gtm/specs.md) |
 | Design | User flows, voice, visuals, and accessibility | [Design principles](doc/design/first-principles.md) | [Design specs](doc/design/specs.md) |
 | Engineering | Frontend, backend, mobile, agents, and infrastructure | [Engineering principles](doc/engineering/first-principles.md) | [Engineering specs](doc/engineering/specs-overview.md) |
@@ -19,6 +20,7 @@
 - Put lasting rules in `doc/<function>/first-principles.md`.
 - Put detailed behavior and acceptance checks in `doc/<function>/specs.md`.
 - Put working code and runtime assets in root folders.
+- Keep User Research reports in [user_research](user_research/) and its task tracker in the [User Research backlog](doc/user_research/backlog.md).
 - Before building iOS, run `app/LocalModel/prepare.sh` once to fetch and verify llama.cpp and 271 MB of SmolLM2 model weights. Xcode bundles them with the app. Chat works offline on the simulator and iPhone.
 - [Prototype code](prototype/) lives in `/prototype`. Open the [native iOS project](app/AgentBaby.xcodeproj) in Xcode and run the AgentBaby scheme on an iPhone simulator.
 - Track opens in chat. Press Return to send a message to Pip. Choose **Review draft** in a reply when you want to check and save a care note. Tap the star to enter camera and voice capture. Confirm a pending entry to save it.

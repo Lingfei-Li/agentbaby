@@ -2,9 +2,9 @@
 
 ## Status, scope, and main findings
 
-- **Author:** Product — Babycare specialist.
+- **Author:** User Research — Babycare specialist.
 - **Research date:** 12 December 2026.
-- **Status:** Research and proposed review criteria; pending Product, Design, Engineering, and qualified pediatric review.
+- **Status:** Research and proposed review criteria; pending User Research, Product, Design, Engineering, and qualified pediatric review.
 - **Scope:** Birth through 12 months, with the deepest coverage on newborn care, bottle feeding, and overnight handoffs.
 - **Product boundary:** AgentBaby helps caregivers record, understand, and coordinate care. It does not diagnose, prescribe, monitor a baby continuously, or certify that a baby is safe.
 - **Highest priority:** Preserve the difference between what a caregiver reported, what the app saved, and what a source recommends.
@@ -12,7 +12,7 @@
 - **Highest data risk:** A missing entry is missing evidence. It is not evidence that a baby missed a feed, has not urinated, or is unwell.
 - **Highest workflow risk:** A reminder being due or marked complete does not prove care happened.
 - **Highest content risk:** Feeding, milk handling, fever, development, and postpartum guidance depend on age, clinical context, and care region.
-- **Delivery:** This report proposes work for the [Product backlog](../doc/product/backlog.md). It changes no runtime behavior and grants no clinical or legal approval.
+- **Delivery:** This report proposes work for the [User Research backlog](../doc/user_research/backlog.md). It changes no runtime behavior and grants no clinical or legal approval.
 
 ## How the research was done
 
@@ -363,7 +363,8 @@
 
 | Owner | Decision or review needed |
 | --- | --- |
-| Product | Review the specialist guide, priorities, source-admission policy, clinical context boundaries, and proposed urgency behavior. |
+| User Research | Own the specialist guide, research evidence, source register, and research backlog. Coordinate specialist review across teams. |
+| Product | Review adoption priorities, source-admission policy, clinical context boundaries, and proposed urgency behavior. |
 | Design | Review actionable wording, high-urgency voice, one-handed access, screen-reader order, silent use, and differentiation of facts from guidance. |
 | Engineering/iOS | Review ledger meaning, clock calculations, source packaging, local enforcement, guidance eligibility, contact routes, and stale-data behavior. |
 | ML Engineering | Review routing, grounded generation, adversarial requests, unsafe memories, held-out evaluation, and regression reporting. |
