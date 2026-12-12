@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Handoff ready; native implementation pending · Integrate streaming turns and recovery on iOS.** iOS Integration leads transport, pending storage and UI coordination; Backend API supports contract and live checks. Verify incremental preview, one final local commit, same-identity exact replay, relaunch, cancellation, expiry and privacy. [Joint implementation plan](streaming-ios-handoff.md)
+
 - **P1 · Verified locally · Integrate iOS health diagnostics.** [PR 37](https://github.com/Lingfei-Li/agentbaby/pull/37) preserves current account, care-write, capture recovery, and Developer Log behavior. Host checks, eleven Debug UI cases, Release privacy, and a synthetic bridge case passed. The source review found no remaining merge blockers. [Contract](specs-overview.md#native-ios-observability) · [Evidence](ios-observability-runbook.md#simulator-evidence)
 
 - **P1 · Dev verified · Add DeepSeek Ultrafast inference.** Deployed `c6eec76` to `agentbaby-dev`. Authenticated buffered and streaming inference, exact replay, changed-model conflict, unknown selector, input screening and authentication checks passed. [Pip turns contract](specs-overview.md#pip-agent-turns) · [PR #69](https://github.com/Lingfei-Li/agentbaby/pull/69)
