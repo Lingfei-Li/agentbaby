@@ -32,7 +32,7 @@ private final class DevRedirectPolicy: NSObject, URLSessionTaskDelegate {
 struct DevPipAPI {
     enum Result { case completed(String), pending }
     typealias Transport = (URLRequest) async throws -> (Data, URLResponse)
-    private static let base = URL(string: "https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com")!
+    private static let base = URL(string: "https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com")!
     private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
