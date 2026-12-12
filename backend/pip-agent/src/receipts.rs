@@ -59,15 +59,17 @@ impl DynamoReceipts {
     }
 
     async fn read(&self, key: &str) -> Result<Option<(Lease, Option<Outcome>)>, ()> {
-        let response = self
-            .client
-            .get_item()
-            .table_name(&self.table)
-            .key("pk", string(key))
-            .consistent_read(true)
-            .send()
-            .await
-            .map_err(|_| ())?;
+        let response = agentbaby_telemetry::measure_result(
+            "dynamodb.get_item",
+            self.client
+                .get_item()
+                .table_name(&self.table)
+                .key("pk", string(key))
+                .consistent_read(true)
+                .send(),
+        )
+        .await
+        .map_err(|_| ())?;
         let Some(item) = response.item() else {
             return Ok(None);
         };
@@ -133,12 +135,14 @@ impl Receipts for DynamoReceipts {
             items.push(TransactWriteItem::builder().condition_check(check).build());
         }
         for attempt in 0..3 {
-            let result = self
-                .client
-                .transact_write_items()
-                .set_transact_items(Some(items.clone()))
-                .send()
-                .await;
+            let result = agentbaby_telemetry::measure_result(
+                "dynamodb.transact_write_items",
+                self.client
+                    .transact_write_items()
+                    .set_transact_items(Some(items.clone()))
+                    .send(),
+            )
+            .await;
             let error = match result {
                 Ok(_) => return Ok(Claim::Acquired(lease)),
                 Err(error) => error,
@@ -180,7 +184,7 @@ impl Receipts for DynamoReceipts {
 
     async fn finish(&self, lease: &Lease, outcome: Outcome) -> Result<Outcome, ()> {
         let encoded = serde_json::to_string(&outcome).map_err(|_| ())?;
-        match self.client.update_item()
+        match agentbaby_telemetry::measure_result("dynamodb.update_item", self.client.update_item()
             .table_name(&self.table)
             .key("pk", string(&lease.key))
             .condition_expression("deadlineMs = :deadline AND fingerprint = :fingerprint AND attribute_not_exists(outcomeJson)")
@@ -189,7 +193,7 @@ impl Receipts for DynamoReceipts {
             .expression_attribute_values(":fingerprint", string(&lease.fingerprint))
             .expression_attribute_values(":outcome", string(&encoded))
             .send()
-            .await
+            ).await
         {
             Ok(_) => Ok(outcome),
             Err(error) if error.as_service_error().is_some_and(|error| error.is_conditional_check_failed_exception()) => {

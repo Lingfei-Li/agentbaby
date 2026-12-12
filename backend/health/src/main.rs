@@ -19,14 +19,14 @@ async fn main() -> Result<(), Error> {
     let pepper = guest_pepper()?;
     run(service_fn(|event: LambdaEvent<Value>| {
         let (limiter, pepper) = (&limiter, &pepper);
-        async move {
+        agentbaby_telemetry::request(event, "health", move |event| async move {
             if let Err(limit @ Rejection::Limited(_)) =
                 limiter.admit_public(&event.payload, pepper).await
             {
                 return Ok(limit.reply());
             }
             health(event).await
-        }
+        })
     }))
     .await
 }

@@ -80,7 +80,9 @@ impl Fireworks {
     }
 
     pub async fn respond(&self, model: Model, input: String) -> Outcome {
-        let Some(authorization) = self.credentials.current().await else {
+        let Some(authorization) =
+            agentbaby_telemetry::measure("fireworks.credentials", self.credentials.current()).await
+        else {
             return Outcome::ModelUnavailable;
         };
         match complete(&self.http, ENDPOINT, &authorization, model, &input).await {
@@ -108,13 +110,15 @@ impl FireworksCredentials {
             return Some(value.clone());
         }
         *cached = None;
-        let Ok(secret) = self
-            .secrets
-            .get_secret_value()
-            .secret_id(&self.secret_arn)
-            .version_stage("AWSCURRENT")
-            .send()
-            .await
+        let Ok(secret) = agentbaby_telemetry::measure_result(
+            "secretsmanager.get_secret_value",
+            self.secrets
+                .get_secret_value()
+                .secret_id(&self.secret_arn)
+                .version_stage("AWSCURRENT")
+                .send(),
+        )
+        .await
         else {
             eprintln!("pip_model_error class=secret_unavailable");
             return None;
@@ -181,12 +185,15 @@ async fn complete(
     model: Model,
     input: &str,
 ) -> Completion {
-    let Ok(mut response) = client
-        .post(endpoint)
-        .header(AUTHORIZATION, authorization.clone())
-        .json(&model.request_body(input))
-        .send()
-        .await
+    let Ok(mut response) = agentbaby_telemetry::measure_result(
+        "fireworks.response_headers",
+        client
+            .post(endpoint)
+            .header(AUTHORIZATION, authorization.clone())
+            .json(&model.request_body(input))
+            .send(),
+    )
+    .await
     else {
         eprintln!("pip_model_error class=provider_transport");
         return Completion::Result(Outcome::ModelUnavailable);
@@ -202,20 +209,23 @@ async fn complete(
         }
         return Completion::Result(Outcome::ModelUnavailable);
     }
-    let mut body = Vec::new();
-    loop {
-        match response.chunk().await {
-            Ok(Some(chunk)) if body.len() + chunk.len() <= MAX_RESPONSE_BYTES => {
-                body.extend_from_slice(&chunk);
-            }
-            Ok(None) => return Completion::Result(normalize(&body)),
-            Ok(Some(_)) => return Completion::Result(Outcome::InvalidModelResponse),
-            Err(_) => {
-                eprintln!("pip_model_error class=provider_transport");
-                return Completion::Result(Outcome::ModelUnavailable);
+    agentbaby_telemetry::measure("fireworks.response_body", async {
+        let mut body = Vec::new();
+        loop {
+            match response.chunk().await {
+                Ok(Some(chunk)) if body.len() + chunk.len() <= MAX_RESPONSE_BYTES => {
+                    body.extend_from_slice(&chunk);
+                }
+                Ok(None) => return Completion::Result(normalize(&body)),
+                Ok(Some(_)) => return Completion::Result(Outcome::InvalidModelResponse),
+                Err(_) => {
+                    eprintln!("pip_model_error class=provider_transport");
+                    return Completion::Result(Outcome::ModelUnavailable);
+                }
             }
         }
-    }
+    })
+    .await
 }
 
 #[derive(Deserialize)]

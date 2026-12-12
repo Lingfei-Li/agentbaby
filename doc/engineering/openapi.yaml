@@ -5,6 +5,8 @@ info:
   description: Client contract for the Oregon dev gateway. Guest identity routes are available when enabled. Responses are JSON. Use synthetic data in dev.
     Protected lifecycle routes require an expiring synthetic account allowlist, and some require fresh device proof.
     Private care stays on-device.
+    Application responses include x-agentbaby-request-id for correlating Lambda timing logs and sampled X-Ray traces.
+    Gateway-generated responses may omit this header.
 servers:
 - url: https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com
   description: Oregon dev ($default stage)

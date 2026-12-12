@@ -6,6 +6,24 @@ Parameters:
     Type: String
     Default: dev
     AllowedValues: [dev, prod]
+  EnableGoogleLogin:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  CognitoDomainPrefix:
+    Type: String
+    Default: agentbaby-dev-023840373516
+    MinLength: 1
+    MaxLength: 63
+    AllowedPattern: '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$'
+  GoogleOAuthClientId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Za-z0-9-]+[.]apps[.]googleusercontent[.]com)?$'
+  GoogleOAuthSecretArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/google-oauth-[A-Za-z0-9]{6})?$'
   ErasureStateStackName:
     Type: String
     Default: agentbaby-dev-retention
@@ -130,6 +148,7 @@ Parameters:
     AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/fireworks-api-key-[A-Za-z0-9]{6})?$'
 Conditions:
   DevelopmentDeployment: !Equals [!Ref DeploymentEnvironment, dev]
+  GoogleLoginEnabled: !Equals [!Ref EnableGoogleLogin, 'true']
   ErasureRestoreLedgerEnabled: !And
     - !Equals [!Ref EnableErasureRestoreLedger, 'true']
     - !Equals [!Ref AWS::StackName, agentbaby-dev]
@@ -176,6 +195,18 @@ Conditions:
     - !Condition PipAgentEnabled
     - !Equals [!Ref EnableGuestIdentity, 'true']
 Rules:
+  GoogleLoginConfiguration:
+    RuleCondition:
+      Fn::Equals: [!Ref EnableGoogleLogin, 'true']
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Equals: [!Ref DeploymentEnvironment, dev]
+            - Fn::Not:
+                - Fn::Equals: [!Ref GoogleOAuthClientId, '']
+            - Fn::Not:
+                - Fn::Equals: [!Ref GoogleOAuthSecretArn, '']
+        AssertDescription: Enable Google login in dev with a domain, Google Web client ID, and secret ARN.
   PushDeliveryCredentials:
     RuleCondition:
       Fn::Equals: [!Ref EnablePushDelivery, 'true']
@@ -337,6 +368,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: ProbeExecution
           PolicyDocument:
             Version: '2012-10-17'
@@ -366,6 +404,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: ContentManifestRateExecution
           PolicyDocument:
             Version: '2012-10-17'
@@ -398,6 +443,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: EnrollmentRateExecution
           PolicyDocument:
             Version: '2012-10-17'
@@ -442,6 +494,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: GuideHelpRateExecution
           PolicyDocument:
             Version: '2012-10-17'
@@ -470,6 +529,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -537,6 +597,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -581,10 +642,42 @@ Resources:
       GenerateSecret: false
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
+      AllowedOAuthFlowsUserPoolClient: !If [GoogleLoginEnabled, true, !Ref 'AWS::NoValue']
+      AllowedOAuthFlows: !If [GoogleLoginEnabled, [code], !Ref 'AWS::NoValue']
+      AllowedOAuthScopes: !If
+        - GoogleLoginEnabled
+        - [openid, email, profile, aws.cognito.signin.user.admin]
+        - !Ref 'AWS::NoValue'
+      SupportedIdentityProviders: !If
+        - GoogleLoginEnabled
+        - [COGNITO, !Ref GoogleIdentityProvider]
+        - !Ref 'AWS::NoValue'
+      CallbackURLs: !If [GoogleLoginEnabled, ['com.agentbaby.ios://oauth/callback'], !Ref 'AWS::NoValue']
+      LogoutURLs: !If [GoogleLoginEnabled, ['com.agentbaby.ios://oauth/signout'], !Ref 'AWS::NoValue']
       ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       AccessTokenValidity: 15
       TokenValidityUnits:
         AccessToken: minutes
+  EnrollmentUserPoolDomain:
+    Condition: GoogleLoginEnabled
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref CognitoDomainPrefix
+      UserPoolId: !Ref EnrollmentUserPool
+  GoogleIdentityProvider:
+    Condition: GoogleLoginEnabled
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Properties:
+      UserPoolId: !Ref EnrollmentUserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleOAuthClientId
+        client_secret: !Sub '{{resolve:secretsmanager:${GoogleOAuthSecretArn}:SecretString:clientSecret}}'
+        authorize_scopes: openid email profile
+      AttributeMapping:
+        email: email
+        email_verified: email_verified
   EnrollmentTable:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: RetainExceptOnCreate
@@ -636,6 +729,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -696,6 +790,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: PipFireworksExecution
           PolicyDocument:
             Version: '2012-10-17'
@@ -725,6 +826,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -778,10 +880,23 @@ Resources:
     Properties:
       LogGroupName: !Sub /agentbaby/${AWS::StackName}/pip-guest-authorizer
       RetentionInDays: 14
+  GuestApiXRayPolicy:
+    Condition: GuestIdentityEnabled
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: ApiXRay
+      Roles: [agentbaby-dev-GuestIdentityRuntime, agentbaby-dev-PipGuestAuthorizerRuntime]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+            Resource: '*'
   GuestIdentityFunction:
     Condition: GuestIdentityEnabled
     Type: AWS::Serverless::Function
     Properties:
+      Tracing: Active
       Runtime: python3.12
       Architectures: [x86_64]
       CodeUri: guest-identity/
@@ -817,6 +932,7 @@ Resources:
     Condition: GuestIdentityEnabled
     Type: AWS::Serverless::Function
     Properties:
+      Tracing: Active
       Runtime: python3.12
       Architectures: [x86_64]
       CodeUri: guest-identity/
@@ -898,6 +1014,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: LifecycleRuntime
           PolicyDocument:
             Version: '2012-10-17'
@@ -936,6 +1059,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -1412,6 +1536,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -1550,6 +1675,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -1660,6 +1786,12 @@ Resources:
             Auth:
               Authorizer: EnrollmentJwt
 Outputs:
+  CognitoHostedLoginDomain:
+    Condition: GoogleLoginEnabled
+    Value: !Sub https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com
+  GoogleOAuthRedirectUri:
+    Condition: GoogleLoginEnabled
+    Value: !Sub https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com/oauth2/idpresponse
   ApiId:
     Value: !Ref ServiceApi
   ApiUrl:
