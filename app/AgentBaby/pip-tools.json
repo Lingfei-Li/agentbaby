@@ -15,5 +15,7 @@
   {"id":"logDiaper","name":"Log diaper","description":"Propose a diaper entry for the app to validate and save."},
   {"id":"logNap","name":"Log nap","description":"Propose a nap entry for the app to validate and save."},
   {"id":"logMultiple","name":"Log multiple events","description":"Propose a group of care entries that the app saves together."},
-  {"id":"correct","name":"Correct a care entry","description":"Propose an update to the last eligible saved care entry."}
+  {"id":"correct","name":"Correct a care entry","description":"Propose an update to the identified eligible saved care entry."},
+  {"id":"createReminder","name":"Create an in-app reminder","description":"Schedule the task and time the caregiver asks for. This creates a reminder in Timeline.","readOnly":false},
+  {"id":"appHelp","name":"Find app instructions","description":"Look up help for recording care in Chat or confirming a draft. When enabled, developer API help sends only the selected topic.","readOnly":true}
 ]
