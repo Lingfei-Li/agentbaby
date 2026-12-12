@@ -609,3 +609,49 @@
   position:relative;flex:0 0 48px;width:48px;min-width:48px;min-height:48px;
   padding:0;margin:0;border:0;border-radius:50%;background:transparent;color:var(--composer-ink);
 }
+
+/* Welcome and permission recovery share explicit, readable colors in both themes. */
+.voice-welcome,.voice-permission-dialog {
+  --voice-ink:#17382c;--voice-secondary:#414e44;--voice-primary:#17382c;
+  --voice-primary-ink:#ffffff;--voice-secondary-fill:#e4dced;--voice-border:#7c6c8f;
+  color:var(--voice-ink);font:500 1.0625rem/1.5 Nunito,system-ui,sans-serif;
+}
+.night :is(.voice-welcome,.voice-permission-dialog) {
+  --voice-ink:#f3f5ec;--voice-secondary:#c3cfc3;--voice-primary:#d8e9b7;
+  --voice-primary-ink:#17382c;--voice-secondary-fill:#344c3d;--voice-border:#9bb49a;
+}
+.phone > .voice-welcome {
+  position:absolute;inset:0;z-index:5;box-sizing:border-box;overflow:auto;
+  padding:calc(var(--native-safe-top,0px) + 24px) 24px calc(var(--home-space,0px) + 28px);
+  background:var(--app-atmosphere);overscroll-behavior:contain;overflow-wrap:anywhere;
+}
+.phone > .voice-welcome[hidden] { display:none }
+.stage-wrap[data-island] .voice-welcome { padding-top:84px }
+.voice-welcome h1 { margin:0 0 20px;font:700 2.125rem/1.25 Nunito,system-ui,sans-serif;letter-spacing:-.025em }
+.voice-welcome .voice-introduction { margin:0 0 20px }
+.voice-explanation { margin:0 0 20px }
+.voice-explanation h2 { margin:0 0 5px;font-size:1.0625rem;line-height:1.4;font-weight:700 }
+.voice-explanation p { margin:0;color:var(--voice-secondary) }
+.voice-actions { display:grid;gap:12px;margin-top:22px }
+:is(.voice-welcome,.voice-permission-dialog) .voice-actions button {
+  box-sizing:border-box;width:100%;min-width:48px;min-height:52px;padding:12px 16px;
+  border:1px solid transparent;border-radius:999px;white-space:normal;
+  font:600 1.0625rem/1.5 Nunito,system-ui,sans-serif;
+}
+:is(.voice-welcome,.voice-permission-dialog) .voice-primary { background:var(--voice-primary);color:var(--voice-primary-ink) }
+:is(.voice-welcome,.voice-permission-dialog) .voice-secondary { background:var(--voice-secondary-fill);color:var(--voice-ink);border-color:var(--voice-border) }
+:is(.voice-welcome,.voice-permission-dialog) :focus-visible { outline:3px solid currentColor;outline-offset:3px }
+.voice-welcome h1:focus { outline:none }
+.voice-permission-dialog {
+  box-sizing:border-box;width:min(380px,calc(100% - 32px));max-height:calc(100dvh - 32px);
+  padding:24px;border:1px solid var(--voice-border);border-radius:22px;
+  background:var(--paper);overflow:auto;
+}
+.voice-permission-dialog::backdrop { background:#071b16a6 }
+.voice-permission-dialog h2 { margin:0 0 12px;font-size:1.5rem;line-height:1.3 }
+.voice-permission-dialog p { margin:0 0 16px }
+.voice-permission-dialog .voice-preview-label { color:var(--voice-secondary);font-size:.875rem;font-weight:700 }
+.voice-permission-fields { display:grid;gap:14px }
+.voice-permission-fields label { display:grid;gap:5px;font-weight:700 }
+.voice-permission-fields select { box-sizing:border-box;width:100%;min-height:48px;padding:8px;border:1px solid var(--voice-border);border-radius:12px;background:var(--paper);color:var(--voice-ink);font:inherit }
+.voice-preview-controls p { margin:0;font-size:.875rem;line-height:1.5;color:var(--muted) }

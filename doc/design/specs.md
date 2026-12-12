@@ -253,6 +253,22 @@
 - Check a 375 px Fit preview, desktop device previews, both themes, and enlarged text.
 - Check a saved feed edit, a handoff with no timer or reminder, and unavailable capture with an existing pending card.
 
+## Care Studio voice welcome
+
+- Show the voice welcome on first open. Keep Enable voice input and Continue with typing available without an account or profile.
+- Keep the camera and microphone off during the welcome and permission preview.
+- Continue with typing opens Chat with the keyboard closed. Keep the existing care composer draft.
+- Simulate Microphone and Speech Recognition states in the prototype controls. Identify the simulation in the preview controls.
+- Open Hold to talk when both simulated permissions are allowed. Keep typing when either is missing, denied, or restricted.
+- From the mic action, explain missing permissions. Offer Keep typing and, when appropriate, a labeled Settings preview.
+- Preserve the draft while reviewing permissions and returning to Chat.
+- Use deep pine text on Forest's leaf primary action. Keep permission explanations at least 4.5:1 against both theme backgrounds.
+- Give the welcome a focused heading and keep the underlying app inert until a choice is made.
+- Let the welcome scroll and its buttons wrap at enlarged text sizes. Keep actions at least 48 × 48 CSS px before preview scaling.
+- Offer Replay welcome in the preview controls and Show welcome under Settings → Voice input. Keep saved care and drafts.
+- Reset everything clears the welcome preference along with other prototype settings.
+- Follow the [flow checks and publishing record](reviews/care-studio-welcome/verification.md).
+
 ## Acceptance checks
 
 - Test “breast milk”, then “30 mL”, then “left”. Confirm one record and stay in capture.
