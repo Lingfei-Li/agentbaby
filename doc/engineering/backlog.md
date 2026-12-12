@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Verified locally · Verify the merged Developer Log handoff.** Debug and Release builds passed on the Observability simulator. Both tests named in [handoff 42](https://github.com/Lingfei-Li/agentbaby/issues/42) passed. Added checks for combined filters, manual and care-reset clearing, and Release UI exclusion. [Verification and screenshots](developer-log-handoff-verification.md) · [Developer Log contract](specs-overview.md#debug-activity-and-capability-catalog)
+
 - **P1 · Verified locally · Use the shared iOS bundle ID by default in Debug.** Checked Debug and Release build settings, iPhone signing, and simulator capture routing for both IDs. [iOS dev checks](specs-overview.md#ios-dev-api-verification)
 
 - **P1 · Completed · Record the pre-provisioning API baseline.** Preserved 32 synthetic requests measured before API consolidation and provisioned concurrency. [Historical baseline](api-latency-2026-12-12.md) · [Current per-stage profile](agent-turns-profile-2026-12-12-1545.md)
@@ -22,7 +24,7 @@
 | OBS-06 · Network and account error context | P2 | Proposed | Inspect retry timing, attempt chain, cancellation, service error class, and Keychain status without revealing credentials. |
 | OBS-07 · Bounded inspector work | P2 | Proposed | Measure a large synthetic store and oversized diagnostic input. Verify bounded memory, responsive inspection, and safe failure detail. |
 | OBS-08 · Observability regression checks | P1 | Proposed | Automate redaction, retention, clear races, reset, failed-save diagnostics, and Release privacy checks. Record simulator and device coverage separately. |
-| OBS-09 · Unified developer log | P1 | Implemented · simulator checks pending | Host checks cover HTTP levels, redaction, and clear during a request. Simulator checks cover the combined filters, detail views, and clearing both sources. |
+| OBS-09 · Unified developer log | P1 | Verified locally · review pending | Host checks cover HTTP levels, redaction, and clear during a request. Simulator checks cover the combined filters, detail views, clearing both sources, and Release UI exclusion. [Evidence](developer-log-handoff-verification.md) |
 
 - [Component evidence and proposed work order](ios-observability-review.md#components-needing-updates).
 - [Current diagnostic contracts](specs-overview.md#debug-activity-and-capability-catalog).

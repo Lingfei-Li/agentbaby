@@ -1,6 +1,18 @@
 import XCTest
 
 final class DebugCenterTests: XCTestCase {
+    #if !DEBUG
+    @MainActor func testDeveloperLogIsUnavailableInRelease() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["Settings"].tap()
+        XCTAssertFalse(app.buttons["Developer"].exists)
+        XCTAssertFalse(app.buttons["Developer Log"].exists)
+        XCTAssertFalse(app.buttons["Traces"].exists)
+    }
+    #endif
+
     @MainActor func testShowsInstalledGitRevisionOnSettings() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
