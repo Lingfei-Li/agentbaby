@@ -11,6 +11,10 @@ agentbaby-guide-help = { path = "../guide-help" }
 agentbaby-health = { path = "../health" }
 agentbaby-pip-agent = { path = "../pip-agent" }
 agentbaby-rate-limit = { path = "../rate-limit" }
+agentbaby-telemetry = { path = "../telemetry" }
+aws-smithy-http-client = { version = "1", features = ["rustls-aws-lc"] }
+futures-util = "0.3"
+http = "1"
 lambda_runtime = { version = "1.5.0", default-features = false }
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "rt"] }
+tokio = { version = "1", features = ["macros", "rt", "sync"] }

@@ -85,11 +85,14 @@
 
 ### HTTP Lambda deployment
 
-- Keep one provisioned execution on the `live` alias. API Gateway invokes that alias for every HTTP route. Lambda can scale beyond the provisioned execution as requests arrive.
-- Preserve the existing route access rules, feature flags, and API Gateway throttles. Keep the worker event sources and concurrency limits separate.
-- Scope the HTTP runtime role to the resources used by its enabled handlers. Keep worker-only permissions on the worker roles.
-- For the initial cutover, create the function, version, alias, and invoke permission while the existing API integrations still serve traffic. Wait for provisioned concurrency to reach `READY`, redirect the existing API Gateway routes, and run live checks before removing their former functions. Keep the existing gateway, stage, data resources, and log retention.
-- Verify route and authorization parity, public liveness and content, a Cognito-protected read, and Pip inference and replay in AWS dev. [Backend deployment guide](../../backend/AGENTS.md)
+- Route the seven Rust HTTP functions through the same versioned `live` alias. Keep the public API ID, stage, Cognito pool and authenticated route gates.
+- Keep App Attest challenge and session handling in the Python guest identity function. Keep Pip's Cognito and guest authorizer separate. Use a `live` alias for each when enabled.
+- Assign 2,048 MB and one provisioned execution to each API or custom authorizer execution environment. Keep both background workers at their current settings.
+- Prime the shared DynamoDB connection during Rust initialization with one read of a reserved enrollment key. The read has a one-second deadline, writes no state, and charges no request quota.
+- Prefetch Fireworks credentials during Rust initialization when Pip is enabled. Prefetch Cognito signing keys during authorizer initialization. Continue initialization if either fetch fails. Apply the regular expiry and refresh rules during invocations.
+- Read new account turn receipts and model entitlements in parallel. Return an existing receipt without waiting for entitlement lookup. Commit the receipt and all model counters in one conditional transaction.
+- Prepare the new function and wait for the alias to be ready before moving gateway routes. Verify public reads, Cognito and guest turns, protected routes, quotas, and worker event sources before retiring the previous Rust route functions.
+- Record stack, commit, provisioned status, and sampled end-to-end and Lambda stage timings after the cutover.
 
 ## Architecture diagram
 
@@ -175,7 +178,7 @@ flowchart LR
 
 ### HTTP rate limits
 
-- Apply API Gateway stage defaults to all 12 routes. The dev default is 20 requests per second with burst 40. Retain the model route overrides of one per second with burst two. Gateway limits are best effort.
+- Apply HTTP API Gateway stage defaults to all active routes. The dev default is 20 requests per second with burst 40. Retain the model route overrides of one per second with burst two. Gateway limits are best effort.
 - Allow 20 requests per UTC minute from a public network bucket and 90 per UTC minute per verified account. Health and manifest are public and use the gateway-observed network address regardless of the bearer header. When guest identity is enabled, guest bootstrap and guest turns share that public network budget. Guest turns also use a 20-per-minute installation budget. Account and household routes require Cognito access tokens.
 - Store a minute-scoped HMAC for the guest peer. Group IPv6 addresses by /64. Include only a digest of the verified issuer and subject for account counters. Keep the HMAC key in a protected stack parameter. Keep addresses, tokens, and care data out of counters and logs.
 - Check the application quota before route work for eligible callers. A rate limit returns `429`, `rate_limited`, and `Retry-After` in whole seconds. API Gateway can return its own `429` without the header. Use bounded backoff when the header is absent.
@@ -186,7 +189,7 @@ flowchart LR
 
 ### Pip agent turns
 
-- `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
+- The existing HTTP API serves buffered `POST /v1/agent/turns`. The client composes the model input.
 - The server owns provider credentials, the model allowlist, system settings, token limits, and deadlines. The client may select a model from the allowlist.
 - The route is off by default. Enable it only on the `agentbaby-dev` stack in `us-west-2` with `EnablePipAgent=true` and `PipFireworksSecretArn`.
 - Oregon dev stack `agentbaby-dev` runs Pip turns from `30394ad`. Live checks verified Cognito authentication, prompt rejection, exact replay, byte conflicts, account isolation, and `200` responses from all three model selections. [Dev endpoint](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com/v1/agent/turns) · [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
@@ -208,6 +211,22 @@ flowchart LR
 | Example request | `{"turnId":"synthetic-turn-01","input":"Explain how a prism separates white light."}` |
 | Example result | `{"turnId":"synthetic-turn-01","output":"A prism bends each wavelength by a different amount, spreading white light into colors."}` |
 
+#### Opt-in streaming transport
+
+- Set `EnablePipStreaming=true` on Oregon dev with Pip enabled. Send the same request to the separate Regional REST API URL from the stack output `PipStreamUrl`. API Gateway response streaming requires a REST API. [AWS response streaming](https://docs.aws.amazon.com/apigateway/latest/developerguide/response-transfer-mode.html)
+- Use the same verified Cognito client or attested guest identity. The authorizer checks each request and issues a policy scoped to this method. Route both transports to the same Lambda alias and share request limits, model caps, and receipts.
+- A streaming result starts after the first assistant text and returns `200` with `Content-Type: text/event-stream`, `Cache-Control: no-store` and `x-agentbaby-request-id`. Each event has one JSON `data:` field followed by a blank line.
+- Treat preview text as provisional. Display the result from the terminal frame as the final reply. Discard previews if the stream ends with an error or without a terminal frame.
+- A terminal result follows the durable receipt write. After a disconnect, retry the same bytes and ID on either transport. The existing lease and server deadline still apply.
+- Before the stream starts, return the existing HTTP statuses and JSON responses, including `202` for in-flight retries and a recorded `200` or error for terminal replays.
+- Compare time to first text and terminal response with buffered completion on synthetic prompts. Exercise partial streams, invalid credentials, concurrent identical requests, and interrupted replays before adopting the endpoint in the client.
+
+| Event | JSON data |
+| --- | --- |
+| `delta` | `{"text":"partial assistant text"}` |
+| `result` | The stored `{"turnId":"...","output":"..."}` |
+| `error` | The turn error shape `{"turnId":"...","error":{"code":"..."}}` |
+
 #### Retries and cancellation
 
 - Reserve the authenticated turn ID in the separate dev DynamoDB receipt table before calling the model. Allow one provider attempt for that ID within a ten-minute retry window starting at reservation.
@@ -225,10 +244,10 @@ flowchart LR
 
 #### Provider adapter
 
-- Send the client input as one user message with a separate server-controlled system message. Set the completion limit to 512 tokens and the provider deadline to the remaining turn time. Use one buffered result and set reasoning effort to `none` for both model families. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
+- Send the client input as one user message with a separate server-controlled system message. Set the completion limit to 512 tokens and the provider deadline to the remaining turn time. Set reasoning effort to `none` for both model families. Request provider streaming on the REST transport. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
 - Return success after a completed assistant text result. Treat a provider error, including a provider limit, as `503 model_unavailable`. Keep HTTP retry and redirect disabled. Log a fixed error class and numeric HTTP status only.
 - Read the Fireworks API key from the `api-key` string in the `AWSCURRENT` JSON secret at the exact dev Secrets Manager ARN. Reuse the key in process for up to 60 seconds. Clear the cached key after a provider `401` or `403` so the next turn fetches the current key.
-- Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN, and the Lambda reads the key when needed.
+- Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN. The Lambda uses the prefetched key or reads the current key after expiry or rejection.
 - Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The shared HTTP role receives this permission only when Pip is enabled. Preserve the route, receipts, and other deployed data during rollout.
 - Keep the external provider dev-only and private retrieval on-device. Review the account's applicable prompt and generation handling before expanding use beyond synthetic or public input. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
 
@@ -298,6 +317,7 @@ flowchart LR
 - Build all functions with `sam build --template-file backend/template.yaml`.
 - Start the pinned integration database with `docker run --rm -p 127.0.0.1:8440:8000 amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 -jar DynamoDBLocal.jar -inMemory -sharedDb`.
 - Run the enrollment tests with `cargo test --locked --manifest-path backend/enrollment/Cargo.toml -- --include-ignored`.
+- Run the mixed HTTP and REST runtime tests with `cargo test --locked --manifest-path backend/api/Cargo.toml`.
 - Run the Pip transport tests with `cargo test --locked --manifest-path backend/pip-agent/Cargo.toml`.
 - For the Pip receipt integration test, start DynamoDB Local on port `8441` and add `-- --include-ignored` to the Pip test command.
 - Verify Cognito with a dev access token against the deployed API.

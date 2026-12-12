@@ -60,6 +60,20 @@ pub struct Page<T> {
 }
 
 impl Store {
+    pub(crate) async fn prime(&self) -> Result<()> {
+        // This reserved key belongs to no user or household and is never written.
+        self.client
+            .get_item()
+            .table_name(&self.table)
+            .key("pk", s("API_INIT"))
+            .key("sk", s("API_INIT"))
+            .projection_expression("pk")
+            .send()
+            .await
+            .map(|_| ())
+            .map_err(|_| Failure::Unavailable)
+    }
+
     pub fn new(client: Client, table: String) -> Self {
         Self {
             client,

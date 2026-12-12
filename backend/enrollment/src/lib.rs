@@ -10,7 +10,7 @@ use std::{
 
 use aws_sdk_dynamodb::{
     Client,
-    config::{Credentials, Region},
+    config::{Credentials, Region, SharedHttpClient},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use lambda_runtime::{Error, LambdaEvent, run, service_fn};
@@ -305,7 +305,7 @@ fn response(status: u16, body: Value) -> Value {
     })
 }
 
-fn configured_store() -> Result<Store, Error> {
+fn configured_store(http: Option<SharedHttpClient>) -> Result<Store, Error> {
     let credentials = Credentials::new(
         env::var("AWS_ACCESS_KEY_ID")?,
         env::var("AWS_SECRET_ACCESS_KEY")?,
@@ -316,12 +316,16 @@ fn configured_store() -> Result<Store, Error> {
     let config = aws_sdk_dynamodb::Config::builder()
         .behavior_version_latest()
         .region(Region::new(env::var("AWS_REGION")?))
-        .credentials_provider(credentials)
-        .build();
-    Ok(
-        Store::new(Client::from_conf(config), env::var("ENROLLMENT_TABLE")?)
-            .with_erasure_ledger(env::var("LIFECYCLE_ERASURE_LEDGER").ok()),
+        .credentials_provider(credentials);
+    let config = match http {
+        Some(http) => config.http_client(http),
+        None => config,
+    };
+    Ok(Store::new(
+        Client::from_conf(config.build()),
+        env::var("ENROLLMENT_TABLE")?,
     )
+    .with_erasure_ledger(env::var("LIFECYCLE_ERASURE_LEDGER").ok()))
 }
 
 pub struct Enrollment {
@@ -331,12 +335,26 @@ pub struct Enrollment {
 }
 
 impl Enrollment {
-    pub fn configured() -> Result<Self, Error> {
+    pub fn configured(http: SharedHttpClient) -> Result<Self, Error> {
         Ok(Self {
-            store: configured_store()?,
+            store: configured_store(Some(http))?,
             lifecycle_enabled: env::var("LIFECYCLE_ENABLED").as_deref() == Ok("1"),
             erasure_enabled: env::var("LIFECYCLE_ERASURE_ENABLED").as_deref() == Ok("1"),
         })
+    }
+
+    pub async fn prime_dynamo(&self) {
+        let start = std::time::Instant::now();
+        let ok = tokio::time::timeout(std::time::Duration::from_secs(1), self.store.prime())
+            .await
+            .is_ok_and(|result| result.is_ok());
+        eprintln!(
+            "{}",
+            json!({
+                "event": "api_init", "stage": "dynamodb.prime",
+                "ok": ok, "duration_ms": start.elapsed().as_secs_f64() * 1000.0
+            })
+        );
     }
 
     pub fn is_request(&self, event: &Value) -> bool {
@@ -401,7 +419,7 @@ impl Enrollment {
 }
 
 pub async fn run_worker() -> Result<(), Error> {
-    let store = configured_store()?;
+    let store = configured_store(None)?;
     if env::var("LIFECYCLE_ERASURE_WORKER").as_deref() == Ok("1") {
         return run(service_fn(|_event: LambdaEvent<Value>| {
             let store = &store;

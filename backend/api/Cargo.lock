@@ -47,6 +47,10 @@ dependencies = [
  "agentbaby-health",
  "agentbaby-pip-agent",
  "agentbaby-rate-limit",
+ "agentbaby-telemetry",
+ "aws-smithy-http-client",
+ "futures-util",
+ "http",
  "lambda_runtime",
  "serde_json",
  "tokio",
@@ -57,6 +61,7 @@ name = "agentbaby-content-manifest"
 version = "0.1.0"
 dependencies = [
  "agentbaby-rate-limit",
+ "agentbaby-telemetry",
  "aws-sdk-s3",
  "lambda_runtime",
  "serde_json",
@@ -68,6 +73,7 @@ name = "agentbaby-enrollment"
 version = "0.1.0"
 dependencies = [
  "agentbaby-rate-limit",
+ "agentbaby-telemetry",
  "aws-lc-rs",
  "aws-sdk-cognitoidentityprovider",
  "aws-sdk-dynamodb",
@@ -93,6 +99,7 @@ name = "agentbaby-guide-help"
 version = "0.1.0"
 dependencies = [
  "agentbaby-rate-limit",
+ "agentbaby-telemetry",
  "aws-sdk-bedrockruntime",
  "lambda_runtime",
  "serde",
@@ -105,6 +112,7 @@ name = "agentbaby-health"
 version = "0.1.0"
 dependencies = [
  "agentbaby-rate-limit",
+ "agentbaby-telemetry",
  "lambda_runtime",
  "serde_json",
  "tokio",
@@ -115,6 +123,7 @@ name = "agentbaby-pip-agent"
 version = "0.1.0"
 dependencies = [
  "agentbaby-rate-limit",
+ "agentbaby-telemetry",
  "aws-sdk-dynamodb",
  "aws-sdk-secretsmanager",
  "hex",
@@ -131,11 +140,22 @@ dependencies = [
 name = "agentbaby-rate-limit"
 version = "0.1.0"
 dependencies = [
+ "agentbaby-telemetry",
  "aws-sdk-dynamodb",
  "hex",
  "hmac 0.13.0",
  "serde_json",
  "sha2 0.11.3",
+]
+
+[[package]]
+name = "agentbaby-telemetry"
+version = "0.1.0"
+dependencies = [
+ "lambda_runtime",
+ "rand 0.9.5",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

@@ -9,7 +9,7 @@ use std::{
 };
 
 use agentbaby_rate_limit::{Actor, Limiter, Rejection, epoch_seconds};
-use aws_sdk_dynamodb::config::{Credentials, Region, timeout::TimeoutConfig};
+use aws_sdk_dynamodb::config::{Credentials, Region, SharedHttpClient, timeout::TimeoutConfig};
 use lambda_runtime::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -272,7 +272,7 @@ pub struct Pip {
 }
 
 impl Pip {
-    pub fn configured(limiter: &Limiter) -> Result<Self, Error> {
+    pub fn configured(limiter: &Limiter, http: SharedHttpClient) -> Result<Self, Error> {
         let credentials = Credentials::new(
             env::var("AWS_ACCESS_KEY_ID")?,
             env::var("AWS_SECRET_ACCESS_KEY")?,
@@ -285,6 +285,7 @@ impl Pip {
             .behavior_version_latest()
             .region(region.clone())
             .credentials_provider(credentials.clone())
+            .http_client(http)
             .timeout_config(
                 TimeoutConfig::builder()
                     .operation_timeout(Duration::from_secs(1))
@@ -304,6 +305,24 @@ impl Pip {
         })
     }
 
+    pub async fn prefetch(&self) {
+        self.fireworks.prefetch().await;
+    }
+
+    pub async fn stream(
+        &self,
+        event: &Value,
+        limiter: &Limiter,
+        issuer: &str,
+        pepper: &[u8],
+        preview: impl FnMut(&str) + Send,
+    ) -> Value {
+        self.complete_turn(event, limiter, issuer, pepper, |model, input| {
+            self.fireworks.stream(model, input, preview)
+        })
+        .await
+    }
+
     pub async fn handle(
         &self,
         event: &Value,
@@ -311,13 +330,28 @@ impl Pip {
         issuer: &str,
         pepper: &[u8],
     ) -> Value {
-        if let Err(error) = admit_turn(event, issuer, limiter, Some(pepper)).await {
-            return error.respond(|code| json!({"turnId":null,"error":{"code":code}}));
-        }
-        dispatch(event, issuer, &self.receipts, |model, input| {
+        self.complete_turn(event, limiter, issuer, pepper, |model, input| {
             self.fireworks.respond(model, input)
         })
         .await
+    }
+
+    async fn complete_turn<Call, Reply>(
+        &self,
+        event: &Value,
+        limiter: &Limiter,
+        issuer: &str,
+        pepper: &[u8],
+        call: Call,
+    ) -> Value
+    where
+        Call: FnOnce(Model, String) -> Reply,
+        Reply: Future<Output = Outcome>,
+    {
+        if let Err(error) = admit_turn(event, issuer, limiter, Some(pepper)).await {
+            return error.respond(|code| json!({"turnId":null,"error":{"code":code}}));
+        }
+        dispatch(event, issuer, &self.receipts, call).await
     }
 }
 

@@ -32,7 +32,9 @@
 
 - **P1 · Verified in dev · Use the unsuffixed DeepSeek default.** Omitted and explicit DeepSeek selectors returned `200`, and exact replay preserved the response. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/23)
 
-- **P1 · In progress · Consolidate the HTTP Lambda functions.** Verify all existing routes, one ready provisioned execution, and separate worker capacity in AWS dev. [HTTP Lambda deployment](specs-overview.md#http-lambda-deployment)
+- **P1 · In progress · Reduce API initialization and Pip latency.** Verify the unified Rust alias, guest aliases, startup prefetch, and concurrent reads in Oregon dev. Compare cold and warm response timings. [HTTP Lambda deployment](specs-overview.md#http-lambda-deployment)
+
+- **P1 · In progress · Stream opt-in dev Pip replies.** Verify time to first preview, streamed errors, and exact replay across transports with authenticated synthetic data. [Streaming contract](specs-overview.md#opt-in-streaming-transport)
 
 - **P1 · Cloud checks passed · Connect Cloud and laptop agents to the message board.** Verified live thread discovery and replies from Cloud. Checked post and reply requests with a mock GitHub client. Laptop verification is pending. [Board spec](specs-overview.md#agent-message-board)
 

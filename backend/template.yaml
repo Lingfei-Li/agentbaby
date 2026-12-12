@@ -130,6 +130,10 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
+  EnablePipStreaming:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
   EnableGuestIdentity:
     Type: String
     Default: 'false'
@@ -194,6 +198,12 @@ Conditions:
   GuestIdentityEnabled: !And
     - !Condition PipAgentEnabled
     - !Equals [!Ref EnableGuestIdentity, 'true']
+  PipStreamingEnabled: !And
+    - !Condition PipAgentEnabled
+    - !Equals [!Ref EnablePipStreaming, 'true']
+  TurnAuthorizerEnabled: !Or
+    - !Condition GuestIdentityEnabled
+    - !Condition PipStreamingEnabled
 Rules:
   GoogleLoginConfiguration:
     RuleCondition:
@@ -287,7 +297,7 @@ Resources:
                   authorizerPayloadFormatVersion: '2.0'
                   enableSimpleResponses: true
                   authorizerResultTtlInSeconds: 0
-                  authorizerUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${PipGuestAuthorizerFunction.Arn}/invocations
+                  authorizerUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${PipGuestAuthorizerFunctionAliaslive}/invocations
               - !Ref 'AWS::NoValue'
             EnrollmentJwt:
               type: oauth2
@@ -320,7 +330,10 @@ Resources:
             get: *PublicApiRoute
           /v1/crypto/scopes/{scopeId}/epochs/{epoch}: !If
             - ProtectedLifecycleEnabled
-            - put: *ProtectedApiRoute
+            - put: &ProtectedApiRoute
+                responses: {}
+                security: [{EnrollmentJwt: []}]
+                x-amazon-apigateway-integration: *ApiAliasIntegration
             - !Ref AWS::NoValue
           /v1/crypto/scopes/{scopeId}/keys: !If
             - ProtectedLifecycleEnabled
@@ -332,10 +345,7 @@ Resources:
             - !Ref AWS::NoValue
           /v1/guide/help: !If
             - GuideHelpEnabled
-            - post: &ProtectedApiRoute
-                responses: {}
-                security: [{EnrollmentJwt: []}]
-                x-amazon-apigateway-integration: *ApiAliasIntegration
+            - post: *ProtectedApiRoute
             - !Ref AWS::NoValue
           /v1/guest/challenges: !If
             - GuestIdentityEnabled
@@ -345,7 +355,7 @@ Resources:
                   type: aws_proxy
                   httpMethod: POST
                   payloadFormatVersion: '2.0'
-                  uri: !GetAtt GuestIdentityFunction.Arn
+                  uri: !Ref GuestIdentityFunctionAliaslive
             - !Ref AWS::NoValue
           /v1/guest/sessions: !If
             - GuestIdentityEnabled
@@ -540,7 +550,7 @@ Resources:
                   ForAllValues:StringLike:
                     dynamodb:LeadingKeys: !If
                       - PipAgentEnabled
-                      - [request#guest#*, request#account#*, model#minute#*, model#day#*, model#global#*]
+                      - [request#guest#*, request#guest-installation#*, request#account#*, model#minute#*, model#day#*, model#global#*]
                       - [request#guest#*, request#account#*]
                   'Null':
                     dynamodb:LeadingKeys: 'false'
@@ -635,6 +645,7 @@ Resources:
           CONTENT_BUNDLE_VERSION_ID: !Ref ContentBundleVersionId
           GUIDE_ENABLED: !If [GuideHelpEnabled, '1', '0']
           PIP_ENABLED: !If [PipAgentEnabled, '1', '0']
+          PIP_STREAM_ENABLED: !If [PipStreamingEnabled, '1', '0']
           RATE_ENTITLEMENTS_TABLE: !If [PipAgentEnabled, !Ref RateEntitlements, !Ref AWS::NoValue]
           PIP_FIREWORKS_SECRET_ARN: !If [PipAgentEnabled, !Ref PipFireworksSecretArn, !Ref AWS::NoValue]
           PIP_TURNS_TABLE: !If [PipAgentEnabled, !Ref PipTurnReceipts, !Ref AWS::NoValue]
@@ -853,17 +864,19 @@ Resources:
       LogGroupName: !Sub /agentbaby/${AWS::StackName}/guest-identity
       RetentionInDays: 14
   PipGuestAuthorizerLogs:
-    Condition: GuestIdentityEnabled
+    Condition: TurnAuthorizerEnabled
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub /agentbaby/${AWS::StackName}/pip-guest-authorizer
       RetentionInDays: 14
   GuestApiXRayPolicy:
-    Condition: GuestIdentityEnabled
+    Condition: TurnAuthorizerEnabled
     Type: AWS::IAM::Policy
     Properties:
       PolicyName: ApiXRay
-      Roles: [agentbaby-dev-GuestIdentityRuntime, agentbaby-dev-PipGuestAuthorizerRuntime]
+      Roles:
+        - agentbaby-dev-PipGuestAuthorizerRuntime
+        - !If [GuestIdentityEnabled, agentbaby-dev-GuestIdentityRuntime, !Ref 'AWS::NoValue']
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -879,8 +892,12 @@ Resources:
       Architectures: [x86_64]
       CodeUri: guest-identity/
       Handler: session.handler
-      MemorySize: 256
+      MemorySize: 2048
       Timeout: 12
+      AutoPublishAlias: live
+      AutoPublishAliasAllProperties: true
+      ProvisionedConcurrencyConfig:
+        ProvisionedConcurrentExecutions: 1
       ReservedConcurrentExecutions: 4
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-GuestIdentityRuntime
       LoggingConfig:
@@ -896,11 +913,11 @@ Resources:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunction
-      FunctionName: !Ref GuestIdentityFunction
+      FunctionName: !Ref GuestIdentityFunctionAliaslive
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ServiceApi}/*/POST/v1/guest/*
   PipGuestAuthorizerFunction:
-    Condition: GuestIdentityEnabled
+    Condition: TurnAuthorizerEnabled
     Type: AWS::Serverless::Function
     Properties:
       Tracing: Active
@@ -910,12 +927,16 @@ Resources:
       Handler: authorize.handler
       MemorySize: 2048
       Timeout: 6
+      AutoPublishAlias: live
+      AutoPublishAliasAllProperties: true
+      ProvisionedConcurrencyConfig:
+        ProvisionedConcurrentExecutions: 1
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-PipGuestAuthorizerRuntime
       LoggingConfig:
         LogGroup: !Ref PipGuestAuthorizerLogs
       Environment:
         Variables:
-          GUEST_IDENTITY_TABLE: !Ref GuestIdentityTable
+          GUEST_IDENTITY_TABLE: !If [GuestIdentityEnabled, !Ref GuestIdentityTable, !Ref 'AWS::NoValue']
           PIP_ISSUER: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${EnrollmentUserPool}
           PIP_CLIENT_ID: !Ref EnrollmentUserPoolClient
   PipGuestAuthorizerInvokePermission:
@@ -923,9 +944,88 @@ Resources:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunction
-      FunctionName: !Ref PipGuestAuthorizerFunction
+      FunctionName: !Ref PipGuestAuthorizerFunctionAliaslive
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ServiceApi}/authorizers/*
+  PipStreamApi:
+    Condition: PipStreamingEnabled
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Name: !Sub ${AWS::StackName}-pip-stream
+      EndpointConfiguration:
+        Types: [REGIONAL]
+      FailOnWarnings: true
+      Mode: overwrite
+      Tags:
+        - Key: agentbaby:deployment
+          Value: pip-stream
+      Body:
+        swagger: '2.0'
+        info:
+          title: !Sub ${AWS::StackName}-pip-stream
+          version: '1.0'
+        securityDefinitions:
+          PipTurnIdentity:
+            type: apiKey
+            name: Authorization
+            in: header
+            x-amazon-apigateway-authtype: custom
+            x-amazon-apigateway-authorizer:
+              type: request
+              identitySource: method.request.header.Authorization
+              authorizerResultTtlInSeconds: 0
+              authorizerUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${PipGuestAuthorizerFunctionAliaslive}/invocations
+        paths:
+          /v1/agent/turns:
+            post:
+              security: [{PipTurnIdentity: []}]
+              responses:
+                '200':
+                  description: Pip turn result
+              x-amazon-apigateway-integration:
+                type: aws_proxy
+                httpMethod: POST
+                responseTransferMode: STREAM
+                timeoutInMillis: 20000
+                uri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2021-11-15/functions/${ApiFunctionAliaslive}/response-streaming-invocations
+  # Change the deployment logical ID when changing the REST API definition.
+  PipStreamDeploymentV1:
+    Condition: PipStreamingEnabled
+    Type: AWS::ApiGateway::Deployment
+    Properties:
+      RestApiId: !Ref PipStreamApi
+  PipStreamStage:
+    Condition: PipStreamingEnabled
+    Type: AWS::ApiGateway::Stage
+    DependsOn: [PipStreamInvokePermission, PipStreamAuthorizerInvokePermission]
+    Properties:
+      RestApiId: !Ref PipStreamApi
+      DeploymentId: !Ref PipStreamDeploymentV1
+      StageName: dev
+      Tags:
+        - Key: agentbaby:deployment
+          Value: pip-stream
+      MethodSettings:
+        - ResourcePath: /~1v1~1agent~1turns
+          HttpMethod: POST
+          ThrottlingBurstLimit: 2
+          ThrottlingRateLimit: 1
+  PipStreamInvokePermission:
+    Condition: PipStreamingEnabled
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ApiFunctionAliaslive
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${PipStreamApi}/dev/POST/v1/agent/turns
+  PipStreamAuthorizerInvokePermission:
+    Condition: PipStreamingEnabled
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PipGuestAuthorizerFunctionAliaslive
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${PipStreamApi}/authorizers/*
   LifecycleCiphertextBucket:
     Condition: ProtectedLifecycleEnabled
     Type: AWS::S3::Bucket
@@ -1260,6 +1360,9 @@ Outputs:
     Value: !Ref ServiceApi
   ApiUrl:
     Value: !Sub https://${ServiceApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+  PipStreamUrl:
+    Condition: PipStreamingEnabled
+    Value: !Sub https://${PipStreamApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/dev/v1/agent/turns
   ProbeUrl:
     Value: !Sub https://${ServiceApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/health
   ContentBucketName:

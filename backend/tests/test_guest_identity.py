@@ -185,6 +185,7 @@ class VerificationTests(unittest.TestCase):
                     headers={"kid": "fixture"},
                 )
                 event = {
+                    "version": "2.0",
                     "routeKey": ROUTE,
                     "headers": {"authorization": "Bearer " + token},
                 }
@@ -197,6 +198,42 @@ class VerificationTests(unittest.TestCase):
                             {**event, "routeKey": "GET /v1/users/me"}, None
                         )["isAuthorized"]
                     )
+                    rest = {
+                        "type": "REQUEST",
+                        "resource": "/v1/agent/turns",
+                        "httpMethod": "POST",
+                        "methodArn": (
+                            "arn:aws:execute-api:us-west-2:123456789012:"
+                            "api123/dev/POST/v1/agent/turns"
+                        ),
+                        "headers": {"Authorization": "Bearer " + token},
+                        "requestContext": {"apiId": "api123"},
+                    }
+                    policy = authorize.handler(rest, None)
+                    self.assertEqual(
+                        policy["policyDocument"]["Statement"],
+                        [{
+                            "Action": "execute-api:Invoke",
+                            "Effect": "Allow" if allowed else "Deny",
+                            "Resource": rest["methodArn"],
+                        }],
+                    )
+                    if allowed:
+                        self.assertEqual(policy["context"]["subject"], "tester")
+                        wrong = {**rest, "methodArn": rest["methodArn"].replace("/dev/", "/wrong/")}
+                        self.assertFalse(authorize.handler(wrong, None)["isAuthorized"])
+                        rest["multiValueHeaders"] = {
+                            "Authorization": ["Bearer " + token, "Bearer " + token],
+                        }
+                        self.assertEqual(
+                            authorize.handler(rest, None)["policyDocument"]["Statement"][0]["Effect"],
+                            "Deny",
+                        )
+
+    def test_jwks_prefetch_failure_does_not_prevent_authorization(self):
+        with patch.object(authorize.KEYS, "get_signing_keys", side_effect=ValueError):
+            authorize.prefetch_keys()
+        self.assertIsNone(authorize.KEYS.jwk_set_cache.get())
 
 
 @unittest.skipUnless(os.getenv("TEST_DYNAMO_ENDPOINT"), "requires DynamoDB Local")
@@ -221,6 +258,7 @@ class SessionTests(unittest.TestCase):
             self.addCleanup(self.dynamo.delete_table, TableName=table)
         for patcher in (
             patch.object(session, "DYNAMO", self.dynamo),
+            patch.object(authorize, "GUEST_TABLE", self.table),
             patch.object(attest, "ROOT", self.device.root),
             patch.dict(
                 os.environ,
@@ -269,7 +307,12 @@ class SessionTests(unittest.TestCase):
 
     def allowed(self, token, route=ROUTE):
         return authorize.handler(
-            {"routeKey": route, "headers": {"authorization": "Bearer " + token}}, None
+            {
+                "version": "2.0",
+                "routeKey": route,
+                "headers": {"authorization": "Bearer " + token},
+            },
+            None
         )
 
     def test_register_retry_renew_and_expiry(self):
