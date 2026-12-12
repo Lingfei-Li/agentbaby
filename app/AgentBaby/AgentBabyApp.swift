@@ -9,6 +9,7 @@ struct AgentBabyApp: App {
 
     init() {
         CareTypography.install()
+        _ = Account.amplifyConfigured
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-testUnavailableModel") {
             replies = UnavailablePipModel()
@@ -30,7 +31,13 @@ struct AgentBabyApp: App {
 private struct CareHomeRoot: View {
     let replies: any PipReplyProvider
     @State private var session = UUID()
-    var body: some View { CareHome(replies: replies, didReset: { session = UUID() }).id(session) }
+    @State private var account = Account()
+
+    var body: some View {
+        CareHome(replies: replies, account: account, didReset: { session = UUID() })
+            .id(session)
+            .task { await account.restoreSession() }
+    }
 }
 
 struct SampleDataResetButton: View {
@@ -79,6 +86,7 @@ private struct ComposerShell: ViewModifier {
 
 struct CareHome: View {
     let replies: any PipReplyProvider
+    let account: Account
     let didReset: () -> Void
     @State private var confirmingReset = false
     @State private var profileName = ""
@@ -156,8 +164,6 @@ struct CareHome: View {
     }
 
     private var background: some View { ThemeBackdrop(forest: nightAppearance) }
-
-    @State private var account = Account()
 
     var body: some View {
         TabView(selection: Binding(get: { tab }, set: { destination in
