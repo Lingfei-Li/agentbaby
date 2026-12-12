@@ -62,7 +62,7 @@
 ## Google login with Amplify Swift
 
 - Use Cognito Hosted UI through Amplify Swift and `AWSCognitoAuthPlugin`. The plugin presents `ASWebAuthenticationSession`. Configure the plugin and Amplify once at app startup.
-- The backend configuration is prepared with `EnableGoogleLogin=false` by default. The dev Cognito prefix domain exists. Live Google login is pending a Google Web OAuth client, its stored secret, deployment permissions, deployment, and iOS integration.
+- The backend configuration is prepared with `EnableGoogleLogin=false` by default. The dev Cognito prefix domain exists. The Google Web OAuth client and Secrets Manager ARN are supplied. Live Google login is pending deployment permissions, deployment, and iOS integration.
 - [Amplify Swift social sign-in](https://docs.amplify.aws/swift/build-a-backend/auth/add-social-provider/)
 
 ### Google and Cognito configuration
@@ -79,11 +79,13 @@
 | iOS URL scheme | `com.agentbaby.ios` |
 | OAuth grant | Authorization code with PKCE using S256 |
 | Cognito scopes | `openid email profile aws.cognito.signin.user.admin` |
+| Google Web OAuth client ID | `464368193654-mhl1rd7irojvmsvo9vpmsdooejnkadnn.apps.googleusercontent.com` |
 | Google provider scopes | `openid email profile` |
 | Attribute mapping | Google `email` and `email_verified` to the same Cognito attributes |
 | Provider | `Google`. Retain `COGNITO` for native accounts. |
 
 - Create a Google OAuth client of type **Web application** and configure its consent screen. If the Google app is in testing, add authorized testers in Google Cloud.
+- Use the [shared local development bundle ID](../../coding-agent-setup/ios/agent.md#local-development-bundle-id) for local builds. Configure the callback scheme from the table above.
 - Register the Google redirect URI above in Google Cloud. Register the two iOS URLs above on the Cognito app client. Keep each URL exact, including the path and trailing-slash choice.
 - Store the Google client secret as the `clientSecret` field of a JSON secret named `agentbaby-dev/google-oauth` in AWS Secrets Manager in Oregon. Supply its ARN as `GoogleOAuthSecretArn`. Supply the public Google client ID as `GoogleOAuthClientId`.
 - An authorized IAM operator grants the CloudFormation execution role `secretsmanager:GetSecretValue` on the exact secret. Add `kms:Decrypt` on the relevant key if the secret uses a customer-managed KMS key. Apply permissions directly through IAM.

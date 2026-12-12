@@ -24,7 +24,7 @@ final class LocalPipModelTests: XCTestCase {
     }
 
     @MainActor
-    func testBundledModelRepliesAndRetrievesCareFacts() {
+    func testBundledModelWithholdsUnclassifiedProseAndRetrievesCareFacts() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
@@ -33,8 +33,9 @@ final class LocalPipModelTests: XCTestCase {
         let composer = app.textFields["homeNote"]
         composer.tap()
         composer.typeText("Reply with just the word sunflower.\n")
-        let answer = app.staticTexts.matching(NSPredicate(format: "label MATCHES[c] %@", "^[^ ]*sunflower[.! ]*$")).firstMatch
-        XCTAssertTrue(answer.waitForExistence(timeout: 40), "Expected a generated reply to the supplied word.")
+        XCTAssertTrue(app.staticTexts["Care guidance is currently unavailable."].waitForExistence(timeout: 40))
+        let unclassified = app.staticTexts.matching(NSPredicate(format: "label MATCHES[c] %@", "^[^ ]*sunflower[.! ]*$"))
+        XCTAssertFalse(unclassified.firstMatch.exists)
         composer.tap()
         composer.typeText("Has she eaten recently?\n")
         XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 30))

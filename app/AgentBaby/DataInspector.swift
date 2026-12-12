@@ -130,7 +130,7 @@ private extension AppPreference {
         switch self {
         case .cameraPaused: "Camera paused"
         case .nightAppearance: "Theme"
-        case .showSuggestions: "Proactive suggestions"
+        case .showSuggestions: "Show composer suggestions"
         }
     }
 
