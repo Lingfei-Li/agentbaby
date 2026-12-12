@@ -91,8 +91,26 @@ struct ContractChecks {
         } catch DevPipError.missingToken { try check(count == 2, "missing token reached the transport") }
     }
 
+    static func checkSelectedModelTurns() async throws {
+        let input = "Why does the Moon have phases?"
+        for (model, selector) in [(DevAPITestRequest.Model.kimi, "kimi_k3.1_pro"),
+                                  (.deepSeek, "api_deepseek_v4.1_flash")] {
+            let turn = try SyntheticPipTurn(input: input, model: model)
+            let api = DevPipAPI { request in
+                let body = try JSONDecoder().decode([String: String].self, from: request.httpBody!)
+                try check(body == ["turnId": turn.id, "input": input, "model": selector],
+                          "send only the synthetic prompt and selected API model")
+                return try response(request, 200, ["turnId": turn.id, "output": "Test response"])
+            }
+            guard case .completed("Test response") = try await api.run(turn, token: "test") else {
+                throw Failed(reason: "selected model turn did not complete")
+            }
+        }
+    }
+
     static func main() async throws {
         try await checkManualRequests()
+        try await checkSelectedModelTurns()
         let turn = try SyntheticPipTurn()
         var count = 0
         let api = DevPipAPI { request in
