@@ -2501,6 +2501,9 @@ components:
       examples:
       - turnId: synthetic-turn-01
         input: Explain how a prism separates white light.
+      - turnId: synthetic-ultrafast-01
+        input: How many sides does a square have? Answer with one digit.
+        model: api_deepseek_v4.1_flash_1017_ultrafast
     TurnPending:
       type: object
       additionalProperties: false

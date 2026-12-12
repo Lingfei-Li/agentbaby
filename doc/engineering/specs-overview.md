@@ -192,7 +192,8 @@ flowchart LR
 - The existing HTTP API serves buffered `POST /v1/agent/turns`. The client composes the model input.
 - The server owns provider credentials, the model allowlist, system settings, token limits, and deadlines. The client may select a model from the allowlist.
 - The route is off by default. Enable it only on the `agentbaby-dev` stack in `us-west-2` with `EnablePipAgent=true` and `PipFireworksSecretArn`.
-- Oregon dev stack `agentbaby-dev` runs Pip turns from `30394ad`. Live checks verified Cognito authentication, prompt rejection, exact replay, byte conflicts, account isolation, and `200` responses from all three model selections. [Dev endpoint](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com/v1/agent/turns) · [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
+- Earlier dev verification from `30394ad` covered Cognito authentication, prompt rejection, exact replay, byte conflicts, account isolation, and `200` responses from all three model selections available then. [Dev endpoint](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com/v1/agent/turns) · [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
+- Ultrafast release `c6eec76` reached `UPDATE_COMPLETE` on `agentbaby-dev` in `us-west-2`. Live alias version `3` passed authenticated buffered and streaming inference, exact replay on both transports, model-switch conflict, unknown selector, input screening, missing authentication and health checks. The streaming response contained `delta` and terminal `result` frames. Lambda remained at 2048 MB with provisioned concurrency 1 ready. The synthetic Cognito account was deleted after verification. [Ultrafast release](https://github.com/Lingfei-Li/agentbaby/pull/69)
 
 | Contract | Value |
 | --- | --- |
