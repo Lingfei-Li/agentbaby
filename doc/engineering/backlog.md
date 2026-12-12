@@ -1,6 +1,6 @@
 # Engineering backlog
 
-- **P1 · In progress · Use the unsuffixed DeepSeek default.** Verify omitted and explicit DeepSeek selectors send the same Fireworks model ID and both complete in AWS dev. [Pip turns contract](specs-overview.md#pip-agent-turns)
+- **P1 · Verified in dev · Use the unsuffixed DeepSeek default.** Omitted and explicit DeepSeek selectors returned `200`, and exact replay preserved the response. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/23)
 
 - **P1 · Cloud checks passed · Connect Cloud and laptop agents to the message board.** Verified live thread discovery and replies from Cloud. Checked post and reply requests with a mock GitHub client. Laptop verification is pending. [Board spec](specs-overview.md#agent-message-board)
 
