@@ -28,3 +28,23 @@ fields stage, start_ms, duration_ms, completion, failed, trace_id, parent_id, sp
 
 - Record operation names, opaque request and trace IDs, elapsed times, completion, status codes, and failure flags.
 - Keep payloads, prompts, model text, access tokens, proof bytes, signed URLs, secret ARNs, database keys, and user identifiers out of trace documents and timing logs.
+
+## Dev verification
+
+- Deployed runtime commit `4c9b942` to Oregon stack `agentbaby-dev` on 2026-12-12. CloudFormation reached `UPDATE_COMPLETE`. The deployed template matched the reviewed candidate. All nine HTTP and authorizer functions reported active tracing and successful updates.
+- Verified health `200`, content manifest `200` after an initial `503`, guest challenge `201`, unprovisioned profile `404`, fresh inference `200`, identical replay `200`, and input rejection `403`. Every application response included its Lambda request ID. Deleted the synthetic Cognito account after the check.
+- Verified the corresponding CloudWatch timing records and X-Ray dependency subsegments. Guest authorization recorded a separate correlated trace with a 222 ms handler, including a 187 ms JWKS lookup. Warm authorization took less than 1 ms.
+- Treat these as individual synthetic samples immediately after deployment. They are not percentiles or steady-state performance targets.
+
+| Fresh turn: offset from handler entry | Stage | Duration |
+| --- | --- | --- |
+| 0–697 ms | Admission DynamoDB update | 697 ms |
+| 697–773 ms | Receipt claim, including two reads and a transaction | 76 ms |
+| 773–825 ms | Credentials, including Secrets Manager lookup | 52 ms |
+| 825–1,050 ms | Fireworks response headers | 225 ms |
+| 1,050 ms | Buffered response body | Less than 1 ms |
+| 1,050–1,054 ms | Receipt completion | 4 ms |
+
+- Fresh inference took 3,277 ms at the Cloud client and 1,054 ms inside the handler. The remaining time includes authorization, Lambda startup and scheduling, gateway processing, and network transit. It is not all model latency. The Pip Lambda trace recorded a 132 ms initialization subsegment.
+- Replay took 715 ms at the client and 6.6 ms inside the handler. It made no Fireworks call. Input rejection took 272 ms at the client and 4.2 ms inside the handler.
+- The first manifest request spent 1,262 ms in its admission DynamoDB operation and returned `503`. Its retry spent 51 ms in admission and returned `200`. This locates the delay at the SDK operation boundary; finer transport or retry instrumentation is needed to distinguish its internal causes.

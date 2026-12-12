@@ -1,6 +1,6 @@
 # Engineering backlog
 
-- **P1 · In progress · Trace API dependencies.** Verify sampled X-Ray subsegments and request-correlated timing logs for DynamoDB, credentials, Fireworks, and guest authorization. [Observability contract](specs-overview.md#api-tracing)
+- **P1 · Dev verified · Trace API dependencies.** Deployed `4c9b942` to `agentbaby-dev`. Verified correlated timing logs and sampled X-Ray dependency subsegments, including inference, replay, rejection, and guest authorization. [Release evidence](api-tracing.md#dev-verification) · [PR 31](https://github.com/Lingfei-Li/agentbaby/pull/31)
 
 ## iOS observability
 
