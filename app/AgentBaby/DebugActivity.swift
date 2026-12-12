@@ -17,7 +17,7 @@ struct DebugActivityView: View {
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
-                    }.navigationTitle(entry.category)
+                    }.navigationTitle(entry.category).modifier(ThemedPage())
                 } label: {
                     VStack(alignment: .leading) {
                         Text(entry.title)
@@ -27,7 +27,7 @@ struct DebugActivityView: View {
                 }
             }
         }
-        .navigationTitle("Activity Log")
+        .navigationTitle("Activity Log").modifier(ThemedPage())
         .toolbar { Button("Clear") { activity.clear() }.disabled(activity.entries.isEmpty) }
     }
 }
