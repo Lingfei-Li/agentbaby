@@ -22,29 +22,39 @@ cp "$sources/sample-care-week.json" "$work/"
 xcrun --sdk macosx swiftc -O -D DEBUG -enable-bare-slash-regex \
     -F "$framework" -framework llama -Xlinker -rpath -Xlinker "$framework" \
     "$sources"/{HealthDiagnostics,Care,CareDatabase,SampleCareWeek,DataInspector,DebugActivityLog}.swift \
-    "$sources"/{LocalPipModel,PipCapabilityCatalog,PipReplyProvider,PipTrace,DevPipAPI}.swift \
+    "$sources"/{LocalPipModel,PipCapabilityCatalog,PipReplyProvider,PipTrace,DevPipAPI,DevAPITestRequest,GuestPipSession}.swift \
     app/ObservabilityTests/HealthChecks.swift -o "$work/health-checks"
 "$work/health-checks" | tee "$work/host-health.log"
 xcrun --sdk macosx swiftc -O -enable-bare-slash-regex \
     "$sources"/{Care,CareDatabase,HealthDiagnostics,SampleCareWeek}.swift \
     app/CareStoreTests/MessageEditChecks.swift -o "$work/store-checks"
 "$work/store-checks" | tee "$work/host-store.log"
-xcrun --sdk macosx swiftc -O -D DEBUG "$sources"/{DevPipAPI,DebugActivityLog,HealthDiagnostics}.swift \
-    app/DevAPITests/ContractChecks.swift -o "$work/api-checks"
+xcrun --sdk macosx swiftc -O -D DEBUG "$sources"/{DevPipAPI,DevAPITestRequest,GuestPipSession,DebugActivityLog,HealthDiagnostics}.swift \
+    app/DevAPITests/{ContractChecks,GuestChecks}.swift -o "$work/api-checks"
 "$work/api-checks" | tee "$work/host-api.log"
+xcrun --sdk macosx swiftc -D DEBUG "$sources"/{DebugActivityLog,HealthDiagnostics}.swift \
+    app/DevAPITests/DebugLogChecks.swift -o "$work/debug-log-checks"
+"$work/debug-log-checks" | tee "$work/host-debug-log.log"
 
 xcrun simctl bootstatus "$device" -b
 options=(-project app/AgentBaby.xcodeproj -scheme AgentBaby -destination "platform=iOS Simulator,id=$device"
     -derivedDataPath "$derived" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
-    PRODUCT_BUNDLE_IDENTIFIER="$app_bundle_id")
+    AGENTBABY_BUNDLE_ID="$app_bundle_id" ONLY_ACTIVE_ARCH=YES
+    -skipPackageUpdates -onlyUsePackageVersionsFromResolvedFile -skipPackagePluginValidation)
 debug_start=$(date '+%Y-%m-%d %H:%M:%S')
 debug_status=0
 xcodebuild "${options[@]}" -configuration Debug -resultBundlePath "$work/debug.xcresult" \
     -only-testing:AgentBabyUITests/ObservabilityTests/testSampleResetClearsBothDetailedLogs \
     -only-testing:AgentBabyUITests/ObservabilityTests/testCorrelatedSyntheticTurns \
     -only-testing:AgentBabyUITests/PipTraceTests/testFailedProviderRetainsInputAndError \
+    -only-testing:AgentBabyUITests/PipTraceTests/testDeveloperLogFilterCombinationsAndCareReset \
+    -only-testing:AgentBabyUITests/DebugCenterTests/testLogsDatabaseWriteAndLiveHealthRequest \
     -only-testing:AgentBabyUITests/DataInspectorTests/testListsLedgerFileAndReadsConfirmedCare \
     test > "$work/debug-xcode.log" 2>&1 || debug_status=$?
+if [[ $debug_status != 0 ]]; then
+    echo "Debug UI verification failed. See $work/debug-xcode.log" >&2
+    exit "$debug_status"
+fi
 
 actual_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$derived/Build/Products/Debug-iphonesimulator/AgentBaby.app/Info.plist")
 if [[ $actual_bundle_id != "$app_bundle_id" ]]; then

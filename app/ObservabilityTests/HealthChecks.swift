@@ -69,7 +69,7 @@ struct HealthChecks {
     @MainActor private static func activity() async throws {
         let log = DebugActivity.shared
         log.clear()
-        log.record("Test", "Redaction", [
+        log.record(.database, "Redaction", [
             "nested": [
                 ["url": "https://syntheticUser:syntheticPassword@example.invalid/item#syntheticFragment"],
                 ["url": "https://example.invalid/item?signature=syntheticSignature&region=US&locale=en-US"],
@@ -94,7 +94,7 @@ struct HealthChecks {
         for _ in 0..<30 { deep = [deep] }
         let nested = DebugActivity.pretty(deep)
         try check(nested == DebugActivity.LimitedPayload.omission, "enforce recursion budget")
-        for number in 0..<102 { log.record("Test", "Entry \(number)", [:]) }
+        for number in 0..<102 { log.record(.database, "Entry \(number)", [:]) }
         try check(log.entries.count == 100 && log.entries.last?.title == "Entry 2", "activity entry bound")
 
         let configuration = URLSessionConfiguration.ephemeral
@@ -106,7 +106,7 @@ struct HealthChecks {
             let task = Task { try await DebugActivity.send(request, using: session) }
             _ = await arrivals.next()
             log.clear()
-            log.record("Test", "New session", [:])
+            log.record(.database, "New session", [:])
             HeldResponse.gate.releases.continuation.yield()
             do {
                 _ = try await task.value

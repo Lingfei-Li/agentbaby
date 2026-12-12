@@ -16,7 +16,7 @@ final class ObservabilityTests: XCTestCase {
         let settings = app.tabBars.buttons["Settings"]
         settings.tap()
         app.buttons["Developer"].tap()
-        app.buttons["Activity Log"].tap()
+        app.buttons["Developer Log"].tap()
         XCTAssertTrue(app.staticTexts["Write care ledger"].firstMatch.waitForExistence(timeout: 5))
         app.navigationBars.buttons["Developer"].tap()
         app.buttons["LLM"].tap()
@@ -24,14 +24,11 @@ final class ObservabilityTests: XCTestCase {
         XCTAssertTrue(app.buttons["pipTraceEntry"].firstMatch.waitForExistence(timeout: 5))
         app.navigationBars.buttons["LLM"].tap()
         app.navigationBars.buttons["Developer"].tap()
-        app.navigationBars.buttons["Settings"].tap()
-
         app.buttons["Reset to sample data"].tap()
         app.alerts.buttons["Replace care data"].tap()
         XCTAssertTrue(app.staticTexts["Sample data restored."].exists)
-        app.buttons["Developer"].tap()
-        app.buttons["Activity Log"].tap()
-        XCTAssertTrue(app.staticTexts["No activity yet"].exists)
+        app.buttons["Developer Log"].tap()
+        XCTAssertTrue(app.staticTexts["No log entries yet"].exists)
         app.navigationBars.buttons["Developer"].tap()
         app.buttons["LLM"].tap()
         app.buttons["Traces"].tap()
@@ -45,11 +42,12 @@ final class ObservabilityTests: XCTestCase {
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         let composer = app.textFields["homeNote"]
-        for (message, expected) in [("Log a wet diaper", "Entry saved."), ("Hello Pip", "Synthetic reply 2."),
-                                    ("Show my history", "Synthetic reply 3.")] {
+        for (index, message) in ["Log a wet diaper", "I had another wet diaper", "Wet diaper just now"].enumerated() {
             composer.tap()
             composer.typeText(message + "\n")
-            XCTAssertTrue(app.staticTexts[expected].waitForExistence(timeout: 12))
+            let receipts = app.staticTexts.matching(identifier: "Entry saved.")
+            let finished = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == %d", index + 1), object: receipts)
+            XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 12), .completed)
         }
         app.tabBars.buttons["Timeline"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["careRecord-diaper"].exists)
@@ -76,7 +74,7 @@ final class ObservabilityTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
-        app.tabBars.buttons["Track"].tap()
+        app.tabBars.buttons["Chat"].tap()
         let composer = app.textFields["homeNote"]
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
         composer.tap()
@@ -84,7 +82,7 @@ final class ObservabilityTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["When was my last bottle? OBS_PRIVATE_PROMPT_SENTINEL"].waitForExistence(timeout: 8))
         app.tabBars.buttons["Settings"].tap()
         XCTAssertFalse(app.buttons["Developer"].exists)
-        XCTAssertFalse(app.buttons["Activity Log"].exists)
+        XCTAssertFalse(app.buttons["Developer Log"].exists)
         XCTAssertFalse(app.buttons["Traces"].exists)
     }
 }

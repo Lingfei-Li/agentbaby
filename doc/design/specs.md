@@ -14,12 +14,12 @@
 - Extend the scrollable chat behind Pip and the composer. Fade and blur its top and bottom edges.
 - On iOS 26 and later, blur scrolling content behind the Chat header. Reduce the blur radius from the status area to zero below the Pip title. Keep the bubbles visible through the blur.
 - Open Chat at the newest message. Reveal older messages in pages as the caregiver scrolls up and keep the message they were reading in place.
-- Pin Next up and the baby-details reminder beneath Pip on Track.
+- Pin Next up and the baby-details reminder beneath Pip on Chat.
 - Swipe horizontally between prompts. Show 10 points of the second card at the trailing edge on iOS and 10 CSS pixels in the prototype.
 - Fit Pip and the pinned row within the top third when space permits.
 - Keep the animated character centered above the name, including when the keyboard is open or text is enlarged.
 - On every native screen and sheet, tap outside the active text input to dismiss the keyboard and keep the draft. Use a second tap to activate a control. Tapping another text input moves focus. Composer suggestions keep the composer focused.
-- Match the character’s visible size to the Track prototype.
+- Match the character’s visible size to the Chat prototype.
 - Give each card enough height for its full border, text, and actions, including at large text sizes.
 - Let oversized prompts scroll between Pip and the composer.
 - Use 80% opaque glass for message bubbles.
@@ -56,6 +56,9 @@
 - Use five liquid-glass tabs in order: Chat, Timeline, Guide, Memory, Settings.
 - Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Chat conversation when switching tabs.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
+- Place `App Ver. <short commit> · <branch>` below the main Settings list. Show the commit date, 24-hour time to the minute, and time zone offset beneath it.
+- Keep both lines readable above the Settings composer at the bottom of the scroll area.
+- Give native Developer pages the full space above the tab bar. Hide the shared care composer while the Developer pages are open.
 - Show editable starter examples in Memory. [Memory approval rules](../product/specs.md#p0--timers-reminders-and-personal-guidance)
 - Use the selected Forest or Dusk gradient behind chat until photos are added. Give the composer a neutral, translucent glass surface with a visible rim.
 - Use the same 42–44 px glass shell for Hold to talk, typing, and the waveform. Keep its edges and distance from the tab bar fixed across modes.
@@ -94,7 +97,7 @@
 - Preserve each draft when opening optional fields.
 - Label pending edits and the last sync for shared care.
 - Use discreet lock-screen copy. Label the main action, Snooze, and Skip. [Reminder delivery rules](../product/specs.md#p0--timers-reminders-and-personal-guidance)
-- Show [standing Pip](../../assets/pip/home-clear.gif) on Track.
+- Show [standing Pip](../../assets/pip/home-clear.gif) on Chat.
 - Keep the area around Pip transparent on both the home and camera backgrounds.
 - Switch to [headphones Pip](../../assets/pip/listening-clear.gif) during multimodal capture. Restore standing Pip on exit.
 - Use the matching [standing still](../../assets/pip/home.png) or [listening still](../../assets/pip/listening.png) when Reduce Motion is on.
@@ -112,6 +115,51 @@
 - Give language, units, and region separate controls in Settings. [Language and travel rules](../product/specs.md#p0--language-privacy-and-accessible-use)
 - Show a focused confirmation for the care region. Keep the reviewed help route reachable. [Guidance eligibility](../product/specs.md#p0--opt-in-to-caregiving-guidance) · [Reviewed sources](../product/specs.md#p0--timers-reminders-and-personal-guidance)
 
+## Native guidance availability
+
+- Keep care guidance unavailable while the app has no applicable approved waiver.
+- Show the guidance state in Guide and Settings.
+- Use neutral availability copy and keep factual history reachable.
+- Keep care-instruction links, proactive guidance, and tentative care suggestions hidden in this state.
+- Keep logging prompts, confirmed care recall, timers, and caregiver-set reminders available.
+- Show a neutral reply for a guidance request; asking does not enable guidance.
+- Hide previously generated guidance and exclude it from later conversation context.
+- Do not offer an acknowledgment control when approved waiver content is unavailable.
+- Follow the [Product guidance policy](../product/specs.md#p0--opt-in-to-caregiving-guidance) when approved content becomes available.
+
+## Native component acceptance checks
+
+- Verify guidance stays unavailable on a fresh guest install and after relaunch.
+- Verify a clear care entry and confirmed-record lookup work while guidance is unavailable.
+- Verify a guidance request shows no instructions, source link, or tentative suggestion.
+- Verify suggestion chips and capture Retry have touch areas of at least 48 × 48 pt.
+- Use the same 80% opaque glass treatment for conversation and pending cards.
+- Round bubble corners to suit the card height without clipping multiline content or actions.
+- Check both themes, photo backgrounds, large text, and Reduce Transparency for affected bubble content.
+- Soften Timeline content behind the header, reminder row, composer, and tabs without obscuring the active controls.
+- Keep the first and last Timeline events reachable by scrolling.
+- Verify Reduce Motion uses the approved standing and listening PNGs with transparent edges and the same artwork alignment.
+
+## Remaining native component checks
+
+- Use Chat as the first visible tab and accessibility name; keep internal identifiers stable.
+- Carry Forest or Dusk behind Account and pushed native pages, including developer lists and detail views.
+- In File storage, center the database export icon next to the file size and give them separate space in the row.
+- Put Copy all in the Developer content page toolbar. Put Copy beside section titles and use Copy section for fields in a raw payload.
+- In Compact Week, tap a day lane to open its event list; keep the date button's Day navigation.
+- Keep the current category filter in that list.
+- Give each event list row a touch area at least 48 pt high and a spoken label with its date, time, category, details, and sample state.
+- Keep every overlapping event available in the list without relying on thin markers or nearby taps.
+- Keep care events and handoffs separate in the calendar when a handoff refers to the same care record.
+- Use deep pine controls and readable secondary text on warm paper review cards in either theme.
+- Give amount inputs a visible label and a readable placeholder; keep errors distinct and readable.
+- While a care review is open, keep Pip visible and defer the profile and Next up prompts so they cannot cover the form fields. Restore applicable prompts when review closes or confirmation finishes.
+- In capture, keep Type instead and Manual entry available beside the sensor status.
+- Stop capture before recovery, keep unconfirmed entries for review, and keep any available transcript in the composer.
+- Type instead opens editable captured details when an entry exists; otherwise focus the typed composer.
+- Manual entry opens captured entries for review when present; otherwise open the activity picker.
+- Recovery alone saves no care. Verify camera-only, microphone-only, and both-unavailable states with synthetic fixtures; report hardware coverage separately.
+
 ## Timeline and handoffs
 
 - Open a caregiver handoff note on Timeline. Focus its saved event.
@@ -124,7 +172,7 @@
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
 - Keep the event title and start time readable in short Day blocks. Offer full timing and other details when opened.
 - In the prototype, default to Mock data. Use the sidebar to switch to No data or Saved care. Remember the chosen mode after reload.
-- On iOS, show Reset to sample data in Settings and confirm in a dialog. [Sample eligibility and reset scope](../product/specs.md#native-sample-care-and-reset)
+- On iOS, place Reset to sample data in its own section at the bottom of Developer and confirm in a dialog. [Sample eligibility and reset scope](../product/specs.md#native-sample-care-and-reset)
 - Label events in the sample preview. Open saved handoffs with their recorded care details.
 - Omit the reminder creation button below the Timeline calendar.
 - Show seven days of sample care ending today. Include overnight sleep and varied short and long naps. Include bottle and nursing feeds, diaper changes, shift handoffs, and reminders.
@@ -134,7 +182,7 @@
 - In Compact Week, fill the calendar area with seven day bars. Plot events on a shared time axis.
 - Shade 6 PM to 6 AM on the Week time bars. Keep grid lines and event colors visible.
 - Keep sample selection in the prototype sidebar. Label sample event details when opened.
-- Show Next up on Track.
+- Show Next up on Chat.
 - Float up to three upcoming reminder cards above the Timeline composer. Swipe sideways to browse.
 - In Mock data, include a future sample when there are no upcoming saved reminders. Identify samples in event details.
 - Use one tinted, translucent glass surface for the entire reminder card. Let the calendar show through and make the whole card a button.
@@ -144,7 +192,7 @@
 - Show Accept and Decline in the suggestion detail. [Decision and reminder rules](../product/specs.md#p0--timers-reminders-and-personal-guidance)
 - Include a sample suggestion in Mock data. Its acceptance and decline affect the preview only. Offer Replay a suggestion in prototype controls.
 - Format durations of an hour or more in hours and minutes.
-- Use Nunito Medium for Track’s Next up description.
+- Use Nunito Medium for Chat’s Next up description.
 - Use subtle medium-weight text for grouped chat timestamps. Wrap long dates on narrow screens.
 - Left-align chat and prompt actions. Use compact bold text and underline the primary action.
 - Open the reminder from its card. Hide the row when there are no upcoming reminders or the preview shows No data.
@@ -159,7 +207,7 @@
 - Show the relevant chips above the active input. Tap a chip to fill the draft.
 - Follow [Product’s chip choices, amount rules, and confirmation checks](../product/specs.md#floating-prompts-while-entering-care).
 
-## Editing Track messages
+## Editing Chat messages
 
 - Long-press a sent message to open Copy and Edit. Right-click or press Enter on the focused message to open the same menu.
 - Mark a saved edit Edited. Show Copy alone when editing is unavailable.
@@ -167,12 +215,12 @@
 
 ## Sample conversations
 
-- In Mock data, show sample Track exchanges about a feed, diaper, nap, reminder, and handoff.
+- In Mock data, show sample Chat exchanges about a feed, diaper, nap, reminder, and handoff.
 - Place examples above real conversations. Label the sample group for assistive technology.
 - Keep sample turns read-only and out of the care log. Hide them in Saved care and No data.
-- Switch sample modes in the prototype sidebar without leaving Track.
+- Switch sample modes in the prototype sidebar without leaving Chat.
 
-## Track suggestions
+## Chat suggestions
 
 - Show Pip’s recommendations above the shared composer in Hold to talk and Type, including when idle.
 - Place a scrollable row of pill buttons directly above the composer and keyboard.
@@ -185,10 +233,25 @@
 - Show a short receipt with Undo in the bubble. [Send and edit rules](../product/specs.md#p0--record-correct-and-recall-care)
 - Treat in-app status notices as Pip messages. Send a new caregiver message when they tap Undo, then show Pip’s reply.
 - Keep earlier messages in Chat when applying a correction.
-- Turn off browser autocomplete, autocorrect, and spellcheck in the Track composer.
+- Turn off browser autocomplete, autocorrect, and spellcheck in the Chat composer.
 - Send “What should I do now?” for a next step from Pip.
 - Send “What’s in the next 30 minutes?” to see active reminders due within that window.
 - Say when the window is empty. Keep each question and answer in chat.
+
+## Prototype usability refinements
+
+- Keep text actions in chat and pinned prompts at least 48 × 48 CSS px before device-preview scaling.
+- Keep a short pinned prompt within the top third when it fits. Let a taller prompt use the space between the header and composer while retaining at least 96 px for conversation.
+- Let oversized prompt cards scroll vertically. Keep horizontal swiping between prompts available.
+- Title a saved feed review “Edit bottle” or “Edit nursing”. Name the original occurrence time and explain that Save changes updates this entry.
+- Present a saved handoff's last recorded feed, running sleep timer, and next agreed reminder together before other care details.
+- Label the handoff as a saved snapshot with its author and capture time. Keep later record changes out of that snapshot.
+- Keep “Type instead” reachable in multimodal capture, including when microphone access or on-device recognition fails.
+- Type capture details in the same bottom composer. Keep pending cards visible and require Confirm to save them.
+- When camera access fails, explain that typing and available voice input still work.
+- When Hold to talk fails after speech arrives, keep the recognized words in the typing composer. Let the caregiver check and send them.
+- Check a 375 px Fit preview, desktop device previews, both themes, and enlarged text.
+- Check a saved feed edit, a handoff with no timer or reminder, and unavailable capture with an existing pending card.
 
 ## Acceptance checks
 

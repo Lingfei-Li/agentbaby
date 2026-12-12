@@ -232,6 +232,7 @@
   inset-inline:0;
   padding-inline:16px;
   scroll-padding-inline:16px;
+  max-height:max(0px,calc(100% - var(--float-top) - var(--float-bottom) - 96px));
 }
 .phone #screen > .track-prompts > section { flex-basis:calc(100% - 2px) }
 .phone #screen > .track-prompts > section:only-child { flex-basis:100% }
@@ -525,10 +526,7 @@
 .phone.has-chat-photo #screen .chat-turn .bubble-time { color:#f4f9f0cc }
 .phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) { justify-content:flex-start;gap:0 10px }
 .phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) > .btn {
-  min-height:36px;padding:2px 0;font-size:1em;line-height:inherit;text-align:left;
-}
-@media(pointer:coarse){
-  .phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) > .btn { min-height:40px }
+  min-width:48px;min-height:48px;padding:2px 0;font-size:1em;line-height:inherit;text-align:left;
 }
 .phone #screen :is(.chat-turn .message,.track-prompts) :is(.actions,.bubble-links) > .btn:focus-visible {
   outline:2px solid currentColor;outline-offset:1px;
@@ -581,4 +579,33 @@
 }
 .hold-preview-floating .message.you {
   max-width:80%;padding:8px 12px;border-radius:16px;background:#d8e9b7;color:#17382c;
+}
+
+.handoff-overview {
+  margin:12px 0;padding:0 14px;border:1px solid var(--line);border-radius:18px;
+  background:var(--wash);overflow-wrap:anywhere;
+}
+.handoff-overview > div { padding-block:12px }
+.handoff-overview > div + div { border-top:1px solid var(--line) }
+.handoff-overview dt { margin-bottom:3px;color:var(--muted);font-size:.85rem;font-weight:600 }
+.handoff-overview dd { display:grid;gap:3px;margin:0;line-height:1.4 }
+.handoff-overview dd strong { font-size:1.08rem }
+.handoff-overview dd span { font-size:.9rem }
+.night .phone .row:hover { background:#344c3d;color:var(--ink) }
+.phone .tabs .tab { min-width:0;padding-inline:2px }
+.phone .tabs .tab span {
+  display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;
+}
+.phone #foot #multi-bar { display:flex;align-items:center;gap:4px }
+.phone #foot #multi-bar [data-do=multi-close] { background:transparent;color:var(--composer-ink) }
+.phone #foot #multi-bar [data-do=multi-type] {
+  flex:0 0 auto;width:auto;min-width:48px;margin:0;padding-inline:10px;
+  color:var(--composer-ink);background:transparent;font:700 .9rem Nunito,system-ui;
+}
+.phone #foot #multi-bar > [role=status] { flex:1;min-width:0;font-size:.85rem }
+.phone #foot #multi-bar .capture-type-form { display:flex;align-items:center;flex:1;min-width:0 }
+.phone #foot #multi-bar .capture-type-form input { width:0;flex:1;min-width:0 }
+.phone #foot #multi-bar .capture-type-form button {
+  position:relative;flex:0 0 48px;width:48px;min-width:48px;min-height:48px;
+  padding:0;margin:0;border:0;border-radius:50%;background:transparent;color:var(--composer-ink);
 }

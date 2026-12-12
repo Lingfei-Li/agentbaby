@@ -26,12 +26,8 @@
 - Pass the simulator UDID explicitly to build, test, install, launch, and capture commands.
 - Use a DerivedData directory inside this worktree for Xcode builds.
 - Record any replacement worktree or simulator here before using it.
-- Follow the [shared signing handoff](https://github.com/Lingfei-Li/agentbaby/blob/main/coding-agent-setup/ios/dev-signing-handoff.md) for the local development bundle ID.
-- Pass `PRODUCT_BUNDLE_IDENTIFIER=agentbaby.cslilingfei.gmail.com` for shared local builds.
-- For local iPhone signing, use `DEVELOPMENT_TEAM=5672L74FQG` with the matching development profile.
-- Keep the canonical App Attest build and its `5V6E6Z26D5.com.agentbaby.ios` registration separate from the local development build.
-- Read `CFBundleIdentifier` from the built app before installing, launching, or opening its simulator data container.
-- Keep `com.agentbaby.ios.health` as the stable logging subsystem across bundle IDs.
+- Use the shared local development bundle ID from the [signing handoff](../../coding-agent-setup/ios/dev-signing-handoff.md).
+- Check the built `CFBundleIdentifier` before installing or launching the app.
 
 | Resource | Assigned value |
 | --- | --- |

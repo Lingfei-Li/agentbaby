@@ -42,8 +42,8 @@ final class LiveCamera {
         span.record(.start, .started)
         #if DEBUG
         if ProcessInfo.processInfo.environment["SIMULATE_UNAVAILABLE_CAMERA"] == "1" || ProcessInfo.processInfo.arguments.contains("-uiTesting") {
-            status = .unavailable
-            span.record(.ready, .unavailable, failure: .init(kind: .unavailable))
+            status = ProcessInfo.processInfo.arguments.contains("-testLiveCamera") ? .live : .unavailable
+            span.record(.ready, status == .live ? .success : .unavailable)
             return
         }
         #endif

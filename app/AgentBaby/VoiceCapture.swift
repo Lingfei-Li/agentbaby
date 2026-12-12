@@ -29,7 +29,11 @@ final class VoiceCapture {
         span.record(.start, .started)
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
-            span.record(.ready, .unavailable, failure: .init(kind: .unavailable))
+            if ProcessInfo.processInfo.arguments.contains("-testLiveMicrophone") {
+                sessionID = UUID()
+                recording = true
+            }
+            span.record(.ready, recording ? .success : .unavailable)
             return
         }
         #endif

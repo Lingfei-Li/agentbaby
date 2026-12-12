@@ -53,7 +53,7 @@
 - Cancel preserves the message and its actions. Saving reverses the original action and reprocesses the revised message.
 - Apply a later correction to the existing care record.
 - If a later edit changed a linked record, preserve that record. Direct the caregiver to edit the latest message or record instead.
-- Offer copying for older messages without action history. [Chat interaction and checks](../design/specs.md#editing-track-messages)
+- Offer copying for older messages without action history. [Chat interaction and checks](../design/specs.md#editing-chat-messages)
 
 ## Baby care tracking catalog
 
@@ -180,8 +180,9 @@ These categories define potential records for later prioritization.
 ## Native sample care and reset
 
 - On iOS, show the sample preview while the device has no saved Timeline records, handoffs, reminders, or running timer.
-- Offer Reset to sample data in Settings. Confirm before replacing local care, chat, timers, reminders, and handoffs.
-- Preserve the profile, photos, routines, preferences, and account.
+- Offer Reset to sample data under Settings → Developer in Debug builds.
+- Confirm before replacing local care, chat, timers, reminders, and handoffs.
+- Preserve existing profile, photos, routines, preferences, and account. Fill missing profile, routine, and bottle template data with sample values.
 - After a confirmed reset, use the saved care, reminders, handoffs, and chat in Chat, Timeline, and Guide. Give them the same details and actions as other saved records. [Preview and reset design](../design/specs.md#timeline-and-handoffs)
 
 ## P1 · Newborn care tutorials

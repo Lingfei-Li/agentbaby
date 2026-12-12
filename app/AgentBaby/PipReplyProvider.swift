@@ -94,16 +94,11 @@ struct UnavailablePipModel: PipReplyProvider {
 
 #if DEBUG && targetEnvironment(simulator)
 actor ObservabilityTestModel: PipReplyProvider {
-    private var turns = 0
-
     func reply(to request: PipRequest) async throws -> PipReply {
         try await Task.sleep(for: .seconds(1))
-        turns += 1
-        if turns == 1 {
-            return .log([PipCareDetails(kind: .diaper, amount: nil, unit: nil, diaper: .wet, minutesAgo: nil,
-                                        milk: nil, side: nil, nursingMinutes: nil)])
-        }
-        return .message("Synthetic reply \(turns).")
+        return .log([PipCareDetails(kind: .diaper, amount: nil, unit: nil, diaper: .wet, minutesAgo: nil,
+                                   milk: nil, side: nil, nursingMinutes: nil)])
     }
 }
+
 #endif

@@ -1,5 +1,9 @@
 #if DEBUG
+import Foundation
+#if os(iOS)
 import SwiftUI
+import UIKit
+#endif
 
 struct InspectorCollection: Sendable {
     let title: LocalizedStringResource
@@ -67,41 +71,51 @@ struct InspectorRecord: Sendable {
 }
 
 #if os(iOS)
-struct DataInspector: View {
+struct DataInspectorLinks: View {
     let store: CareStore
     let reset: () throws -> Void
-    @AppStorage(AppPreference.llmInferenceModel) private var llmInferenceModel = AppPreference.LLMInferenceModel.localSmolLM2
+    @Binding var cameraPaused: Bool
+    @Binding var nightAppearance: Bool
+    @Binding var showSuggestions: Bool
+    @Binding var llmInferenceModel: AppPreference.LLMInferenceModel
 
     var body: some View {
-        List {
-            Section {
-                NavigationLink {
-                    CareLedgerInspector(store: store, reset: reset)
-                } label: {
-                    storeLabel("Database", file: LocalizedStringResource(stringLiteral: CareStore.databaseFilename))
-                }
-                NavigationLink {
-                    FileStorageInspector(store: store)
-                } label: {
-                    storeLabel("File storage", file: "On-device and pre-installed files")
-                }
-                NavigationLink("App Preferences") {
-                    List {
-                        ForEach(AppPreference.allCases, id: \.self) { InspectorPreferenceRow(preference: $0) }
-                        LabeledContent("LLM inference model") {
-                            Text(llmInferenceModel.label).foregroundStyle(.secondary)
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("LLM inference model")
-                        .accessibilityValue(Text(llmInferenceModel.label))
-                        .accessibilityIdentifier("inspectorPreference-\(AppPreference.llmInferenceModel)")
-                    }
-                    .navigationTitle("App Preferences")
-                }
-                .frame(minHeight: 48)
+        Section {
+            NavigationLink {
+                CareLedgerInspector(store: store, reset: reset)
+            } label: {
+                storeLabel("Database", file: LocalizedStringResource(stringLiteral: CareStore.databaseFilename))
             }
+            NavigationLink {
+                FileStorageInspector(store: store)
+            } label: {
+                storeLabel("File storage", file: "On-device and pre-installed files")
+            }
+            NavigationLink("App Preferences") {
+                List {
+                    Toggle("Camera paused", isOn: $cameraPaused)
+                        .frame(minHeight: 48)
+                        .accessibilityIdentifier("inspectorPreference-cameraPaused")
+                    ThemePreferencePicker(forest: $nightAppearance)
+                        .accessibilityIdentifier("inspectorPreference-nightAppearance")
+                    Toggle("Show composer suggestions", isOn: $showSuggestions)
+                        .frame(minHeight: 48)
+                        .accessibilityIdentifier("inspectorPreference-showSuggestions")
+                    InferenceModelPreferencePicker(model: $llmInferenceModel)
+                        .accessibilityIdentifier("inspectorPreference-llm_inference_model")
+                }
+                .navigationTitle("App Preferences").modifier(ThemedPage())
+                .developerCopyAll {
+                    let camera = cameraPaused ? String(localized: "On") : String(localized: "Off")
+                    let theme = nightAppearance ? String(localized: "Forest") : String(localized: "Dusk")
+                    let suggestions = showSuggestions ? String(localized: "On") : String(localized: "Off")
+                    return [String(localized: "Camera paused: \(camera)"), String(localized: "Theme: \(theme)"),
+                            String(localized: "Show composer suggestions: \(suggestions)"),
+                            String(localized: "LLM inference model: \(String(localized: llmInferenceModel.label))")].joined(separator: "\n")
+                }
+            }
+            .frame(minHeight: 48)
         }
-        .navigationTitle("Data Inspector")
     }
 
     private func storeLabel(_ title: LocalizedStringResource, file: LocalizedStringResource) -> some View {
@@ -109,44 +123,6 @@ struct DataInspector: View {
             Text(title).font(CareTypography.headline)
             Text(file).font(CareTypography.footnote).foregroundStyle(.secondary)
         }.frame(minHeight: 48)
-    }
-}
-
-private struct InspectorPreferenceRow: View {
-    let preference: AppPreference
-    @AppStorage private var enabled: Bool
-
-    init(preference: AppPreference) {
-        self.preference = preference
-        _enabled = AppStorage(wrappedValue: preference.defaultValue, preference.rawValue)
-    }
-
-    var body: some View {
-        let value = preference.inspectorValue(enabled: enabled)
-        LabeledContent {
-            Text(value).foregroundStyle(.secondary)
-        } label: {
-            Text(preference.inspectorLabel)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(preference.inspectorLabel))
-        .accessibilityValue(Text(value))
-        .accessibilityIdentifier("inspectorPreference-\(preference.rawValue)")
-    }
-}
-
-private extension AppPreference {
-    var inspectorLabel: LocalizedStringResource {
-        switch self {
-        case .cameraPaused: "Camera paused"
-        case .nightAppearance: "Theme"
-        case .showSuggestions: "Proactive suggestions"
-        }
-    }
-
-    func inspectorValue(enabled: Bool) -> LocalizedStringResource {
-        if self == .nightAppearance { return enabled ? "Forest" : "Dusk" }
-        return enabled ? "On" : "Off"
     }
 }
 
@@ -208,6 +184,8 @@ struct InspectorFile: Identifiable {
 #if os(iOS)
 private struct FileStorageInspector: View {
     let store: CareStore
+    @State private var databaseSnapshot: DatabaseSnapshot?
+    @State private var exportFailed = false
 
     var body: some View {
         InspectorReader(load: {
@@ -217,7 +195,7 @@ private struct FileStorageInspector: View {
             }.value
         }) { files in
             List {
-                Section("On this device") {
+                Section {
                     if files.0.isEmpty {
                         Text("No files stored yet.").foregroundStyle(.secondary)
                     }
@@ -228,12 +206,26 @@ private struct FileStorageInspector: View {
                             } label: {
                                 fileLabel(file, titled: "Profile photos")
                             }.accessibilityIdentifier("inspectorPhotoArchive")
+                        } else if file.path == CareStore.databaseFilename {
+                            Button(action: exportDatabase) {
+                                fileLabel(file, showsExport: true)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Save a copy to Files")
+                            .accessibilityIdentifier("inspectorStoredFile-\(file.id)")
                         } else {
                             fileLabel(file).accessibilityIdentifier("inspectorStoredFile-\(file.id)")
                         }
                     }
+                } header: {
+                    if files.0.isEmpty {
+                        Text("On this device")
+                    } else {
+                        DeveloperCopySectionHeader(title: "On this device", identifier: "developerCopyStoredFiles") { fileList(files.0) }
+                    }
                 }
-                Section("Pre-installed") {
+                Section {
                     ForEach(files.1) { file in
                         if file.path == "sample-care-week.json" {
                             NavigationLink {
@@ -246,15 +238,58 @@ private struct FileStorageInspector: View {
                             fileLabel(file).accessibilityIdentifier("inspectorBundleFile-\(file.id)")
                         }
                     }
+                } header: {
+                    if files.1.isEmpty {
+                        Text("Pre-installed")
+                    } else {
+                        DeveloperCopySectionHeader(title: "Pre-installed", identifier: "developerCopyBundledFiles") { fileList(files.1) }
+                    }
                 }
             }
-        }.navigationTitle("File storage")
+            .developerCopyAll(disabled: files.0.isEmpty && files.1.isEmpty) {
+                DeveloperTextSection.document([
+                    .init(title: String(localized: "On this device"), text: fileList(files.0)),
+                    .init(title: String(localized: "Pre-installed"), text: fileList(files.1))
+                ])
+            }
+        }
+        .navigationTitle("File storage").modifier(ThemedPage())
+        .sheet(item: $databaseSnapshot) { snapshot in
+            DatabaseFileExporter(file: snapshot.file) { databaseSnapshot = nil }
+        }
+        .alert("Couldn’t export the database", isPresented: $exportFailed) {
+            Button("OK", role: .cancel) {}
+        }
     }
 
-    private func fileLabel(_ file: InspectorFile, titled title: LocalizedStringResource? = nil) -> some View {
+    private func exportDatabase() {
+        guard databaseSnapshot == nil else { return }
+        do {
+            databaseSnapshot = DatabaseSnapshot(file: try store.prepareDatabaseExport())
+        } catch {
+            exportFailed = true
+        }
+    }
+
+    private func fileList(_ files: [InspectorFile]) -> String {
+        files.map { file in
+            guard let size = file.size else { return file.path }
+            return "\(file.path)\t\(size.formatted(.byteCount(style: .file)))"
+        }.joined(separator: "\n")
+    }
+
+    private func fileLabel(_ file: InspectorFile, titled title: LocalizedStringResource? = nil, showsExport: Bool = false) -> some View {
         LabeledContent {
-            if let size = file.size {
-                Text(size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
+            if showsExport {
+                HStack(alignment: .center, spacing: 12) {
+                    fileSize(file)
+                    Image(systemName: "square.and.arrow.up")
+                        .foregroundStyle(.primary)
+                        .frame(minWidth: 24)
+                        .accessibilityHidden(true)
+                }
+            } else {
+                fileSize(file)
             }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
@@ -264,6 +299,49 @@ private struct FileStorageInspector: View {
             }
         }
         .frame(minHeight: 48)
+    }
+
+    @ViewBuilder private func fileSize(_ file: InspectorFile) -> some View {
+        if let size = file.size {
+            Text(size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private final class DatabaseSnapshot: Identifiable {
+    let file: URL
+
+    init(file: URL) { self.file = file }
+
+    deinit {
+        try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+}
+
+private struct DatabaseFileExporter: UIViewControllerRepresentable {
+    let file: URL
+    let finish: () -> Void
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let finish: () -> Void
+
+        init(finish: @escaping () -> Void) { self.finish = finish }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish() }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            finish()
+        }
     }
 }
 
@@ -294,7 +372,10 @@ private struct CareLedgerInspector: View {
                     }
                 }
             }
-        }.navigationTitle("Database")
+            .developerCopyAll(disabled: collections.isEmpty) {
+                collections.map { "\(String(localized: $0.title))\t\($0.records.count.formatted())" }.joined(separator: "\n")
+            }
+        }.navigationTitle("Database").modifier(ThemedPage())
     }
 }
 
@@ -304,7 +385,7 @@ private struct InspectorCollectionReader: View {
 
     var body: some View {
         InspectorReader(load: load) { InspectorPage(collection: $0) }
-            .navigationTitle(Text(title))
+            .navigationTitle(Text(title)).modifier(ThemedPage())
     }
 }
 
@@ -389,8 +470,14 @@ private struct InspectorPage: View {
                         }.accessibilityIdentifier("inspectorRecord-\(index)")
                     }
                 }
+                .developerCopyAll {
+                    collection.records.map { record in
+                        [String(localized: record.title), record.subtitle,
+                         record.date?.formatted(.iso8601)].compactMap { $0 }.joined(separator: " · ")
+                    }.joined(separator: "\n")
+                }
             }
-        }.navigationTitle(Text(collection.title))
+        }.navigationTitle(Text(collection.title)).modifier(ThemedPage())
     }
 }
 
@@ -405,13 +492,7 @@ private struct InspectorRecordDetail: View {
             case let .json(encode):
                 Group {
                     if let json {
-                        ScrollView {
-                            Text(verbatim: json)
-                                .font(.system(.body, design: .monospaced))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding()
-                                .accessibilityIdentifier("inspectorRecordData")
-                        }
+                        DeveloperTextDetail(text: json, identifier: "inspectorRecordData")
                     } else if formatFailed {
                         unavailable
                     } else {
@@ -438,7 +519,7 @@ private struct InspectorRecordDetail: View {
                     unavailable
                 }
             }
-        }.navigationTitle(Text(record.title))
+        }.navigationTitle(Text(record.title)).modifier(ThemedPage())
     }
 
     private var unavailable: some View {

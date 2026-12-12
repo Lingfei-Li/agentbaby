@@ -9,7 +9,9 @@
 | [Backend](backend/agent.md) | Routes architecture, implementation, and model work. Defines backend release checks. |
 | [Design](design/agent.md) | Routes prototype implementation and design review. |
 | [iOS](ios/agent.md) | Routes native app implementation and simulator checks. |
-| [Product](product/agent.md) | Routes product direction, prioritization, and launch work. |
+| [Product](product/agent.md) | Defines principal product manager responsibilities for direction, priorities, and acceptance criteria. |
+| [User Research](user_research/agent.md) | Owns caregiving research and Babycare specialist review of proposed care, recorded care, and LLM replies. |
+| [GTM](gtm/agent.md) | Defines positioning, launch planning, and marketing experiments. |
 
 ## Use the guides
 

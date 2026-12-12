@@ -1,5 +1,17 @@
 # Engineering backlog
 
+- **P1 · In progress · Integrate iOS health diagnostics.** Reconcile [PR 37](https://github.com/Lingfei-Li/agentbaby/pull/37) with current main. Preserve current account, care-write, and Developer Log behavior. Run host, Debug, Release, and capture checks before merge. [Contract](specs-overview.md#native-ios-observability)
+
+- **P1 · Verified locally · Verify the merged Developer Log handoff.** Debug and Release builds passed on the Observability simulator. Both tests named in [handoff 42](https://github.com/Lingfei-Li/agentbaby/issues/42) passed. Added checks for combined filters, manual and care-reset clearing, and Release UI exclusion. [Verification and screenshots](developer-log-handoff-verification.md) · [Developer Log contract](specs-overview.md#debug-activity-and-capability-catalog)
+
+- **P1 · Dev verified · Add the API latency dashboard.** Deployed 20 panels. Verified all 11 live log queries, seven native metric charts, and exact dashboard readback. [Live dashboard and runbook](api-tracing.md#live-dashboard) · [PR #61](https://github.com/Lingfei-Li/agentbaby/pull/61)
+
+- **P1 · Verified locally · Use the shared iOS bundle ID by default in Debug.** Checked Debug and Release build settings, iPhone signing, and simulator capture routing for both IDs. [iOS dev checks](specs-overview.md#ios-dev-api-verification)
+
+- **P1 · Completed · Record the pre-provisioning API baseline.** Preserved 32 synthetic requests measured before API consolidation and provisioned concurrency. [Historical baseline](api-latency-2026-12-12.md) · [Current per-stage profile](agent-turns-profile-2026-12-12-1545.md)
+
+- **P1 · Completed · Reprofile provisioned agent turns.** Measured 18 live requests, correlated handler and authorizer spans, and separated Fireworks work from the observed server window and Cloud transport time. [2026-12-12 profile](agent-turns-profile-2026-12-12-1545.md)
+
 - **P1 · Dev verified · Trace API dependencies.** Deployed `4c9b942` to `agentbaby-dev`. Verified correlated timing logs and sampled X-Ray dependency subsegments, including inference, replay, rejection, and guest authorization. [Release evidence](api-tracing.md#dev-verification) · [PR 31](https://github.com/Lingfei-Li/agentbaby/pull/31)
 
 ## iOS observability
@@ -8,33 +20,78 @@
 
 | Item | Priority | Status | Completion check |
 | --- | --- | --- | --- |
-| OBS-01 · Storage failure diagnostics | P1 | Host fault checks passed | Verified startup, migration, read, failed save, rollback, and the original SQLite code. Exercise protected-data recovery on a signed iPhone. |
-| OBS-02 · Release health diagnostics | P1 | Release and symbolication checked | Verified content-free Release events and symbolicated a deliberate simulator crash. Profile a controlled hang and verify native MetricKit delivery on an iPhone. |
-| OBS-03 · Redaction and clear boundaries | P1 | Host and sample reset checks passed | Verified query-free URLs, successful and failed in-flight HTTP completions, stale model completion, and clearing both debug logs on sample reset. |
-| OBS-04 · Complete operation timing | P1 | Simulator stage checks passed | Matched three synthetic operations from submit through reply row. Measure cold and warm p50 and p95 on named iPhones against the beta targets. |
-| OBS-05 · Capture diagnostics | P1 | Synthetic bridge checks passed | Verified denial, readiness, first results, and a transport disconnect with no transcript or bridge credential in the health log. Exercise system permission, interruption, and recovery on a signed iPhone. |
-| OBS-06 · Network and account error context | P2 | Host and Release read checks passed | Verified synthetic attempts, retry waits, cancellation, and allowed classes. The unsigned simulator reported a Keychain read status. Verify signed account and Keychain writes. |
-| OBS-07 · Bounded inspector work | P2 | Host and simulator checks passed | Verified 12,000 rows, diagnostic limits, oversized care data, and the inspector UI. Measure large-store memory and interaction latency on an iPhone. |
-| OBS-08 · Observability regression checks | P1 | Native workflow passed | Run the host, Debug UI, and Release privacy checks through the documented workflow. Track hardware acceptance above. |
-| OBS-09 · Local build bundle ID | P1 | Debug and bridge checks passed | Built and launched `agentbaby.cslilingfei.gmail.com`, verified its `Info.plist`, and passed the bridge check against its own container. Full Release verification with this ID and physical signing remain open. |
-| OBS-10 · Legacy simulator installations | P2 | Verified | Removed `com.agentbaby.ios` and its old test runner from the assigned Observability simulator. Confirmed only the current development app and its runner remain, and launched the current app. |
-
-- **P1 · Paused · Reconcile the Developer Log drafts.** Read the [handoff in issue 42](https://github.com/Lingfei-Li/agentbaby/issues/42). Resume when assigned. [PR 38](https://github.com/Lingfei-Li/agentbaby/pull/38) records passing Swift host checks and pending Xcode build, installation, launch, and UI verification. Reconcile its shared files with [PR 24](https://github.com/Lingfei-Li/agentbaby/pull/24) and [PR 37](https://github.com/Lingfei-Li/agentbaby/pull/37). Run `DebugCenterTests.testLogsDatabaseWriteAndLiveHealthRequest` and `PipTraceTests.testFailedProviderRetainsInputAndError` on this role's simulator when the work resumes.
+| OBS-01 · Storage failure diagnostics | P1 | Proposed | Inject startup, read, and save failures. Identify the operation and safe error code. Verify committed status and duration. Coordinate the pending SQLite migration. |
+| OBS-02 · Release health diagnostics | P1 | Proposed | Verify content-free lifecycle and failure events in Release. Demonstrate a symbolicated synthetic crash and a hang investigation with no private payloads. |
+| OBS-03 · Redaction and clear boundaries | P1 | Proposed | Redact query-free URL credentials and fragments. Check reset retention and clear during an active request. Verify no old payload returns after clearing. |
+| OBS-04 · Complete operation timing | P1 | Proposed | Follow one operation through submit, generation, validation, commit, and visible reply. Report p50 and p95 on named devices against existing beta targets. |
+| OBS-05 · Capture diagnostics | P1 | Proposed | Diagnose denied access, start failure, interruption, recognition failure, and bridge disconnect with synthetic inputs and no media or credentials in events. |
+| OBS-06 · Network and account error context | P2 | Proposed | Inspect retry timing, attempt chain, cancellation, service error class, and Keychain status without revealing credentials. |
+| OBS-07 · Bounded inspector work | P2 | Proposed | Measure a large synthetic store and oversized diagnostic input. Verify bounded memory, responsive inspection, and safe failure detail. |
+| OBS-08 · Observability regression checks | P1 | Proposed | Automate redaction, retention, clear races, reset, failed-save diagnostics, and Release privacy checks. Record simulator and device coverage separately. |
+| OBS-09 · Unified developer log | P1 | Verified locally · review pending | Host checks cover HTTP levels, redaction, and clear during a request. Simulator checks cover the combined filters, detail views, clearing both sources, and Release UI exclusion. [Evidence](developer-log-handoff-verification.md) |
 
 - [Component evidence and proposed work order](ios-observability-review.md#components-needing-updates).
 - [Current diagnostic contracts](specs-overview.md#native-ios-observability) and [verification evidence](ios-observability-runbook.md#simulator-evidence).
 
+## Identity
+
+- **P1 · Setup blocked · WeChat login.** Obtain an approved WeChat Open Platform mobile application, login eligibility, AppID, and a backend-only AppSecret. Resolve paid-team Associated Domains support and a controlled HTTPS callback domain. Review the backend bridge with iOS Integration before implementation. Verify first and repeat sign-in, state and replay rejection, refresh, sign-out, account separation, and guest data retention. [Setup guide](wechat-login-setup.md) · [Identity preparation](specs-identity.md#wechat-login-preparation)
+
+- **P1 · Deferred by user · Sign in with Apple through Cognito.** Client and template are prepared. Resume after Apple Developer Program enrollment; keep the provider and iOS flag disabled. Verify first and repeat sign-in, Hide My Email, Pip access, refresh, and sign-out. [Identity spec](specs-identity.md#sign-in-with-apple-via-cognito)
+
+- **P1 · Backend verified in dev, iOS checked with stubs · Guest cloud inference for iOS dev.** Test Apple registration, assertion renewal, and same-turn replay on a physical iPhone with an App Attest development profile. [Native checks](specs-identity.md#native-dev-verification) · [Live backend checks](specs-identity.md#oregon-dev-release)
+
 ## Existing engineering work
 
-- **P1 · Prepared, awaiting Google credentials · Google login through Cognito Hosted UI.** Enable the provider after the Google Web OAuth client and stored secret are supplied. Verify Amplify sign-in, refresh, cancellation, and password-account continuity. [Identity spec](specs-identity.md#google-login-with-amplify-swift)
+- **P1 · Implemented · Copy Developer text.** Check full and section copies for logs, traces, API output, and catalog details. Compare the copied API body with the captured response. [Developer copy spec](specs-overview.md#copying-developer-text)
+
+- **P1 · Implemented · Align the File storage export icon.** Check the icon and size in the `records.sqlite` row and verify the row still opens the Files picker. [Native component checks](../design/specs.md#remaining-native-component-checks)
+
+- **P1 · Implemented · Open tool and skill details from the LLM menu.** Verify that a tool opens and shows a matching skill example, and a skill opens and shows an expected result. [Capability catalog spec](specs-overview.md#debug-activity-and-capability-catalog)
+
+- **P1 · Implemented · Move sample reset into Developer.** Check that the action opens from Developer and that cancel, confirm, and relaunch preserve the expected records. [Sample reset spec](specs-overview.md#native-sample-calendar)
+
+- **P1 · Implemented · Show the installed Git revision in Settings.** Check the seven-character commit, source branch, and commit time to the minute with its original time zone offset. [Installed app version spec](specs-overview.md#installed-ios-app-version)
+
+- **P1 · Deployed to dev, signed-in retest pending · DeepSeek V4.1 Flash 1017 for Pip turns.** The consolidated API build from `d8080e9` passed 19 local tests. Verify a signed-in fresh turn and exact replay in dev. [Pip agent turns](specs-overview.md#pip-agent-turns)
+
+- **P1 · Verified on simulators · Native design tasks IOS-D06–IOS-D10.** Align Chat naming, theme pushed pages, expose Compact Week events in a full-size list, fix review control contrast, and preserve details through capture recovery. [Acceptance checks](../design/specs.md#remaining-native-component-checks) · [Verification and screenshots](../design/reviews/2026-12-12-remaining/verification.md)
+
+- **P1 · Verified locally · Show raw API tester requests and timing.** The simulator checked a live exchange in the tester and log. Contract checks verified timing, exact bodies, and masked credential headers. [Manual API testing spec](specs-overview.md#manual-ios-api-testing)
+
+- **P1 · Verified on simulator · Native design consistency tasks IOS-D01–IOS-D05.** Implement the unavailable-guidance gate, 48 pt touch targets, shared bubble surfaces, Timeline overlap softening, and approved reduced-motion stills. Passed eight focused UI checks, three final regression checks, and the required model gates. [Verification and limits](../design/reviews/2026-12-12-first-five/verification.md) [Native acceptance checks](../design/specs.md#native-component-acceptance-checks)
+
+- **P1 · End-to-end verified by user · Google login through Cognito Hosted UI.** Backend live checks passed, and the user confirmed successful end-to-end integration on December 12, 2026. Device and build details were not supplied. [Identity contract](specs-identity.md#google-dev-release-verification)
+
+- **P1 · Proposed · Use a branded URL for Google sign-in.** Confirm an AgentBaby-owned domain, configure the Cognito custom domain and Google redirect, and update the iOS login host. Verify that Google displays the branded hostname and sign-in returns to Account. [Identity spec](specs-identity.md#google-login-with-amplify-swift) · [Cognito custom domain](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-add-custom-domain.html)
+
+- **P1 · Verified locally · Export the local SQLite database from File storage.** Saved a snapshot through Files on the simulator and checked SQLite integrity and isolation from the live database. [Developer settings spec](specs-overview.md#on-device-data-inspection)
 
 - **P1 · Installer verified · Prepare the AgentBaby Cloud environment for new agents.** Verified two installer runs, AWS MCP startup, and GitHub access from Cloud. Check Superpowers and root-to-role onboarding in a fresh task after republishing. [Cloud onboarding spec](specs-overview.md#cloud-agent-onboarding)
 
-- **P1 · Backend verified in dev, physical-device registration pending · Guest cloud inference for iOS dev.** Live checks covered guest assertions, token renewal, ordinary and structured prompts, replay, input rejection, and account route isolation using a synthetic enrolled key. Verify Apple registration with a signed physical-device build. [Identity spec](specs-identity.md#oregon-dev-release)
+- **P1 · Verified locally · Fill the native sample database around the reset time.** Checked linked rows in every SQLite table, timestamps across midnight, and all Database collections on the simulator. [Sample reset spec](specs-overview.md#native-sample-calendar)
+
+- **P1 · Verified locally · Bring data inspection links up to Developer.** The simulator checked direct navigation to Database, File storage, and App Preferences. [Developer settings spec](specs-overview.md#on-device-data-inspection)
 
 - **P1 · Verified in dev · Use the unsuffixed DeepSeek default.** Omitted and explicit DeepSeek selectors returned `200`, and exact replay preserved the response. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/23)
 
+- **P1 · Verified in dev · Reduce API initialization and Pip latency.** Cut over the Rust API and the guest aliases in Oregon dev. Verified routing, provisioned capacity, and dependency timings. Retired the previous Rust functions. [Release evidence](api-tracing.md#oregon-api-latency-release)
+
+- **P1 · Verified in dev · Stream opt-in dev Pip replies.** Verified first preview timing, rejected requests, exact replay across transports, and successful stored output after a disconnect and a slow reader. [Release evidence](api-tracing.md#oregon-api-latency-release) · [Streaming contract](specs-overview.md#opt-in-streaming-transport)
+
 - **P1 · Cloud checks passed · Connect Cloud and laptop agents to the message board.** Verified live thread discovery and replies from Cloud. Checked post and reply requests with a mock GitHub client. Laptop verification is pending. [Board spec](specs-overview.md#agent-message-board)
+
+- **P1 · Verified locally · Accept plain text in the Pip API tester.** The simulator checked the plain text prompt. Contract checks covered quotes, line breaks, and pasted JSON. [Manual API testing spec](specs-overview.md#manual-ios-api-testing)
+
+- **P1 · Verified locally · Keep Developer controls clear of the care composer.** The simulator checked Send request above the tab bar and the composer on Settings and Account. [Developer settings spec](specs-overview.md#on-device-data-inspection)
+
+- **P1 · Verified locally · Edit iOS App Preferences inline.** The dedicated simulator checked all four controls, synchronization with Settings, and persistence after relaunch. [Developer settings spec](specs-overview.md#on-device-data-inspection)
+
+- **P1 · Verified locally · Add iOS API Testing forms.** The simulator checked a live health response, a live manifest error, and the Pip form before sign-in. Stubbed checks verified protected request parameters. [Manual API testing spec](specs-overview.md#manual-ios-api-testing)
+
+- **P1 · Verified locally · Clarify the iOS developer log name.** The dedicated simulator opened API & Storage Log and checked a live gateway request and a local care write. [Developer log spec](specs-overview.md#debug-activity-and-capability-catalog)
+
+- **P1 · Verified locally · Move the inference model picker into the iOS LLM menu.** The dedicated simulator checked its location, all three choices, and persistence after relaunch. [Developer settings spec](specs-overview.md#on-device-data-inspection)
 
 - **P1 · Verified in dev · Accept synthetic or public Pip prompts without a fixed fixture.** Authenticated checks passed for ordinary text, structured input, prompt screening, replay, and account isolation. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
 
@@ -50,7 +107,7 @@
 
 - **P1 · Verified locally · Set up the Backend API Engineer.** Checked the dedicated worktree, role routing, and links to the current API contract. [API role guide](../../coding-agent-setup/backend/api/agent.md)
 
-- **P0 · Parallel dev verified · Recreate the dev infrastructure under AgentBaby names.** Plan identity and encrypted state migration before client cutover and legacy retirement. [Naming and cutover](specs-infrastructure-naming.md)
+- **P0 · Completed · Recreate and retire the legacy dev infrastructure.** Preserved PR #10's retirement record, shared resources and retained-backup expiry. Client and authentication changes reached main through later releases. [Retirement record](specs-infrastructure-naming.md#legacy-dev-retirement)
 
 - **P0 · Synthetic dev verified · Push-based memory and household delivery.** Configure APNs and wire the native flows. Measure physical-device handoff and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
 
@@ -105,7 +162,7 @@
 
 - **P1 · Implemented · Save care on Send.** Check model-selected actions, argument validation, grouped Undo, and failure when the model is unavailable. [Track conversation](../design/specs.md)
 
-- **P1 · Implemented · Nursing from composer suggestions.** Verify Log a feed → Breast → Right saves one right-side nursing entry. [Track suggestions](../design/specs.md#track-suggestions)
+- **P1 · Implemented · Nursing from composer suggestions.** Verify Log a feed → Breast → Right saves one right-side nursing entry. [Track suggestions](../design/specs.md#chat-suggestions)
 
 - **P1 · Implemented · Native sample timeline.** Simulator checks cover sample browsing, reset confirmation, and sending a shared composer draft across tabs. [Native timeline](../design/specs.md#timeline-and-handoffs)
 

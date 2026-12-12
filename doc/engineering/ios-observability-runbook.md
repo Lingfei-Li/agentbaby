@@ -6,7 +6,7 @@
 - Use synthetic care entries and maintain the normal privacy settings on the test device.
 - Prepare the checked model inputs with `app/LocalModel/prepare.sh`.
 - Use the shared local development bundle ID `agentbaby.cslilingfei.gmail.com` from the [signing handoff](https://github.com/Lingfei-Li/agentbaby/blob/main/coding-agent-setup/ios/dev-signing-handoff.md).
-- Pass `PRODUCT_BUNDLE_IDENTIFIER=agentbaby.cslilingfei.gmail.com` to local builds and check the built `Info.plist` before installation.
+- Pass `AGENTBABY_BUNDLE_ID=agentbaby.cslilingfei.gmail.com` to local builds and check the built `Info.plist` before installation.
 - The local development and canonical apps have separate data containers and sign-in sessions.
 - Keep the health subsystem `com.agentbaby.ios.health` unchanged across these builds.
 - Keep local reports, traces, and test output in the ignored DerivedData directory. Share counts, timings, safe error classes, and reviewed method names.
@@ -52,7 +52,9 @@
 - The bridge workflow reads the built bundle ID and uses it for installation, container lookup, and the Xcode test override.
 - Keep checks and unverified device scenarios in the [Engineering backlog](backlog.md#ios-observability).
 
-## Simulator evidence
+## Earlier simulator evidence
+
+- These measurements describe the original PR branch before integration with the newer account and tracking implementation.
 
 - Used Xcode 27.2 and the dedicated iPhone 18 Pro simulator on iOS 27.2.
 - After the signing handoff, built, checked `CFBundleIdentifier`, installed, and launched `agentbaby.cslilingfei.gmail.com` on the same simulator. Its synthetic bridge check passed with its separate data container and the existing health subsystem. Full Release verification under the new ID and physical-device signing remain open.

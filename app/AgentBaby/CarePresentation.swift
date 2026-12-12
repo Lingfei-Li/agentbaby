@@ -47,6 +47,21 @@ enum CareTypography {
     }
 }
 
+enum CareReviewPalette {
+    static let ink = Color(red: 23 / 255, green: 56 / 255, blue: 44 / 255)
+    static let secondary = Color(red: 65 / 255, green: 78 / 255, blue: 68 / 255)
+    static let error = Color(red: 150 / 255, green: 47 / 255, blue: 37 / 255)
+}
+
+struct CareReviewStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(CareReviewPalette.ink)
+            .tint(CareReviewPalette.ink)
+            .environment(\.colorScheme, .light)
+    }
+}
+
 struct BottleDetailsButton: View {
     @Binding var entry: CareEntry
     @State private var editing = false
@@ -88,8 +103,9 @@ private struct BottleDetails: View {
                 TextField("Amount offered (\(unit.rawValue))", text: $offered)
                     .keyboardType(.decimalPad).monospacedDigit().frame(minHeight: 48)
                 TextField("Notes", text: $notes, axis: .vertical).frame(minHeight: 48)
-                if invalid { Text("Enter an amount greater than zero.") }
+                if invalid { Text("Enter an amount greater than zero.").foregroundStyle(CareReviewPalette.error) }
             }
+            .modifier(CareReviewStyle())
             .navigationTitle("More details")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.frame(minWidth: 48, minHeight: 48) }

@@ -24,7 +24,7 @@ final class LocalPipModelTests: XCTestCase {
     }
 
     @MainActor
-    func testBundledModelRepliesAndRetrievesCareFacts() {
+    func testBundledModelWithholdsUnclassifiedProseAndRetrievesCareFacts() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
@@ -33,8 +33,9 @@ final class LocalPipModelTests: XCTestCase {
         let composer = app.textFields["homeNote"]
         composer.tap()
         composer.typeText("Reply with just the word sunflower.\n")
-        let answer = app.staticTexts.matching(NSPredicate(format: "label MATCHES[c] %@", "^[^ ]*sunflower[.! ]*$")).firstMatch
-        XCTAssertTrue(answer.waitForExistence(timeout: 40), "Expected a generated reply to the supplied word.")
+        XCTAssertTrue(app.staticTexts["Care guidance is currently unavailable."].waitForExistence(timeout: 40))
+        let unclassified = app.staticTexts.matching(NSPredicate(format: "label MATCHES[c] %@", "^[^ ]*sunflower[.! ]*$"))
+        XCTAssertFalse(unclassified.firstMatch.exists)
         composer.tap()
         composer.typeText("Has she eaten recently?\n")
         XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 30))
@@ -118,7 +119,7 @@ final class LocalPipModelTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["I couldn’t complete that request. Try again or use Manual entry."].firstMatch.waitForExistence(timeout: 5))
         app.tabBars.buttons["Timeline"].tap()
         XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
-        app.tabBars.buttons["Track"].tap()
+        app.tabBars.buttons["Chat"].tap()
         XCTAssertFalse(app.buttons["Review draft"].exists)
         XCTAssertTrue(composer.isHittable)
         XCTAssertFalse(app.buttons["Confirm all entries"].exists)

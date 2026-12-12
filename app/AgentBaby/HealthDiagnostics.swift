@@ -6,7 +6,7 @@ enum HealthDiagnostics {
     enum Operation: String, Sendable {
         case app, storageStartup, storageRead, storageWrite, inspector, turn, replay
         case camera, voice, devTurn, devHealth, devManifest, keychain
-        case accountSignUp, accountConfirm, accountResend, accountSignIn, accountRefresh, accountChallenge
+        case accountSignUp, accountConfirm, accountResend, accountSignIn, accountRefresh, accountChallenge, accountSignOut
     }
 
     enum Stage: String, Sendable {
@@ -124,6 +124,7 @@ enum HealthDiagnostics {
     }
 
     @TaskLocal static var turn: Span?
+    @TaskLocal static var account: Span?
     private static let subsystem = "com.agentbaby.ios.health"
     private static let log = Logger(subsystem: subsystem, category: "event")
     private static let signposter = OSSignposter(subsystem: subsystem, category: "timing")

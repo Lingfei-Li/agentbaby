@@ -25,13 +25,34 @@
         B00000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LocalModel/Artifacts/llama.xcframework; sourceTree = "<group>"; };
         B00000000000000000000002 = {isa = PBXBuildFile; fileRef = B00000000000000000000001; };
         B00000000000000000000003 = {isa = PBXBuildFile; fileRef = B00000000000000000000001; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy); }; };
-        B00000000000000000000004 = {isa = PBXFrameworksBuildPhase; files = (B00000000000000000000002); };
+        B00000000000000000000004 = {isa = PBXFrameworksBuildPhase; files = (B00000000000000000000002, C10000000000000000000004, C10000000000000000000005); };
         B00000000000000000000005 = {isa = PBXCopyFilesBuildPhase; dstPath = ""; dstSubfolderSpec = 10; name = "Embed Frameworks"; files = (B00000000000000000000003); };
         B00000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = file; path = LocalModel/Artifacts/SmolLM2-360M-Instruct-Q4_K_M.gguf; sourceTree = "<group>"; };
         B00000000000000000000007 = {isa = PBXBuildFile; fileRef = B00000000000000000000006; };
         B00000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../mle/llm/skills/pip-skills.json"; sourceTree = "<group>"; };
         B00000000000000000000009 = {isa = PBXBuildFile; fileRef = B00000000000000000000008; };
+        B0000000000000000000000B = {isa = PBXFileReference; lastKnownFileType = image.png; path = "../assets/pip/home.png"; sourceTree = "<group>"; };
+        B0000000000000000000000C = {isa = PBXBuildFile; fileRef = B0000000000000000000000B; };
+        B0000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = image.png; path = "../assets/pip/listening.png"; sourceTree = "<group>"; };
+        B0000000000000000000000E = {isa = PBXBuildFile; fileRef = B0000000000000000000000D; };
+        B0000000000000000000000F /* Record Git Commit */ = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ("$(SRCROOT)/BuildTools/record-git-commit.sh");
+            name = "Record Git Commit";
+            outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GitCommit.txt");
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "/bin/sh \"$SRCROOT/BuildTools/record-git-commit.sh\" \"$SRCROOT\" \"$SCRIPT_OUTPUT_FILE_0\"";
+        };
 
+
+/* Begin PBXBuildFile section */
+		C10000000000000000000004 /* Amplify in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000002; };
+		C10000000000000000000005 /* AWSCognitoAuthPlugin in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000003; };
+/* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
 		A00000000000000000000017 /* PBXContainerItemProxy */ = {
@@ -57,6 +78,7 @@
 		A00000000000000000000002 = {
 			isa = PBXGroup;
 			children = (B00000000000000000000001, B00000000000000000000006, B00000000000000000000008,
+                B0000000000000000000000B, B0000000000000000000000D,
 				A00000000000000000000004 /* AgentBaby */,
 				A00000000000000000000010 /* AgentBabyUITests */,
 				A00000000000000000000003 /* Products */,
@@ -81,6 +103,7 @@
 			buildPhases = (B00000000000000000000004, B00000000000000000000005,
 				A00000000000000000000007 /* Sources */,
 				A00000000000000000000008 /* Resources */,
+				B0000000000000000000000F /* Record Git Commit */,
 				B0000000000000000000000A /* Pip Regression Gate */,
 			);
 			buildRules = (
@@ -91,6 +114,10 @@
 				A00000000000000000000004 /* AgentBaby */,
 			);
 			name = AgentBaby;
+			packageProductDependencies = (
+				C10000000000000000000002 /* Amplify */,
+				C10000000000000000000003 /* AWSCognitoAuthPlugin */,
+			);
 			productName = AgentBaby;
 			productReference = A00000000000000000000006 /* AgentBaby.app */;
 			productType = "com.apple.product-type.application";
@@ -130,6 +157,7 @@
 				Base,
 			);
 			mainGroup = A00000000000000000000002;
+			packageReferences = (C10000000000000000000001 /* amplify-swift */);
 			productRefGroup = A00000000000000000000003 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -145,6 +173,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (B00000000000000000000007, B00000000000000000000009,
+                B0000000000000000000000C, B0000000000000000000000E,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -179,6 +208,7 @@
 		A0000000000000000000000B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -197,7 +227,13 @@
 			baseConfigurationReferenceAnchor = A00000000000000000000004 /* AgentBaby */;
 			baseConfigurationReferenceRelativePath = Build.xcconfig;
 			buildSettings = {
-				DEVELOPMENT_TEAM = 5V6E6Z26D5;
+				AGENTBABY_APP_ATTEST = NO;
+				AGENTBABY_APP_ATTEST_ENTITLEMENTS_YES = AgentBaby/AppAttest.entitlements;
+				AGENTBABY_APP_ATTEST_FLAGS_YES = AGENTBABY_APP_ATTEST;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(AGENTBABY_APP_ATTEST_ENTITLEMENTS_$(AGENTBABY_APP_ATTEST))";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphoneos*]" = "$(inherited) $(AGENTBABY_APP_ATTEST_FLAGS_$(AGENTBABY_APP_ATTEST))";
+				DEVELOPMENT_TEAM = 5672L74FQG;
+				AGENTBABY_BUNDLE_ID = agentbaby.cslilingfei.gmail.com;
 			};
 			name = Debug;
 		};
@@ -269,6 +305,19 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		C10000000000000000000001 /* amplify-swift */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/aws-amplify/amplify-swift.git";
+			requirement = {kind = exactVersion; version = 2.65.0; };
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C10000000000000000000002 /* Amplify */ = {isa = XCSwiftPackageProductDependency; package = C10000000000000000000001; productName = Amplify; };
+		C10000000000000000000003 /* AWSCognitoAuthPlugin */ = {isa = XCSwiftPackageProductDependency; package = C10000000000000000000001; productName = AWSCognitoAuthPlugin; };
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A00000000000000000000001 /* Project object */;
 }
