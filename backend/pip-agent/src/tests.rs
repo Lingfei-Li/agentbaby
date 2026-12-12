@@ -54,6 +54,66 @@ fn response_body(reply: &Value) -> Value {
 }
 
 #[tokio::test]
+async fn guest_replay_is_scoped_to_the_installation_and_accounts_keep_existing_receipts() {
+    let store = Memory::default();
+    let mut request = event(BODY);
+    let original = dispatch(&request, ISSUER, &store, |_, _| async {
+        Outcome::Output("account result".into())
+    })
+    .await;
+    request["requestContext"]["authorizer"] = json!({"lambda": {
+        "identityType": "account", "issuer": ISSUER, "subject": "synthetic-user"
+    }});
+    let replay = dispatch(&request, ISSUER, &store, |_, _| async {
+        panic!("the account must keep its receipt across authorizers")
+    })
+    .await;
+    assert_eq!(replay, original);
+
+    request["requestContext"]["authorizer"] = json!({"lambda": {
+        "identityType": "guest", "installation": "a".repeat(64)
+    }});
+    request["body"] = json!(r#"{"turnId":"sample","input":"Why do leaves change color?"}"#);
+    let original = dispatch(&request, ISSUER, &store, |_, input| async move {
+        assert_eq!(input, "Why do leaves change color?");
+        Outcome::Output("guest result".into())
+    })
+    .await;
+    assert_eq!(response_body(&original)["output"], "guest result");
+    request["headers"]["authorization"] = json!("Bearer renewed-token");
+    let replay = dispatch(&request, ISSUER, &store, |_, _| async {
+        panic!("renewal must keep the installation receipt")
+    })
+    .await;
+    assert_eq!(replay, original);
+
+    request["requestContext"]["authorizer"]["lambda"]["installation"] = json!("b".repeat(64));
+    request["body"] = json!(r#"{"turnId":"sample","input":{"question":"How do clouds form?"}}"#);
+    let other = dispatch(&request, ISSUER, &store, |_, input| async move {
+        assert_eq!(input, r#"{"question":"How do clouds form?"}"#);
+        Outcome::Output("other installation".into())
+    })
+    .await;
+    assert_eq!(response_body(&other)["output"], "other installation");
+
+    request["body"] = json!(r#"{"turnId":"blocked","input":{"question":"\u0000"}}"#);
+    let rejected = dispatch(&request, ISSUER, &store, |_, _| async {
+        panic!("rejected guest input must never reach the provider")
+    })
+    .await;
+    assert_eq!(rejected["statusCode"], 403);
+    assert_eq!(response_body(&rejected)["error"]["code"], "input_rejected");
+
+    request["requestContext"]["authorizer"] = Value::Null;
+    request["headers"]["x-installation"] = json!("a".repeat(64));
+    let denied = dispatch(&request, ISSUER, &store, |_, _| async {
+        panic!("client-supplied identity must never reach the provider")
+    })
+    .await;
+    assert_eq!(denied["statusCode"], 401);
+}
+
+#[tokio::test]
 async fn rejects_bad_envelopes_before_claim_or_provider() {
     let store = Memory::default();
     for (mut request, code) in [

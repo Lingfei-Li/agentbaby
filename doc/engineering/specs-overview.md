@@ -14,6 +14,8 @@
 
 ### Identity and enrollment
 
+- Follow the [iOS guest identity spec](specs-identity.md) for App Attest registration and dev inference sessions.
+
 | Entity | Key and attributes | Lifecycle |
 | --- | --- | --- |
 | Cognito identity | Issuer URL + case-sensitive subject string. | Authenticates one account. Can exist before app setup. |
@@ -159,7 +161,7 @@ flowchart LR
 ### HTTP rate limits
 
 - Apply API Gateway stage defaults to all 12 routes. The dev default is 20 requests per second with burst 40. Retain the model route overrides of one per second with burst two. Gateway limits are best effort.
-- Allow 20 requests per UTC minute from a public network bucket and 90 per UTC minute per verified account. Share each bucket across its routes. Health and manifest are public and use the gateway-observed network address, even if a caller supplies a bearer header. The other ten routes require Cognito access tokens.
+- Allow 20 requests per UTC minute from a public network bucket and 90 per UTC minute per verified account. Health and manifest are public and use the gateway-observed network address regardless of the bearer header. When guest identity is enabled, guest bootstrap and guest turns share that public network budget. Guest turns also use a 20-per-minute installation budget. Account and household routes require Cognito access tokens.
 - Store a minute-scoped HMAC for the guest peer. Group IPv6 addresses by /64. Include only a digest of the verified issuer and subject for account counters. Keep the HMAC key in a protected stack parameter. Keep addresses, tokens, and care data out of counters and logs.
 - Check the application quota before route work for eligible callers. A rate limit returns `429`, `rate_limited`, and `Retry-After` in whole seconds. API Gateway can return its own `429` without the header. Use bounded backoff when the header is absent.
 - Serve health when the counter store is unavailable. Other routes return a transient `503`. Existing auth gates still apply. Offline care stays available.
@@ -176,7 +178,7 @@ flowchart LR
 
 | Contract | Value |
 | --- | --- |
-| Authentication | HTTPS with `Authorization: Bearer <Cognito access token>` from the configured pool and client. Scope each turn to the verified issuer and subject. |
+| Authentication | HTTPS with `Authorization: Bearer <accessToken>`. Accept the configured Cognito pool and client, or a [guest session token](specs-identity.md) when enabled. Scope turns to the verified Cognito identity or guest installation. |
 | Request | `Content-Type: application/json`. Send a UTF-8 JSON object of at most 16 KiB with `turnId`, `input`, and an optional `model`. The client generates a unique `turnId` of 1–64 ASCII letters, digits, underscores, or hyphens. |
 | Model input | `input` is a client-composed JSON value. The client owns its shape and contents. Strings pass to the model as text. Other JSON values pass as compact JSON text. |
 | Model selector | `api_deepseek_v4.1_flash` uses `accounts/fireworks/models/deepseek-v4p1-flash`. `kimi_k3.1_pro` uses `accounts/fireworks/models/kimi-k3p1-pro`. Omission uses `api_deepseek_v4.1_flash` and the same unsuffixed Fireworks model ID. Unknown selectors and null return `400 invalid_request`. |
