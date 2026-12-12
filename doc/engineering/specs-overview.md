@@ -462,6 +462,7 @@ flowchart LR
 
 - Capture the Git commit and ISO 8601 committer timestamp from the source checkout at build time in Debug and Release.
 - Show the seven-character commit and timestamp below the main Settings list. Show `App Ver. Unavailable` when Git metadata is missing.
+- Display the committer timestamp as `yyyy-MM-dd HH:mm ±HH:mm` with the original Git time zone offset.
 - Verify that both lines in Settings match the commit used to build the installed app.
 
 ## On-device data inspection

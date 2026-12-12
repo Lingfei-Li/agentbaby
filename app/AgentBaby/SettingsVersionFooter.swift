@@ -5,8 +5,10 @@ struct SettingsVersionFooter: View {
         guard let url = Bundle.main.url(forResource: "GitCommit", withExtension: "txt"),
               let metadata = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         let lines = metadata.split(whereSeparator: \.isNewline)
-        guard lines.count == 2 else { return nil }
-        return (String(lines[0]), String(lines[1]))
+        guard lines.count == 2,
+              let timestamp = lines[1].wholeMatch(of: #/(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):\d{2}([+-]\d{2}:\d{2}|Z)/#)
+        else { return nil }
+        return (String(lines[0]), "\(timestamp.1) \(timestamp.2) \(timestamp.3)")
     }()
 
     var body: some View {

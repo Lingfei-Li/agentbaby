@@ -17,7 +17,8 @@ final class DebugCenterTests: XCTestCase {
         XCTAssertGreaterThan(timestamp.frame.minY, commit.frame.minY)
         XCTAssertLessThanOrEqual(timestamp.frame.maxY, app.buttons["More actions"].frame.minY)
         XCTAssertNotNil(commit.label.range(of: #"^App Ver\. [0-9a-f]{7}$"#, options: .regularExpression), commit.label)
-        XCTAssertNotNil(ISO8601DateFormatter().date(from: timestamp.label), timestamp.label)
+        XCTAssertNotNil(timestamp.label.range(of: #"^\d{4}-\d{2}-\d{2} \d{2}:\d{2} ([+-]\d{2}:\d{2}|Z)$"#,
+                                              options: .regularExpression), timestamp.label)
 
         let metadata = XCTAttachment(string: "\(commit.label)\n\(timestamp.label)")
         metadata.name = "Installed Git revision"
