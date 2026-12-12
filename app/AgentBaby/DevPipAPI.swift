@@ -6,12 +6,19 @@ import CryptoKit
 struct SyntheticPipTurn {
     static let fixture = "Explain how a prism separates white light."
     let id: String
+    let input: String
+    let model: DevAPITestRequest.Model
     let body: Data
     let expiresAt: Date
 
-    init() throws {
+    init(input: String = Self.fixture, model: DevAPITestRequest.Model = .serverDefault) throws {
         id = UUID().uuidString.lowercased()
-        body = try JSONEncoder().encode(["turnId": id, "input": Self.fixture])
+        self.input = input
+        self.model = model
+        var envelope = ["turnId": id, "input": input]
+        if model != .serverDefault { envelope["model"] = model.rawValue }
+        body = try JSONEncoder().encode(envelope)
+        guard body.count <= 16_384 else { throw DevAPITestRequest.Validation.bodySize }
         expiresAt = Date().addingTimeInterval(600)
     }
 }
