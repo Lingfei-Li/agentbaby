@@ -9,3 +9,5 @@
 - **P1 · Newborn care tutorials · Spec complete.** Verify how-to intent, publisher attribution, and playback and written fallbacks. [Story and acceptance check](specs.md#p1--newborn-care-tutorials)
 
 - **P1 · Implemented · Local sample care reset.** Simulator checks cover sample browsing, reset confirmation, and sending a shared composer draft across tabs. [Native timeline](../design/specs.md#timeline-and-handoffs)
+
+- **P2 · Agent guide layout · Complete.** GTM owns this update. Moved the [GTM guide](../../coding-agent-setup/gtm/agent.md) beside Product and promoted the [principal product manager guide](../../coding-agent-setup/product/agent.md). Verify both paths, remove the old role folders, and check updated links.
