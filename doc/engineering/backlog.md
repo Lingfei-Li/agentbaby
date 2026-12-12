@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · In progress · Add DeepSeek Ultrafast inference.** Verify buffered and streaming selection, exact replay, changed-model conflict and authenticated dev inference through the Fireworks router. [Pip turns contract](specs-overview.md#pip-agent-turns)
+
 - **P1 · Verified locally · Verify the merged Developer Log handoff.** Debug and Release builds passed on the Observability simulator. Both tests named in [handoff 42](https://github.com/Lingfei-Li/agentbaby/issues/42) passed. Added checks for combined filters, manual and care-reset clearing, and Release UI exclusion. [Verification and screenshots](developer-log-handoff-verification.md) · [Developer Log contract](specs-overview.md#debug-activity-and-capability-catalog)
 
 - **P1 · Dev verified · Add the API latency dashboard.** Deployed 20 panels. Verified all 11 live log queries, seven native metric charts, and exact dashboard readback. [Live dashboard and runbook](api-tracing.md#live-dashboard) · [PR #61](https://github.com/Lingfei-Li/agentbaby/pull/61)
