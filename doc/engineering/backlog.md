@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Measured in dev · Profile API latency.** Compared client times with Lambda REPORT duration, cold initialization, and gateway metrics for synthetic requests. First-call admission and the client network path need more detailed timing. [Measurements](api-latency-2026-12-12.md)
+
 - **P1 · Verified in dev · Use the unsuffixed DeepSeek default.** Omitted and explicit DeepSeek selectors returned `200`, and exact replay preserved the response. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/23)
 
 - **P1 · Cloud checks passed · Connect Cloud and laptop agents to the message board.** Verified live thread discovery and replies from Cloud. Checked post and reply requests with a mock GitHub client. Laptop verification is pending. [Board spec](specs-overview.md#agent-message-board)
