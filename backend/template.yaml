@@ -50,11 +50,11 @@ Parameters:
     Type: String
     Default: ''
     AllowedPattern: '^([A-Z0-9]{10})?$'
-  AppleOAuthSecretArn:
+  ApplePrivateKeySecretArn:
     Type: String
     Default: ''
-    AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/apple-oauth-[A-Za-z0-9]{6})?$'
-  AppleOAuthSecretVersionId:
+    AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/apple-signin-[A-Za-z0-9]{6})?$'
+  ApplePrivateKeySecretVersionId:
     Type: String
     Default: ''
     AllowedPattern: '^([A-Za-z0-9-]{32,64})?$'
@@ -273,9 +273,9 @@ Rules:
             - Fn::Not:
                 - Fn::Equals: [!Ref AppleKeyId, '']
             - Fn::Not:
-                - Fn::Equals: [!Ref AppleOAuthSecretArn, '']
+                - Fn::Equals: [!Ref ApplePrivateKeySecretArn, '']
             - Fn::Not:
-                - Fn::Equals: [!Ref AppleOAuthSecretVersionId, '']
+                - Fn::Equals: [!Ref ApplePrivateKeySecretVersionId, '']
         AssertDescription: Enable Apple login in dev with a Services ID, Team ID, Key ID, secret ARN, and secret version.
   PushDeliveryCredentials:
     RuleCondition:
@@ -850,7 +850,7 @@ Resources:
         client_id: !Ref AppleServicesId
         team_id: !Ref AppleTeamId
         key_id: !Ref AppleKeyId
-        private_key: !Sub '{{resolve:secretsmanager:${AppleOAuthSecretArn}:SecretString:privateKey::${AppleOAuthSecretVersionId}}}'
+        private_key: !Sub '{{resolve:secretsmanager:${ApplePrivateKeySecretArn}:SecretString:privateKey::${ApplePrivateKeySecretVersionId}}}'
         authorize_scopes: email
       AttributeMapping:
         email: email

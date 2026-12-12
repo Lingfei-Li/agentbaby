@@ -371,6 +371,9 @@ flowchart LR
 
 ## iOS dev API verification
 
+- Use `agentbaby.cslilingfei.gmail.com` and development team `5672L74FQG` for the default Debug app. Use `com.agentbaby.ios` and team `5V6E6Z26D5` for Release and for a Debug build that needs the canonical App Attest identity.
+- Start the simulator capture bridge with the bundle ID of the selected build. Xcode passes it from the scheme. Manual launches default to the local development ID.
+
 - Use the [OpenAPI contract](openapi.yaml) for the native dev client.
 - Exercise public health and manifest calls against Oregon dev.
 - Use only the contract’s synthetic turn example in the debug interaction screen. Keep live caregiver turns on-device.
@@ -427,9 +430,10 @@ flowchart LR
 - Check all 80 fixture rows with `node app/CalendarTests/check-fixture.mjs`.
 - Keep preview rows out of caregiver history, Pip lookups, and notification scheduling.
 - Show the five sample chat exchanges with yesterday’s local times while the sample calendar is active.
-- After confirmation in Settings or Developer → Data Inspector → Database, replace local care events, reminders, handoffs, and chat with seeded records in the app’s SQLite tables in one transaction. Clear active timers, pending proposals, and prior action history.
-- Anchor seeded records to the local reset date. Save only completed care events and past handoffs, and include an upcoming reminder. Save the sample exchanges as conversation history.
-- Keep the profile, account, photos, preferences, and routine.
+- After confirmation in Settings or Developer → Database, replace local care, chat, reminders, suggestions, handoffs, and action history with linked records in one SQLite transaction.
+- Use the reset timestamp for recent care, chat, handoffs, the active nap, and upcoming reminders and suggestions. Use the prior week’s local dates for older history. Keep completed care and past handoffs at or before the reset time.
+- Seed pending, accepted, and declined reminder suggestions. Link the accepted suggestion to its reminder. Link seeded chat actions to the saved messages and care records.
+- Keep existing profile, account, photos, preferences, bottle template, and routine. Fill missing profile, routine, and bottle template fields with sample values.
 - Verify that canceling preserves records, that Guide and Pip can read the seeded care, and that relaunching preserves the stored records and dates.
 
 ## Native message edits
@@ -441,20 +445,42 @@ flowchart LR
 - Keep the original records when inference fails or a later change conflicts.
 - Offer Copy for messages saved before the action journal.
 
+## Manual iOS API testing
+
+- Open Settings → Developer → API Testing in Debug builds to manually send a request to the configured dev gateway.
+- Offer health, content manifest, signed-in profile, Guide help, and Pip turns. Use the [dev API contract](openapi.yaml) for field names and values.
+- Show required and optional parameters separately. Use the current dev account session for protected requests, with the existing local token fallback.
+- Accept synthetic or public text and pasted JSON for Pip. Encode plain text as a JSON string. Preserve valid pasted JSON as a JSON value.
+- Keep the turn ID and request bytes stable when the form is unchanged. Show the result of each explicit request.
+- Show the request method, URL, exact body, and app-set request headers. Show the HTTP status, response headers, formatted body, and Retry-After header when present.
+- Measure total response time from sending the HTTP request until the complete body is received. Keep request details and elapsed time when transport fails.
+- Record manual tester exchanges in API & Storage Log with verbatim request and response bodies. Mask credential headers. Keep account sign-in payloads redacted.
+- Verify public responses and error bodies on the simulator. Check protected parameters and payloads with stubbed responses.
+
+## Installed iOS app version
+
+- Capture the Git commit and ISO 8601 committer timestamp from the source checkout at build time in Debug and Release.
+- Show the seven-character commit and timestamp below the main Settings list. Show `App Ver. Unavailable` when Git metadata is missing.
+- Verify that both lines in Settings match the commit used to build the installed app.
+
 ## On-device data inspection
 
-- In debug builds, open Settings → Developer for Dev API, Activity Log, Data Inspector, and LLM.
-- In Developer, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
+- In debug builds, open Settings → Developer for API Testing, Dev API, API & Storage Log, and LLM.
+- Open Database, File storage, and App Preferences directly from Developer.
+- Keep the composer on Settings and Account. Leave it off Developer screens so buttons and input fields stay clear of the tab bar.
+- In Settings → Developer → LLM, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
 - Offer `api_deepseek_v4.1_flash` and `api_kimi_k3.1_pro` alongside the local option. The picker saves the preference. Track continues to use on-device inference.
-- Verify all three options are selectable and the selected value survives relaunch.
+- Verify all three options are selectable in the LLM menu and the selected value survives relaunch.
 - Open Developer → LLM for separate Tools, Skills, and Traces screens.
 - List the local care records under Database and the app files under File storage.
 - Import the legacy JSON ledger into `records.sqlite` in one transaction. Preserve record IDs, dates, and chat order. Remove the legacy file after a successful import.
 - In File storage, show on-device care files and pre-installed app resources with relative names and sizes.
+- Tap `records.sqlite` to save a consistent database snapshot through the iOS Files picker. Remove the temporary snapshot after saving or canceling.
 - Show profile photo previews when the caregiver opens a stored photo archive.
 - List local reminder proposals and their decisions under Database.
-- Open the bundled sample file under File storage to browse its rows. Show seeded rows in Care events, Reminders, Handoffs, and Conversation under Database.
-- Open App Preferences from Data Inspector to see stored values inline. Display the theme and model by name and toggles as On or Off.
+- Open the bundled sample file under File storage to browse its rows. Show seeded history and linked actions in the normal Database collections.
+- Open App Preferences from Developer to edit settings inline. Use switches for Camera paused and Proactive suggestions. Use pickers for Theme and LLM inference model.
+- Save edits immediately to the same preferences as the existing controls. Verify that changes appear in Settings and survive relaunch.
 - Keep inspection inside the care storage directory and the app’s bundled resources. Skip symbolic links, app packaging, and simulator connection credentials.
 - Show the records and their fields in pages. Display empty and unreadable stores clearly.
 - Read stores on-device and exclude Keychain and session credentials. Require confirmation for the explicit reset action.
@@ -486,8 +512,8 @@ flowchart LR
 ## Debug activity and capability catalog
 
 - Sort timestamped inspector records newest first before pagination. Use stable storage order when no timestamp exists.
-- Show app-originated HTTP requests and completed database writes in Debug → Activity Log. Include status, elapsed time, and pretty-printed structured values.
-- Redact account payloads, credentials, and signed URL query values. Keep the newest 100 entries in memory. Show a size summary for activity payloads over 32 KiB.
+- Show recorded HTTP requests and local storage operations in Developer → API & Storage Log. Include status and elapsed time where available. Show structured payloads as formatted JSON.
+- Redact account payloads, credentials, and signed URL query values in general activity entries. Keep the newest 100 entries in memory. Show a size summary for general activity payloads over 32 KiB.
 - List the bundled native tool catalog and the same ML skill library used by inference in Debug → Pip Tools & Skills. Load both offline as app resources.
 - Keep the Agent actions journal separate from the capability catalog.
 - Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.

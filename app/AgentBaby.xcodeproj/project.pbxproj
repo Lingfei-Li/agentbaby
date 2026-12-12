@@ -35,6 +35,18 @@
         B0000000000000000000000C = {isa = PBXBuildFile; fileRef = B0000000000000000000000B; };
         B0000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = image.png; path = "../assets/pip/listening.png"; sourceTree = "<group>"; };
         B0000000000000000000000E = {isa = PBXBuildFile; fileRef = B0000000000000000000000D; };
+        B0000000000000000000000F /* Record Git Commit */ = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ("$(SRCROOT)/BuildTools/record-git-commit.sh");
+            name = "Record Git Commit";
+            outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GitCommit.txt");
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "/bin/sh \"$SRCROOT/BuildTools/record-git-commit.sh\" \"$SRCROOT\" \"$SCRIPT_OUTPUT_FILE_0\"";
+        };
 
 
 /* Begin PBXBuildFile section */
@@ -91,6 +103,7 @@
 			buildPhases = (B00000000000000000000004, B00000000000000000000005,
 				A00000000000000000000007 /* Sources */,
 				A00000000000000000000008 /* Resources */,
+				B0000000000000000000000F /* Record Git Commit */,
 				B0000000000000000000000A /* Pip Regression Gate */,
 			);
 			buildRules = (
@@ -214,7 +227,8 @@
 			baseConfigurationReferenceAnchor = A00000000000000000000004 /* AgentBaby */;
 			baseConfigurationReferenceRelativePath = Build.xcconfig;
 			buildSettings = {
-				DEVELOPMENT_TEAM = 5V6E6Z26D5;
+				DEVELOPMENT_TEAM = 5672L74FQG;
+				AGENTBABY_BUNDLE_ID = agentbaby.cslilingfei.gmail.com;
 			};
 			name = Debug;
 		};

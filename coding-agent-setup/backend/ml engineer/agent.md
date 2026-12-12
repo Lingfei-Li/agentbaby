@@ -1,11 +1,5 @@
 # ML engineer
 
-## Model
-
-| Model | Reasoning effort | Setup |
-| --- | --- | --- |
-| `gpt-6.2-sol` | medium | Use `ml_engineering` or the [agent definition](../../../.codex/agents/ml_engineer.toml). |
-
 ## Responsibilities
 
 - Work primarily in [the root ML engineering directory](../../../mle/) on Pip’s voice, prompts, and synthetic evaluations.
