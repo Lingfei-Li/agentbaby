@@ -157,6 +157,11 @@ fn uses_allowlisted_fireworks_ids_and_model_specific_options() {
         Model::DeepSeekFlash1017.request_body(SYNTHETIC_INPUT),
         deepseek_1017
     );
+    deepseek_1017["model"] = json!("accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast");
+    assert_eq!(
+        Model::DeepSeekFlash1017Ultrafast.request_body(SYNTHETIC_INPUT),
+        deepseek_1017
+    );
 
     let kimi = Model::KimiPro.request_body(SYNTHETIC_INPUT);
     assert_eq!(

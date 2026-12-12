@@ -71,7 +71,7 @@ struct PipCapabilityCatalog: Sendable {
     }
 }
 
-#if DEBUG
+#if DEBUG && os(iOS)
 import SwiftUI
 
 struct PipCapabilityCatalogView: View {

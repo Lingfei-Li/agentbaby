@@ -153,6 +153,8 @@
 
 ## Sign in with Apple via Cognito
 
+- Deferred at the user's request on December 12, 2026. The current account has no paid Apple Developer Program membership. Keep the provider and iOS build flag disabled until setup resumes.
+
 - Reuse the public mobile app client, Hosted UI domain, authorization code flow with PKCE, and iOS callback and sign-out URLs from Google login.
 - In Apple Developer, pair a Services ID with the primary App ID that has Sign in with Apple enabled. Register the existing Cognito hostname under Domains and the exact `/oauth2/idpresponse` URL from the Google table under Return URLs. [Apple setup](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web/)
 - Use the Apple Services ID, Team ID, and Key ID as `AppleServicesId`, `AppleTeamId`, and `AppleKeyId`. Store the Sign in with Apple `.p8` key as the `privateKey` field in the Oregon Secrets Manager secret `agentbaby-dev/apple-signin`. Set `ApplePrivateKeySecretArn` and pin `ApplePrivateKeySecretVersionId` to the intended version. [Cognito setup](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-social-idp-apple.html)
@@ -162,3 +164,12 @@
 - Show **Sign in with Apple** on the signed-out Account screen when the build sets `AGENTBABY_ENABLE_APPLE_SIGN_IN=YES`. Enable it after the dev app client can redirect to Apple. The hosted flow uses Amplify's `.apple` provider and the existing session manager for token exchange, refresh, and sign-out.
 - Verify first sign-in with Share My Email and with Hide My Email. Repeat a sign-in and check that each Cognito subject stays stable. Verify that the Cognito access token authorizes Pip and an account route.
 - Check cancellation, relaunch, refresh, and sign-out. Verify that Google and password sign-in remain available and that guest care data remains on the device. Record simulator and physical-device results separately.
+
+
+## WeChat login preparation
+
+- Setup is pending. No WeChat AppID, AppSecret, approved mobile application, or callback domain has been supplied. WeChat login is not deployed.
+- Follow the [WeChat setup guide](wechat-login-setup.md) before registering callback settings or enabling a native button.
+- The standard iOS SDK callback uses Universal Links and Associated Domains. Apple's free Personal Team does not support Associated Domains. Resolve signing eligibility before committing to native integration.
+- Cognito has no built-in WeChat social provider. Backend Engineering must review a server-side bridge and its session contract with iOS Integration before implementation. Do not pass WeChat tokens to the existing Cognito-protected API.
+- Keep the AppSecret on the backend. Use verified provider identifiers for identity, and require proof of control before linking an existing account. WeChat profile data does not establish a verified email address.
