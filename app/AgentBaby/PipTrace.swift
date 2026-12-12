@@ -2,6 +2,30 @@ import Foundation
 #if DEBUG
 import Observation
 import SwiftUI
+#endif
+
+enum PipTraceOutcome: String, Encodable {
+    case providerReturned = "Provider returned"
+    case providerFailed = "Provider failed"
+    case pending = "Pending"
+    case completed = "Completed"
+    case failed = "Failed"
+    case discarded = "Discarded"
+    case cancelled = "Cancelled"
+    case requestFailed = "Request failed"
+
+    #if DEBUG
+    var level: DebugActivity.Level {
+        switch self {
+        case .providerReturned, .pending, .completed: .info
+        case .discarded, .cancelled: .warning
+        case .providerFailed, .failed, .requestFailed: .error
+        }
+    }
+    #endif
+}
+
+#if DEBUG
 
 struct PipGenerationTrace: Encodable, Sendable {
     let stage: String
@@ -41,7 +65,7 @@ final class PipTraceLog {
         let generations: [PipGenerationTrace]
         let result: PipReply?
         let remoteOutput: String?
-        var outcome: String
+        var outcome: PipTraceOutcome
         var visibleReply: String?
         var error: String?
 
@@ -76,11 +100,12 @@ final class PipTraceLog {
         let recorder = PipGenerationRecorder()
         var result: PipReply?
         var failure: String?
+        var outcome = PipTraceOutcome.providerReturned
         defer {
             append(Entry(id: id, date: date, source: source, provider: String(describing: type(of: provider)),
                          request: request, syntheticInput: nil, syntheticTurnID: nil,
                          elapsedMilliseconds: Self.milliseconds(since: start), generations: recorder.snapshot(), result: result,
-                         remoteOutput: nil, outcome: failure == nil ? "Provider returned" : "Provider failed", error: failure), from: session)
+                         remoteOutput: nil, outcome: outcome, error: failure), from: session)
         }
         do {
             let reply = try await PipGenerationRecorder.$current.withValue(recorder) { try await provider.reply(to: request) }
@@ -88,11 +113,12 @@ final class PipTraceLog {
             return reply
         } catch {
             failure = String(describing: error)
+            outcome = Task.isCancelled || error is CancellationError ? .cancelled : .providerFailed
             throw error
         }
     }
 
-    func finish(_ id: UUID, outcome: String, visibleReply: String? = nil, error: Error? = nil) {
+    func finish(_ id: UUID, outcome: PipTraceOutcome, visibleReply: String? = nil, error: Error? = nil) {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
         entries[index].outcome = outcome
         entries[index].visibleReply = visibleReply
@@ -105,7 +131,7 @@ final class PipTraceLog {
         let start = ContinuousClock.now
         var output: String?
         var failure: String?
-        var outcome = "Pending"
+        var outcome = PipTraceOutcome.pending
         defer {
             append(Entry(id: UUID(), date: date, source: "Dev API", provider: "Dev Pip gateway", request: nil,
                          syntheticInput: SyntheticPipTurn.fixture, syntheticTurnID: turn.id,
@@ -114,11 +140,11 @@ final class PipTraceLog {
         }
         do {
             let result = try await run()
-            if case .completed(let text) = result { output = text; outcome = "Completed" }
+            if case .completed(let text) = result { output = text; outcome = .completed }
             return result
         } catch {
             failure = String(describing: error)
-            outcome = Task.isCancelled ? "Cancelled" : "Request failed"
+            outcome = Task.isCancelled || error is CancellationError ? .cancelled : .requestFailed
             throw error
         }
     }
@@ -149,7 +175,7 @@ struct PipTraceView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: entry.source).font(CareTypography.headline)
-                        Text(verbatim: entry.outcome).foregroundStyle(.secondary)
+                        Text(verbatim: entry.outcome.rawValue).foregroundStyle(.secondary)
                         Text(entry.date, format: .dateTime.hour().minute().second()).font(CareTypography.footnote)
                     }.frame(minHeight: 48, alignment: .leading)
                 }.accessibilityIdentifier("pipTraceEntry")

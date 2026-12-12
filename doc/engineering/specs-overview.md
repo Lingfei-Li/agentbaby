@@ -454,7 +454,7 @@ flowchart LR
 - Keep the turn ID and request bytes stable when the form is unchanged. Show the result of each explicit request.
 - Show the request method, URL, exact body, and app-set request headers. Show the HTTP status, response headers, formatted body, and Retry-After header when present.
 - Measure total response time from sending the HTTP request until the complete body is received. Keep request details and elapsed time when transport fails.
-- Record manual tester exchanges in API & Storage Log with verbatim request and response bodies. Mask credential headers. Keep account sign-in payloads redacted.
+- Record manual tester exchanges in Developer Log with verbatim request and response bodies. Mask credential headers. Keep account sign-in payloads redacted.
 - Verify public responses and error bodies on the simulator. Check protected parameters and payloads with stubbed responses.
 
 ## Installed iOS app version
@@ -465,7 +465,7 @@ flowchart LR
 
 ## On-device data inspection
 
-- In debug builds, open Settings → Developer for API Testing, Dev API, API & Storage Log, and LLM.
+- In debug builds, open Settings → Developer for API Testing, Dev API, Developer Log, and LLM.
 - Open Database, File storage, and App Preferences directly from Developer.
 - Keep the composer on Settings and Account. Leave it off Developer screens so buttons and input fields stay clear of the tab bar.
 - In Settings → Developer → LLM, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
@@ -512,8 +512,11 @@ flowchart LR
 ## Debug activity and capability catalog
 
 - Sort timestamped inspector records newest first before pagination. Use stable storage order when no timestamp exists.
-- Show recorded HTTP requests and local storage operations in Developer → API & Storage Log. Include status and elapsed time where available. Show structured payloads as formatted JSON.
-- Redact account payloads, credentials, and signed URL query values in general activity entries. Keep the newest 100 entries in memory. Show a size summary for general activity payloads over 32 KiB.
+- Show app-originated API, database, file storage, preferences, and LLM events in Settings → Developer → Developer Log. Sort the combined feed newest first. Open an entry for its structured details or original LLM trace.
+- Filter by level (`Info`, `Warning`, `Error`) and category (`API`, `Database`, `Storage`, `LLM`). Apply both filters together. Show a separate empty state when events exist and the filters match none.
+- Show HTTP status and elapsed time. Classify successful HTTP responses as info, redirects, throttling, and cancellations as warnings, and other HTTP and transport failures as errors. Show database open and save failures with elapsed time and a safe error code.
+- Redact account payloads and URL credentials, fragments, and signed query values in general activity entries. Keep up to 100 activity entries and 50 LLM traces in memory in Debug. Show a size summary for general activity payloads over 32 KiB.
+- Clear the combined feed with Clear or a successful care reset. Completions from requests and traces started before a clear stay cleared. Verify category and severity filters together, unfiltered details, and clear during an in-flight request.
 - List the bundled native tool catalog and the same ML skill library used by inference in Debug → Pip Tools & Skills. Load both offline as app resources.
 - Keep the Agent actions journal separate from the capability catalog.
 - Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.

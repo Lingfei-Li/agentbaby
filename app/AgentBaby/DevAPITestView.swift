@@ -197,6 +197,7 @@ struct DevAPITestView: View {
     }
 
     private func send(_ invocation: Invocation) async {
+        let logSession = DebugActivity.shared.session
         do {
             let token = if !invocation.request.endpoint.requiresSignIn { "" }
                 else if account.signedIn { try await account.accessToken() }
@@ -204,7 +205,7 @@ struct DevAPITestView: View {
             let result = try await DevPipAPI.tester.invoke(invocation.request, token: token)
             guard !Task.isCancelled, active?.id == invocation.id else { return }
             exchange = result
-            DebugActivity.shared.record(result)
+            DebugActivity.shared.record(result, session: logSession)
             if result.response == nil {
                 failure = String(localized: "Could not complete the request. Check your connection and try again.")
             }

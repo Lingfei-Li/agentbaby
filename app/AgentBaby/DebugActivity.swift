@@ -2,33 +2,96 @@
 import SwiftUI
 
 struct DebugActivityView: View {
-    let activity = DebugActivity.shared
+    private struct Row: Identifiable {
+        let id: UUID
+        let date: Date
+        let category: DebugActivity.Category
+        let level: DebugActivity.Level
+        let title: String
+        let details: () -> String
+    }
+
+    private let activity = DebugActivity.shared
+    private let traces = PipTraceLog.shared
+    @State private var level: DebugActivity.Level?
+    @State private var category: DebugActivity.Category?
+
+    private var rows: [Row] {
+        let events = activity.entries.map { entry in
+            Row(id: entry.id, date: entry.date, category: entry.category, level: entry.level, title: entry.title) {
+                entry.payload
+            }
+        }
+        let model = traces.entries.map { entry in
+            Row(id: entry.id, date: entry.date, category: .llm, level: entry.outcome.level,
+                title: "\(entry.source) · \(entry.outcome.rawValue)") {
+                entry.json
+            }
+        }
+        return (events + model).sorted { $0.date > $1.date }
+    }
 
     var body: some View {
+        let allRows = rows
+        let filtered = allRows.filter { (level == nil || $0.level == level) && (category == nil || $0.category == category) }
+
         List {
-            if activity.entries.isEmpty {
-                ContentUnavailableView("No API or storage entries yet", systemImage: "clock.arrow.circlepath")
+            Section {
+                Picker("Level", selection: $level) {
+                    Text("All levels").tag(nil as DebugActivity.Level?)
+                    ForEach(DebugActivity.Level.allCases, id: \.self) { option in
+                        Text(option.rawValue).tag(Optional(option))
+                    }
+                }
+                .accessibilityIdentifier("developerLogLevel")
+                Picker("Category", selection: $category) {
+                    Text("All categories").tag(nil as DebugActivity.Category?)
+                    ForEach(DebugActivity.Category.allCases, id: \.self) { option in
+                        Text(option.rawValue).tag(Optional(option))
+                    }
+                }
+                .accessibilityIdentifier("developerLogCategory")
             }
-            ForEach(activity.entries) { entry in
+            .pickerStyle(.menu)
+
+            if filtered.isEmpty {
+                if allRows.isEmpty {
+                    ContentUnavailableView("No log entries yet", systemImage: "clock.arrow.circlepath")
+                } else {
+                    ContentUnavailableView("No matching entries", systemImage: "line.3.horizontal.decrease.circle")
+                }
+            }
+            ForEach(filtered) { row in
                 NavigationLink {
                     ScrollView {
-                        Text(entry.payload)
+                        Text(verbatim: row.details())
                             .font(.system(.body, design: .monospaced))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
-                    }.navigationTitle(entry.category).modifier(ThemedPage())
+                    }
+                    .navigationTitle(row.category.rawValue)
+                    .modifier(ThemedPage())
                 } label: {
                     VStack(alignment: .leading) {
-                        Text(entry.title)
-                        Text("\(entry.category) · \(entry.date.formatted(date: .omitted, time: .standard))")
-                            .font(CareTypography.caption).foregroundStyle(.secondary)
-                    }.frame(minHeight: 48)
+                        Text(row.title)
+                        Text("\(row.level.rawValue) · \(row.category.rawValue) · \(row.date.formatted(date: .omitted, time: .standard))")
+                            .font(CareTypography.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 48)
                 }
             }
         }
-        .navigationTitle("API & Storage Log").modifier(ThemedPage())
-        .toolbar { Button("Clear") { activity.clear() }.disabled(activity.entries.isEmpty) }
+        .navigationTitle("Developer Log")
+        .modifier(ThemedPage())
+        .toolbar {
+            Button("Clear") {
+                activity.clear()
+                traces.clear()
+            }
+            .disabled(allRows.isEmpty)
+        }
     }
 }
 #endif
