@@ -170,7 +170,7 @@
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
 - Keep the event title and start time readable in short Day blocks. Offer full timing and other details when opened.
 - In the prototype, default to Mock data. Use the sidebar to switch to No data or Saved care. Remember the chosen mode after reload.
-- On iOS, show Reset to sample data in Settings and confirm in a dialog. [Sample eligibility and reset scope](../product/specs.md#native-sample-care-and-reset)
+- On iOS, place Reset to sample data in its own section at the bottom of Developer and confirm in a dialog. [Sample eligibility and reset scope](../product/specs.md#native-sample-care-and-reset)
 - Label events in the sample preview. Open saved handoffs with their recorded care details.
 - Omit the reminder creation button below the Timeline calendar.
 - Show seven days of sample care ending today. Include overnight sleep and varied short and long naps. Include bottle and nursing feeds, diaper changes, shift handoffs, and reminders.

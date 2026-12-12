@@ -180,7 +180,8 @@ These categories define potential records for later prioritization.
 ## Native sample care and reset
 
 - On iOS, show the sample preview while the device has no saved Timeline records, handoffs, reminders, or running timer.
-- Offer Reset to sample data in Settings. Confirm before replacing local care, chat, timers, reminders, and handoffs.
+- Offer Reset to sample data under Settings → Developer in Debug builds.
+- Confirm before replacing local care, chat, timers, reminders, and handoffs.
 - Preserve existing profile, photos, routines, preferences, and account. Fill missing profile, routine, and bottle template data with sample values.
 - After a confirmed reset, use the saved care, reminders, handoffs, and chat in Chat, Timeline, and Guide. Give them the same details and actions as other saved records. [Preview and reset design](../design/specs.md#timeline-and-handoffs)
 

@@ -430,7 +430,8 @@ flowchart LR
 - Check all 80 fixture rows with `node app/CalendarTests/check-fixture.mjs`.
 - Keep preview rows out of caregiver history, Pip lookups, and notification scheduling.
 - Show the five sample chat exchanges with yesterday’s local times while the sample calendar is active.
-- After confirmation in Settings or Developer → Database, replace local care, chat, reminders, suggestions, handoffs, and action history with linked records in one SQLite transaction.
+- Expose Reset to sample data in Settings → Developer and in Developer → Database in Debug builds.
+- After confirmation, replace local care, chat, reminders, suggestions, handoffs, and action history with linked records in one SQLite transaction.
 - Use the reset timestamp for recent care, chat, handoffs, the active nap, and upcoming reminders and suggestions. Use the prior week’s local dates for older history. Keep completed care and past handoffs at or before the reset time.
 - Seed pending, accepted, and declined reminder suggestions. Link the accepted suggestion to its reminder. Link seeded chat actions to the saved messages and care records.
 - Keep existing profile, account, photos, preferences, bottle template, and routine. Fill missing profile, routine, and bottle template fields with sample values.

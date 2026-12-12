@@ -232,7 +232,6 @@ struct CareHome: View {
                                 .frame(minHeight: 48)
                             Toggle("Show composer suggestions", isOn: $showSuggestions).frame(minHeight: 48)
                             Button("Baby details") { openProfile() }.frame(minHeight: 48)
-                            SampleDataResetButton(reset: resetSampleData)
                             NavigationLink("Account") {
                                 AccountView(account: account)
                                     .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
@@ -261,6 +260,9 @@ struct CareHome: View {
                                     DataInspectorLinks(store: store, reset: resetSampleData, cameraPaused: $cameraPaused,
                                                        nightAppearance: $nightAppearance, showSuggestions: $showSuggestions,
                                                        llmInferenceModel: $llmInferenceModel)
+                                    Section {
+                                        SampleDataResetButton(reset: resetSampleData)
+                                    }
                                 }
                                 .navigationTitle("Developer")
                                 .modifier(ThemedPage())
