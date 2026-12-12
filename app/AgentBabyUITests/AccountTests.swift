@@ -22,11 +22,20 @@ final class AccountTests: XCTestCase {
         email.typeText("signup-test@example.invalid")
         let password = app.secureTextFields["Password"]
         password.tap()
-        password.typeText("Aa1!x")
+        password.typeText("A")
+        let strongPassword = app.buttons["Fill Strong Password"]
+        if strongPassword.waitForExistence(timeout: 2) {
+            let dismiss = app.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "Dismiss"])).firstMatch
+            dismiss.tap()
+            XCTAssertTrue(strongPassword.waitForNonExistence(timeout: 5))
+        }
+        password.tap()
+        password.typeText("a1!x")
         XCTAssertFalse(app.buttons["Sign up"].isEnabled)
-        password.typeText("yz9")
+        password.typeText("yz9A")
         XCTAssertTrue(app.buttons["Sign up"].isEnabled)
-        app.buttons["Back to sign in"].tapAfterDismissingKeyboard(in: app)
+        app.navigationBars["Account"].staticTexts["Account"].tap()
+        app.buttons["Back to sign in"].tap()
         XCTAssertFalse(app.textFields["Email"].exists)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Account sign in"
