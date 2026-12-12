@@ -58,3 +58,60 @@
 - Live checks verified challenge creation, invalid attestation rejection, assertion exchange, challenge reuse rejection, session renewal, ordinary and structured model prompts, replay across renewal, input rejection, and guest denial on account routes.
 - Live Cognito checks verified a signed-in model turn and rejection of an ID token. Public health and content manifest checks passed.
 - The guest checks used a temporary synthetic enrolled key. Removed that key, its sessions and challenges, and the disposable Cognito account after testing. Apple registration and iOS integration still require a signed physical iPhone.
+
+## Google login with Amplify Swift
+
+- Use Cognito Hosted UI through Amplify Swift and `AWSCognitoAuthPlugin`. The plugin presents `ASWebAuthenticationSession`. Configure the plugin and Amplify once at app startup.
+- The backend configuration is prepared with `EnableGoogleLogin=false` by default. Live Google login remains pending a Google Web OAuth client, a stored client secret, deployment, and iOS integration.
+- [Amplify Swift social sign-in](https://docs.amplify.aws/swift/build-a-backend/auth/add-social-provider/)
+
+### Google and Cognito configuration
+
+| Setting | Value |
+| --- | --- |
+| User pool | `us-west-2_g1rR32zyo` in `us-west-2` |
+| Mobile app client | `7d6l5rgl73l1ifgec9iog4ksd`, public client with no secret |
+| Proposed Cognito domain prefix | `agentbaby-dev-023840373516`. Recheck availability immediately before deployment. |
+| Proposed Hosted UI domain | `https://agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com` |
+| Google authorized redirect URI | `https://agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com/oauth2/idpresponse` |
+| iOS callback URL | `com.agentbaby.ios://oauth/callback` |
+| iOS sign-out URL | `com.agentbaby.ios://oauth/signout` |
+| iOS URL scheme | `com.agentbaby.ios` |
+| OAuth grant | Authorization code with PKCE using S256 |
+| Cognito scopes | `openid email profile aws.cognito.signin.user.admin` |
+| Google provider scopes | `openid email profile` |
+| Attribute mapping | Google `email` and `email_verified` to the same Cognito attributes |
+| Provider | `Google`. Retain `COGNITO` for native accounts. |
+
+- Create a Google OAuth client of type **Web application** and configure its consent screen. If the Google app is in testing, add authorized testers in Google Cloud.
+- Register the Google redirect URI above in Google Cloud. Register the two iOS URLs above on the Cognito app client. Keep each URL exact, including the path and trailing-slash choice.
+- Store the Google client secret as the `clientSecret` field of a JSON secret named `agentbaby-dev/google-oauth` in AWS Secrets Manager in Oregon. Supply its ARN as `GoogleOAuthSecretArn`. Supply the public Google client ID as `GoogleOAuthClientId`.
+- An authorized IAM operator grants the CloudFormation execution role `secretsmanager:GetSecretValue` on that exact secret and Cognito provider/domain lifecycle permissions on the existing pool. Add `kms:Decrypt` on the relevant key if the secret uses a customer-managed KMS key. Apply permissions directly through IAM.
+- Set `CognitoDomainPrefix=agentbaby-dev-023840373516` and `EnableGoogleLogin=true` for the reviewed dev release. Check the change set for creation of a domain and Google provider and an in-place update of the existing app client.
+- Read `CognitoHostedLoginDomain` and `GoogleOAuthRedirectUri` from stack outputs after deployment. Populate Amplify's user pool, client, region, web domain, scopes, and redirect URLs from the agreed values.
+- Rotate the secret by updating its Secrets Manager value and then updating the Cognito provider. A changed secret value alone does not force CloudFormation to refresh its dynamic reference.
+- [Google provider setup](https://docs.aws.amazon.com/cognito/latest/developerguide/google.html)
+
+### iOS account behavior
+
+- Add the Amplify Swift package products `Amplify` and `AWSCognitoAuthPlugin`. Register the callback scheme in the app target's URL types.
+- Add **Continue with Google** in Account. Invoke `Amplify.Auth.signInWithWebUI(for: .google, presentationAnchor:)` with the current scene's window. Handle cancellation as a return to Account.
+- Let Amplify manage PKCE, the browser callback, token exchange, and its secure session storage. Keep the Google client secret in Cognito and Secrets Manager.
+- Route Google and password sign-in through one `Account` façade. Use `Amplify.Auth.fetchAuthSession()` and `AuthCognitoTokensProvider` to obtain the Cognito access token for API calls. Treat token absence or an incomplete session as signed out.
+- Preserve an existing valid direct-Cognito session during the transition until explicit sign-out or reauthentication. On a successful Amplify sign-in, switch session ownership and clear the old client-specific refresh-token entry. Serialize refresh and sign-out with account generation checks.
+- Use Amplify's OAuth token refresh for Google sessions. The existing `InitiateAuth(REFRESH_TOKEN_AUTH)` implementation covers direct password sessions. Its JSON decoder expects a different response shape from the OAuth token endpoint.
+- Sign out through Amplify for Amplify sessions, clear the Account facade's in-memory state, and inspect partial sign-out failures before reporting completion. Local care history remains usable.
+- Send the Cognito access token as `Authorization: Bearer <token>` to the existing API. The gateway and guest-aware Pip authorizer validate the configured Cognito issuer and client.
+- Use the current account's stable Cognito subject for its app identity. A first Google login creates a Cognito identity unless a verified linking operation has already associated the provider with an existing user.
+- Link an existing password account only after proving control of both that account and the Google identity. Perform the privileged Cognito link on the backend before first federated login. Automatic email matching cannot authorize linking. Keep this initial login integration separate from a future self-service linking endpoint.
+- Keep guest local records and thread IDs through login. Enable account sync only after the caregiver's consent and device authorization.
+- [Authorization code flow](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html)
+- [OAuth refresh](https://docs.aws.amazon.com/cognito/latest/developerguide/token-endpoint.html)
+
+### Acceptance checks
+
+- Verify first and repeat Google login with an approved tester. Confirm that the resulting access token reaches Pip and an account route under the expected Cognito subject.
+- Check cancellation, consent denial, interrupted callback, expired session refresh, relaunch, and sign-out. Report simulator and physical-device results separately.
+- Verify that an existing password account still signs in and refreshes, and that the transition from its saved legacy session does not leave both session managers active.
+- Verify callback URI matching, secret-free app configuration, and rejection of Google ID tokens and Cognito ID tokens at protected APIs.
+- Check guest use before and after sign-in and preservation of local care data. Test account-link conflicts with separate synthetic accounts before implementing linking.
