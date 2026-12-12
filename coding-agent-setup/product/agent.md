@@ -1,11 +1,5 @@
 # Principal product manager
 
-## Model
-
-| Model | Reasoning effort | Setup |
-| --- | --- | --- |
-| `gpt-6.2-sol` | medium | Use this setting when launching the role. |
-
 ## Responsibilities
 
 - Own product direction, priorities, and acceptance criteria.
