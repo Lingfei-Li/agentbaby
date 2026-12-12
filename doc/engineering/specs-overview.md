@@ -479,9 +479,12 @@ flowchart LR
 
 - In debug builds, open Settings → Developer for API Testing, Dev API, Developer Log, and LLM.
 - Open Database, File storage, and App Preferences directly from Developer.
-- Keep the composer on Settings and Account. Leave it off Developer screens so buttons and input fields stay clear of the tab bar.
+- Keep the local composer on Settings and Account when SmolLM2 is selected. Leave it off Developer screens so buttons and input fields stay clear of the tab bar.
 - In Settings → Developer → LLM, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
-- Offer `api_deepseek_v4.1_flash` and `api_kimi_k3.1_pro` alongside the local option. The picker saves the preference. Track continues to use on-device inference.
+- Open a separate API test chat in the Chat tab when the Developer picker selects an API model. Default to SmolLM2 for private care chat.
+- Send only the submitted synthetic text through the dev gateway. Map the stored Kimi choice to `kimi_k3.1_pro` and show the API model and latency in Traces.
+- Require sign-in to send test prompts. Keep writes, attachments, and the private care composer outside API test chat.
+- Show gateway errors in API test chat. Honor Retry-After for rate limits and keep the selected API model.
 - Verify all three options are selectable in the LLM menu and the selected value survives relaunch.
 - Open Developer → LLM for separate Tools, Skills, and Traces screens.
 - List the local care records under Database and the app files under File storage.
