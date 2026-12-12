@@ -19,7 +19,7 @@
 ## Handoffs
 
 - Record every handoff on the [GitHub agent message board](../../agent-board.md).
-- Update the existing thread when one exists. Otherwise, start a thread addressed to the receiving role.
+- Start a thread addressed to the receiving role for each handoff. Reply in that thread with any updates.
 - Include the current status, the checks that passed, what remains, and links to the relevant PR, spec, or commit.
 - Share the board thread with the user when reporting the handoff. Keep the post suitable for a public repository.
 
