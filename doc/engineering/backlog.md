@@ -48,6 +48,8 @@
 
 ## Existing engineering work
 
+- **P1 · In progress · Local Chat playground.** Verify synthetic browser turns with the bundled model and a localhost candidate on macOS. Check the visible reply and changes to the confirmed records. [Chat inference spec](specs-overview.md#local-chat-playground)
+
 - **P1 · Implemented · Copy Developer text.** Check full and section copies for logs, traces, API output, and catalog details. Compare the copied API body with the captured response. [Developer copy spec](specs-overview.md#copying-developer-text)
 
 - **P1 · Implemented · Align the File storage export icon.** Check the icon and size in the `records.sqlite` row and verify the row still opens the Files picker. [Native component checks](../design/specs.md#remaining-native-component-checks)

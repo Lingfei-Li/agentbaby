@@ -1,13 +1,13 @@
 import Foundation
 
-struct PipCapabilityCatalog: Sendable {
-    struct Example: Decodable, Sendable {
+struct PipCapabilityCatalog: Encodable, Sendable {
+    struct Example: Codable, Sendable {
         let message: String
         let action: String
         let result: String?
     }
 
-    struct Capability: Decodable, Identifiable, Sendable {
+    struct Capability: Codable, Identifiable, Sendable {
         let id: String
         let name: String
         let description: String

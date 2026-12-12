@@ -359,6 +359,11 @@ flowchart LR
 - Pass selected composer chips to the provider as context. Clear selections when the caregiver edits the text directly.
 - Keep the provider contract independent of SwiftUI, model tokens, storage and transport. A future service adapter needs its own privacy design before receiving care data.
 
+### Local Chat playground
+
+- Run the [Chat playground](../../tools/agent-playground/README.md) on macOS to try synthetic turns with the bundled model or a localhost agent.
+- Use the native request builder, tool and skill catalogs, reply validation, and a temporary SQLite store. Show the proposed action separately from the visible reply and committed care.
+
 ## Native prototype checks
 
 - Keep Chat as the first visible tab while preserving existing internal navigation identifiers.

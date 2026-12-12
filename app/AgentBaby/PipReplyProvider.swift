@@ -16,12 +16,12 @@ struct PipRequest: Encodable, Sendable {
     var composerSelections: [String] = []
 }
 
-enum PipLookup: String, CaseIterable, Encodable, Sendable {
+enum PipLookup: String, CaseIterable, Codable, Sendable {
     case latestFeed, latestBottle, latestNursing, latestDiaper, latestNap, latestEvent
     case upcomingCheckIns, nextStep, babyName, routine, careTeam
 }
 
-enum PipReply: Encodable, Sendable {
+enum PipReply: Codable, Sendable {
     case lookup(PipLookup)
     case message(String)
     case clarification(String)

@@ -1,0 +1,60 @@
+:root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: #142821; background: #f3f6f2; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+.top { min-height: 66px; padding: 12px max(4vw, 20px); display: flex; justify-content: space-between; gap: 16px; align-items: center; background: #fff; border-bottom: 1px solid #dde6dd; }
+.brand { display: flex; gap: 11px; align-items: center; font-size: 15px; font-weight: 650; color: inherit; text-decoration: none; }
+.mark { display: grid; place-items: center; height: 32px; width: 32px; border-radius: 10px; background: #173d30; color: #fff; font-size: 22px; font-family: Georgia, serif; }
+.divider { height: 16px; width: 1px; background: #c8d5cc; }
+.local { white-space: nowrap; font-size: 13px; color: #42594c; }
+.local span { display: inline-block; background: #3d7957; border-radius: 50%; width: 8px; height: 8px; margin-right: 5px; }
+main { max-width: 1220px; margin: auto; padding: 36px 24px; }
+.intro { margin-bottom: 24px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.05em; line-height: 1.05; }
+h2 { font-size: 16px; letter-spacing: -.015em; }
+p { color: #52645a; line-height: 1.5; }
+.intro p { margin-top: 8px; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr); gap: 18px; align-items: start; }
+.panel { background: #fff; border: 1px solid #d9e4da; border-radius: 16px; }
+.conversation { min-height: min(69vh, 680px); display: flex; flex-direction: column; }
+.panel-heading, .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.panel-heading { padding: 14px 18px; border-bottom: 1px solid #e5ebe5; }
+.chat { flex: 1; min-height: 270px; max-height: 55vh; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 13px; }
+.empty { margin: auto; color: #52645a; font-size: 14px; }
+.bubble { max-width: 88%; align-self: flex-start; background: #f1f5f0; border-radius: 12px; padding: 10px 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.user { align-self: flex-end; background: #e1efe3; }
+.bubble strong { display: block; padding-bottom: 3px; font-size: 11px; color: #47614f; }
+#composer { padding: 14px 18px 18px; border-top: 1px solid #e5ebe5; }
+.examples { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+.composer-row { display: flex; gap: 9px; align-items: stretch; }
+.sidebar { display: grid; gap: 14px; }
+.section { padding: 16px; min-width: 0; }
+.section label { display: block; color: #52645a; margin: 13px 0 5px; font-size: 13px; }
+button, input, select, textarea { font: inherit; }
+button { color: #265140; border: 1px solid #d5e2d6; background: #f7faf6; border-radius: 9px; padding: 7px 10px; cursor: pointer; font-size: 13px; }
+button:hover:not(:disabled) { background: #e5efe5; }
+button.quiet { background: none; border-color: transparent; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: #214d3b; color: #fff; border-color: #214d3b; padding: 0 15px; font-weight: 650; }
+button.primary:hover:not(:disabled) { background: #173d30; }
+textarea, select, input { min-width: 0; width: 100%; border: 1px solid #cddbcf; background: #fbfdfb; border-radius: 8px; color: inherit; padding: 9px 10px; }
+textarea { resize: vertical; }
+:focus-visible { outline: 2px solid #357353; outline-offset: 2px; }
+#care { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; max-height: 250px; overflow: auto; }
+#care li + li { border-top: 1px solid #e5ebe5; }
+#care li { padding: 6px 0; }
+#turn-status { margin-top: 9px; font-size: 14px; }
+details { margin-top: 10px; font-size: 13px; }
+summary { cursor: pointer; color: #265140; }
+pre { max-height: 285px; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; padding: 9px; background: #f1f5f0; border-radius: 8px; }
+#status { min-height: 24px; padding-top: 8px; font-size: 14px; }
+#status.error { color: #8d2924; }
+.sr-only { position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 720px) {
+  .workspace { grid-template-columns: 1fr; }
+  main { padding: 26px 14px; }
+  .top { padding-inline: 14px; }
+  .brand { gap: 6px; font-size: 13px; }
+  .local { font-size: 11px; }
+}
