@@ -251,6 +251,16 @@ flowchart LR
 - Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The shared HTTP role receives this permission only when Pip is enabled. Preserve the route, receipts, and other deployed data during rollout.
 - Keep the external provider dev-only and private retrieval on-device. Review the account's applicable prompt and generation handling before expanding use beyond synthetic or public input. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
 
+### API latency dashboard
+
+- Manage the dev CloudWatch dashboard `${AWS::StackName}-api-latency` in the application CloudFormation stack. Publish its console link as `ApiLatencyDashboardUrl`.
+- Show gateway and handler p50/p95/p99, provider duration by transport, successful fresh turns versus replays, database and receipt operations, authorization, credential lookups, application outcomes, runtime faults, throttling, and provisioned-concurrency health.
+- Read existing bounded timing logs and native AWS metrics. Do not add payloads, user identifiers, or new runtime instrumentation for the dashboard.
+- Classify a successful invocation with one provider-header span as fresh inference and one without a provider call as a replay. Group by request ID before calculating percentiles. Failed requests and in-flight duplicates have their own outcome counts.
+- Label database spans as covering all API routes. Distinguish Lambda runtime errors from HTTP application errors. Treat nested durations as inclusive.
+- Keep client/device latency separate. Streaming gateway timing is not completed-reply time. Show sample counts with percentile summaries.
+- Scope dashboard deployment permissions to the one dev dashboard ARN. Keep dashboard write permissions out of runtime roles.
+
 ### API tracing
 
 - Enable Lambda active X-Ray tracing for HTTP handlers and the guest authorizer. HTTP API Gateway uses request IDs for correlation. Its HTTP API does not supply the REST API X-Ray tracing feature.
