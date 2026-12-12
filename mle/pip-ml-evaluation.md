@@ -6,6 +6,25 @@
 - PR #2 records deployed dev source 10b7816 and documentation head efcccdd. Fireworks uses accounts/fireworks/models/deepseek-v4p1-flash-1017, one user message, reasoning effort none, and a 512-token cap. The gateway approves one canonical input digest and buffers the reply. [PR #2](https://github.com/Lingfei-Li/agentbaby/pull/2)
 - One authenticated synthetic request returned HTTP 200 in 3,606 ms. Exact replay took 199 ms. Replay measures the stored response path. The single live request establishes connectivity. The PR supplies neither a scored conversation baseline nor a latency distribution.
 
+## Model latency benchmark on December 12, 2026
+
+- Ran three trials per model on the AgentBaby MLE iPhone 18 Pro simulator with iOS 27.2.
+- Sent the same synthetic prompt each time. “In one sentence, explain why the Moon appears to change shape over a month.”
+- Used the same plain-text system instructions and a 512-token output cap. Sent API requests to the Oregon dev gateway using the signed-in session. Each request used a fresh turn ID. [Pip turns contract](../doc/engineering/specs-overview.md#pip-agent-turns)
+- Measured elapsed time until the complete reply was available. API timings include access-token retrieval and network time. The SmolLM2 numbers measure one llama.cpp generation on the simulator. Track routing and care extraction are outside this measurement.
+- SmolLM2 loaded its weights on the first run and reused them on runs two and three. Ran the models in the same order each round and paused between rounds for the gateway rate limit.
+
+| Model | Request target | Run 1 (s) | Run 2 (s) | Run 3 (s) | Median (s) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| DeepSeek V4.1 Flash | `model: api_deepseek_v4.1_flash` | 0.815 | 0.717 | 0.818 | 0.815 |
+| SmolLM2-360M-Instruct Q4_K_M | Bundled llama.cpp model | 1.712 | 1.547 | 0.910 | 1.547 |
+| Kimi K3.1 Pro | `model: kimi_k3.1_pro` | 1.897 | 1.804 | 1.845 | 1.845 |
+| Pinned DeepSeek V4.1 Flash | Gateway default, `model` omitted | 3.934 | 2.013 | 1.077 | 2.013 |
+
+- All 12 requests completed. Each gateway variant correctly explained the phases in its first reply. The first SmolLM2 reply incorrectly attributed them to the Moon’s elliptical orbit.
+- The pinned default uses the Fireworks ID `accounts/fireworks/models/deepseek-v4p1-flash-1017`. The explicit DeepSeek selector uses `accounts/fireworks/models/deepseek-v4p1-flash`. The model revision served under the unsuffixed ID was unverified.
+- These observations cover one prompt and three trials per path. Physical iPhone performance, production latency, and a broader quality comparison remain unmeasured.
+
 ## Proposed synthetic fixtures
 
 - All facts below are invented. Run these locally. Current gateway approval covers only its existing smoke input.
