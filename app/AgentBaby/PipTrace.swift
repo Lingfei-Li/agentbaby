@@ -58,6 +58,9 @@ final class PipTraceLog {
         let date: Date
         let source: String
         let provider: String
+        var inferencePath = "local"
+        var model: String? = nil
+        var apiModelSelector: String? = nil
         let request: PipRequest?
         let syntheticInput: String?
         let syntheticTurnID: String?
@@ -102,9 +105,11 @@ final class PipTraceLog {
         var failure: String?
         var outcome = PipTraceOutcome.providerReturned
         defer {
+            let generations = recorder.snapshot()
             append(Entry(id: id, date: date, source: source, provider: String(describing: type(of: provider)),
+                         model: generations.last?.model,
                          request: request, syntheticInput: nil, syntheticTurnID: nil,
-                         elapsedMilliseconds: Self.milliseconds(since: start), generations: recorder.snapshot(), result: result,
+                         elapsedMilliseconds: Self.milliseconds(since: start), generations: generations, result: result,
                          remoteOutput: nil, outcome: outcome, error: failure), from: session)
         }
         do {
@@ -125,7 +130,8 @@ final class PipTraceLog {
         if let error, entries[index].error == nil { entries[index].error = String(describing: error) }
     }
 
-    func runSynthetic(_ turn: SyntheticPipTurn, run: () async throws -> DevPipAPI.Result) async throws -> DevPipAPI.Result {
+    func runSynthetic(_ turn: SyntheticPipTurn, source: String = "Dev API",
+                      run: () async throws -> DevPipAPI.Result) async throws -> DevPipAPI.Result {
         let session = self.session
         let date = Date()
         let start = ContinuousClock.now
@@ -133,8 +139,10 @@ final class PipTraceLog {
         var failure: String?
         var outcome = PipTraceOutcome.pending
         defer {
-            append(Entry(id: UUID(), date: date, source: "Dev API", provider: "Dev Pip gateway", request: nil,
-                         syntheticInput: SyntheticPipTurn.fixture, syntheticTurnID: turn.id,
+            append(Entry(id: UUID(), date: date, source: source, provider: "Dev Pip gateway",
+                         inferencePath: "api", model: turn.model.modelIdentifier,
+                         apiModelSelector: turn.model == .serverDefault ? nil : turn.model.rawValue, request: nil,
+                         syntheticInput: turn.input, syntheticTurnID: turn.id,
                          elapsedMilliseconds: Self.milliseconds(since: start), generations: [], result: nil,
                          remoteOutput: output, outcome: outcome, error: failure), from: session)
         }
@@ -170,6 +178,11 @@ struct PipTraceView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: entry.source).font(CareTypography.headline)
+                        if let model = entry.model {
+                            Text(verbatim: (entry.inferencePath == "api" ? "API" : "Local") + " · " + model)
+                                .font(CareTypography.footnote)
+                            Text("\(Int(entry.elapsedMilliseconds.rounded())) ms").font(CareTypography.footnote)
+                        }
                         Text(verbatim: entry.outcome.rawValue).foregroundStyle(.secondary)
                         Text(entry.date, format: .dateTime.hour().minute().second()).font(CareTypography.footnote)
                     }.frame(minHeight: 48, alignment: .leading)
