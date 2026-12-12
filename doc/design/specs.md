@@ -236,6 +236,21 @@
 - Send “What’s in the next 30 minutes?” to see active reminders due within that window.
 - Say when the window is empty. Keep each question and answer in chat.
 
+## Prototype usability refinements
+
+- Keep text actions in chat and pinned prompts at least 48 × 48 CSS px before device-preview scaling.
+- Keep a short pinned prompt within the top third when it fits. Let a taller prompt use the space between the header and composer while retaining at least 96 px for conversation.
+- Let oversized prompt cards scroll vertically. Keep horizontal swiping between prompts available.
+- Title a saved feed review “Edit bottle” or “Edit nursing”. Name the original occurrence time and explain that Save changes updates this entry.
+- Present a saved handoff's last recorded feed, running sleep timer, and next agreed reminder together before other care details.
+- Label the handoff as a saved snapshot with its author and capture time. Keep later record changes out of that snapshot.
+- Keep “Type instead” reachable in multimodal capture, including when microphone access or on-device recognition fails.
+- Type capture details in the same bottom composer. Keep pending cards visible and require Confirm to save them.
+- When camera access fails, explain that typing and available voice input still work.
+- When Hold to talk fails after speech arrives, keep the recognized words in the typing composer. Let the caregiver check and send them.
+- Check a 375 px Fit preview, desktop device previews, both themes, and enlarged text.
+- Check a saved feed edit, a handoff with no timer or reminder, and unavailable capture with an existing pending card.
+
 ## Acceptance checks
 
 - Test “breast milk”, then “30 mL”, then “left”. Confirm one record and stay in capture.
