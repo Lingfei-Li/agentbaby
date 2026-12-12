@@ -1034,6 +1034,20 @@ extension CareStore {
         try InspectorFile.list(in: file.deletingLastPathComponent())
     }
 
+    func prepareDatabaseExport() throws -> URL {
+        let database = try requireDatabase()
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let snapshot = folder.appending(path: Self.databaseFilename)
+        do {
+            try database.backup(to: snapshot)
+            return snapshot
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            throw error
+        }
+    }
+
     func inspectSampleFile() throws -> InspectorCollection {
         try sampleCollection(samplePreview ?? SampleCareWeek.load(), title: "Sample data")
     }

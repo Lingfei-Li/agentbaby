@@ -415,6 +415,7 @@ flowchart LR
 - List the local care records under Database and the app files under File storage.
 - Import the legacy JSON ledger into `records.sqlite` in one transaction. Preserve record IDs, dates, and chat order. Remove the legacy file after a successful import.
 - In File storage, show on-device care files and pre-installed app resources with relative names and sizes.
+- Tap `records.sqlite` to save a consistent database snapshot through the iOS Files picker. Remove the temporary snapshot after saving or canceling.
 - Show profile photo previews when the caregiver opens a stored photo archive.
 - List local reminder proposals and their decisions under Database.
 - Open the bundled sample file under File storage to browse its rows. Show seeded history and linked actions in the normal Database collections.

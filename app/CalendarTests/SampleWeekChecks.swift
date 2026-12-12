@@ -60,6 +60,7 @@ struct SampleWeekChecks {
         }, "save past handoffs with care from the ledger")
         try check(store.visibleChat.count == 10 && store.visibleChat.allSatisfy { $0.date < resetTime }, "seed saved chat")
         try checkSeededTables(in: directory, store: store)
+        try checkDatabaseBackup(in: directory, store: store)
         let seeded = CareStore(storageDirectory: directory)
         try check(seeded.entries == store.entries && seeded.checkIns == store.checkIns && seeded.handoffs == store.handoffs &&
                   seeded.visibleChat.map(\.id) == store.visibleChat.map(\.id), "relaunch preserves seeded rows")
@@ -106,6 +107,21 @@ struct SampleWeekChecks {
         try check(journal.flatMap(\.recordIDs).count == 4 &&
                   journal.flatMap(\.recordIDs).allSatisfy { careIDs.contains($0) },
                   "link saved action history to actual care rows")
+    }
+
+    @MainActor private static func checkDatabaseBackup(in directory: URL, store: CareStore) throws {
+        let source = try CareDatabase(file: directory.appending(path: CareDatabase.filename))
+        let destination = URL.temporaryDirectory.appending(path: UUID().uuidString).appendingPathExtension("sqlite")
+        defer { try? FileManager.default.removeItem(at: destination) }
+        try source.backup(to: destination)
+        let snapshot = try CareDatabase(file: destination)
+        let care = try snapshot.readRecords(CareEntry.self, from: .care)
+        let chat = try snapshot.readChat()
+        try check(Set(care.map(\.id)) == Set(store.entries.map(\.id)) &&
+                  chat.map(\.id) == store.visibleChat.map(\.id), "export a readable snapshot of care and chat")
+        try snapshot.syncRecords([], replacing: care, in: .care, id: { $0.id.uuidString }, date: \.date)
+        let saved = try source.readRecords(CareEntry.self, from: .care)
+        try check(saved == care, "leave the live database intact when a copy is modified")
     }
 
     private static func checkFixtureIsNotStored(in directory: URL) throws {

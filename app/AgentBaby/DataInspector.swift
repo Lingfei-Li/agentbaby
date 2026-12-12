@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import UIKit
 
 struct InspectorCollection {
     let title: LocalizedStringResource
@@ -159,6 +160,8 @@ struct InspectorFile: Identifiable {
 
 private struct FileStorageInspector: View {
     let store: CareStore
+    @State private var databaseSnapshot: DatabaseSnapshot?
+    @State private var exportFailed = false
 
     var body: some View {
         InspectorReader(load: { try (store.inspectStoredFiles(), InspectorFile.bundled()) }) { files in
@@ -174,6 +177,17 @@ private struct FileStorageInspector: View {
                             } label: {
                                 fileLabel(file, titled: "Profile photos")
                             }.accessibilityIdentifier("inspectorPhotoArchive")
+                        } else if file.path == CareStore.databaseFilename {
+                            Button(action: exportDatabase) {
+                                HStack {
+                                    fileLabel(file)
+                                    Image(systemName: "square.and.arrow.up")
+                                        .accessibilityHidden(true)
+                                }.contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Save a copy to Files")
+                            .accessibilityIdentifier("inspectorStoredFile-\(file.id)")
                         } else {
                             fileLabel(file).accessibilityIdentifier("inspectorStoredFile-\(file.id)")
                         }
@@ -194,7 +208,23 @@ private struct FileStorageInspector: View {
                     }
                 }
             }
-        }.navigationTitle("File storage")
+        }
+        .navigationTitle("File storage")
+        .sheet(item: $databaseSnapshot) { snapshot in
+            DatabaseFileExporter(file: snapshot.file) { databaseSnapshot = nil }
+        }
+        .alert("Couldn’t export the database", isPresented: $exportFailed) {
+            Button("OK", role: .cancel) {}
+        }
+    }
+
+    private func exportDatabase() {
+        guard databaseSnapshot == nil else { return }
+        do {
+            databaseSnapshot = DatabaseSnapshot(file: try store.prepareDatabaseExport())
+        } catch {
+            exportFailed = true
+        }
     }
 
     private func fileLabel(_ file: InspectorFile, titled title: LocalizedStringResource? = nil) -> some View {
@@ -210,6 +240,43 @@ private struct FileStorageInspector: View {
             }
         }
         .frame(minHeight: 48)
+    }
+}
+
+private final class DatabaseSnapshot: Identifiable {
+    let file: URL
+
+    init(file: URL) { self.file = file }
+
+    deinit {
+        try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+}
+
+private struct DatabaseFileExporter: UIViewControllerRepresentable {
+    let file: URL
+    let finish: () -> Void
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let finish: () -> Void
+
+        init(finish: @escaping () -> Void) { self.finish = finish }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish() }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            finish()
+        }
     }
 }
 

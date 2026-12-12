@@ -31,6 +31,23 @@ final class DataInspectorTests: XCTestCase {
         add(record)
     }
 
+    @MainActor func testDatabaseFileOpensFilesExport() {
+        let app = launchInspectorApp()
+        openDeveloper(in: app)
+        openFileStorage(in: app)
+
+        let database = app.buttons["inspectorStoredFile-records.sqlite"]
+        database.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(database.waitForExistence(timeout: 5))
+
+        database.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(database.waitForExistence(timeout: 5))
+    }
+
     @MainActor func testFileInventoryShowsBundledFilesAndStoredPhotos() {
         let app = launchInspectorApp(profilePhoto: true)
         openDeveloper(in: app)
