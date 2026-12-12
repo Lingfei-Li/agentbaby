@@ -140,4 +140,6 @@
 - Catalog coverage passed for 669 UI keys, three permission descriptions, one bundle label, and 536 Debug compiler-extracted keys.
 - All four compiled launcher names match the language contract.
 - Host checks passed for saved-name preservation in all four languages and the existing care-safety suites.
-- Native header and live-switch checks are in progress.
+- All six native localization tests passed, including each language’s default header and a live change to `宝宝特工队` with the draft retained.
+- Debug at `2fc7ff5` was installed and launched normally in Simplified Chinese without language arguments. The header visibly shows `宝宝特工队` without clipping at the standard text size.
+- Release passed at source commit `2fc7ff5` with 371 compiler-extracted keys. All four compiled Release launcher labels match the contract.
