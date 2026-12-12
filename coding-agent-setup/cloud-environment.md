@@ -10,10 +10,10 @@
 | Setting | Value |
 | --- | --- |
 | Repository | `Lingfei-Li/agentbaby`, branch `main`, mount `littlewise` |
-| Install script | `bash /workspace/littlewise/tools/install-agentbaby-cloud` |
+| Install script | Contents of the [install script](../tools/install-agentbaby-cloud) |
 | Start skill | Contents of [AgentBaby Start](../.agents/skills/agentbaby-start/SKILL.md) |
 
-- In Codex, open **Settings → Codex Cloud → Environments**, choose **Edit** for `agentbaby`, and apply the fields above once the files are available on `main`.
-- Run the install script in the setup environment. Save the draft and select **Republish** so new tasks start from the prepared files.
+- In Codex, open **Settings → Codex Cloud → Environments** and choose **Edit** for `agentbaby`. Paste each file into its matching field. The installer can run before the repository files are merged.
+- Save the draft and select **Republish** so new tasks start from the prepared files.
 - Start a new task in `agentbaby` and name its role. Check that the agent opens `AGENTS.md` before the role's `agent.md`, works from its own worktree, and sees the expected tools.
 - Run `aws --version`, `codex mcp get aws-api`, and `gh --version` in the new task. Check GitHub and Superpowers in the workspace plugin list. Use an authorized AWS identity for live AWS requests.
