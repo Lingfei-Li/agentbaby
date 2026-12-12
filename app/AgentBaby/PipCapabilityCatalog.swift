@@ -86,22 +86,76 @@ struct PipCapabilityCatalogView: View {
     var body: some View {
         List {
             if let catalog = PipCapabilityCatalog.bundled {
-                capabilities(kind == .tools ? catalog.tools : catalog.skills)
+                ForEach(kind == .tools ? catalog.tools : catalog.skills) { entry in
+                    NavigationLink {
+                        PipCapabilityDetailView(
+                            capability: entry,
+                            kind: kind,
+                            examples: entry.examples ?? catalog.examples.filter { $0.action == entry.id }
+                        )
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(entry.name).font(CareTypography.headline)
+                            Text(entry.id).font(.system(.caption, design: .monospaced))
+                            Text(entry.description).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                        .frame(minHeight: 48)
+                    }
+                    .accessibilityIdentifier("pipCapability-\(entry.id)")
+                }
             } else {
                 ContentUnavailableView("Catalog unavailable", systemImage: "exclamationmark.triangle")
             }
         }
         .navigationTitle(Text(kind.title)).modifier(ThemedPage())
     }
+}
 
-    private func capabilities(_ entries: [PipCapabilityCatalog.Capability]) -> some View {
-        ForEach(entries) { entry in
-            VStack(alignment: .leading, spacing: 4) {
-                Text(entry.name).font(CareTypography.headline)
-                Text(entry.id).font(.system(.caption, design: .monospaced))
-                Text(entry.description).foregroundStyle(.secondary)
-            }.padding(.vertical, 4)
+private struct PipCapabilityDetailView: View {
+    let capability: PipCapabilityCatalog.Capability
+    let kind: PipCapabilityCatalogView.Kind
+    let examples: [PipCapabilityCatalog.Example]
+
+    var body: some View {
+        List {
+            Section("Details") {
+                Text(capability.description)
+                LabeledContent("Identifier") {
+                    Text(capability.id).font(.system(.body, design: .monospaced))
+                }
+                if kind == .tools {
+                    LabeledContent("Operation") {
+                        if PipLookup(rawValue: capability.id) != nil {
+                            Text("Read-only")
+                        } else {
+                            Text("Care action")
+                        }
+                    }
+                }
+            }
+            if !examples.isEmpty {
+                Section("Examples") {
+                    ForEach(examples.indices, id: \.self) { index in
+                        let example = examples[index]
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(example.message).font(CareTypography.headline)
+                            LabeledContent("Action") {
+                                Text(example.action).font(.system(.footnote, design: .monospaced))
+                            }
+                            if let result = example.result {
+                                Text("Expected result").font(CareTypography.captionBold)
+                                Text(result).font(.system(.footnote, design: .monospaced))
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
         }
+        .textSelection(.enabled)
+        .navigationTitle(capability.name)
+        .modifier(ThemedPage())
     }
 }
 #endif

@@ -518,7 +518,9 @@ flowchart LR
 - Show HTTP status and elapsed time. Classify successful HTTP responses as info, redirects, throttling, and cancellations as warnings, and other HTTP and transport failures as errors. Show database open and save failures with elapsed time and a safe error code.
 - Redact account payloads and URL credentials, fragments, and signed query values in general activity entries. Keep up to 100 activity entries and 50 LLM traces in memory in Debug. Show a size summary for general activity payloads over 32 KiB.
 - Clear the combined feed with Clear or a successful care reset. Completions from requests and traces started before a clear stay cleared. Verify category and severity filters together, unfiltered details, and clear during an in-flight request.
-- List the bundled native tool catalog and the same ML skill library used by inference in Debug → Pip Tools & Skills. Load both offline as app resources.
+- List the bundled native tools and the same ML skill library used by inference under Settings → Developer → LLM. Load both offline as app resources.
+- Open each tool and skill for its identifier and description. Show whether a tool can change care data.
+- Show bundled examples with the caregiver message, selected action, and expected result when present. If an entry has no examples of its own, show examples that select it as the action.
 - Keep the Agent actions journal separate from the capability catalog.
 - Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.
 - Mark actions triggered by a caregiver message as reactive. Use proactive for an autonomous model action with no source message.

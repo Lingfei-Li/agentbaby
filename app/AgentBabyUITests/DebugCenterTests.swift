@@ -136,19 +136,31 @@ final class DebugCenterTests: XCTestCase {
         llmMenu.lifetime = .keepAlways
         add(llmMenu)
         app.buttons["Tools"].tap()
-        XCTAssertTrue(app.staticTexts["latestFeed"].exists)
-        XCTAssertFalse(app.staticTexts["careExtraction"].exists)
+        let latestFeed = app.buttons["pipCapability-latestFeed"]
+        XCTAssertFalse(app.buttons["pipCapability-careExtraction"].exists)
+        latestFeed.tap()
+        XCTAssertTrue(app.navigationBars["Latest feed"].exists)
+        XCTAssertTrue(app.staticTexts["Read the latest confirmed bottle or nursing entry."].exists)
+        XCTAssertTrue(app.staticTexts["Has she eaten recently?"].exists)
+        app.navigationBars.buttons["Tools"].tap()
+        XCTAssertTrue(latestFeed.isHittable)
         app.navigationBars.buttons["LLM"].tap()
         app.buttons["Skills"].tap()
-        XCTAssertFalse(app.staticTexts["latestFeed"].exists)
-        let skills = app.staticTexts["careExtraction"]
+        XCTAssertFalse(latestFeed.exists)
+        let skills = app.buttons["pipCapability-careExtraction"]
         for _ in 0..<8 where !skills.isHittable { app.swipeUp() }
         XCTAssertTrue(skills.isHittable)
-        let recall = app.staticTexts["recallCare"]
+        let recall = app.buttons["pipCapability-recallCare"]
         for _ in 0..<5 where !recall.isHittable { app.swipeUp() }
         XCTAssertTrue(recall.isHittable)
-        XCTAssertTrue(app.staticTexts["recordFeed"].exists)
-        XCTAssertTrue(app.staticTexts["recordDiaper"].exists)
+        let recordFeed = app.buttons["pipCapability-recordFeed"]
+        XCTAssertTrue(app.buttons["pipCapability-recordDiaper"].exists)
+        for _ in 0..<5 where !recordFeed.isHittable { app.swipeDown() }
+        recordFeed.tap()
+        XCTAssertTrue(app.navigationBars["Record a feed"].exists)
+        XCTAssertTrue(app.staticTexts["Baby drank a 60 mL bottle."].exists)
+        XCTAssertTrue(app.staticTexts["Expected result"].exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", #""amount":60"#)).firstMatch.exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Pip care skills"
         screenshot.lifetime = .keepAlways
