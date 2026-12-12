@@ -24,6 +24,8 @@
 
 ## Existing engineering work
 
+- **P1 · Deployed to dev, signed-in retest pending · DeepSeek V4.1 Flash 1017 for Pip turns.** The consolidated API build from `d8080e9` passed 19 local tests. Verify a signed-in fresh turn and exact replay in dev. [Pip agent turns](specs-overview.md#pip-agent-turns)
+
 - **P1 · Verified on simulators · Native design tasks IOS-D06–IOS-D10.** Align Chat naming, theme pushed pages, expose Compact Week events in a full-size list, fix review control contrast, and preserve details through capture recovery. [Acceptance checks](../design/specs.md#remaining-native-component-checks) · [Verification and screenshots](../design/reviews/2026-12-12-remaining/verification.md)
 
 - **P1 · Verified on simulator · Native design consistency tasks IOS-D01–IOS-D05.** Implement the unavailable-guidance gate, 48 pt touch targets, shared bubble surfaces, Timeline overlap softening, and approved reduced-motion stills. Passed eight focused UI checks, three final regression checks, and the required model gates. [Verification and limits](../design/reviews/2026-12-12-first-five/verification.md) [Native acceptance checks](../design/specs.md#native-component-acceptance-checks)
