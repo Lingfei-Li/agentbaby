@@ -64,6 +64,7 @@
 - Use the same 42–44 px glass shell for Hold to talk, typing, and the waveform. Keep its edges and distance from the tab bar fixed across modes.
 - Draw the plus, AI, and capture Back controls as 40 px circles. Align them to the bar edges and preserve 48 px touch areas.
 - On first open, show a welcome screen that explains Microphone and Speech Recognition. Offer Enable voice input and Continue with typing.
+- Keep welcome button labels and permission explanations at 4.5:1 contrast or higher in Forest and Dusk.
 - Open the shared composer on “Hold to talk” when both voice permissions are granted. Hold it to start on-device speech.
 - Default to typing when either voice permission is missing. Keep the mic toggle available.
 - When the caregiver taps the mic toggle after denying access, show where to re-enable permissions in Settings. Keep the typed draft.

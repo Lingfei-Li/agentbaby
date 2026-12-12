@@ -93,6 +93,7 @@ struct SpeechWelcome: View {
                     }
                 } label: {
                     Text("Enable voice input")
+                        .foregroundStyle(forest ? CareReviewPalette.ink : Color.white)
                         .frame(maxWidth: .infinity, minHeight: 48)
                 }
                 .buttonStyle(.borderedProminent)
@@ -122,7 +123,9 @@ struct SpeechWelcome: View {
         VStack(alignment: .leading, spacing: 6) {
             Label { Text(title) } icon: { Image(systemName: icon) }
                 .font(CareTypography.headline)
-            Text(detail).foregroundStyle(.secondary)
+            Text(detail)
+                .foregroundStyle(forest ? AnyShapeStyle(HierarchicalShapeStyle.secondary)
+                                        : AnyShapeStyle(CareReviewPalette.secondary))
         }
     }
 }

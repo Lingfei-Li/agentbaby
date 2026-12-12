@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Simulator verified · Improve welcome screen contrast.** The Forest primary label measured 8.38:1. The Dusk explanations measured 5.34:1 to 5.43:1. [Native verification](../design/reviews/ios-welcome/handoff.md#contrast-verification)
+
 - **P1 · Simulator verified · Recover from an early Hold to talk error.** Checked retry without a transcript in the app and confirmed that the Mac capture bridge returns one final result on release. [Native checks](specs-overview.md#native-prototype-checks)
 
 - **P1 · Simulator verified · Explain voice permissions on first open.** Checked welcome, typing fallback, and Settings instructions with simulated permission states. Verify the system prompts and Settings return on an iPhone. [Native checks](specs-overview.md#native-prototype-checks) · [Welcome screen design handoff](../design/reviews/ios-welcome/handoff.md)
