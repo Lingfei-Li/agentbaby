@@ -86,11 +86,23 @@
 - Create a Google OAuth client of type **Web application** and configure its consent screen. If the Google app is in testing, add authorized testers in Google Cloud.
 - Register the Google redirect URI above in Google Cloud. Register the two iOS URLs above on the Cognito app client. Keep each URL exact, including the path and trailing-slash choice.
 - Store the Google client secret as the `clientSecret` field of a JSON secret named `agentbaby-dev/google-oauth` in AWS Secrets Manager in Oregon. Supply its ARN as `GoogleOAuthSecretArn`. Supply the public Google client ID as `GoogleOAuthClientId`.
-- An authorized IAM operator grants the CloudFormation execution role `secretsmanager:GetSecretValue` on that exact secret and Cognito provider/domain lifecycle permissions on the existing pool. Add `kms:Decrypt` on the relevant key if the secret uses a customer-managed KMS key. Apply permissions directly through IAM.
-- Set `CognitoDomainPrefix=agentbaby-dev-023840373516` and `EnableGoogleLogin=true` for the reviewed dev release. Check the change set for creation of a domain and Google provider and an in-place update of the existing app client.
+- An authorized IAM operator grants the CloudFormation execution role `secretsmanager:GetSecretValue` on the exact secret. Add `kms:Decrypt` on the relevant key if the secret uses a customer-managed KMS key. Apply permissions directly through IAM.
+- Run `tools/agentbaby-google-login-preflight GOOGLE_WEB_CLIENT_ID` with the AWS CLI and `jq`. The read profile needs Cognito and API Gateway reads and `secretsmanager:DescribeSecret` on the exact secret. The check confirms the pool and client, API token audience, Cognito prefix and AWSCURRENT version. Confirm the Google redirect and the secret JSON field separately.
+- Set `CognitoDomainPrefix=agentbaby-dev-023840373516` and `EnableGoogleLogin=true` for the reviewed dev release. Set `GoogleOAuthSecretVersionId` to the AWSCURRENT version reported by the preflight. An empty version selects AWSCURRENT at the time CloudFormation resolves the reference.
+- Review the change set for creation of a domain and Google provider and an in-place update of the existing app client. Preserve other dev parameters, the existing pool and client IDs, and the guest and account API authorizers.
 - Read `CognitoHostedLoginDomain` and `GoogleOAuthRedirectUri` from stack outputs after deployment. Populate Amplify's user pool, client, region, web domain, scopes, and redirect URLs from the agreed values.
-- Rotate the secret by updating its Secrets Manager value and then updating the Cognito provider. A changed secret value alone does not force CloudFormation to refresh its dynamic reference.
+- Rotate the secret by writing a new `clientSecret` version and deploying with its new `GoogleOAuthSecretVersionId`. Confirm the change set updates the existing Google provider. Keep the previous Google credential valid until the deployment and sign-in checks pass so that CloudFormation can roll back to the previous version.
 - [Google provider setup](https://docs.aws.amazon.com/cognito/latest/developerguide/google.html)
+
+### Dev Cognito lifecycle permissions
+
+- Apply the inline `GoogleLoginCognitoLifecycle` policy directly to the `agentbaby-dev-app-cloudformation` role under `/agentbaby/dev/`. Allow the operations below for the existing Oregon user pool, including delete on rollback.
+- Keep the role's existing `cognito-idp:DescribeUserPoolClient` and `cognito-idp:UpdateUserPoolClient` permissions.
+
+| Allowed IAM actions | Resource | Condition |
+| --- | --- | --- |
+| `cognito-idp:CreateIdentityProvider`, `cognito-idp:DescribeIdentityProvider`, `cognito-idp:UpdateIdentityProvider`, `cognito-idp:DeleteIdentityProvider`, `cognito-idp:ListIdentityProviders`, `cognito-idp:CreateUserPoolDomain`, `cognito-idp:UpdateUserPoolDomain`, `cognito-idp:DeleteUserPoolDomain` | `arn:aws:cognito-idp:us-west-2:023840373516:userpool/us-west-2_g1rR32zyo` | |
+| `cognito-idp:DescribeUserPoolDomain` | `*` | `StringEquals` on `aws:RequestedRegion` to `us-west-2`. This read does not support resource-level permissions. |
 
 ### iOS account behavior
 

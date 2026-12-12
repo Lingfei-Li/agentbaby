@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ${1:-} == --help ]]; then
+    echo 'Usage: tools/agentbaby-google-login-preflight GOOGLE_WEB_CLIENT_ID [COGNITO_DOMAIN_PREFIX]'
+    echo 'Requires jq and the AWS CLI. Use AWS_CLI for an alternate CLI path.'
+    echo 'Use AGENTBABY_READ_PROFILE to override the default agentbaby-source metadata profile.'
+    exit 0
+fi
+
+fail() {
+    printf 'Google login preflight: %s\n' "$1" >&2
+    exit 1
+}
+
+[[ $# -le 2 ]] || fail 'Supply the Google Web client ID and optionally a Cognito domain prefix.'
+google_client_id=${1:-}
+if [[ -n $google_client_id && ! $google_client_id =~ ^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$ ]]; then
+    fail 'The Google Web client ID must end in .apps.googleusercontent.com.'
+fi
+
+aws_cli=${AWS_CLI:-aws}
+command -v "$aws_cli" >/dev/null || fail 'Install the AWS CLI or set AWS_CLI to its path.'
+command -v jq >/dev/null || fail 'Install jq.'
+read_aws() {
+    "$aws_cli" --region us-west-2 --profile "${AGENTBABY_READ_PROFILE:-agentbaby-source}" --output json "$@"
+}
+
+stack=$("$aws_cli" --region us-west-2 --profile agentbaby-deploy --output json \
+    cloudformation describe-stacks --stack-name agentbaby-dev \
+    --query 'Stacks[0].{status:StackStatus,id:StackId,outputs:Outputs}')
+stack_id=$(jq -er '.id' <<< "$stack")
+account=$(cut -d : -f 5 <<< "$stack_id")
+[[ $account =~ ^[0-9]{12}$ ]] || fail 'Could not identify the dev stack account.'
+jq -e '.status == "UPDATE_COMPLETE" or .status == "CREATE_COMPLETE" or .status == "UPDATE_ROLLBACK_COMPLETE"' \
+    <<< "$stack" >/dev/null || fail 'The dev stack must be stable before creating the release change set.'
+
+stack_output() {
+    jq -er --arg key "$1" '.outputs[] | select(.OutputKey == $key) | .OutputValue' <<< "$stack"
+}
+
+pool=$(stack_output EnrollmentUserPoolId)
+client=$(stack_output EnrollmentUserPoolClientId)
+api_url=$(stack_output ApiUrl)
+domain=${2:-agentbaby-dev-$account}
+[[ $domain =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || fail 'The Cognito domain prefix is invalid.'
+host="$domain.auth.us-west-2.amazoncognito.com"
+
+client_config=$(read_aws cognito-idp describe-user-pool-client --user-pool-id "$pool" --client-id "$client" \
+    --query 'UserPoolClient.{id:ClientId,secretPresent:contains(keys(@), `ClientSecret`),auth:ExplicitAuthFlows}')
+jq -e --arg client "$client" '
+    .id == $client and .secretPresent == false and
+    (.auth | contains(["ALLOW_USER_PASSWORD_AUTH", "ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]))
+' <<< "$client_config" >/dev/null || fail 'Expected the existing public client with password, SRP, and refresh flows.'
+
+api_id=${api_url#https://}
+api_id=${api_id%%.*}
+authorizer=$(read_aws apigatewayv2 get-authorizers --api-id "$api_id" \
+    --query "Items[?Name=='EnrollmentJwt'].JwtConfiguration | [0]")
+issuer="https://cognito-idp.us-west-2.amazonaws.com/$pool"
+jq -e --arg issuer "$issuer" --arg client "$client" \
+    '.Issuer == $issuer and .Audience == [$client]' <<< "$authorizer" >/dev/null \
+    || fail 'The dev API JWT authorizer does not match the existing pool and client.'
+
+domain_owner=$(read_aws cognito-idp describe-user-pool-domain --domain "$domain" --query '{owner:DomainDescription}')
+jq -e --arg pool "$pool" --arg account "$account" \
+    '.owner | . == {} or (.UserPoolId == $pool and .AWSAccountId == $account)' <<< "$domain_owner" >/dev/null \
+    || fail 'The Cognito domain prefix is already assigned to another user pool.'
+pool_domain=$(read_aws cognito-idp describe-user-pool --user-pool-id "$pool" --query 'UserPool.{domain:Domain}')
+jq -e --arg domain "$domain" '.domain == null or .domain == $domain' <<< "$pool_domain" >/dev/null \
+    || fail 'The dev user pool already uses a different Cognito prefix.'
+
+printf 'Dev pool %s and public client %s match the API authorizer.\n' "$pool" "$client"
+printf 'Google redirect URI: https://%s/oauth2/idpresponse\n' "$host"
+
+secret=$(read_aws secretsmanager describe-secret --secret-id agentbaby-dev/google-oauth \
+    --query '{arn:ARN,key:KmsKeyId,deleted:DeletedDate,versions:VersionIdsToStages}') \
+    || fail 'Could not inspect agentbaby-dev/google-oauth. Check that the secret exists and the read profile can describe it.'
+secret_arn=$(jq -er --arg prefix "arn:aws:secretsmanager:us-west-2:$account:secret:agentbaby-dev/google-oauth-" \
+    'select(.deleted == null) | .arn | select(startswith($prefix) and (ltrimstr($prefix) | test("^[A-Za-z0-9]{6}$")))' \
+    <<< "$secret") || fail 'The active secret must be in the dev stack account and region.'
+secret_version=$(jq -er '
+    [(.versions // {}) | to_entries[] | select(.value | index("AWSCURRENT") != null) | .key]
+    | select(length == 1) | .[0]
+' <<< "$secret") || fail 'The secret needs exactly one AWSCURRENT version.'
+
+[[ -n $google_client_id ]] || fail 'Supply the public Google Web client ID before deployment.'
+printf 'CognitoDomainPrefix=%s\nGoogleOAuthClientId=%s\nGoogleOAuthSecretArn=%s\n' "$domain" "$google_client_id" "$secret_arn"
+printf 'GoogleOAuthSecretVersionId=%s\n' "$secret_version"
+jq -r 'select(.key != null and (.key | endswith("alias/aws/secretsmanager") | not)) | "Verify KMS decrypt access for key: \(.key)"' <<< "$secret"
+echo 'Confirm the exact redirect URI in Google Cloud and the clientSecret field in Secrets Manager before creating the change set.'
