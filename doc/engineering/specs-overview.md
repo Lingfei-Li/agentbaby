@@ -217,6 +217,16 @@ flowchart LR
 - Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The app stack creates a new bounded runtime role and updates the existing Lambda in place. Keep the legacy runtime role under CloudFormation during rollout. Verify the app change set preserves the route, receipts, and other deployed resources.
 - Keep the external provider dev-only and private retrieval on-device. Review the account's applicable prompt and generation handling before expanding use beyond synthetic or public input. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
 
+### API tracing
+
+- Enable Lambda active X-Ray tracing for HTTP handlers and the guest authorizer. HTTP API Gateway uses request IDs for correlation. Its HTTP API does not supply the REST API X-Ray tracing feature.
+- Record structured timing logs for every invocation. Include Lambda request ID, gateway request ID when present, sampled trace ID, stage start offset, duration, completion, and failure state.
+- Attach sampled dependency subsegments to the invocation's X-Ray parent. Keep unsampled requests visible through their timing logs.
+- Measure DynamoDB operations, credential cache access and secret retrieval, Fireworks response headers and body, and receipt claim and completion separately.
+- Return the Lambda request ID in `x-agentbaby-request-id` on HTTP responses. Keep the response body contract.
+- Keep prompts, model responses, headers, proof bytes, tokens, source record IDs, and signed URLs out of trace metadata. Capture fixed operation names and bounded numeric timings. Use Lambda's local X-Ray daemon with best-effort nonblocking delivery.
+- Treat dropped futures as cancelled spans. Export failure flags without logging SDK exception strings or response payloads.
+
 ## Low-level design
 
 ### Optional app-help model check

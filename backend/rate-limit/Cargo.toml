@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+agentbaby-telemetry = { path = "../telemetry" }
 aws-sdk-dynamodb = "1"
 hex = "0.4"
 hmac = "0.13"

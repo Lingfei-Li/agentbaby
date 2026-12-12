@@ -103,7 +103,12 @@ where
     };
     let fingerprint = digest(body.as_bytes());
     let now = clock_ms();
-    let claim = match receipts.claim(&budget, key, fingerprint.clone(), now).await {
+    let claim = match agentbaby_telemetry::measure_result(
+        "receipt.claim",
+        receipts.claim(&budget, key, fingerprint.clone(), now),
+    )
+    .await
+    {
         Ok(claim) => claim,
         Err(error @ Rejection::Limited(_)) => {
             return error.respond(|code| json!({"turnId":id,"error":{"code":code}}));
@@ -135,7 +140,9 @@ where
             (lease, outcome)
         }
     };
-    match receipts.finish(&lease, outcome).await {
+    match agentbaby_telemetry::measure_result("receipt.finish", receipts.finish(&lease, outcome))
+        .await
+    {
         Ok(outcome) => turn_response(request.turn_id, outcome),
         Err(()) => Failure::TurnUnavailable.reply(id),
     }
@@ -294,7 +301,7 @@ async fn main() -> Result<(), Error> {
     run(service_fn(|event: LambdaEvent<Value>| {
         let (issuer, receipts, fireworks, limiter, pepper) =
             (&issuer, &receipts, &fireworks, &limiter, pepper.as_deref());
-        async move {
+        agentbaby_telemetry::request(event, "pip-agent", move |event| async move {
             if let Err(error) = admit_turn(&event.payload, issuer, limiter, pepper).await {
                 return Ok::<_, Error>(
                     error.respond(|code| json!({"turnId":null,"error":{"code":code}})),
@@ -306,7 +313,7 @@ async fn main() -> Result<(), Error> {
                 })
                 .await,
             )
-        }
+        })
     }))
     .await
 }

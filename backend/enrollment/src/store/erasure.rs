@@ -49,15 +49,18 @@ impl Store {
         let Some(table) = &self.erasure_ledger else {
             return Ok(false);
         };
-        self.client
-            .get_item()
-            .table_name(table)
-            .set_key(Some(partition_key("RESTORE-SUPPRESSION", &key.pk)))
-            .consistent_read(true)
-            .send()
-            .await
-            .map(|output| output.item().is_some())
-            .map_err(|_| Failure::Unavailable)
+        agentbaby_telemetry::measure_result(
+            "dynamodb.get_item",
+            self.client
+                .get_item()
+                .table_name(table)
+                .set_key(Some(partition_key("RESTORE-SUPPRESSION", &key.pk)))
+                .consistent_read(true)
+                .send(),
+        )
+        .await
+        .map(|output| output.item().is_some())
+        .map_err(|_| Failure::Unavailable)
     }
 
     pub(crate) async fn erasure_blocked(&self, user: &str) -> Result<bool> {
@@ -197,22 +200,25 @@ impl Store {
     }
 
     pub(crate) async fn protocol_delete_document(&self, key: &Key, version: u64) -> Result<()> {
-        self.client
-            .delete_item()
-            .table_name(&self.table)
-            .set_key(Some(key.item()))
-            .condition_expression("#v = :version")
-            .expression_attribute_names("#v", "version")
-            .expression_attribute_values(":version", n(version))
-            .send()
-            .await
-            .map(|_| ())
-            .map_err(|error| {
-                cleanup_error(
-                    "version-checked row deletion",
-                    error.as_service_error().and_then(|e| e.code()),
-                )
-            })
+        agentbaby_telemetry::measure_result(
+            "dynamodb.delete_item",
+            self.client
+                .delete_item()
+                .table_name(&self.table)
+                .set_key(Some(key.item()))
+                .condition_expression("#v = :version")
+                .expression_attribute_names("#v", "version")
+                .expression_attribute_values(":version", n(version))
+                .send(),
+        )
+        .await
+        .map(|_| ())
+        .map_err(|error| {
+            cleanup_error(
+                "version-checked row deletion",
+                error.as_service_error().and_then(|e| e.code()),
+            )
+        })
     }
 
     pub(crate) async fn erase_partition_page(
@@ -259,19 +265,22 @@ impl Store {
     }
 
     async fn erase_closed_row(&self, key: super::Item) -> Result<()> {
-        self.client
-            .delete_item()
-            .table_name(&self.table)
-            .set_key(Some(key))
-            .send()
-            .await
-            .map(|_| ())
-            .map_err(|error| {
-                cleanup_error(
-                    "closed partition deletion",
-                    error.as_service_error().and_then(|e| e.code()),
-                )
-            })
+        agentbaby_telemetry::measure_result(
+            "dynamodb.delete_item",
+            self.client
+                .delete_item()
+                .table_name(&self.table)
+                .set_key(Some(key))
+                .send(),
+        )
+        .await
+        .map(|_| ())
+        .map_err(|error| {
+            cleanup_error(
+                "closed partition deletion",
+                error.as_service_error().and_then(|e| e.code()),
+            )
+        })
     }
 }
 

@@ -86,7 +86,9 @@ async fn manifest(event: LambdaEvent<Value>, bundle: Option<&Bundle>) -> Result<
         return Ok(content_unavailable(503));
     };
     // Keep SDK errors and signed URLs out of execution logs.
-    let Ok(url) = bundle.download_url().await else {
+    let Ok(url) =
+        agentbaby_telemetry::measure_result("s3.presign_content", bundle.download_url()).await
+    else {
         return Ok(content_unavailable(503));
     };
 
@@ -129,12 +131,12 @@ async fn main() -> Result<(), Error> {
     let pepper = guest_pepper()?;
     run(service_fn(|event: LambdaEvent<Value>| {
         let (limiter, pepper, bundle) = (&limiter, &pepper, bundle.as_ref());
-        async move {
+        agentbaby_telemetry::request(event, "content-manifest", move |event| async move {
             if let Err(error) = limiter.admit_public(&event.payload, pepper).await {
                 return Ok(error.reply());
             }
             manifest(event, bundle).await
-        }
+        })
     }))
     .await
 }
