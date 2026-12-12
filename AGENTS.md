@@ -5,6 +5,7 @@
 
 ## Agent setup
 
+- In the AgentBaby Cloud environment, use the [AgentBaby Start skill](.agents/skills/agentbaby-start/SKILL.md). Read this file before the guide for your assigned role.
 - Use the [coding agent setup guide](coding-agent-setup/README.md) for subagent launch settings.
 
 - [Backend](coding-agent-setup/backend/agent.md)
