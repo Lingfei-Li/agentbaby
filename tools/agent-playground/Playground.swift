@@ -98,7 +98,7 @@ struct Playground {
         let error: String?
     }
 
-    static func main() throws {
+    static func main() async throws {
         guard CommandLine.arguments.count == 2 else { throw PlaygroundError.storage }
         let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         var store = CareStore(storageDirectory: directory.appending(path: UUID().uuidString))
