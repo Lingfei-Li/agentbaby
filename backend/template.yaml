@@ -368,6 +368,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: ProbeExecution
           PolicyDocument:
             Version: '2012-10-17'
@@ -397,6 +404,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: ContentManifestRateExecution
           PolicyDocument:
             Version: '2012-10-17'
@@ -429,6 +443,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: EnrollmentRateExecution
           PolicyDocument:
             Version: '2012-10-17'
@@ -473,6 +494,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: GuideHelpRateExecution
           PolicyDocument:
             Version: '2012-10-17'
@@ -501,6 +529,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -568,6 +597,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -699,6 +729,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -759,6 +790,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: PipFireworksExecution
           PolicyDocument:
             Version: '2012-10-17'
@@ -788,6 +826,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -841,10 +880,23 @@ Resources:
     Properties:
       LogGroupName: !Sub /agentbaby/${AWS::StackName}/pip-guest-authorizer
       RetentionInDays: 14
+  GuestApiXRayPolicy:
+    Condition: GuestIdentityEnabled
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: ApiXRay
+      Roles: [agentbaby-dev-GuestIdentityRuntime, agentbaby-dev-PipGuestAuthorizerRuntime]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+            Resource: '*'
   GuestIdentityFunction:
     Condition: GuestIdentityEnabled
     Type: AWS::Serverless::Function
     Properties:
+      Tracing: Active
       Runtime: python3.12
       Architectures: [x86_64]
       CodeUri: guest-identity/
@@ -880,6 +932,7 @@ Resources:
     Condition: GuestIdentityEnabled
     Type: AWS::Serverless::Function
     Properties:
+      Tracing: Active
       Runtime: python3.12
       Architectures: [x86_64]
       CodeUri: guest-identity/
@@ -961,6 +1014,13 @@ Resources:
               Service: lambda.amazonaws.com
             Action: sts:AssumeRole
       Policies:
+        - PolicyName: ApiXRay
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+                Resource: '*'
         - PolicyName: LifecycleRuntime
           PolicyDocument:
             Version: '2012-10-17'
@@ -999,6 +1059,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -1475,6 +1536,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap
@@ -1613,6 +1675,7 @@ Resources:
     Metadata:
       BuildMethod: makefile
     Properties:
+      Tracing: Active
       Runtime: provided.al2023
       Architectures: [x86_64]
       Handler: bootstrap

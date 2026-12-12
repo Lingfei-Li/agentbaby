@@ -129,19 +129,22 @@ async fn choose_reply(client: &Client, topic: Topic) -> Option<String> {
         .content(ContentBlock::Text(topic.prompt()))
         .build()
         .ok()?;
-    let result = client
-        .converse()
-        .model_id(MODEL_ID)
-        .messages(message)
-        .inference_config(
-            InferenceConfiguration::builder()
-                .max_tokens(16)
-                .temperature(0.0)
-                .build(),
-        )
-        .send()
-        .await
-        .ok()?;
+    let result = agentbaby_telemetry::measure_result(
+        "bedrock.converse",
+        client
+            .converse()
+            .model_id(MODEL_ID)
+            .messages(message)
+            .inference_config(
+                InferenceConfiguration::builder()
+                    .max_tokens(16)
+                    .temperature(0.0)
+                    .build(),
+            )
+            .send(),
+    )
+    .await
+    .ok()?;
     if result.stop_reason() != &StopReason::EndTurn {
         return None;
     }
@@ -182,12 +185,12 @@ async fn main() -> Result<(), Error> {
     let limiter = agentbaby_rate_limit::Limiter::configured()?;
     run(service_fn(|event: LambdaEvent<Value>| {
         let (limiter, client, issuer) = (&limiter, &client, &issuer);
-        async move {
+        agentbaby_telemetry::request(event, "guide-help", move |event| async move {
             if let Err(error) = limiter.admit_verified(&event.payload, issuer).await {
                 return Ok(error.reply());
             }
             guide(event, issuer, |topic| choose_reply(client, topic)).await
-        }
+        })
     }))
     .await
 }

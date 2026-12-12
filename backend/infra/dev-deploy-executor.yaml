@@ -119,6 +119,13 @@ Resources:
                 ArnEquals:
                   aws:PrincipalArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/agentbaby/dev/runtime/agentbaby-dev-ChangeDeliveryWorker
             - !Ref AWS::NoValue
+          - Sid: ApiXRayExport
+            Effect: Allow
+            Action: [xray:PutTraceSegments, xray:PutTelemetryRecords]
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: us-west-2
           - Sid: DevLogStreams
             Effect: Allow
             Action: [logs:CreateLogStream, logs:PutLogEvents]

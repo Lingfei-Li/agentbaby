@@ -352,7 +352,7 @@ async fn main() -> Result<(), Error> {
     run(service_fn(|event: LambdaEvent<Value>| {
         let store = &store;
         let (issuer, limiter) = (&issuer, &limiter);
-        async move {
+        agentbaby_telemetry::request(event, "enrollment", move |event| async move {
             let protocol =
                 preferences::is_request(&event.payload) || lifecycle::is_request(&event.payload);
             let erase_status =
@@ -392,7 +392,7 @@ async fn main() -> Result<(), Error> {
                     failure.response()
                 }
             }))
-        }
+        })
     }))
     .await
 }

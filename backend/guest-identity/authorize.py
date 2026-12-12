@@ -5,6 +5,7 @@ import re
 import time
 
 import jwt
+from telemetry import request, stage, Span
 from jwt import PyJWKClient
 from session import digest, get
 
@@ -17,6 +18,7 @@ CLIENT_ID = os.environ["PIP_CLIENT_ID"]
 KEYS = PyJWKClient(ISSUER + "/.well-known/jwks.json", timeout=2)
 
 
+@stage("guest.authorize_token")
 def authorize_token(token):
     if GUEST_TOKEN.fullmatch(token):
         session = get(os.environ["GUEST_IDENTITY_TABLE"], "session#" + digest(token))
@@ -34,7 +36,8 @@ def authorize_token(token):
         or not 1 <= len(key_id) <= 128
     ):
         return None
-    signing_key = KEYS.get_signing_key(key_id)
+    with Span("cognito.jwks"):
+        signing_key = KEYS.get_signing_key(key_id)
     claims = jwt.decode(
         token,
         signing_key.key,
@@ -57,6 +60,7 @@ def authorize_token(token):
     return None
 
 
+@request("pip-authorizer")
 def handler(event, _context):
     value = event.get("headers", {}).get("authorization", "")
     scheme, _, token = value.partition(" ")
