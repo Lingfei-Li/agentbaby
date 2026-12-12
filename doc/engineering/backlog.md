@@ -1,5 +1,27 @@
 # Engineering backlog
 
+## iOS observability
+
+- **P1 · Completed · Define the iOS observability role and inspect the app.** Created the [role guide](../../ios/observability/agent.md) with its own worktree and simulator. Recorded source findings and synthetic checks in the [review](ios-observability-review.md). Engineering review remains pending.
+
+| Item | Priority | Status | Completion check |
+| --- | --- | --- | --- |
+| OBS-01 · Storage failure diagnostics | P1 | Proposed | Inject startup, read, and save failures. Identify the operation and safe error code. Verify committed status and duration. Coordinate the pending SQLite migration. |
+| OBS-02 · Release health diagnostics | P1 | Proposed | Verify content-free lifecycle and failure events in Release. Demonstrate a symbolicated synthetic crash and a hang investigation with no private payloads. |
+| OBS-03 · Redaction and clear boundaries | P1 | Proposed | Redact query-free URL credentials and fragments. Check reset retention and clear during an active request. Verify no old payload returns after clearing. |
+| OBS-04 · Complete operation timing | P1 | Proposed | Follow one operation through submit, generation, validation, commit, and visible reply. Report p50 and p95 on named devices against existing beta targets. |
+| OBS-05 · Capture diagnostics | P1 | Proposed | Diagnose denied access, start failure, interruption, recognition failure, and bridge disconnect with synthetic inputs and no media or credentials in events. |
+| OBS-06 · Network and account error context | P2 | Proposed | Inspect retry timing, attempt chain, cancellation, service error class, and Keychain status without revealing credentials. |
+| OBS-07 · Bounded inspector work | P2 | Proposed | Measure a large synthetic store and oversized diagnostic input. Verify bounded memory, responsive inspection, and safe failure detail. |
+| OBS-08 · Observability regression checks | P1 | Proposed | Automate redaction, retention, clear races, reset, failed-save diagnostics, and Release privacy checks. Record simulator and device coverage separately. |
+
+- [Component evidence and proposed work order](ios-observability-review.md#components-needing-updates).
+- [Current diagnostic contracts](specs-overview.md#debug-activity-and-capability-catalog).
+
+## Existing engineering work
+
+- **P1 · Installer verified · Prepare the AgentBaby Cloud environment for new agents.** Verified two installer runs, AWS MCP startup, and GitHub access from Cloud. Check Superpowers and root-to-role onboarding in a fresh task after republishing. [Cloud onboarding spec](specs-overview.md#cloud-agent-onboarding)
+
 - **P1 · Verified locally · Fill the native sample database around the reset time.** Checked linked rows in every SQLite table, timestamps across midnight, and all Database collections on the simulator. [Sample reset spec](specs-overview.md#native-sample-calendar)
 
 - **P1 · Verified locally · Bring data inspection links up to Developer.** The simulator checked direct navigation to Database, File storage, and App Preferences. [Developer settings spec](specs-overview.md#on-device-data-inspection)
