@@ -62,7 +62,7 @@
 ## Google login with Amplify Swift
 
 - Use Cognito Hosted UI through Amplify Swift and `AWSCognitoAuthPlugin`. The plugin presents `ASWebAuthenticationSession`. Configure the plugin and Amplify once at app startup.
-- The backend configuration is prepared with `EnableGoogleLogin=false` by default. The dev Cognito prefix domain exists. The Google Web OAuth client and Secrets Manager ARN are supplied. Live Google login is pending deployment permissions, deployment, and iOS integration.
+- The backend configuration is prepared with `EnableGoogleLogin=false` by default. The dev Cognito prefix domain exists. The Google Web OAuth client and Secrets Manager ARN are supplied. The deployment role has scoped grants for activation. Live Google login is pending deployment and iOS integration.
 - [Amplify Swift social sign-in](https://docs.amplify.aws/swift/build-a-backend/auth/add-social-provider/)
 
 ### Google and Cognito configuration
@@ -98,7 +98,7 @@
 
 ### Dev Cognito lifecycle permissions
 
-- Apply the inline `GoogleLoginCognitoLifecycle` policy directly to the `agentbaby-dev-app-cloudformation` role under `/agentbaby/dev/`. Allow the operations below for the existing Oregon user pool, including delete on rollback.
+- Attach the managed `agentbaby-dev-GoogleLoginDeployment` policy from `/agentbaby/dev/deployment/` directly to the `agentbaby-dev-app-cloudformation` role under `/agentbaby/dev/`. The policy grants the operations below and reads the exact Google OAuth secret. Use delete permissions for rollback.
 - Keep the role's existing `cognito-idp:DescribeUserPoolClient` and `cognito-idp:UpdateUserPoolClient` permissions.
 
 | Allowed IAM actions | Resource | Condition |
