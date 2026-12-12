@@ -119,7 +119,7 @@ final class LocalPipModelTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["I couldn’t complete that request. Try again or use Manual entry."].firstMatch.waitForExistence(timeout: 5))
         app.tabBars.buttons["Timeline"].tap()
         XCTAssertTrue(app.staticTexts["Confirmed entries will appear here."].exists)
-        app.tabBars.buttons["Track"].tap()
+        app.tabBars.buttons["Chat"].tap()
         XCTAssertFalse(app.buttons["Review draft"].exists)
         XCTAssertTrue(composer.isHittable)
         XCTAssertFalse(app.buttons["Confirm all entries"].exists)

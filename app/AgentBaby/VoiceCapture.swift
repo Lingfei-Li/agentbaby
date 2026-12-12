@@ -24,7 +24,13 @@ final class VoiceCapture {
         message = nil
         transcript = ""
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-uiTesting") { return }
+        if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
+            if ProcessInfo.processInfo.arguments.contains("-testLiveMicrophone") {
+                sessionID = UUID()
+                recording = true
+            }
+            return
+        }
         #endif
         let id = UUID()
         sessionID = id

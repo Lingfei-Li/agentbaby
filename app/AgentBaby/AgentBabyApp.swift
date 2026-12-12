@@ -9,6 +9,7 @@ struct AgentBabyApp: App {
 
     init() {
         CareTypography.install()
+        _ = Account.amplifyConfigured
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-testUnavailableModel") {
             replies = UnavailablePipModel()
@@ -30,7 +31,13 @@ struct AgentBabyApp: App {
 private struct CareHomeRoot: View {
     let replies: any PipReplyProvider
     @State private var session = UUID()
-    var body: some View { CareHome(replies: replies, didReset: { session = UUID() }).id(session) }
+    @State private var account = Account()
+
+    var body: some View {
+        CareHome(replies: replies, account: account, didReset: { session = UUID() })
+            .id(session)
+            .task { await account.restoreSession() }
+    }
 }
 
 struct SampleDataResetButton: View {
@@ -50,7 +57,7 @@ struct SampleDataResetButton: View {
                     } catch { status = "Couldn’t replace the care data. Try again." }
                 }
             } message: {
-                Text("This replaces care records, reminders, handoffs, and chat on this device with sample data and clears active timers. Your profile and account are kept.")
+                Text("This replaces care history, chat, reminders, handoffs, and the nap timer with sample data. Existing profile and account details are kept.")
             }
         if let status { Text(status) }
     }
@@ -79,6 +86,7 @@ private struct ComposerShell: ViewModifier {
 
 struct CareHome: View {
     let replies: any PipReplyProvider
+    let account: Account
     let didReset: () -> Void
     @State private var confirmingReset = false
     @State private var profileName = ""
@@ -157,15 +165,13 @@ struct CareHome: View {
 
     private var background: some View { ThemeBackdrop(forest: nightAppearance) }
 
-    @State private var account = Account()
-
     var body: some View {
         TabView(selection: Binding(get: { tab }, set: { destination in
             if capturing { endCapture() }
             tab = destination
         })) {
             captureHome
-                .tabItem { Label("Track", systemImage: "bubble.left") }
+                .tabItem { Label("Chat", systemImage: "bubble.left") }
                 .tag(Tab.track)
             timelinePage
                 .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -215,56 +221,61 @@ struct CareHome: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
                 .tabItem { Label("Memory", systemImage: "book.closed") }.tag(Tab.memory)
             NavigationStack {
-                Form {
-                    Picker("Theme", selection: $nightAppearance) {
-                        Text("Forest").tag(true)
-                        Text("Dusk").tag(false)
-                    }.accessibilityIdentifier("themePicker").frame(minHeight: 48)
-                    Text(PipConversation.guidanceUnavailable)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("settingsGuidanceAvailability")
-                        .frame(minHeight: 48)
-                    Toggle("Show composer suggestions", isOn: $showSuggestions).frame(minHeight: 48)
-                    Button("Baby details") { openProfile() }.frame(minHeight: 48)
-                    SampleDataResetButton(reset: resetSampleData)
-                    NavigationLink("Account") { AccountView(account: account) }.frame(minHeight: 48)
-                    #if DEBUG
-                    NavigationLink("Developer") {
-                        List {
-                            Section {
-                                Picker("LLM inference model", selection: $llmInferenceModel) {
-                                    ForEach(AppPreference.LLMInferenceModel.allCases, id: \.self) { model in
-                                        Text(model.label).tag(model)
-                                    }
-                                }
-                                .pickerStyle(.menu)
+                VStack(spacing: 0) {
+                    Form {
+                        Section {
+                            ThemePreferencePicker(forest: $nightAppearance)
+                                .accessibilityIdentifier("themePicker")
+                            Text(PipConversation.guidanceUnavailable)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("settingsGuidanceAvailability")
                                 .frame(minHeight: 48)
-                                .accessibilityValue(Text(llmInferenceModel.label))
-                                .accessibilityIdentifier("llmInferenceModelPicker")
-                            } footer: {
-                                Text("Pip chat currently uses the on-device model.")
-                            }
-                            NavigationLink("LLM") {
-                                List {
-                                    NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
-                                    NavigationLink("Skills") { PipCapabilityCatalogView(kind: .skills) }.frame(minHeight: 48)
-                                    NavigationLink("Traces") { PipTraceView() }.frame(minHeight: 48)
-                                }
-                                .navigationTitle("LLM")
+                            Toggle("Show composer suggestions", isOn: $showSuggestions).frame(minHeight: 48)
+                            Button("Baby details") { openProfile() }.frame(minHeight: 48)
+                            SampleDataResetButton(reset: resetSampleData)
+                            NavigationLink("Account") {
+                                AccountView(account: account)
+                                    .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
                             }.frame(minHeight: 48)
-                            NavigationLink("Activity Log") { DebugActivityView() }.frame(minHeight: 48)
-                            NavigationLink("Data Inspector") { DataInspector(store: store, reset: resetSampleData) }
-                                .frame(minHeight: 48)
-                            NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
+                            #if DEBUG
+                            NavigationLink("Developer") {
+                                List {
+                                    NavigationLink("LLM") {
+                                        List {
+                                            Section {
+                                                InferenceModelPreferencePicker(model: $llmInferenceModel)
+                                                    .accessibilityIdentifier("llmInferenceModelPicker")
+                                            } footer: {
+                                                Text("Pip chat currently uses the on-device model.")
+                                            }
+                                            NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
+                                            NavigationLink("Skills") { PipCapabilityCatalogView(kind: .skills) }.frame(minHeight: 48)
+                                            NavigationLink("Traces") { PipTraceView() }.frame(minHeight: 48)
+                                        }
+                                        .navigationTitle("LLM")
+                                        .modifier(ThemedPage())
+                                    }.frame(minHeight: 48)
+                                    NavigationLink("API & Storage Log") { DebugActivityView() }.frame(minHeight: 48)
+                                    NavigationLink("API Testing") { DevAPITestView(account: account) }.frame(minHeight: 48)
+                                    NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
+                                    DataInspectorLinks(store: store, reset: resetSampleData, cameraPaused: $cameraPaused,
+                                                       nightAppearance: $nightAppearance, showSuggestions: $showSuggestions,
+                                                       llmInferenceModel: $llmInferenceModel)
+                                }
+                                .navigationTitle("Developer")
+                                .modifier(ThemedPage())
+                            }.frame(minHeight: 48)
+                            #endif
+                        } footer: {
+                            SettingsVersionFooter()
                         }
-                        .navigationTitle("Developer")
-                    }.frame(minHeight: 48)
-                    #endif
+                    }
+                    .scrollContentBackground(.hidden)
+                    sharedComposer
                 }
-                .scrollContentBackground(.hidden).background(background)
+                .background(background)
                 .navigationTitle("Settings")
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
             .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
         }
         #if DEBUG
@@ -414,6 +425,7 @@ struct CareHome: View {
                             route = nil
                             beginCapture()
                             captureBatch.hear(sampleWords)
+                            voiceCue = sampleWords
                         }
                     case .personalization: ChatPersonalization(store: store) { profileName = store.profile.name ?? ""; route = .profile }
                     }
@@ -773,6 +785,10 @@ struct CareHome: View {
             pipIdentity()
             bubble { Text("Speak or show me a care item. I’ll pick out the details for you to confirm.").font(CareTypography.headline) }
             Text(cameraLabel).font(CareTypography.caption)
+            ViewThatFits(in: .horizontal) {
+                HStack { captureRecoveryActions }
+                VStack { captureRecoveryActions }
+            }
             Spacer()
             ScrollView {
                 if !pendingCapture.entries.isEmpty {
@@ -825,6 +841,30 @@ struct CareHome: View {
         .environment(\.colorScheme, .dark)
     }
 
+    @ViewBuilder private var captureRecoveryActions: some View {
+        action("Type instead", icon: "keyboard") { recoverCapture(typing: true) }
+            .accessibilityIdentifier("captureTypeInstead")
+        action("Manual entry", icon: "square.and.pencil") { recoverCapture(typing: false) }
+            .accessibilityIdentifier("captureManualEntry")
+    }
+
+    private func recoverCapture(typing: Bool) {
+        let entries = pendingCapture.entries
+        let words = voice.transcript.isEmpty ? voiceCue : voice.transcript
+        endCapture()
+        if !words.isEmpty {
+            text = text.isEmpty || text == words ? words : text + "\n" + words
+        }
+        if !entries.isEmpty {
+            openReview(entries)
+            if typing { route = .editDraft }
+        } else if typing {
+            composing = true
+        } else {
+            route = .manual
+        }
+    }
+
     private func beginCapture() {
         stopReply()
         tab = .track
@@ -860,8 +900,10 @@ struct CareHome: View {
         } catch { feedback = "Couldn’t save. Your draft is still here." }
     }
 
+    private var reviewingCare: Bool { reviewing != nil || (!drafts.isEmpty && !collapsedReview) }
+
     private var nextPromptKey: String? {
-        guard showSuggestions else { return nil }
+        guard showSuggestions, !reviewingCare else { return nil }
         let key: String
         if let start = store.napStart {
             key = "nap-\(start.timeIntervalSinceReferenceDate)"
@@ -872,7 +914,7 @@ struct CareHome: View {
     }
 
     private var showsProfilePrompt: Bool {
-        !deferredProfile && store.showProfilePrompt && !store.unavailable
+        !reviewingCare && !deferredProfile && store.showProfilePrompt && !store.unavailable
     }
 
     @ViewBuilder private func promptStrip(width: CGFloat) -> some View {
@@ -948,7 +990,7 @@ struct CareHome: View {
         VStack(alignment: .leading, spacing: 2, content: content)
             .font(CareTypography.body).fixedSize(horizontal: false, vertical: true).padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .modifier(TrackBubbleSurface())
-            .environment(\.colorScheme, .light)
+            .modifier(CareReviewStyle())
     }
 
     private func bubbleActions<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -1456,6 +1498,7 @@ struct CareHome: View {
                         ForEach(snapshot.checkIns) { check in Text(check.title + " · " + check.due.formatted()) }
                     }
                 }.accessibilityIdentifier("handoffSnapshotDetails")
+                .modifier(ThemedPage())
                 .navigationTitle("Caregiver handoff")
                 .toolbar { Button("Done") { selectedSnapshot = nil } }
             }
@@ -1575,7 +1618,7 @@ struct CareHome: View {
                     voice.start()
                 }
             }
-            if let inputFeedback { Text(inputFeedback).foregroundStyle(.secondary) }
+            if let inputFeedback { Text(inputFeedback).foregroundStyle(CareReviewPalette.error) }
             action(drafts.count == 1 ? "Confirm entry" : "Confirm all entries", icon: "checkmark", primary: true) {
                 guard !drafts.isEmpty else { return }
                 guard let entries = validatedDrafts() else { return }
@@ -1630,6 +1673,9 @@ struct CareHome: View {
     @ViewBuilder private var editDraft: some View {
         if drafts.indices.contains(selectedDraft) {
             editor(draftBinding(for: drafts[selectedDraft]))
+                .padding(16)
+                .background(Color(red: 251 / 255, green: 251 / 255, blue: 245 / 255), in: .rect(cornerRadius: 20))
+                .modifier(CareReviewStyle())
             action("Done", icon: "checkmark", primary: true) { route = nil; collapsedReview = false }
         }
     }
@@ -1691,7 +1737,10 @@ struct CareHome: View {
             switch entry.wrappedValue.kind {
             case .bottle:
                 let id = entry.wrappedValue.id
-                TextField("Amount", text: Binding(get: { amountInputs[id, default: ""] }, set: { amountInputs[id] = $0 }))
+                Text("Amount consumed").font(CareTypography.captionBold)
+                TextField("Amount", text: Binding(get: { amountInputs[id, default: ""] }, set: { amountInputs[id] = $0 }),
+                          prompt: Text("Optional").foregroundStyle(CareReviewPalette.secondary))
+                    .accessibilityLabel("Amount")
                     .keyboardType(.decimalPad).monospacedDigit()
                     .textFieldStyle(.roundedBorder)
                     .frame(minHeight: 48)

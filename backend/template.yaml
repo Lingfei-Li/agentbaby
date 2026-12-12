@@ -10,6 +10,11 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
+  CreateCognitoDomain:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['false', 'true']
+    Description: Create a Cognito prefix domain with this stack. Set false to reuse a domain on the same pool.
   CognitoDomainPrefix:
     Type: String
     Default: agentbaby-dev-023840373516
@@ -24,6 +29,11 @@ Parameters:
     Type: String
     Default: ''
     AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/google-oauth-[A-Za-z0-9]{6})?$'
+  GoogleOAuthSecretVersionId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Za-z0-9-]{32,64})?$'
+    Description: Optional Secrets Manager version ID to select when rotating the Google client secret.
   ErasureStateStackName:
     Type: String
     Default: agentbaby-dev-retention
@@ -153,6 +163,10 @@ Parameters:
 Conditions:
   DevelopmentDeployment: !Equals [!Ref DeploymentEnvironment, dev]
   GoogleLoginEnabled: !Equals [!Ref EnableGoogleLogin, 'true']
+  ManageCognitoDomain: !And
+    - !Condition GoogleLoginEnabled
+    - !Equals [!Ref CreateCognitoDomain, 'true']
+  UseGoogleOAuthSecretVersion: !Not [!Equals [!Ref GoogleOAuthSecretVersionId, '']]
   ErasureRestoreLedgerEnabled: !And
     - !Equals [!Ref EnableErasureRestoreLedger, 'true']
     - !Equals [!Ref AWS::StackName, agentbaby-dev]
@@ -755,7 +769,7 @@ Resources:
       TokenValidityUnits:
         AccessToken: minutes
   EnrollmentUserPoolDomain:
-    Condition: GoogleLoginEnabled
+    Condition: ManageCognitoDomain
     Type: AWS::Cognito::UserPoolDomain
     Properties:
       Domain: !Ref CognitoDomainPrefix
@@ -769,7 +783,10 @@ Resources:
       ProviderType: Google
       ProviderDetails:
         client_id: !Ref GoogleOAuthClientId
-        client_secret: !Sub '{{resolve:secretsmanager:${GoogleOAuthSecretArn}:SecretString:clientSecret}}'
+        client_secret: !If
+          - UseGoogleOAuthSecretVersion
+          - !Sub '{{resolve:secretsmanager:${GoogleOAuthSecretArn}:SecretString:clientSecret::${GoogleOAuthSecretVersionId}}}'
+          - !Sub '{{resolve:secretsmanager:${GoogleOAuthSecretArn}:SecretString:clientSecret}}'
         authorize_scopes: openid email profile
       AttributeMapping:
         email: email

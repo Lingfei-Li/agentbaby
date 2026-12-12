@@ -39,6 +39,7 @@ struct SampleWeekChecks {
         try check(reopen.calendarSample?.entries.map(\.id) == original?.entries.map(\.id), "preserve sample identities on relaunch")
         try store.saveProfile(BabyProfile(name: "Synthetic profile"))
         try store.setRoutine("Synthetic routine")
+        try store.saveAmountTemplate("90 mL")
         try store.startNap()
         let oldEntry = CareEntry(kind: .diaper)
         try store.save([oldEntry])
@@ -48,24 +49,79 @@ struct SampleWeekChecks {
         try check(store.calendarSample == nil && !store.entries.contains(oldEntry) &&
                   Set(store.entries.map(\.kind)) == Set(CareKind.allCases) &&
                   store.entries.allSatisfy { ($0.end ?? $0.date) <= resetTime && $0.isSample != true }, "replace local care with completed saved events")
-        try check(store.napStart == nil && store.undoIDs.isEmpty, "clear the active nap and undo state")
-        try check(store.checkIns.count == 4 && store.checkIns.contains { $0.due > resetTime }, "seed normal reminders")
+        try check(store.napStart == resetTime.addingTimeInterval(-18 * 60) && store.undoIDs.count == 1,
+                  "seed a running nap and an undoable entry")
+        try check(store.entries.first?.date == resetTime.addingTimeInterval(-47 * 60) &&
+                  store.handoffs.last?.date == resetTime.addingTimeInterval(-28 * 60), "anchor recent care and handoff to the reset time")
+        try check(store.checkIns.last?.due == resetTime.addingTimeInterval(80 * 60) &&
+                  store.pendingReminderSuggestions.first?.due == resetTime.addingTimeInterval(45 * 60), "anchor upcoming care to the reset time")
         try check(!store.handoffs.isEmpty && store.handoffs.allSatisfy { handoff in
             handoff.date <= resetTime && !handoff.entries.isEmpty && handoff.entries.allSatisfy { store.entries.contains($0) }
         }, "save past handoffs with care from the ledger")
         try check(store.visibleChat.count == 10 && store.visibleChat.allSatisfy { $0.date < resetTime }, "seed saved chat")
+        try checkSeededTables(in: directory, store: store)
+        try checkDatabaseBackup(in: directory, store: store)
         let seeded = CareStore(storageDirectory: directory)
         try check(seeded.entries == store.entries && seeded.checkIns == store.checkIns && seeded.handoffs == store.handoffs &&
                   seeded.visibleChat.map(\.id) == store.visibleChat.map(\.id), "relaunch preserves seeded rows")
         try store.resetToSampleData(now: resetTime)
         try check(store.entries.count == seeded.entries.count && Set(store.entries.map(\.id)).isDisjoint(with: seeded.entries.map(\.id)) &&
                   store.visibleChat.count == seeded.visibleChat.count, "repeated resets replace seeded rows")
-        try check(store.profile.name == "Synthetic profile" && store.routine == "Synthetic routine", "preserve profile and routine")
+        let laterReset = resetTime.addingTimeInterval(13 * 3600)
+        try store.resetToSampleData(now: laterReset)
+        try check(store.entries.first?.date == laterReset.addingTimeInterval(-47 * 60) &&
+                  store.visibleChat.last?.date == laterReset.addingTimeInterval(-34 * 60 + 2) &&
+                  store.checkIns.last?.due == laterReset.addingTimeInterval(80 * 60), "re-anchor care, chat and reminders across midnight")
+        try check(store.profile.name == "Synthetic profile" && store.routine == "Synthetic routine" &&
+                  store.savedBottleAmount == "90 mL", "preserve saved profile, routine and bottle template")
         try checkLegacyFixtureMigration(ending: finalDay)
         let reminderDirectory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: reminderDirectory) }
         try checkReminderDecisions(in: reminderDirectory, now: finalDay)
         print("Passed local sample dates, DST, overnight intervals, persistence, reminder decisions, separation and reset.")
+    }
+
+    @MainActor private static func checkSeededTables(in directory: URL, store: CareStore) throws {
+        struct MessageActionRow: Decodable {
+            let replyID: UUID
+            let finished: Bool
+        }
+
+        let database = try CareDatabase(file: directory.appending(path: CareDatabase.filename))
+        let suggestions = try database.readRecords(CareReminderSuggestion.self, from: .suggestions)
+        let accepted = suggestions.first { $0.decision == .accepted }
+        try check(suggestions.count == 3 && suggestions.contains { $0.decision == .declined } &&
+                  store.checkIns.contains { $0.id == accepted?.id && $0.due == accepted?.due },
+                  "populate suggestion decisions and link an accepted reminder")
+
+        let journal = try database.readRecords(AgentAction.self, from: .agentActions)
+        let messages = try database.readMessageActions(MessageActionRow.self)
+        let chat = try database.readChat()
+        try check(messages.count == 5 && journal.count == 5 && chat.count == 10, "populate chat and both action tables")
+        try check(messages.allSatisfy { message in
+            message.value.finished && store.canEditMessage(message.key) && journal.contains {
+                $0.messageID == message.key && $0.replyID == message.value.replyID
+            }
+        }, "link action history to editable seeded messages")
+        let careIDs = Set(store.entries.map(\.id))
+        try check(journal.flatMap(\.recordIDs).count == 4 &&
+                  journal.flatMap(\.recordIDs).allSatisfy { careIDs.contains($0) },
+                  "link saved action history to actual care rows")
+    }
+
+    @MainActor private static func checkDatabaseBackup(in directory: URL, store: CareStore) throws {
+        let source = try CareDatabase(file: directory.appending(path: CareDatabase.filename))
+        let destination = URL.temporaryDirectory.appending(path: UUID().uuidString).appendingPathExtension("sqlite")
+        defer { try? FileManager.default.removeItem(at: destination) }
+        try source.backup(to: destination)
+        let snapshot = try CareDatabase(file: destination)
+        let care = try snapshot.readRecords(CareEntry.self, from: .care)
+        let chat = try snapshot.readChat()
+        try check(Set(care.map(\.id)) == Set(store.entries.map(\.id)) &&
+                  chat.map(\.id) == store.visibleChat.map(\.id), "export a readable snapshot of care and chat")
+        try snapshot.syncRecords([], replacing: care, in: .care, id: { $0.id.uuidString }, date: \.date)
+        let saved = try source.readRecords(CareEntry.self, from: .care)
+        try check(saved == care, "leave the live database intact when a copy is modified")
     }
 
     private static func checkFixtureIsNotStored(in directory: URL) throws {
@@ -119,7 +175,10 @@ struct SampleWeekChecks {
         try check(declinedAgain == nil, "do not recreate a decided suggestion")
         try resolved.resetToSampleData(now: now)
         let reset = CareStore(storageDirectory: directory)
-        try check(!reset.checkIns.contains { $0.id == accepted.id } && reset.pendingReminderSuggestions.isEmpty,
-                  "reset replaces saved reminders and clears prior proposals")
+        try check(!reset.checkIns.contains { $0.id == accepted.id } && reset.pendingReminderSuggestions.count == 1 &&
+                  !reset.pendingReminderSuggestions.contains { $0.id == expired.id },
+                  "reset replaces saved reminders and prior proposals")
+        try check(reset.profile.name != nil && reset.routine != nil && reset.savedBottleAmount != nil,
+                  "fill missing sample profile, routine and bottle template")
     }
 }

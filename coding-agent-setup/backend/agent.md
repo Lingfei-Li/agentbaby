@@ -34,6 +34,10 @@
 - Report what you assigned when work starts. Send a status update at least every five minutes while work is active. Report meaningful findings, completion, or blockers sooner.
 - Track the work of every delegated subagent. Verify the handoff and report the outcome, checks, and remaining work before closing the assignment.
 
+## CloudFormation deployments
+
+- Before every CloudFormation deployment, pull `origin/main` into your dedicated deployment worktree. Resolve conflicts and confirm the deployment revision contains the latest `origin/main` before building or creating a change set. If `main` advances before execution, pull again, revalidate, and rebuild the change set.
+
 ## AWS dev access
 
 ### Connect to the deployment executor

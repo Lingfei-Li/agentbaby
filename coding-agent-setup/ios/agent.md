@@ -10,6 +10,6 @@
 - The Debug configuration uses `agentbaby.cslilingfei.gmail.com` and development team `5672L74FQG`. Use the matching development profile for iPhone signing.
 - The local development build installs as a separate app with its own app data and session.
 - If you create a native Google iOS OAuth client for this build, enter `agentbaby.cslilingfei.gmail.com` as its Bundle ID. For Cognito managed login, use the Web OAuth client and the redirect URLs in the [Google login contract](../../doc/engineering/specs-identity.md#google-login-with-amplify-swift).
-- For Oregon dev App Attest verification, pass `PRODUCT_BUNDLE_IDENTIFIER=com.agentbaby.ios DEVELOPMENT_TEAM=5V6E6Z26D5` and use the matching App Attest development profile. [App Attest contract](../../doc/engineering/specs-identity.md)
+- For Oregon dev App Attest verification, pass `AGENTBABY_BUNDLE_ID=com.agentbaby.ios DEVELOPMENT_TEAM=5V6E6Z26D5` and use the matching App Attest development profile. [App Attest contract](../../doc/engineering/specs-identity.md)
 
 - Follow the [iOS development build handoff](dev-signing-handoff.md) for build commands and account checks.

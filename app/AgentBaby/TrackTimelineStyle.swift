@@ -13,6 +13,16 @@ struct ThemeBackdrop: View {
     }
 }
 
+struct ThemedPage: ViewModifier {
+    @AppStorage(AppPreference.nightAppearance.rawValue) private var forest = AppPreference.nightAppearance.defaultValue
+
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .background { ThemeBackdrop(forest: forest) }
+    }
+}
+
 struct TimelineEdgeWash: View {
     enum Strength { case controls, reminders }
 

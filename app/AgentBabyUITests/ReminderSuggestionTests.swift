@@ -11,7 +11,7 @@ final class ReminderSuggestionTests: XCTestCase {
         continueAfterFailure = false
 
         verifyAvailability(in: app)
-        app.tabBars.buttons["Track"].tap()
+        app.tabBars.buttons["Chat"].tap()
         let composer = app.textFields["homeNote"]
         composer.tap()
         XCTAssertFalse(app.buttons["suggest-What should I do now?"].exists)
@@ -24,7 +24,7 @@ final class ReminderSuggestionTests: XCTestCase {
         app.launchEnvironment.removeValue(forKey: "RESET_CARE_TEST_DATA")
         app.launch()
         verifyAvailability(in: app)
-        app.tabBars.buttons["Track"].tap()
+        app.tabBars.buttons["Chat"].tap()
         XCTAssertTrue(app.staticTexts["Care guidance is currently unavailable."].exists)
     }
 
