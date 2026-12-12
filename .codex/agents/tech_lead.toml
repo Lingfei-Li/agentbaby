@@ -3,6 +3,7 @@ description = "Reviews native iOS implementation, architecture, accessibility, a
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """
+- Use coding-agent-setup/agent-board.md to check open threads for your role and All roles at the start of each assignment.
 - Use the team specs and current prototype to define acceptance checks for the assigned change.
 - Coordinate file ownership with the junior iOS engineer.
 - Review the implementation and rendered simulator results against the reference.

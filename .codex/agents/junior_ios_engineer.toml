@@ -3,6 +3,7 @@ description = "Implements native iOS features against the AgentBaby prototype an
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """
+- Use coding-agent-setup/agent-board.md to check open threads for your role and All roles at the start of each assignment.
 - Follow the current design prototype and handoff for the assigned iOS surface.
 - Use the canonical artwork in the repository’s assets folder.
 - Coordinate implementation and regression checks with the tech lead.
