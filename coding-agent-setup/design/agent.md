@@ -25,3 +25,9 @@
 - Report milestones and blockers in commentary. If work is still underway without news, give a brief status about once a minute.
 - Stay with the task until every assigned subagent finishes. Verify the result and report the outcome.
 - Follow the repo-wide [delegated work rule](../../AGENTS.md#delegated-work).
+
+## Finish with a pull request
+
+- Before returning completed work to the user, commit the changes and open or update a pull request.
+- Apply this rule to design documents, specs, backlog updates, prototypes, and implementation changes.
+- Include the pull request link in the final reply, with verification results and any remaining limits.

@@ -42,9 +42,21 @@ function snapshotSections(h){
 function snapshotPage(){
   const h=db.handoffs?.find(item=>item.id===selectedHandoff);
   if(!h)return empty("Handoff unavailable","Return to Timeline to choose another handoff.");
-  return title("Caregiver handoff",day(h.at)+" · "+clock(h.at)+" · "+h.caregiver)+snapshotSections(h).map(([name,values])=>
+  const feed=h.entries.find(e=>e.category==="feed");
+  const next=[...h.checkIns].sort((a,b)=>a.at-b.at)[0];
+  const fact=(label,value,detail="")=>'<div><dt>'+esc(label)+'</dt><dd><strong>'+esc(value)+'</strong>'+(detail?'<span>'+esc(detail)+'</span>':'')+'</dd></div>';
+  const overview='<dl class="handoff-overview" aria-label="Care at handoff">'+
+    fact("Last recorded feed",feed?eventNote(feed)||eventName(feed):"No feed recorded",feed?[eventName(feed),timeLabel(feed.at),feed.caregiver].filter(Boolean).join(" · "):"")+
+    fact("Sleep timer",h.timer?"Running since "+timeLabel(h.timer):"No running sleep timer")+
+    fact("Next agreed reminder",next?next.title:"None scheduled",next?timeLabel(next.at):"")+'</dl>';
+  const details=snapshotSections(h).filter(([name])=>name!==labels.feed && name!=="Shared care" && name!=="Scheduled reminders");
+  if(h.checkIns.length>1)details.push(["All agreed reminders",h.checkIns.map(r=>r.title+" · "+timeLabel(r.at))]);
+  if(feed?.note)details.unshift(["Feed note",[feed.note]]);
+  return title("Caregiver handoff","Saved snapshot · "+day(h.at)+" · "+clock(h.at)+" · "+h.caregiver)+overview+
+    '<p class="micro">This snapshot keeps the details recorded at handoff.</p>'+details.map(([name,values])=>
     '<section class="card"><h3>'+esc(name)+'</h3><p>'+values.map(esc).join(" · ")+'</p></section>').join("")+
-    button("Copy handoff","copy")+button("Create reminder","add-reminder",{kind:"outline"})+sharedCareDemo();
+    '<section class="card"><h3>Shared care</h3><p>'+esc(h.activity)+'</p></section><div class="actions">'+
+    button("Copy handoff","copy")+button("Create reminder","add-reminder",{kind:"outline"})+'</div>'+sharedCareDemo();
 }
 const calendarLabels={All:"All events",feed:"Feeds",sleep:"Sleep",diaper:"Diapers",handoff:"Handoffs",checkin:"Reminders",suggestion:"Suggestions"};
 const quickCalendarFilters=["feed","sleep","diaper"];
