@@ -80,6 +80,7 @@
 | OAuth grant | Authorization code with PKCE using S256 |
 | Cognito scopes | `openid email profile aws.cognito.signin.user.admin` |
 | Google provider scopes | `openid email profile` |
+| Google Web OAuth client ID | `464368193654-du89c4asptbeh628kq7osm22htb97dcj.apps.googleusercontent.com` |
 | Attribute mapping | Google `email` and `email_verified` to the same Cognito attributes |
 | Provider | `Google`. Retain `COGNITO` for native accounts. |
 

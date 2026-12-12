@@ -10,7 +10,7 @@
 ## Backend readiness
 
 - PR #32 merged the opt-in Cognito Google configuration and identity contract. [Configuration PR](https://github.com/Lingfei-Li/agentbaby/pull/32)
-- Google login is awaiting a real Google Web OAuth client ID, a stored client secret, deployment-role IAM access, and the backend release.
+- The Google Web OAuth client ID is `464368193654-du89c4asptbeh628kq7osm22htb97dcj.apps.googleusercontent.com`. Backend activation is awaiting the secret ARN, deployment-role IAM access, and the release.
 - The follow-up release PR adds a read-only preflight and explicit secret-version handling. Its checks cover configuration failures and the live pool, client, authorizer, and domain. [Release PR](https://github.com/Lingfei-Li/agentbaby/pull/35)
 - The current source principal was denied the deployment-role IAM update and secret metadata read. An authorized IAM operator must apply the [Cognito lifecycle permissions](specs-identity.md#dev-cognito-lifecycle-permissions), grant exact-secret access to the execution role, and grant metadata read to the preflight profile.
 - Use stack outputs from the completed release to confirm the domain before live Google testing.
