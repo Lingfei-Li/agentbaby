@@ -1,5 +1,7 @@
 # Go-to-market specs
 
+- [Proposed GTM first principles](first-principles.md) are awaiting Product, Design, and Engineering agreement.
+
 ## Proposed positioning
 
 - agentbaby is a research-backed, privacy-first AI personal agent for sleep-deprived parents.

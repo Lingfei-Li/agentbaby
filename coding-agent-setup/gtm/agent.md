@@ -19,5 +19,6 @@
 
 ## Rules
 
+- Review the [proposed GTM principles](../../doc/gtm/first-principles.md). Product, Design, and Engineering agreement is pending before adoption.
 - Keep claims grounded in verified product behavior and the [product principles](../../doc/product/first-principles.md).
 - Get authorization before publishing or contacting external audiences.
