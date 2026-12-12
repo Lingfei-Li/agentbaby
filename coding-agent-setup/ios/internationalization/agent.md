@@ -13,6 +13,8 @@
 
 - Keep app-authored visible text in String Catalogs, including errors, dynamic labels, accessibility text, and permissions.
 - Add complete translations for every supported language in the same change as new copy.
+- Review wording in context; catalog coverage does not prove natural language quality.
+- Review Simplified and Traditional Chinese separately; character conversion alone is not a completed translation review.
 - Use whole sentences with typed placeholders and locale-aware plural, date, number, and duration formatting.
 - Keep stored identifiers and API values stable; translate their presentation.
 - Resolve interface language once; keep speech, units, and care region independent.
@@ -32,6 +34,8 @@
 ## Exit criteria
 
 - Run `python3 app/BuildTools/check-localizations.py` for catalog coverage and placeholders.
+- Record native-language wording review and its remaining gaps separately from automated checks.
+- Treat the [Chinese voice research](../../../doc/user_research/chinese-voice-research.md) as proposals until Design adopts copy in its specs.
 - Build with the native gate enabled to check compiler-extracted text.
 - Check Chat, Timeline, manual care, Settings, Account, Developer screens, and error states in each language.
 - Verify language persistence, system-language resolution, relaunch, and language changes without record changes.

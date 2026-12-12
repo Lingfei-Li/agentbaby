@@ -200,6 +200,8 @@
 
 ## iOS internationalization
 
+- **I18N-07 · P1 · Proposed · Native Chinese copy pass.** Use the [research findings](../user_research/chinese-voice-research.md) after Design and native-language review. Complete when adopted copy reaches catalogs and deterministic replies, changed command chips retain their parsing and zero-write checks, and both scripts pass contextual review. Keep caregiver preference testing separate from automated coverage.
+
 | Item | Priority | Status | Completion check |
 | --- | --- | --- | --- |
 | I18N-01 · Role and audit | P1 | Complete; spec reviewed | Role, baseline findings, contributor rules, and acceptance checks are recorded in the [audit](ios-i18n-audit.md) and [spec](specs-i18n.md). |

@@ -1,5 +1,7 @@
 # User Research backlog
 
+- **P1 · Chinese baby-app voice · Desk research complete; language review pending.** Engineering — iOS Internationalization Engineer recorded [primary sources, current-copy findings, proposed rewrites, and review limits](chinese-voice-research.md). Completion check: Design and native-language reviewers assess Simplified and Traditional Chinese separately; caregiver comprehension and preference checks are recorded before claiming validation.
+
 - **P1 · Babycare persona and research · Documentation complete; review pending.** User Research — Babycare specialist owns the [role guide](<../../coding-agent-setup/user_research/babycare specialist/agent.md>) and [research overview](babycare-research.md). Completion check: the PR includes 12 domain documents with regional applicability and gaps, a shared source register, root LLM agentic guidance, and proposed evaluations. Runtime and clinical validation remain unperformed.
 
 - **P0 · Urgent human-help routing · Proposed.** Product, iOS/Engineering, Design, a qualified pediatric reviewer, and counsel own their respective decisions. Completion check: adopted specs define regional urgency and exact age boundaries; synthetic and device checks verify reviewed contact access with guidance off, offline, and during mixed requests. [Evidence and unresolved decisions](domains/health-and-illness.md#temperature-and-urgency)

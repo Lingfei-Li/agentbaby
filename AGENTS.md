@@ -69,6 +69,7 @@
 
 - Follow the [iOS language contract](doc/engineering/specs-i18n.md) for every native UI or reply change.
 - Update all supported translations with new app copy.
+- Review translated wording in context and report any native-language review gaps; passing coverage checks alone does not establish language quality.
 - Keep raw user content and technical payloads unchanged.
 - Run `python3 app/BuildTools/check-localizations.py` before handing off native changes.
 - Keep the native build gate enabled; it checks compiler-extracted keys as well as the catalogs.
