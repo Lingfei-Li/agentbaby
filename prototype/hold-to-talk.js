@@ -14,6 +14,7 @@ function setComposerMode(typing,hint=""){
   const form=document.querySelector('form[data-form="home-note"]');
   if(!form)return;
   const input=form.querySelector("#home-note"),hold=form.querySelector(".hold-target"),toggle=form.querySelector("[data-do=composer-mode]");
+  input.value=homeNote;
   input.hidden=!typing;hold.hidden=typing;
   toggle.innerHTML=composerSwitchIcon(typing);
   toggle.setAttribute("aria-label",typing?"Switch to hold to talk":"Type a message");
@@ -92,10 +93,17 @@ async function startHoldMeter(turn){
 }
 function updateVoicePreview(turn,transcript){
   if(!turn.bubble || !transcript)return;
+  turn.previewText=transcript;
   turn.meterComplete=true;
   stopHoldMeter(turn);
   turn.bubble.textContent=transcript;
   scrollTrackToLatest();
+}
+function recoverHoldToTyping(hint){
+  const words=(heldUtterance?.previewText||heldUtterance?.final||"").trim();
+  if(words)homeNote=[homeNote,words].filter(Boolean).join(" ").slice(0,320);
+  setComposerMode(true,hint+(words?" Your words are kept below. Check them before sending.":""));
+  showCompletions(homeNote);
 }
 function cancelHold(){
   const turn=heldUtterance;
@@ -155,7 +163,7 @@ function beginHold(button,control){
         if(heldUtterance!==turn)return;
         if(event.error==="no-speech"){cancelHold();return;}
         const text=event.error==="not-allowed"?"Microphone access was denied. Type your message.":"On-device dictation is unavailable. Type your message.";
-        setComposerMode(true,text);
+        recoverHoldToTyping(text);
       };
       engine.onend=()=>{
         if(heldUtterance!==turn)return;

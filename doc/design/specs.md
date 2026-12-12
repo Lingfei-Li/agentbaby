@@ -56,7 +56,7 @@
 - Use five liquid-glass tabs in order: Chat, Timeline, Guide, Memory, Settings.
 - Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Chat conversation when switching tabs.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
-- Place `App Ver. <short commit>` on the first line below the main Settings list and the commit timestamp on the second line.
+- Place `App Ver. <short commit> · <branch>` below the main Settings list. Show the commit date, 24-hour time to the minute, and time zone offset beneath it.
 - Keep both lines readable above the Settings composer at the bottom of the scroll area.
 - Give native Developer pages the full space above the tab bar. Hide the shared care composer while the Developer pages are open.
 - Show editable starter examples in Memory. [Memory approval rules](../product/specs.md#p0--timers-reminders-and-personal-guidance)
@@ -144,6 +144,8 @@
 
 - Use Chat as the first visible tab and accessibility name; keep internal identifiers stable.
 - Carry Forest or Dusk behind Account and pushed native pages, including developer lists and detail views.
+- In File storage, center the database export icon next to the file size and give them separate space in the row.
+- Put Copy all in the Developer content page toolbar. Put Copy beside section titles and use Copy section for fields in a raw payload.
 - In Compact Week, tap a day lane to open its event list; keep the date button's Day navigation.
 - Keep the current category filter in that list.
 - Give each event list row a touch area at least 48 pt high and a spoken label with its date, time, category, details, and sample state.
@@ -170,7 +172,7 @@
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
 - Keep the event title and start time readable in short Day blocks. Offer full timing and other details when opened.
 - In the prototype, default to Mock data. Use the sidebar to switch to No data or Saved care. Remember the chosen mode after reload.
-- On iOS, show Reset to sample data in Settings and confirm in a dialog. [Sample eligibility and reset scope](../product/specs.md#native-sample-care-and-reset)
+- On iOS, place Reset to sample data in its own section at the bottom of Developer and confirm in a dialog. [Sample eligibility and reset scope](../product/specs.md#native-sample-care-and-reset)
 - Label events in the sample preview. Open saved handoffs with their recorded care details.
 - Omit the reminder creation button below the Timeline calendar.
 - Show seven days of sample care ending today. Include overnight sleep and varied short and long naps. Include bottle and nursing feeds, diaper changes, shift handoffs, and reminders.
@@ -235,6 +237,21 @@
 - Send “What should I do now?” for a next step from Pip.
 - Send “What’s in the next 30 minutes?” to see active reminders due within that window.
 - Say when the window is empty. Keep each question and answer in chat.
+
+## Prototype usability refinements
+
+- Keep text actions in chat and pinned prompts at least 48 × 48 CSS px before device-preview scaling.
+- Keep a short pinned prompt within the top third when it fits. Let a taller prompt use the space between the header and composer while retaining at least 96 px for conversation.
+- Let oversized prompt cards scroll vertically. Keep horizontal swiping between prompts available.
+- Title a saved feed review “Edit bottle” or “Edit nursing”. Name the original occurrence time and explain that Save changes updates this entry.
+- Present a saved handoff's last recorded feed, running sleep timer, and next agreed reminder together before other care details.
+- Label the handoff as a saved snapshot with its author and capture time. Keep later record changes out of that snapshot.
+- Keep “Type instead” reachable in multimodal capture, including when microphone access or on-device recognition fails.
+- Type capture details in the same bottom composer. Keep pending cards visible and require Confirm to save them.
+- When camera access fails, explain that typing and available voice input still work.
+- When Hold to talk fails after speech arrives, keep the recognized words in the typing composer. Let the caregiver check and send them.
+- Check a 375 px Fit preview, desktop device previews, both themes, and enlarged text.
+- Check a saved feed edit, a handoff with no timer or reminder, and unavailable capture with an existing pending card.
 
 ## Acceptance checks
 

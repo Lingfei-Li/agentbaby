@@ -267,7 +267,7 @@ async function startDictation(bar,target,onFinal,sessionMode=false){
   stopSpeech();
   const strip=document.createElement("div");
   strip.className="voice-strip";
-  strip.innerHTML=(sessionMode?exitModeButton():"")+'<span role="status">Starting mic…</span><canvas width="280" height="36" aria-hidden="true"></canvas>'+(sessionMode?"":button("Stop","inline-stop",{kind:"quiet"}));
+  strip.innerHTML=(sessionMode?exitModeButton():"")+'<span role="status">Starting mic…</span><canvas width="280" height="36" aria-hidden="true"></canvas>'+(sessionMode?button("Type instead","multi-type",{kind:"quiet"}):button("Stop","inline-stop",{kind:"quiet"}));
   bar.classList.add("dictating");bar.append(strip);
   const turn={bar,strip,prefix:target?.value||""};speechTurn=turn;
   const status=strip.querySelector('[role=status]');
@@ -735,7 +735,7 @@ async function startPreview(){
     cameraStatus("Live camera · starting recognition…");
     try{const model=await loadVision();if(session===cameraSession)scanPreview(model,session);}
     catch{if(session===cameraSession)cameraStatus("Live camera · recognition unavailable");}
-  }catch{if(session===cameraSession)cameraStatus("Camera unavailable");}
+  }catch{if(session===cameraSession)cameraStatus("Camera unavailable. Type instead, or use voice if available.");}
   finally{if(session===cameraSession)cameraWaiting=false;}
 }
 let voiceSample="Breast milk, 30 mL, left";
@@ -758,7 +758,7 @@ function openMultimodal(){
   video.setAttribute("aria-label","Live capture preview");phone.prepend(video);
   document.querySelector("#head").innerHTML='<div class="baby-identity">'+pipMark(true)+'<strong class="baby-label">'+esc(db.baby?.name||"agentbaby")+'</strong></div>';
   screen.innerHTML='<div class="listening-hint">Speak or show me a care item. I’ll pick out the details for you to confirm.</div><p id="scene-status" role="status">Starting camera…</p><div id="capture-drafts" aria-live="polite"></div>';
-  document.querySelector("#foot").innerHTML='<div class="composer-wrap"><div class="recommendations" id="voice-completions" role="group" aria-label="Spoken care details" hidden></div><div class="capture-bar" id="multi-bar">'+exitModeButton()+'<span role="status">Mic unavailable</span><span class="silent-wave" aria-hidden="true"></span></div></div>'+bottomTabs();
+  document.querySelector("#foot").innerHTML='<div class="composer-wrap"><div class="recommendations" id="voice-completions" role="group" aria-label="Spoken care details" hidden></div><div class="capture-bar" id="multi-bar">'+exitModeButton()+'<span role="status">Mic unavailable</span>'+button("Type instead","multi-type",{kind:"quiet"})+'</div></div>'+bottomTabs();
   document.querySelector("#panel").innerHTML=captureTestControls();
   document.querySelector("#multi-bar button").focus({preventScroll:true});
   chatPhotos.schedule();
@@ -767,7 +767,15 @@ function openMultimodal(){
 function resumeMultimodal(){
   if(!multimodal || document.hidden)return;
   startPreview();
-  if(!speechTurn)startDictation(document.querySelector("#multi-bar"),null,captureWords,true);
+  if(!speechTurn && !multimodal.typing)startDictation(document.querySelector("#multi-bar"),null,captureWords,true);
+}
+function typeDuringCapture(){
+  if(!multimodal || multimodal.typing)return;
+  multimodal.typing=true;
+  stopSpeech();
+  const bar=document.querySelector("#multi-bar");
+  bar.innerHTML=exitModeButton()+'<form data-form="capture-note" class="capture-type-form"><input name="text" aria-label="Type capture details" placeholder="add care details" autocomplete="off" enterkeyhint="send" maxlength="320" required><button type="submit" aria-label="Update pending care"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></form>';
+  bar.querySelector("input").focus({preventScroll:true});
 }
 function closeMultimodal(destination){
   if(!multimodal)return;
@@ -784,10 +792,10 @@ function captureObject(item,manual=false){
   if(!multimodal.drafts.has(category))captureWords(item);
 }
 function captureWords(words){
-  if(!multimodal)return;
+  if(!multimodal)return false;
   const text=words.toLowerCase().replace(/\bbreed\b/g,"feed");
   const category=/diaper|nappy|wet|dirty/.test(text)?"diaper":/\bnap\b|\bsleep\b/.test(text)?"sleep":/milk|bottle|feed|nurs|breast|pump|\bml\b|milliliter|millilitre|\boz\b/.test(text)?"feed":multimodal.lastCategory;
-  if(!category)return;
+  if(!category)return false;
   const pending=multimodal.drafts.get(category);
   const d=pending||{id:uid(),at:now(),category,kind:category==="feed"?"Feed":category==="sleep"?"Nap":"Unspecified",amount:"",unit:"",detail:""};
   if(category==="feed"){
@@ -800,6 +808,7 @@ function captureWords(words){
   }else if(category==="diaper" && /wet|dirty|dry|mixed|both/.test(text)){d.kind=/mixed|both/.test(text)||(/wet/.test(text)&&/dirty/.test(text))?"Both":/wet/.test(text)?"Wet":/dry/.test(text)?"Dry":"Dirty";}
   multimodal.lastCategory=category;multimodal.drafts.set(category,d);paintCaptureDrafts();
   showCompletions([category,d.kind,d.amount+d.unit,d.detail].join(" "),true);
+  return true;
 }
 function captureLabel(d){
   return [d.category==="diaper"?"Diaper change":eventName(d),eventNote(d)].filter(Boolean).join(" · ");
@@ -1153,8 +1162,9 @@ function eventView(){
   const kinds=d.category==="feed"?(["Breast milk","Feed"].includes(d.kind)?[d.kind,"Bottle","Nursing"]:["Bottle","Nursing"]):d.category==="sleep"?["Nap","Night sleep","Sleep"]:["Wet","Dirty","Both","Dry","Unspecified"];
   const detail=d.category==="feed"&&d.amount?d.amount+(d.unit?" "+d.unit:" · choose a unit"):d.category==="sleep"&&d.end?"Ends "+timeLabel(d.end):d.note||"Optional";
   const detailLabel=d.category==="feed"?"Amount and notes":d.category==="sleep"?"End time and notes":"Notes";
-  const qualifier=d.transcript?"Check the details before adding this to your timeline.":"Add only the details you know.";
-  return title(d.detectedDiaper?"Log a diaper change?":d.transcript?"Review what I heard":d.id?"Edit entry":"Log "+labels[d.category].toLowerCase(),qualifier)+
+  const original=d.id&&db.events.find(e=>e.id===d.id);
+  const qualifier=original?"Editing my "+eventName(original).toLowerCase()+" from "+timeLabel(original.at)+". Save changes updates this entry.":d.transcript?"Check the details before adding this to your timeline.":"Add only the details you know.";
+  return title(original?"Edit "+eventName(original).toLowerCase():d.detectedDiaper?"Log a diaper change?":d.transcript?"Review what I heard":"Log "+labels[d.category].toLowerCase(),qualifier)+
     (d.transcript?'<div class="callout"><strong>Transcript</strong><br>'+esc(d.transcript)+'</div>':"")+
     form("event",'<div class="fields"><label>'+esc(labels[d.category])+' type<select name="kind">'+options(kinds,d.kind)+'</select></label><label>'+
     (d.category==="sleep"?"Started at":"Time")+'<input name="at" type="datetime-local" value="'+dateValue(d.at)+'" required></label></div><div class="event-summary section-end">'+
@@ -1397,6 +1407,16 @@ root.addEventListener("submit",event=>{
     if(composerTyping && note){homeNote="";submitComposerMessage(note);}
     return;
   }
+  if(action==="capture-note" && multimodal){
+    const note=data.get("text").trim();
+    if(note && captureWords(note))formEl.reset();
+    else if(note){
+      const input=formEl.elements.text;
+      input.setCustomValidity("Tell me which care item: bottle, diaper, or sleep. Your words are still here.");
+      input.reportValidity();
+    }
+    return;
+  }
 
   if(action==="event" && draft){
     if(draft.camera){draft.amount=data.get("amount");draft.unit=data.get("unit");data.set("kind","Bottle");}
@@ -1414,6 +1434,7 @@ root.addEventListener("click",event=>{
   if(action==="multi-close"){closeMultimodal();return;}
   if(action==="composer-mode"){setComposerMode(!composerTyping);return;}
   if(action==="multi-open"){openMultimodal();return;}
+  if(action==="multi-type"){typeDuringCapture();return;}
   if(multimodal){
     if(el.closest(".tabs") && action.startsWith("nav-")){closeMultimodal(action.slice(4));return;}
     if(action==="compose-detail")captureWords(el.closest(".recommendations").dataset.category+" "+id);
@@ -1688,7 +1709,10 @@ document.querySelector("#calendar-suggestion").addEventListener("submit",event=>
   else screen.focus({preventScroll:true});
   if(!affected.sample)changedWithoutRender(decision==="accept"?"Reminder added.":"Suggestion declined.");
 });
-root.addEventListener("input",e=>{if(e.target.id==="home-note"){homeNote=e.target.value;showCompletions(homeNote);}});
+root.addEventListener("input",e=>{
+  if(e.target.id==="home-note"){homeNote=e.target.value;showCompletions(homeNote);}
+  if(e.target.matches(".capture-type-form input"))e.target.setCustomValidity("");
+});
 window.addEventListener("pagehide",()=>{stopPreview();stopSpeech();});
 window.addEventListener("pageshow",resumeMultimodal);
 document.addEventListener("visibilitychange",()=>{if(multimodal){if(document.hidden)stopPreview();else resumeMultimodal();}if(document.hidden && view==="camera-scenes")go("camera");if(document.hidden)stopSpeech();});
@@ -1968,7 +1992,9 @@ deviceSelect.addEventListener("change",()=>{
 });
 window.visualViewport?.addEventListener("resize",sizeDevice);
 window.addEventListener("resize",sizeDevice);
-new ResizeObserver(sizeDevice).observe(stageWrap.parentElement);
+const deviceObserver=new ResizeObserver(sizeDevice);
+deviceObserver.observe(stageWrap.parentElement);
+deviceObserver.observe(document.querySelector(".rail"));
 sizeDevice();
 function openNoticeDetail({kind:pushKind,reminder,id:noticeId}){
 if(Object.hasOwn(careTypes,pushKind)){

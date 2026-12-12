@@ -37,6 +37,11 @@ final class PipTraceTests: XCTestCase {
         for field in ["A 60 mL bottle", "UnavailablePipModel", "error", "Failed", "I couldn’t complete"] {
             XCTAssertTrue(trace.contains(field), "Trace is missing \(field)")
         }
+        let copyAll = app.buttons["developerCopyAll"]
+        copyAll.tap()
+        XCTAssertEqual(copyAll.label, "Copied")
+        app.buttons["developerCopyPayloadSections"].tap()
+        app.buttons["Copy request"].tap()
 
         app.navigationBars.buttons["Traces"].tap()
         app.navigationBars.buttons["LLM"].tap()
@@ -54,6 +59,87 @@ final class PipTraceTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Chat · Failed"].exists)
         app.buttons["Clear"].tap()
         XCTAssertTrue(app.staticTexts["No log entries yet"].exists)
+    }
+
+    @MainActor
+    func testDeveloperLogFilterCombinationsAndCareReset() {
+        let app = launch(providerUnavailable: true)
+        send("Synthetic handoff filter check", in: app)
+        let failure = app.staticTexts["I couldn’t complete that request. Try again or use Manual entry."]
+        XCTAssertTrue(failure.waitForExistence(timeout: 8))
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Developer"].tap()
+        app.buttons["Developer Log"].tap()
+
+        let level = app.descendants(matching: .any)["developerLogLevel"].firstMatch
+        let category = app.descendants(matching: .any)["developerLogCategory"].firstMatch
+        let failedTurn = app.staticTexts["Chat · Failed"]
+        XCTAssertTrue(failedTurn.exists)
+
+        level.tap()
+        app.buttons["Info"].tap()
+        XCTAssertFalse(failedTurn.exists)
+        XCTAssertTrue(app.staticTexts["Write care ledger"].firstMatch.exists)
+        category.tap()
+        app.buttons["LLM"].tap()
+        XCTAssertTrue(app.staticTexts["No matching entries"].exists)
+        capture("Developer Log - Info and LLM empty state", in: app)
+        level.tap()
+        app.buttons["Error"].tap()
+        XCTAssertTrue(failedTurn.exists)
+        capture("Developer Log - Error and LLM", in: app)
+        failedTurn.tap()
+        let details = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Synthetic handoff filter check")).firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        XCTAssertTrue(details.label.contains("UnavailablePipModel"))
+        XCTAssertTrue(details.label.contains("Failed"))
+        app.navigationBars.buttons["Developer Log"].tap()
+        level.tap()
+        app.buttons["All levels"].tap()
+        XCTAssertTrue(failedTurn.exists)
+        category.tap()
+        app.buttons["Storage"].tap()
+        XCTAssertTrue(app.staticTexts["No matching entries"].exists)
+        category.tap()
+        app.buttons["All categories"].tap()
+        XCTAssertTrue(failedTurn.exists)
+        XCTAssertTrue(app.staticTexts["Write care ledger"].firstMatch.exists)
+        app.buttons["Clear"].tap()
+        XCTAssertTrue(app.staticTexts["No log entries yet"].exists)
+
+        app.navigationBars.buttons["Developer"].tap()
+        app.buttons["LLM"].tap()
+        app.buttons["Traces"].tap()
+        XCTAssertTrue(app.staticTexts["No traces yet"].exists)
+        app.navigationBars.buttons["LLM"].tap()
+        app.navigationBars.buttons["Developer"].tap()
+        app.navigationBars.buttons["Settings"].tap()
+
+        app.tabBars.buttons["Chat"].tap()
+        send("Synthetic reset check", in: app)
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Developer"].tap()
+        app.buttons["Developer Log"].tap()
+        XCTAssertTrue(failedTurn.waitForExistence(timeout: 8))
+        app.navigationBars.buttons["Developer"].tap()
+        app.navigationBars.buttons["Settings"].tap()
+        app.buttons["Reset to sample data"].tap()
+        app.alerts.buttons["Replace care data"].tap()
+        XCTAssertTrue(app.staticTexts["Sample data restored."].exists)
+        app.buttons["Developer"].tap()
+        app.buttons["Developer Log"].tap()
+        XCTAssertTrue(app.staticTexts["No log entries yet"].exists)
+        app.navigationBars.buttons["Developer"].tap()
+        app.buttons["LLM"].tap()
+        app.buttons["Traces"].tap()
+        XCTAssertTrue(app.staticTexts["No traces yet"].exists)
+    }
+
+    @MainActor private func capture(_ name: String, in app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     @MainActor private func launch(providerUnavailable: Bool = false) -> XCUIApplication {

@@ -26,15 +26,18 @@
 - Pass the simulator UDID explicitly to build, test, install, launch, and capture commands.
 - Use a DerivedData directory inside this worktree for Xcode builds.
 - Record any replacement worktree or simulator here before using it.
+- Use the shared local development bundle ID from the [signing handoff](../../coding-agent-setup/ios/dev-signing-handoff.md).
+- Check the built `CFBundleIdentifier` before installing or launching the app.
 
 | Resource | Assigned value |
 | --- | --- |
 | Worktree | `/Users/rouyiding/.codex/worktrees/ios-observability/AgentBaby` |
-| Branch | `codex/ios-observability` |
+| Branch | `codex/ios-developer-log-handoff` |
 | DerivedData | `/Users/rouyiding/.codex/worktrees/ios-observability/AgentBaby/.derivedData` |
 | Simulator | AgentBaby iOS Observability |
 | Device | iPhone 18 Pro · iOS 27.2 |
 | Simulator UDID | `4ED029DC-7A57-4DB6-BAC7-82A71419F1F6` |
+| Local development bundle ID | `agentbaby.cslilingfei.gmail.com` |
 
 ## Responsibilities
 

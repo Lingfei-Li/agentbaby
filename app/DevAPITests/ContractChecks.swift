@@ -73,6 +73,11 @@ struct ContractChecks {
             try check(entry?.category == .api && entry?.level == .info, "classify a pending manual response")
             try check(entry?.payload.contains("fixture-value") == true && entry?.payload.contains("synthetic-output") == true &&
                       entry?.payload.contains("fixture-cookie") == false, "keep raw payloads and mask credentials in the activity log")
+            let sections = entry?.sections ?? []
+            try check(sections.map(\.title) == ["Request", "Response"], "keep request and response copy sections")
+            try check(sections[0].text.hasSuffix(pending.request.body ?? "") &&
+                      sections[1].text.hasSuffix(pending.response?.rawBody ?? "") &&
+                      !DeveloperTextSection.document(sections).contains("fixture-cookie"), "copy raw bodies with masked headers")
         }
         let conflict = try await api.invoke(turn, token: "test")
         try check(count == 2 && conflict.response?.status == 409 && conflict.response?.body.contains("manual-1") == true,
