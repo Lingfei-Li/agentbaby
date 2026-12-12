@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P0 · Debug preview implemented · Use typed tools in Track.** The tool and storage checks pass. Keep the current default while the on-device candidate misses held-out intent cases. Compare a stronger local model and recheck exact tool arguments and final state. [Track tool calls](specs-overview.md#track-tool-calls) · [Plan PR](https://github.com/Lingfei-Li/agentbaby/pull/65)
+
 - **P1 · Verified locally · Verify the merged Developer Log handoff.** Debug and Release builds passed on the Observability simulator. Both tests named in [handoff 42](https://github.com/Lingfei-Li/agentbaby/issues/42) passed. Added checks for combined filters, manual and care-reset clearing, and Release UI exclusion. [Verification and screenshots](developer-log-handoff-verification.md) · [Developer Log contract](specs-overview.md#debug-activity-and-capability-catalog)
 
 - **P1 · Dev verified · Add the API latency dashboard.** Deployed 20 panels. Verified all 11 live log queries, seven native metric charts, and exact dashboard readback. [Live dashboard and runbook](api-tracing.md#live-dashboard) · [PR #61](https://github.com/Lingfei-Li/agentbaby/pull/61)
