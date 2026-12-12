@@ -37,6 +37,11 @@ final class PipTraceTests: XCTestCase {
         for field in ["A 60 mL bottle", "UnavailablePipModel", "error", "Failed", "I couldn’t complete"] {
             XCTAssertTrue(trace.contains(field), "Trace is missing \(field)")
         }
+        let copyAll = app.buttons["developerCopyAll"]
+        copyAll.tap()
+        XCTAssertEqual(copyAll.label, "Copied")
+        app.buttons["developerCopyPayloadSections"].tap()
+        app.buttons["Copy request"].tap()
 
         app.navigationBars.buttons["Traces"].tap()
         app.navigationBars.buttons["LLM"].tap()

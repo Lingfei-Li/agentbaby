@@ -5,6 +5,26 @@ import FoundationNetworking
 #endif
 import Observation
 
+struct DeveloperTextSection {
+    let title: String
+    let text: String
+
+    static func document(_ sections: [Self]) -> String {
+        sections.map { "\($0.title)\n\($0.text)" }.joined(separator: "\n\n")
+    }
+
+    static func jsonSections(in text: String) -> [Self] {
+        guard let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { return [] }
+        return json.keys.sorted().compactMap { key in
+            guard let value = json[key] else { return nil }
+            if let string = value as? String { return Self(title: key, text: string) }
+            guard let data = try? JSONSerialization.data(withJSONObject: value,
+                                                        options: [.fragmentsAllowed, .prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return nil }
+            return Self(title: key, text: String(decoding: data, as: UTF8.self))
+        }
+    }
+}
+
 @MainActor @Observable
 final class DebugActivity {
     enum Category: String, CaseIterable {
@@ -27,6 +47,7 @@ final class DebugActivity {
         let level: Level
         let title: String
         let payload: String
+        let sections: [DeveloperTextSection]?
     }
 
     static let shared = DebugActivity()
@@ -37,8 +58,9 @@ final class DebugActivity {
         append(category, title, level: level, payload: Self.pretty(fields, maximumBytes: 32_768))
     }
 
-    private func append(_ category: Category, _ title: String, level: Level, payload: String) {
-        entries.insert(Entry(category: category, level: level, title: title, payload: payload), at: 0)
+    private func append(_ category: Category, _ title: String, level: Level, payload: String,
+                        sections: [DeveloperTextSection]? = nil) {
+        entries.insert(Entry(category: category, level: level, title: title, payload: payload, sections: sections), at: 0)
         if entries.count > 100 { entries.removeLast() }
     }
 
@@ -47,9 +69,10 @@ final class DebugActivity {
         record(.api, title, level: level, fields)
     }
 
-    func recordHTTPExchange(_ title: String, status: Int?, payload: String, session: UUID) {
+    func recordHTTPExchange(_ title: String, status: Int?, payload: String, session: UUID,
+                            sections: [DeveloperTextSection]? = nil) {
         guard session == self.session else { return }
-        append(.api, title, level: Self.httpLevel(status), payload: payload)
+        append(.api, title, level: Self.httpLevel(status), payload: payload, sections: sections)
     }
 
     nonisolated private static func httpLevel(_ status: Int?) -> Level {

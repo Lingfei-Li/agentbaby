@@ -39,7 +39,7 @@ struct DevPipView: View {
                 Button("Verify synthetic content bundle") { start(.manifest) }
                     .disabled(active != nil)
             }
-            Section("Synthetic Pip turn") {
+            Section {
                 Text(SyntheticPipTurn.fixture)
                 if !AppleGuestAppAttest.isSupported {
                     Text("Guest samples require App Attest on an iPhone. Local Pip is available.")
@@ -63,18 +63,44 @@ struct DevPipView: View {
                     .buttonStyle(.borderless)
                     .disabled(active != nil || clock.date < retryAt)
                 }
+            } header: {
+                DeveloperCopySectionHeader(title: "Synthetic Pip turn", identifier: "developerCopySyntheticTurn") { sampleText }
             }
             if active != nil {
                 Button("Cancel") { active = nil; status = "Stopped waiting." }
             }
-            if !status.isEmpty { Text(status) }
+            if !status.isEmpty {
+                Section {
+                    Text(status)
+                } header: {
+                    DeveloperCopySectionHeader(title: "Result", identifier: "developerCopySyntheticResult") { status }
+                }
+            }
         }
         .navigationTitle("Dev API").modifier(ThemedPage())
+        .developerCopyAll {
+            var sections = [DeveloperTextSection(title: String(localized: "Synthetic Pip turn"), text: sampleText)]
+            if !status.isEmpty { sections.append(.init(title: String(localized: "Result"), text: status)) }
+            return DeveloperTextSection.document(sections)
+        }
         .onDisappear { active = nil }
         .task(id: active?.id) {
             guard let request = active else { return }
             await perform(request)
         }
+    }
+
+    private var sampleText: String {
+        var lines = [SyntheticPipTurn.fixture]
+        if !AppleGuestAppAttest.isSupported {
+            lines.append(String(localized: "Guest samples require App Attest on an iPhone. Local Pip is available."))
+        } else if signedInIdentity != nil {
+            lines.append(useGuest ? String(localized: "Run as guest: On") : String(localized: "Run as guest: Off"))
+        } else {
+            lines.append(String(localized: "This sample runs as a guest."))
+        }
+        if let turnID = previous?.turn.id { lines.append("turnId: \(turnID)") }
+        return lines.joined(separator: "\n")
     }
 
     private func start(_ action: Action) {

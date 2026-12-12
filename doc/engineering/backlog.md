@@ -39,7 +39,15 @@
 
 ## Existing engineering work
 
-- **P1 · Implemented · Show the installed Git revision in Settings.** Check that the seven-character commit and timestamp below the list match the checkout used to build the installed app. [Installed app version spec](specs-overview.md#installed-ios-app-version)
+- **P1 · Implemented · Copy Developer text.** Check full and section copies for logs, traces, API output, and catalog details. Compare the copied API body with the captured response. [Developer copy spec](specs-overview.md#copying-developer-text)
+
+- **P1 · Implemented · Align the File storage export icon.** Check the icon and size in the `records.sqlite` row and verify the row still opens the Files picker. [Native component checks](../design/specs.md#remaining-native-component-checks)
+
+- **P1 · Implemented · Open tool and skill details from the LLM menu.** Verify that a tool opens and shows a matching skill example, and a skill opens and shows an expected result. [Capability catalog spec](specs-overview.md#debug-activity-and-capability-catalog)
+
+- **P1 · Implemented · Move sample reset into Developer.** Check that the action opens from Developer and that cancel, confirm, and relaunch preserve the expected records. [Sample reset spec](specs-overview.md#native-sample-calendar)
+
+- **P1 · Implemented · Show the installed Git revision in Settings.** Check the seven-character commit, source branch, and commit time to the minute with its original time zone offset. [Installed app version spec](specs-overview.md#installed-ios-app-version)
 
 - **P1 · Deployed to dev, signed-in retest pending · DeepSeek V4.1 Flash 1017 for Pip turns.** The consolidated API build from `d8080e9` passed 19 local tests. Verify a signed-in fresh turn and exact replay in dev. [Pip agent turns](specs-overview.md#pip-agent-turns)
 

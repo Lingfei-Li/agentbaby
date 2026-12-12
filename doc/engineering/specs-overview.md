@@ -440,7 +440,8 @@ flowchart LR
 - Check all 80 fixture rows with `node app/CalendarTests/check-fixture.mjs`.
 - Keep preview rows out of caregiver history, Pip lookups, and notification scheduling.
 - Show the five sample chat exchanges with yesterday’s local times while the sample calendar is active.
-- After confirmation in Settings or Developer → Database, replace local care, chat, reminders, suggestions, handoffs, and action history with linked records in one SQLite transaction.
+- Expose Reset to sample data in Settings → Developer and in Developer → Database in Debug builds.
+- After confirmation, replace local care, chat, reminders, suggestions, handoffs, and action history with linked records in one SQLite transaction.
 - Use the reset timestamp for recent care, chat, handoffs, the active nap, and upcoming reminders and suggestions. Use the prior week’s local dates for older history. Keep completed care and past handoffs at or before the reset time.
 - Seed pending, accepted, and declined reminder suggestions. Link the accepted suggestion to its reminder. Link seeded chat actions to the saved messages and care records.
 - Keep existing profile, account, photos, preferences, bottle template, and routine. Fill missing profile, routine, and bottle template fields with sample values.
@@ -469,9 +470,10 @@ flowchart LR
 
 ## Installed iOS app version
 
-- Capture the Git commit and ISO 8601 committer timestamp from the source checkout at build time in Debug and Release.
-- Show the seven-character commit and timestamp below the main Settings list. Show `App Ver. Unavailable` when Git metadata is missing.
-- Verify that both lines in Settings match the commit used to build the installed app.
+- Capture the Git commit, committer timestamp, and checked-out branch at build time in Debug and Release.
+- Show the seven-character commit and branch below the main Settings list, with the timestamp on the next line. Show `Detached HEAD` when the build uses a detached commit. Show `App Ver. Unavailable` when Git metadata is missing.
+- Display the committer timestamp as `yyyy-MM-dd HH:mm ±HH:mm` with the original Git time zone offset.
+- Verify that the SHA, timestamp, and branch in Settings match the source checkout used to build the installed app.
 
 ## On-device data inspection
 
@@ -502,6 +504,14 @@ flowchart LR
 - Show each request, bounded conversation context, composer selections, model prompts, routing and extraction stages, outputs, and timings. Show the visible reply or failure when the app applies a turn.
 - Include message replays and synthetic Dev API turns. Exclude HTTP credentials. Keep trace contents local to the debug viewer and out of release builds and external logs.
 
+## Copying Developer text
+
+- Provide Copy all for Developer logs, traces, API output, tool and skill details, file inventories, preferences, and database listings and records.
+- Copy only matching entries when the Developer Log is filtered.
+- Offer individual copy actions for visible sections and structured payload fields. Keep entire payloads available to copy in their displayed form.
+- Copy exact API tester bodies and displayed headers. Preserve existing masking for credential headers and account log fields.
+- Write copied text to the local iOS pasteboard only after a tap. Verify full and section copies with synthetic data on the simulator.
+
 ## Timeline reminder suggestions
 
 - Save real proposals with their source so a replay finds the pending proposal or its decision.
@@ -527,7 +537,9 @@ flowchart LR
 - Show HTTP status and elapsed time. Classify successful HTTP responses as info, redirects, throttling, and cancellations as warnings, and other HTTP and transport failures as errors. Show database open and save failures with elapsed time and a safe error code.
 - Redact account payloads and URL credentials, fragments, and signed query values in general activity entries. Keep up to 100 activity entries and 50 LLM traces in memory in Debug. Show a size summary for general activity payloads over 32 KiB.
 - Clear the combined feed with Clear or a successful care reset. Completions from requests and traces started before a clear stay cleared. Verify category and severity filters together, unfiltered details, and clear during an in-flight request.
-- List the bundled native tool catalog and the same ML skill library used by inference in Debug → Pip Tools & Skills. Load both offline as app resources.
+- List the bundled native tools and the same ML skill library used by inference under Settings → Developer → LLM. Load both offline as app resources.
+- Open each tool and skill for its identifier and description. Show whether a tool can change care data.
+- Show bundled examples with the caregiver message, selected action, and expected result when present. If an entry has no examples of its own, show examples that select it as the action.
 - Keep the Agent actions journal separate from the capability catalog.
 - Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.
 - Mark actions triggered by a caregiver message as reactive. Use proactive for an autonomous model action with no source message.

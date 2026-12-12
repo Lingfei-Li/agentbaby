@@ -165,13 +165,8 @@ struct PipTraceView: View {
             }
             ForEach(log.entries) { entry in
                 NavigationLink {
-                    ScrollView {
-                        Text(verbatim: entry.json)
-                            .font(CareTypography.footnote.monospaced())
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(16)
-                            .accessibilityIdentifier("pipTracePayload")
-                    }.navigationTitle("Trace").modifier(ThemedPage())
+                    DeveloperTextDetail(text: entry.json, identifier: "pipTracePayload")
+                        .navigationTitle("Trace").modifier(ThemedPage())
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: entry.source).font(CareTypography.headline)
@@ -185,6 +180,9 @@ struct PipTraceView: View {
             }
         }
         .navigationTitle("Traces").modifier(ThemedPage())
+        .developerCopyAll(disabled: log.entries.isEmpty) {
+            log.entries.map(\.json).joined(separator: "\n\n")
+        }
     }
 }
 #endif
