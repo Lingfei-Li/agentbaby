@@ -31,7 +31,7 @@ final class CareDatabase {
     private let decoder = JSONDecoder()
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-    init(file: URL) throws {
+    private static func openConnection(at file: URL) throws -> OpaquePointer {
         var handle: OpaquePointer?
         var flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
         #if os(iOS)
@@ -42,7 +42,11 @@ final class CareDatabase {
             sqlite3_close(handle)
             throw Failure(code: result)
         }
-        connection = handle
+        return handle
+    }
+
+    init(file: URL) throws {
+        connection = try Self.openConnection(at: file)
         try check(sqlite3_busy_timeout(connection, 3_000))
         try execute("PRAGMA journal_mode = DELETE")
         try execute("PRAGMA synchronous = FULL")
@@ -52,10 +56,26 @@ final class CareDatabase {
 
     deinit { sqlite3_close(connection) }
 
+    func backup(to file: URL) throws {
+        let handle = try Self.openConnection(at: file)
+        defer { sqlite3_close(handle) }
+        guard let backup = sqlite3_backup_init(handle, "main", connection, "main") else {
+            throw Failure(code: sqlite3_errcode(handle))
+        }
+        let copied = sqlite3_backup_step(backup, -1)
+        let finished = sqlite3_backup_finish(backup)
+        guard copied == SQLITE_DONE else { throw Failure(code: copied) }
+        try check(finished)
+    }
+
     func initialize(importLegacy: () throws -> Bool) throws -> Bool {
         try transaction {
             let version = try read("PRAGMA user_version") { sqlite3_column_int($0, 0) }.first
             if version == 1 {
+                try execute("ALTER TABLE chat ADD COLUMN verified_tracking_reply INTEGER")
+                try execute("PRAGMA user_version = 2")
+            }
+            if version == 1 || version == 2 {
                 return try read("SELECT value FROM metadata WHERE key = 'legacy_imported'") {
                     sqlite3_column_int($0, 0) == 1
                 }.first == true
@@ -73,7 +93,8 @@ final class CareDatabase {
                     resolved INTEGER,
                     add_entry INTEGER,
                     suggestion_id TEXT,
-                    pending_entries BLOB
+                    pending_entries BLOB,
+                    verified_tracking_reply INTEGER
                 );
                 CREATE INDEX chat_visible ON chat(position) WHERE text <> '';
                 CREATE INDEX chat_open_offers ON chat(offer) WHERE offer IS NOT NULL AND resolved IS NOT 1;
@@ -97,7 +118,7 @@ final class CareDatabase {
             }
             let imported = try importLegacy()
             if imported { try execute("INSERT INTO metadata VALUES ('legacy_imported', 1)") }
-            try execute("PRAGMA user_version = 1")
+            try execute("PRAGMA user_version = 2")
             return imported
         }
     }
@@ -156,7 +177,7 @@ final class CareDatabase {
         try execute("DELETE FROM message_actions; DELETE FROM chat; DELETE FROM agent_actions")
     }
 
-    private static let chatColumns = "id, sent_at, caregiver, text, offer, resolved, add_entry, suggestion_id, pending_entries"
+    private static let chatColumns = "id, sent_at, caregiver, text, offer, resolved, add_entry, suggestion_id, pending_entries, verified_tracking_reply"
 
     func chatPage(limit: Int, before cursor: Int64? = nil, including reply: UUID? = nil) throws -> ChatPage {
         guard limit > 0, limit < Int.max else { return ChatPage(lines: [], oldest: nil, hasOlder: false) }
@@ -222,14 +243,14 @@ final class CareDatabase {
     }
 
     func insertChat(_ line: ChatLine) throws {
-        try write("INSERT INTO chat (\(Self.chatColumns)) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", try chatValues(line))
+        try write("INSERT INTO chat (\(Self.chatColumns)) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", try chatValues(line))
     }
 
     func updateChat(_ line: ChatLine) throws {
         let values = try chatValues(line)
         try write("""
             UPDATE chat SET sent_at = ?, caregiver = ?, text = ?, offer = ?, resolved = ?,
-                add_entry = ?, suggestion_id = ?, pending_entries = ? WHERE id = ?
+                add_entry = ?, suggestion_id = ?, pending_entries = ?, verified_tracking_reply = ? WHERE id = ?
             """, Array(values.dropFirst()) + [values[0]])
     }
 
@@ -263,7 +284,8 @@ final class CareDatabase {
          .integer(line.caregiver ? 1 : 0), .text(line.text), line.offer.map { .text($0.rawValue) } ?? .null,
          line.resolved.map { .integer($0 ? 1 : 0) } ?? .null, line.addEntry.map { .integer($0 ? 1 : 0) } ?? .null,
          line.suggestionID.map { .text($0.uuidString) } ?? .null,
-         try line.pendingEntries.map { .blob(try encoder.encode($0)) } ?? .null]
+         try line.pendingEntries.map { .blob(try encoder.encode($0)) } ?? .null,
+         line.verifiedTrackingReply.map { .integer($0 ? 1 : 0) } ?? .null]
     }
 
     private func chatLine(from row: OpaquePointer, at column: Int32 = 0) throws -> ChatLine {
@@ -277,7 +299,8 @@ final class CareDatabase {
             caregiver: sqlite3_column_int(row, column + 2) != 0, text: text, offer: offer,
             resolved: optionalBool(row, at: column + 5), addEntry: optionalBool(row, at: column + 6),
             suggestionID: sqlite3_column_type(row, column + 7) == SQLITE_NULL ? nil : requiredUUID(from: row, at: column + 7),
-            pendingEntries: sqlite3_column_type(row, column + 8) == SQLITE_NULL ? nil : decode([CareEntry].self, from: row, at: column + 8)
+            pendingEntries: sqlite3_column_type(row, column + 8) == SQLITE_NULL ? nil : decode([CareEntry].self, from: row, at: column + 8),
+            verifiedTrackingReply: optionalBool(row, at: column + 9)
         )
     }
 

@@ -9,6 +9,7 @@
 
 - [Junior designer](<junior designer/agent.md>)
 - [Principal designer](<principal designer/agent.md>)
+- [iOS design engineer](../../ios/design_eng/agent.md) owns native component consistency and checks the iOS app against shared Design specs.
 
 ## How they work together
 

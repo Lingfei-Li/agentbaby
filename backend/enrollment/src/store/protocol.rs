@@ -209,12 +209,14 @@ impl Store {
     }
 
     pub(crate) async fn protocol_transact(&self, items: Vec<TransactWriteItem>) -> Result<bool> {
-        match self
-            .client
-            .transact_write_items()
-            .set_transact_items(Some(items))
-            .send()
-            .await
+        match agentbaby_telemetry::measure_result(
+            "dynamodb.transact_write_items",
+            self.client
+                .transact_write_items()
+                .set_transact_items(Some(items))
+                .send(),
+        )
+        .await
         {
             Ok(_) => Ok(true),
             Err(error)
@@ -231,15 +233,17 @@ impl Store {
     pub(crate) async fn reserve_proof(&self, proof: &Proof, now: u64) -> Result<()> {
         let mut item = Key::new(format!("DEVICE-PROOF#{}", proof.thumbprint), &proof.jti).item();
         item.insert("deleteAt".into(), n(proof.expires_at));
-        match self
-            .client
-            .put_item()
-            .table_name(&self.table)
-            .set_item(Some(item))
-            .condition_expression("attribute_not_exists(pk) OR deleteAt <= :now")
-            .expression_attribute_values(":now", n(now))
-            .send()
-            .await
+        match agentbaby_telemetry::measure_result(
+            "dynamodb.put_item",
+            self.client
+                .put_item()
+                .table_name(&self.table)
+                .set_item(Some(item))
+                .condition_expression("attribute_not_exists(pk) OR deleteAt <= :now")
+                .expression_attribute_values(":now", n(now))
+                .send(),
+        )
+        .await
         {
             Ok(_) => Ok(()),
             Err(error)
@@ -361,20 +365,22 @@ impl Store {
     ) -> Result<(Vec<(String, Document<T>)>, bool)> {
         let lower = after.unwrap_or(prefix);
         let end = format!("{prefix}\u{10ffff}");
-        let result = self
-            .client
-            .query()
-            .table_name(&self.table)
-            .key_condition_expression("pk = :pk AND sk BETWEEN :begin AND :end")
-            .expression_attribute_values(":pk", s(pk))
-            .expression_attribute_values(":begin", s(lower))
-            .expression_attribute_values(":end", s(&end))
-            .set_exclusive_start_key(after.map(|key| partition_key(pk, key)))
-            .limit(limit)
-            .consistent_read(true)
-            .send()
-            .await
-            .map_err(|_| Failure::Unavailable)?;
+        let result = agentbaby_telemetry::measure_result(
+            "dynamodb.query",
+            self.client
+                .query()
+                .table_name(&self.table)
+                .key_condition_expression("pk = :pk AND sk BETWEEN :begin AND :end")
+                .expression_attribute_values(":pk", s(pk))
+                .expression_attribute_values(":begin", s(lower))
+                .expression_attribute_values(":end", s(&end))
+                .set_exclusive_start_key(after.map(|key| partition_key(pk, key)))
+                .limit(limit)
+                .consistent_read(true)
+                .send(),
+        )
+        .await
+        .map_err(|_| Failure::Unavailable)?;
         let more = result
             .last_evaluated_key
             .as_ref()

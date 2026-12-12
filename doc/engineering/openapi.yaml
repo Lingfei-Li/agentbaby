@@ -2,9 +2,11 @@ openapi: 3.1.0
 info:
   title: agentbaby dev HTTP API
   version: 1.0.0
-  description: Client contract for the deployed Oregon dev gateway. Responses are JSON. Use synthetic data in dev.
+  description: Client contract for the Oregon dev gateway. Guest identity routes are available when enabled. The optional Pip REST transport can return server-sent events. Use synthetic data in dev.
     Protected lifecycle routes require an expiring synthetic account allowlist, and some require fresh device proof.
     Private care stays on-device.
+    Application responses include x-agentbaby-request-id for correlating Lambda timing logs and sampled X-Ray traces.
+    Gateway-generated responses may omit this header.
 servers:
 - url: https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com
   description: Oregon dev ($default stage)
@@ -698,12 +700,108 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AppError'
+  /v1/guest/challenges:
+    post:
+      operationId: createGuestChallenge
+      tags: [Identity]
+      summary: Issue a single-use App Attest challenge
+      description: Dev rollout only. Send an empty request with no query parameters.
+      security: []
+      responses:
+        '201':
+          description: Challenge expires after 120 seconds. Hash the ASCII challenge string as returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge, expiresInSeconds]
+                properties:
+                  challenge:
+                    type: string
+                    pattern: '^[A-Za-z0-9_-]{43}$'
+                  expiresInSeconds:
+                    const: 120
+        '400':
+          $ref: '#/components/responses/GuestIdentityError'
+        '429':
+          $ref: '#/components/responses/GuestIdentityThrottle'
+        '503':
+          $ref: '#/components/responses/GuestIdentityError'
+  /v1/guest/sessions:
+    post:
+      operationId: createGuestSession
+      tags: [Identity]
+      summary: Exchange an App Attest attestation or assertion for a Pip-only token
+      description: Dev rollout only. Send UTF-8 application/json up to 16 KiB with no query parameters.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [challenge, keyId, proofType, proof]
+              properties:
+                challenge:
+                  type: string
+                  pattern: '^[A-Za-z0-9_-]{43}$'
+                keyId:
+                  type: string
+                  description: The key ID returned by Apple DeviceCheck.
+                  contentEncoding: base64
+                proofType:
+                  enum: [attestation, assertion]
+                proof:
+                  type: string
+                  contentEncoding: base64
+      responses:
+        '201':
+          description: A guest credential for dev Pip turns.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, tokenType, expiresInSeconds]
+                properties:
+                  accessToken:
+                    type: string
+                  tokenType:
+                    const: Bearer
+                  expiresInSeconds:
+                    const: 600
+        '400':
+          $ref: '#/components/responses/GuestIdentityError'
+        '401':
+          $ref: '#/components/responses/GuestIdentityError'
+        '409':
+          description: challenge_unavailable, key_not_registered, or key_already_registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestIdentityError'
+        '429':
+          $ref: '#/components/responses/GuestIdentityThrottle'
+        '503':
+          $ref: '#/components/responses/GuestIdentityError'
   /v1/agent/turns:
     post:
       operationId: createAgentTurn
       tags:
       - Pip
-      summary: Run or replay one buffered synthetic Pip turn
+      summary: Run or replay one dev Pip turn
+      servers:
+      - url: https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com
+        description: Buffered Oregon HTTP API.
+      - url: https://{streamApiId}.execute-api.us-west-2.amazonaws.com/dev
+        description: Opt-in Oregon streaming REST API. Use the complete PipStreamUrl from stack outputs for this operation.
+        variables:
+          streamApiId:
+            default: stream-api-id
+            description: ID of the REST API from PipStreamUrl.
+      security:
+      - CognitoAccessToken: []
+      - GuestAccessToken: []
       description: Dev only. Send UTF-8 application/json (16 KiB maximum), no query parameters. The server
         screens input for common prompt-injection patterns before reserving a turn.
         Set model to choose an allowlisted Fireworks model. Omit it to use api_deepseek_v4.1_flash.
@@ -711,6 +809,9 @@ paths:
         Changed bytes for an already reserved ID conflict after input validation. Terminal provider results
         replay. Use a fresh ID after expiry or for an explicit new attempt. Five-second inference deadline.
         A disconnect can leave the turn running. Client cancellation must discard late results.
+        Guest credentials are accepted when guest identity is enabled.
+        The optional REST endpoint streams new assistant text. Admission failures, pending turns,
+        and replays keep their JSON response statuses. Receipts and quotas apply across both endpoints.
       requestBody:
         required: true
         content:
@@ -719,11 +820,20 @@ paths:
               $ref: '#/components/schemas/TurnInput'
       responses:
         '200':
-          description: Completed synthetic turn or its recorded output.
+          description: Completed turn or its recorded output.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TurnOutput'
+            text/event-stream:
+              schema:
+                type: string
+                description: >-
+                  REST endpoint only. A delta event carries JSON with text. A result event carries
+                  TurnOutput after the result is stored. An error event carries TurnError.
+                  Each event has one data line and a blank line. Preview deltas are provisional
+                  until the result event arrives. After an error or an interrupted stream, discard
+                  previews and retry with the same request bytes as appropriate.
         '202':
           description: Exact duplicate still in progress. Resubmit the identical bytes.
           content:
@@ -751,11 +861,13 @@ paths:
                 - $ref: '#/components/schemas/TurnError'
                 - $ref: '#/components/schemas/GatewayError'
         '403':
-          description: input_rejected. Input contains a blocked prompt-injection pattern or control character.
+          description: input_rejected for blocked input, or the gateway rejected a supplied bearer credential.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TurnError'
+                oneOf:
+                - $ref: '#/components/schemas/TurnError'
+                - $ref: '#/components/schemas/GatewayError'
         '409':
           description: turn_conflict.
           content:
@@ -1781,6 +1893,10 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Cognito access token for the dev pool and app client. ID tokens are rejected.
+    GuestAccessToken:
+      type: http
+      scheme: bearer
+      description: Opaque Pip-only token from the guest session endpoint.
     ErasureReceipt:
       type: apiKey
       in: header
@@ -1915,6 +2031,26 @@ components:
       schema:
         $ref: '#/components/schemas/LifecycleId'
   responses:
+    GuestIdentityError:
+      description: invalid_request, invalid_proof, or guest_session_unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/GuestIdentityError'
+    GuestIdentityThrottle:
+      description: Gateway or network rate limit.
+      headers:
+        Retry-After:
+          description: Seconds until retry when the application rate limiter denies the request.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            oneOf:
+            - $ref: '#/components/schemas/GuestIdentityError'
+            - $ref: '#/components/schemas/GatewayError'
     Auth:
       description: Missing or invalid access token. The handler returns authentication_required. API Gateway
         can return a message.
@@ -2051,6 +2187,16 @@ components:
         type: integer
         minimum: 1
   schemas:
+    GuestIdentityError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code]
+          properties:
+            code:
+              type: string
     Id:
       type: string
       format: uuid
@@ -2345,8 +2491,11 @@ components:
           type: string
           enum:
           - api_deepseek_v4.1_flash
+          - api_deepseek_v4.1_flash_1017
           - kimi_k3.1_pro
-          description: Optional Fireworks model selector. Omit it to use api_deepseek_v4.1_flash (accounts/fireworks/models/deepseek-v4p1-flash).
+          description: >-
+            Optional Fireworks model selector. Omit it to use api_deepseek_v4.1_flash.
+            Select api_deepseek_v4.1_flash_1017 for accounts/fireworks/models/deepseek-v4p1-flash-1017.
       examples:
       - turnId: synthetic-turn-01
         input: Explain how a prism separates white light.

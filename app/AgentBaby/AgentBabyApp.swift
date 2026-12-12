@@ -50,7 +50,7 @@ struct SampleDataResetButton: View {
                     } catch { status = "Couldn’t replace the care data. Try again." }
                 }
             } message: {
-                Text("This replaces care records, reminders, handoffs, and chat on this device with sample data and clears active timers. Your profile and account are kept.")
+                Text("This replaces care history, chat, reminders, handoffs, and the nap timer with sample data. Existing profile and account details are kept.")
             }
         if let status { Text(status) }
     }
@@ -81,8 +81,6 @@ struct CareHome: View {
     let replies: any PipReplyProvider
     let didReset: () -> Void
     @State private var confirmingReset = false
-    @State private var reviewingSuggestion: CareReminderSuggestion?
-    @State private var sampleSuggestion = CareReminderSuggestion(id: UUID(), title: "Pack my changing bag", due: Date.now.addingTimeInterval(45 * 60), source: "sample")
     @State private var profileName = ""
     @Environment(\.colorScheme) private var appearance
     @Environment(\.scenePhase) private var scene
@@ -96,7 +94,7 @@ struct CareHome: View {
             try? store.save([CareEntry(kind: .diaper)])
             try? store.appendChat((1...60).map { index in
                 ChatLine(date: .now.addingTimeInterval(Double(index - 60) * 60), caregiver: index.isMultiple(of: 2),
-                         text: "Saved conversation message \(index)")
+                         text: "Saved conversation message \(index)", verifiedTrackingReply: true)
             })
         }
         #endif
@@ -139,7 +137,6 @@ struct CareHome: View {
     @State private var chatScrollTarget: ChatScrollTarget?
     @State private var reviewMessageID: UUID?
     @State private var collapsedReview = false
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var routine = ""
     @State private var showingHistory = false
     @AppStorage(AppPreference.nightAppearance.rawValue) private var nightAppearance = AppPreference.nightAppearance.defaultValue
@@ -168,10 +165,12 @@ struct CareHome: View {
             tab = destination
         })) {
             captureHome
-                .tabItem { Label("Track", systemImage: "bubble.left") }
+                .tabItem { Label("Chat", systemImage: "bubble.left") }
                 .tag(Tab.track)
             timelinePage
-                .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    sharedComposer.background { TimelineEdgeWash(edge: .bottom, strength: .controls) }
+                }
                 .tabItem { Label("Timeline", systemImage: "list.bullet") }.tag(Tab.timeline)
             tabPanel("Guide") {
                 NavigationStack {
@@ -180,12 +179,10 @@ struct CareHome: View {
                             Button { showingHistory = true } label: {
                                 Label("See what happened last", systemImage: "clock.arrow.circlepath").frame(minHeight: 48)
                             }
-                            Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/A-Parents-Guide-to-Safe-Sleep.aspx")!) {
-                                Label("Check the sleep space", systemImage: "moon").frame(minHeight: 48)
-                            }
-                            Link(destination: URL(string: "https://www.healthychildren.org/English/ages-stages/baby/feeding-nutrition/Pages/how-often-and-how-much-should-your-baby-eat.aspx")!) {
-                                Label("Notice feeding cues", systemImage: "drop").frame(minHeight: 48)
-                            }
+                            Text(PipConversation.guidanceUnavailable)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("guideGuidanceAvailability")
+                                .frame(minHeight: 48)
                         }
                     }
                     .scrollContentBackground(.hidden).background(background)
@@ -218,52 +215,61 @@ struct CareHome: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
                 .tabItem { Label("Memory", systemImage: "book.closed") }.tag(Tab.memory)
             NavigationStack {
-                Form {
-                    Picker("Theme", selection: $nightAppearance) {
-                        Text("Forest").tag(true)
-                        Text("Dusk").tag(false)
-                    }.accessibilityIdentifier("themePicker").frame(minHeight: 48)
-                    Toggle("Proactive suggestions", isOn: $showSuggestions).frame(minHeight: 48)
-                    Button("Baby details") { openProfile() }.frame(minHeight: 48)
-                    SampleDataResetButton(reset: resetSampleData)
-                    NavigationLink("Account") { AccountView(account: account) }.frame(minHeight: 48)
-                    #if DEBUG
-                    NavigationLink("Developer") {
-                        List {
-                            Section {
-                                Picker("LLM inference model", selection: $llmInferenceModel) {
-                                    ForEach(AppPreference.LLMInferenceModel.allCases, id: \.self) { model in
-                                        Text(model.label).tag(model)
-                                    }
-                                }
-                                .pickerStyle(.menu)
+                VStack(spacing: 0) {
+                    Form {
+                        Section {
+                            ThemePreferencePicker(forest: $nightAppearance)
+                                .accessibilityIdentifier("themePicker")
+                            Text(PipConversation.guidanceUnavailable)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("settingsGuidanceAvailability")
                                 .frame(minHeight: 48)
-                                .accessibilityValue(Text(llmInferenceModel.label))
-                                .accessibilityIdentifier("llmInferenceModelPicker")
-                            } footer: {
-                                Text("Pip chat currently uses the on-device model.")
-                            }
-                            NavigationLink("LLM") {
-                                List {
-                                    NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
-                                    NavigationLink("Skills") { PipCapabilityCatalogView(kind: .skills) }.frame(minHeight: 48)
-                                    NavigationLink("Traces") { PipTraceView() }.frame(minHeight: 48)
-                                }
-                                .navigationTitle("LLM")
+                            Toggle("Show composer suggestions", isOn: $showSuggestions).frame(minHeight: 48)
+                            Button("Baby details") { openProfile() }.frame(minHeight: 48)
+                            SampleDataResetButton(reset: resetSampleData)
+                            NavigationLink("Account") {
+                                AccountView(account: account)
+                                    .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
                             }.frame(minHeight: 48)
-                            NavigationLink("Activity Log") { DebugActivityView() }.frame(minHeight: 48)
-                            NavigationLink("Data Inspector") { DataInspector(store: store, reset: resetSampleData) }
-                                .frame(minHeight: 48)
-                            NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
+                            #if DEBUG
+                            NavigationLink("Developer") {
+                                List {
+                                    NavigationLink("LLM") {
+                                        List {
+                                            Section {
+                                                InferenceModelPreferencePicker(model: $llmInferenceModel)
+                                                    .accessibilityIdentifier("llmInferenceModelPicker")
+                                            } footer: {
+                                                Text("Pip chat currently uses the on-device model.")
+                                            }
+                                            NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
+                                            NavigationLink("Skills") { PipCapabilityCatalogView(kind: .skills) }.frame(minHeight: 48)
+                                            NavigationLink("Traces") { PipTraceView() }.frame(minHeight: 48)
+                                        }
+                                        .navigationTitle("LLM")
+                                        .modifier(ThemedPage())
+                                    }.frame(minHeight: 48)
+                                    NavigationLink("API & Storage Log") { DebugActivityView() }.frame(minHeight: 48)
+                                    NavigationLink("API Testing") { DevAPITestView(account: account) }.frame(minHeight: 48)
+                                    NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
+                                    DataInspectorLinks(store: store, reset: resetSampleData, cameraPaused: $cameraPaused,
+                                                       nightAppearance: $nightAppearance, showSuggestions: $showSuggestions,
+                                                       llmInferenceModel: $llmInferenceModel)
+                                }
+                                .navigationTitle("Developer")
+                                .modifier(ThemedPage())
+                            }.frame(minHeight: 48)
+                            #endif
+                        } footer: {
+                            SettingsVersionFooter()
                         }
-                        .navigationTitle("Developer")
-                    }.frame(minHeight: 48)
-                    #endif
+                    }
+                    .scrollContentBackground(.hidden)
+                    sharedComposer
                 }
-                .scrollContentBackground(.hidden).background(background)
+                .background(background)
                 .navigationTitle("Settings")
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
             .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
         }
         #if DEBUG
@@ -278,20 +284,6 @@ struct CareHome: View {
             if let route {
                 sheetContent(route)
             }
-        }
-        .sheet(item: $reviewingSuggestion) { suggestion in
-            NavigationStack {
-                List {
-                    Text("Suggested by Pip")
-                    TimelineView(.everyMinute) { clock in
-                        Text(suggestion.due.formatted() + " · " + CalendarTiming.relative(suggestion.due, to: clock.date))
-                        Button("Accept") { resolveSuggestion(suggestion, decision: .accepted) }
-                            .disabled(suggestion.due <= clock.date)
-                    }
-                    Button("Decline") { resolveSuggestion(suggestion, decision: .declined) }
-                }.navigationTitle(suggestion.title)
-                    .toolbar { Button("Done") { reviewingSuggestion = nil } }
-            }.presentationDetents([.medium, .large])
         }
         .sheet(item: $editLine) { line in
             NavigationStack {
@@ -427,6 +419,7 @@ struct CareHome: View {
                             route = nil
                             beginCapture()
                             captureBatch.hear(sampleWords)
+                            voiceCue = sampleWords
                         }
                     case .personalization: ChatPersonalization(store: store) { profileName = store.profile.name ?? ""; route = .profile }
                     }
@@ -621,7 +614,8 @@ struct CareHome: View {
     }
 
     private func isVisibleChatLine(_ line: ChatLine) -> Bool {
-        !line.text.isEmpty || line.id == pendingProse
+        line.id == pendingProse || line.pendingEntries?.isEmpty == false || line.addEntry == true
+            || PipConversation.trackingText(for: line)?.isEmpty == false || store.canUndo(receipt: line.id)
     }
 
     private func loadOlderChat() {
@@ -656,14 +650,19 @@ struct CareHome: View {
 
     private func chatRow(_ line: ChatLine, timestamp: Date?) -> some View {
         TrackTurnRow(caregiver: line.caregiver, timestamp: timestamp, forest: nightAppearance) {
-            TrackMessageText(text: pendingProse == line.id ? String(localized: "Pip is replying…") : line.text)
+            if pendingProse == line.id {
+                TrackMessageText(text: String(localized: "Pip is replying…"))
+            } else if let safeText = PipConversation.trackingText(for: line) {
+                TrackMessageText(text: safeText)
+            } else if line.pendingEntries?.isEmpty == false {
+                Text("Care draft ready for review.")
+            } else if store.canUndo(receipt: line.id) {
+                Text("Care log updated.")
+            }
             if let pending = line.pendingEntries, line.id != reviewMessageID {
                 chatAction("Review draft") { openReview(pending, messageID: line.id) }
             }
             if line.addEntry == true { chatAction("Add an entry") { route = .manual } }
-            if let id = line.suggestionID, let suggestion = store.pendingReminderSuggestions.first(where: { $0.id == id }) {
-                chatAction("Review suggestion") { reviewingSuggestion = suggestion }
-            }
             if let kind = line.offer, line.resolved != true {
                 let item = CaptureOffer(kind: kind, time: line.date)
                 bubbleActions {
@@ -780,6 +779,10 @@ struct CareHome: View {
             pipIdentity()
             bubble { Text("Speak or show me a care item. I’ll pick out the details for you to confirm.").font(CareTypography.headline) }
             Text(cameraLabel).font(CareTypography.caption)
+            ViewThatFits(in: .horizontal) {
+                HStack { captureRecoveryActions }
+                VStack { captureRecoveryActions }
+            }
             Spacer()
             ScrollView {
                 if !pendingCapture.entries.isEmpty {
@@ -818,7 +821,11 @@ struct CareHome: View {
                     Text("Starting microphone…").font(CareTypography.caption)
                 } else {
                     Text(voice.message ?? "Microphone paused.").font(CareTypography.caption)
-                    Button("Retry") { voice.start() }.frame(minHeight: 44)
+                    Button {
+                        voice.start()
+                    } label: {
+                        Text("Retry").frame(minWidth: 48, minHeight: 48).contentShape(.rect)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -826,6 +833,30 @@ struct CareHome: View {
         .padding(.trailing, 14).foregroundStyle(.white)
         .modifier(ComposerShell())
         .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder private var captureRecoveryActions: some View {
+        action("Type instead", icon: "keyboard") { recoverCapture(typing: true) }
+            .accessibilityIdentifier("captureTypeInstead")
+        action("Manual entry", icon: "square.and.pencil") { recoverCapture(typing: false) }
+            .accessibilityIdentifier("captureManualEntry")
+    }
+
+    private func recoverCapture(typing: Bool) {
+        let entries = pendingCapture.entries
+        let words = voice.transcript.isEmpty ? voiceCue : voice.transcript
+        endCapture()
+        if !words.isEmpty {
+            text = text.isEmpty || text == words ? words : text + "\n" + words
+        }
+        if !entries.isEmpty {
+            openReview(entries)
+            if typing { route = .editDraft }
+        } else if typing {
+            composing = true
+        } else {
+            route = .manual
+        }
     }
 
     private func beginCapture() {
@@ -863,8 +894,10 @@ struct CareHome: View {
         } catch { feedback = "Couldn’t save. Your draft is still here." }
     }
 
+    private var reviewingCare: Bool { reviewing != nil || (!drafts.isEmpty && !collapsedReview) }
+
     private var nextPromptKey: String? {
-        guard showSuggestions else { return nil }
+        guard showSuggestions, !reviewingCare else { return nil }
         let key: String
         if let start = store.napStart {
             key = "nap-\(start.timeIntervalSinceReferenceDate)"
@@ -875,7 +908,7 @@ struct CareHome: View {
     }
 
     private var showsProfilePrompt: Bool {
-        !deferredProfile && store.showProfilePrompt && !store.unavailable
+        !reviewingCare && !deferredProfile && store.showProfilePrompt && !store.unavailable
     }
 
     @ViewBuilder private func promptStrip(width: CGFloat) -> some View {
@@ -950,10 +983,8 @@ struct CareHome: View {
     private func bubble<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 2, content: content)
             .font(CareTypography.body).fixedSize(horizontal: false, vertical: true).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(pine)
-            .background(Color(red: 0.984, green: 0.984, blue: 0.961).opacity(reduceTransparency ? 1 : 0.80), in: .rect(cornerRadius: 16))
-            .background(.ultraThinMaterial, in: .rect(cornerRadius: 16))
-            .environment(\.colorScheme, .light)
+            .modifier(TrackBubbleSurface())
+            .modifier(CareReviewStyle())
     }
 
     private func bubbleActions<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -1114,12 +1145,18 @@ struct CareHome: View {
         ScrollView(.horizontal) {
             HStack {
                 ForEach(labels, id: \.self) { label in
-                    Button(label) {
+                    Button {
                         choose(label)
+                    } label: {
+                        Text(label)
+                            .font(CareTypography.body)
+                            .padding(.horizontal, 13)
+                            .frame(minHeight: 44)
+                            .background(.regularMaterial, in: .capsule)
+                            .frame(minWidth: 48, minHeight: 48)
+                            .contentShape(.rect)
                     }
-                    .font(CareTypography.body)
-                    .padding(.horizontal, 13).frame(minHeight: 44)
-                    .background(.regularMaterial, in: .capsule)
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("suggest-" + label)
                 }
             }.padding(.horizontal, 12)
@@ -1151,12 +1188,12 @@ struct CareHome: View {
     }
 
     private var recommendations: [String] {
-        if store.napStart != nil { return ["When was my last nap?", "Show me the safe sleep guide", "What should I do now?"] }
+        if store.napStart != nil { return ["When was my last nap?", "What happened last?"] }
         if !store.checkIns.isEmpty { return ["What’s in the next 30 minutes?", "What happened last?", "What do you remember?"] }
         if let kind = store.entries.first?.kind, [.nursing, .bottle].contains(kind) {
             return ["When was my last feed?", "Log a feed", "What’s in the next 30 minutes?"]
         }
-        return ["Log a feed", "Log a diaper", "What should I do now?"]
+        return ["Log a feed", "Log a diaper", "What happened last?"]
     }
 
     private func submitNote() {
@@ -1172,9 +1209,7 @@ struct CareHome: View {
         stopReply()
         let line = ChatLine(caregiver: true, text: submitted)
         let placeholder = ChatLine(caregiver: false, text: "")
-        let prior = store.recentChat(limit: 6).map {
-            PipRequest.Turn(role: $0.caregiver ? .caregiver : .pip, text: String($0.text.prefix(240)))
-        }
+        let prior = PipConversation.trackingContext(store.recentChat(limit: 6))
         let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(submitted.prefix(1200)))],
                                  lastEntryKind: store.lastChatEntry?.kind, composerSelections: submitted == composerSelectionText ? composerSelections : [])
         do {
@@ -1190,6 +1225,12 @@ struct CareHome: View {
         responseTask = Task {
             defer { if respondingTo == placeholder.id { respondingTo = nil; pendingProse = nil } }
             do {
+                if let message = PipConversation.localTrackingResponse(to: submitted, store: store, now: line.date) {
+                    try Task.checkCancellation()
+                    guard respondingTo == placeholder.id else { return }
+                    try store.updateReply(placeholder.id, text: message, agentAction: "localTrackingReply", verifiedTrackingReply: true)
+                    return
+                }
                 let result = try await replies.tracedReply(to: request, id: placeholder.id, source: "Chat")
                 guard !Task.isCancelled, respondingTo == placeholder.id else {
                     finishTrace(placeholder.id, outcome: "Discarded")
@@ -1216,11 +1257,17 @@ struct CareHome: View {
         let traceID = UUID()
         do {
             let edit = try store.prepareEdit(line.id)
-            let prior = store.recentChat(limit: 6, before: line.id).map {
-                PipRequest.Turn(role: $0.caregiver ? .caregiver : .pip, text: String($0.text.prefix(240)))
-            }
+            let prior = PipConversation.trackingContext(store.recentChat(limit: 6, before: line.id))
             let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(revised.prefix(1200)))],
                                      lastEntryKind: edit.previousEntry?.kind)
+            if let message = PipConversation.localTrackingResponse(to: revised, store: store, entries: edit.entries, now: edit.submittedAt) {
+                try Task.checkCancellation()
+                guard editLine?.id == line.id else { return }
+                try store.commitEdit(edit, text: revised, entries: [], reply: message, agentAction: "localTrackingReply",
+                                     verifiedTrackingReply: true)
+                editLine = nil
+                return
+            }
             let result = try await replies.tracedReply(to: request, id: traceID, source: "Message edit")
             guard !Task.isCancelled, editLine?.id == line.id else {
                 finishTrace(traceID, outcome: "Discarded")
@@ -1228,7 +1275,8 @@ struct CareHome: View {
             }
             let outcome = try PipConversation.interpret(result, store: store, submitted: revised, previous: edit.previousEntry,
                                         now: edit.submittedAt, lookupEntries: edit.entries)
-            try store.commitEdit(edit, text: revised, entries: outcome.entries, reply: outcome.message, agentAction: result.actionName)
+            try store.commitEdit(edit, text: revised, entries: outcome.entries, reply: outcome.message, agentAction: result.actionName,
+                                 verifiedTrackingReply: true)
             finishTrace(traceID, outcome: "Completed", replyID: edit.replyID)
             editLine = nil
         } catch {
@@ -1269,7 +1317,6 @@ struct CareHome: View {
             action("Sample diaper", icon: "square.stack") { tab = .track; route = nil; offer(.diaper) }
             #endif
             action("Manual entry", icon: "plus") { route = .manual }
-            action("Suggest a reminder", icon: "calendar.badge.clock") { proposeReminder() }
             action("Schedule check-in", icon: "calendar.badge.plus") {
                 checkIn = AgreedCheckIn(id: UUID(), title: "", due: Date.now.addingTimeInterval(1800))
                 inputFeedback = nil
@@ -1410,43 +1457,8 @@ struct CareHome: View {
         calendarDate = .now
     }
 
-    private func proposeReminder() {
-        let latest = store.entries.first { $0.isSample != true }
-        let title: String = switch latest?.kind {
-        case .bottle, .nursing: "Review my last feed"
-        case .nap: "Review my last nap"
-        case .diaper: "Restock my changing bag"
-        case nil: "Review my care log"
-        }
-        tab = .track
-        route = nil
-        let source = String(Int(Calendar.current.startOfDay(for: .now).timeIntervalSince1970)) + "/" + (latest?.id.uuidString ?? "care")
-        do {
-            guard let proposal = try store.proposeReminderSuggestion(title: title, due: .now.addingTimeInterval(1800), source: source) else {
-                feedback = "We already decided about that suggestion."
-                return
-            }
-            let time = proposal.due.formatted(date: .omitted, time: .shortened)
-            try store.appendChat([ChatLine(caregiver: false, text: "I can put “" + title + "” on my timeline for " + time + ". It’s a suggestion until you accept it.", suggestionID: proposal.id)])
-        } catch { feedback = "Couldn’t update your care log. Try again." }
-    }
-
-    private func resolveSuggestion(_ proposal: CareReminderSuggestion, decision: CareReminderSuggestion.Decision) {
-        if proposal.id == sampleSuggestion.id {
-            guard sampleSuggestion.decision == nil, decision == .declined || proposal.due > .now else { return }
-            sampleSuggestion.decision = decision
-        } else {
-            do { _ = try store.resolveReminderSuggestion(proposal.id, decision: decision) }
-            catch { feedback = "Couldn’t update your care log. Try again." }
-        }
-        reviewingSuggestion = nil
-    }
-
     private var timelinePage: some View {
         let sample = store.calendarSample
-        let sampleCheck = sample != nil && sampleSuggestion.decision == .accepted
-            ? [AgreedCheckIn(id: sampleSuggestion.id, title: sampleSuggestion.title, due: sampleSuggestion.due, isSample: true)] : []
-        let proposals = store.pendingReminderSuggestions + (sample != nil && sampleSuggestion.decision == nil ? [sampleSuggestion] : [])
         return VStack(spacing: 0) {
             if store.unavailable { Text("Care history is unavailable on this device.") }
             if let start = store.napStart {
@@ -1458,8 +1470,7 @@ struct CareHome: View {
                 }.padding(.horizontal)
             }
             CareCalendar(date: $calendarDate, entries: sample?.entries ?? store.entries, recentlySaved: store.undoIDs,
-                         checkIns: (sample?.checkIns ?? store.checkIns) + sampleCheck, handoffs: sample?.handoffs ?? store.handoffs,
-                         suggestions: proposals, sampleSuggestionID: sampleSuggestion.id, resolveSuggestion: resolveSuggestion,
+                         checkIns: sample?.checkIns ?? store.checkIns, handoffs: sample?.handoffs ?? store.handoffs,
                          openHandoff: { selectedSnapshot = $0 },
                          completeCheckIn: { check in perform("Check-in completed.") { try store.completeCheckIn(check.id) } })
                 .id(calendarSession)
@@ -1481,6 +1492,7 @@ struct CareHome: View {
                         ForEach(snapshot.checkIns) { check in Text(check.title + " · " + check.due.formatted()) }
                     }
                 }.accessibilityIdentifier("handoffSnapshotDetails")
+                .modifier(ThemedPage())
                 .navigationTitle("Caregiver handoff")
                 .toolbar { Button("Done") { selectedSnapshot = nil } }
             }
@@ -1600,7 +1612,7 @@ struct CareHome: View {
                     voice.start()
                 }
             }
-            if let inputFeedback { Text(inputFeedback).foregroundStyle(.secondary) }
+            if let inputFeedback { Text(inputFeedback).foregroundStyle(CareReviewPalette.error) }
             action(drafts.count == 1 ? "Confirm entry" : "Confirm all entries", icon: "checkmark", primary: true) {
                 guard !drafts.isEmpty else { return }
                 guard let entries = validatedDrafts() else { return }
@@ -1655,6 +1667,9 @@ struct CareHome: View {
     @ViewBuilder private var editDraft: some View {
         if drafts.indices.contains(selectedDraft) {
             editor(draftBinding(for: drafts[selectedDraft]))
+                .padding(16)
+                .background(Color(red: 251 / 255, green: 251 / 255, blue: 245 / 255), in: .rect(cornerRadius: 20))
+                .modifier(CareReviewStyle())
             action("Done", icon: "checkmark", primary: true) { route = nil; collapsedReview = false }
         }
     }
@@ -1716,7 +1731,10 @@ struct CareHome: View {
             switch entry.wrappedValue.kind {
             case .bottle:
                 let id = entry.wrappedValue.id
-                TextField("Amount", text: Binding(get: { amountInputs[id, default: ""] }, set: { amountInputs[id] = $0 }))
+                Text("Amount consumed").font(CareTypography.captionBold)
+                TextField("Amount", text: Binding(get: { amountInputs[id, default: ""] }, set: { amountInputs[id] = $0 }),
+                          prompt: Text("Optional").foregroundStyle(CareReviewPalette.secondary))
+                    .accessibilityLabel("Amount")
                     .keyboardType(.decimalPad).monospacedDigit()
                     .textFieldStyle(.roundedBorder)
                     .frame(minHeight: 48)
@@ -1827,7 +1845,7 @@ struct CareHome: View {
         do {
             try operation()
             if store.lastChatLine?.text != String(localized: success) {
-                try? store.appendChat([ChatLine(caregiver: false, text: String(localized: success))])
+                try? store.appendChat([ChatLine(caregiver: false, text: String(localized: success), verifiedTrackingReply: true)])
             }
             feedback = success
         } catch {

@@ -17,6 +17,7 @@
 | Pip's voice, model selection, prompts, tuning, or inference quality | [ML engineer](<ml engineer/agent.md>) · `ml_engineering` | Synthetic evaluations, baseline comparison, and recommended change |
 | Web or iOS changes needed to use a backend contract | [Junior engineer](<junior engineer/agent.md>) · `web_frontend` for client work | Verified client flow, including failure and offline behavior |
 | Low-latency interaction between the caregiver and Pip | [Interaction Mode Engineer](<interaction mode engineer/agent.md>) · `interaction_mode_engineer` | On-device turn latency, interruption checks, and baseline comparison |
+| Native iOS monitoring, diagnostics, or debugging | [iOS observability engineer](../../ios/observability/agent.md) | Prioritized component findings, privacy checks, and verification evidence |
 | Product requirements or user experience decisions | [Product](../product/agent.md) or [Design](../design/agent.md) | Agreed behavior and acceptance checks |
 
 ## Coordinate the work

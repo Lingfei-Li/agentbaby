@@ -145,7 +145,7 @@ struct PipTraceView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(16)
                             .accessibilityIdentifier("pipTracePayload")
-                    }.navigationTitle("Trace")
+                    }.navigationTitle("Trace").modifier(ThemedPage())
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: entry.source).font(CareTypography.headline)
@@ -158,7 +158,7 @@ struct PipTraceView: View {
                 Button("Clear traces", role: .destructive) { log.clear() }
             }
         }
-        .navigationTitle("Traces")
+        .navigationTitle("Traces").modifier(ThemedPage())
     }
 }
 #endif
