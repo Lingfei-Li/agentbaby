@@ -59,15 +59,17 @@ impl DynamoReceipts {
     }
 
     async fn read(&self, key: &str) -> Result<Option<(Lease, Option<Outcome>)>, ()> {
-        let response = self
-            .client
-            .get_item()
-            .table_name(&self.table)
-            .key("pk", string(key))
-            .consistent_read(true)
-            .send()
-            .await
-            .map_err(|_| ())?;
+        let response = agentbaby_telemetry::measure_result(
+            "dynamodb.get_item",
+            self.client
+                .get_item()
+                .table_name(&self.table)
+                .key("pk", string(key))
+                .consistent_read(true)
+                .send(),
+        )
+        .await
+        .map_err(|_| ())?;
         let Some(item) = response.item() else {
             return Ok(None);
         };
@@ -93,14 +95,26 @@ impl Receipts for DynamoReceipts {
         fingerprint: String,
         now: u64,
     ) -> Result<Claim, Rejection> {
-        let existing = self.read(&key).await.map_err(|_| Rejection::Unavailable)?;
+        let budget = self.limiter.model_budget(account, now / 1000);
+        let receipt = self.read(&key);
+        tokio::pin!(budget, receipt);
+        // A replay only needs the receipt, including when the entitlement read fails.
+        let (existing, ready_budget) = tokio::select! {
+            biased;
+            existing = &mut receipt => (existing, None),
+            budget = &mut budget => (receipt.await, Some(budget)),
+        };
+        let existing = existing.map_err(|_| Rejection::Unavailable)?;
         if let Some((lease, outcome)) = existing.filter(|(lease, _)| lease.expires_ms > now) {
             return Ok(Claim::Existing(lease, outcome));
         }
 
-        let lease = Lease::new(key, fingerprint, now);
+        let budget = match ready_budget {
+            Some(result) => result?,
+            None => budget.await?,
+        };
+        let lease = Lease::new(key.clone(), fingerprint, now);
         let now_seconds = now / 1000;
-        let budget = self.limiter.model_budget(account, now_seconds).await?;
         let counters = [&budget.minute, &budget.day, &budget.global];
         let limiter_table = self.limiter.table();
         let receipt = Put::builder()
@@ -133,12 +147,14 @@ impl Receipts for DynamoReceipts {
             items.push(TransactWriteItem::builder().condition_check(check).build());
         }
         for attempt in 0..3 {
-            let result = self
-                .client
-                .transact_write_items()
-                .set_transact_items(Some(items.clone()))
-                .send()
-                .await;
+            let result = agentbaby_telemetry::measure_result(
+                "dynamodb.transact_write_items",
+                self.client
+                    .transact_write_items()
+                    .set_transact_items(Some(items.clone()))
+                    .send(),
+            )
+            .await;
             let error = match result {
                 Ok(_) => return Ok(Claim::Acquired(lease)),
                 Err(error) => error,
@@ -180,7 +196,7 @@ impl Receipts for DynamoReceipts {
 
     async fn finish(&self, lease: &Lease, outcome: Outcome) -> Result<Outcome, ()> {
         let encoded = serde_json::to_string(&outcome).map_err(|_| ())?;
-        match self.client.update_item()
+        match agentbaby_telemetry::measure_result("dynamodb.update_item", self.client.update_item()
             .table_name(&self.table)
             .key("pk", string(&lease.key))
             .condition_expression("deadlineMs = :deadline AND fingerprint = :fingerprint AND attribute_not_exists(outcomeJson)")
@@ -189,7 +205,7 @@ impl Receipts for DynamoReceipts {
             .expression_attribute_values(":fingerprint", string(&lease.fingerprint))
             .expression_attribute_values(":outcome", string(&encoded))
             .send()
-            .await
+            ).await
         {
             Ok(_) => Ok(outcome),
             Err(error) if error.as_service_error().is_some_and(|error| error.is_conditional_check_failed_exception()) => {

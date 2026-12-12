@@ -69,7 +69,7 @@ struct DevPipView: View {
             }
             if !status.isEmpty { Text(status) }
         }
-        .navigationTitle("Dev API")
+        .navigationTitle("Dev API").modifier(ThemedPage())
         .onDisappear { active = nil }
         .task(id: active?.id) {
             guard let request = active else { return }

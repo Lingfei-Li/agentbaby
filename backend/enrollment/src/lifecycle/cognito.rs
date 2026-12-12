@@ -60,13 +60,16 @@ impl Identity {
             return Err(Failure::InvalidRequest);
         }
         let service = configured()?;
-        match service
-            .client
-            .admin_get_user()
-            .user_pool_id(&service.pool)
-            .username(&self.username)
-            .send()
-            .await
+        match agentbaby_telemetry::measure_result(
+            "cognito.admin_get_user",
+            service
+                .client
+                .admin_get_user()
+                .user_pool_id(&service.pool)
+                .username(&self.username)
+                .send(),
+        )
+        .await
         {
             Ok(user) => {
                 let subject = user

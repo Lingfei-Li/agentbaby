@@ -1,3 +1,7 @@
+import Amplify
+import AuthenticationServices
+import AWSCognitoAuthPlugin
+import AWSPluginsCore
 import Security
 import SwiftUI
 
@@ -11,9 +15,6 @@ final class Account {
 
     private struct Reply: Decodable {
         let AuthenticationResult: Tokens?
-        let ChallengeName: String?
-        let Session: String?
-        let ChallengeParameters: [String: String]?
     }
 
     private struct ErrorReply: Decodable {
@@ -30,12 +31,49 @@ final class Account {
         kSecAttrService as String: "com.agentbaby.account",
         kSecAttrAccount as String: "dev-refresh-\(Account.clientID)"
     ]
+    private enum SessionOwner { case legacy, amplify }
+
+    static let appleSignInEnabled = Bundle.main.object(forInfoDictionaryKey: "AgentBabyAppleSignInEnabled") as? String == "YES"
+
+    static let amplifyConfigured: Bool = {
+        Amplify.Logging.logLevel = .none
+        do {
+            try Amplify.add(plugin: AWSCognitoAuthPlugin())
+            try Amplify.configure()
+            return true
+        } catch {
+            return false
+        }
+    }()
+
+    private var owner: SessionOwner?
     private var current: (token: String, expires: Date)?
     private var generation = UUID()
-    private(set) var signedIn = false
+    private var changingSession = false
+    private(set) var restoring = false
+    var signedIn: Bool { owner != nil }
+
+    enum HostedProvider {
+        case google, apple
+
+        var provider: AuthProvider {
+            switch self {
+            case .google: .google
+            case .apple: .apple
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .google: "Google"
+            case .apple: "Apple"
+            }
+        }
+    }
 
     enum Failure: LocalizedError {
         case rejected(String), signupUnavailable, incomplete, storage, signedOut
+        case unavailable, hostedSignIn(HostedProvider), presentation(HostedProvider), partialSignOut, signOutFailed
         var errorDescription: String? {
             switch self {
             case .rejected("NotAuthorizedException"): "Check your username and password, or sign in again."
@@ -51,11 +89,37 @@ final class Account {
             case .incomplete: "This account requires an authentication step the app cannot complete."
             case .storage: "The device could not save your session securely."
             case .signedOut: "Sign in to continue."
+            case .unavailable: "Sign-in is unavailable in this build."
+            case .hostedSignIn(let provider): "\(provider.name) sign-in couldn’t finish. Try again or sign in with your password."
+            case .presentation(let provider): "Open Account again to continue with \(provider.name)."
+            case .partialSignOut: "Signed out on this device. Some remote sign-out steps couldn’t finish."
+            case .signOutFailed: "Couldn’t sign out. Try again."
             }
         }
     }
 
-    init() { signedIn = refreshToken() != nil }
+    init() {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiTesting") { return }
+        #endif
+        owner = refreshToken() == nil ? nil : .legacy
+    }
+
+    func restoreSession() async {
+        guard Self.amplifyConfigured, owner == nil, !changingSession, !restoring else { return }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiTesting") { return }
+        #endif
+        restoring = true
+        defer { restoring = false }
+        let attempt = generation
+        do {
+            _ = try await amplifyAccessToken()
+            if attempt == generation && !Task.isCancelled { owner = .amplify }
+        } catch {
+            // Account stays usable as a guest while the stored session cannot be restored.
+        }
+    }
 
     func signUp(username: String, email: String, password: String) async throws {
         guard password.count >= Self.minimumPasswordLength else { throw Failure.rejected("InvalidPasswordException") }
@@ -71,48 +135,173 @@ final class Account {
         _ = try await call("ResendConfirmationCode", ["Username": username])
     }
 
-    func signIn(username: String, password: String) async throws -> String? {
-        let attempt = generation
-        let reply = try await authenticate("USER_PASSWORD_AUTH", ["USERNAME": username, "PASSWORD": password])
-        guard attempt == generation else { throw CancellationError() }
-        if reply.ChallengeName == "NEW_PASSWORD_REQUIRED", let challenge = reply.Session {
-            return challenge
+    /// Return true when Cognito requires a replacement for a temporary password.
+    func signIn(username: String, password: String) async throws -> Bool {
+        let attempt = try beginSignIn()
+        defer { changingSession = false }
+        do {
+            let result = try await Amplify.Auth.signIn(username: username, password: password)
+            if result.isSignedIn {
+                try await finishSignIn(attempt)
+                return false
+            }
+            switch result.nextStep {
+            case .confirmSignInWithNewPassword:
+                return true
+            case .confirmSignUp:
+                throw Failure.rejected("UserNotConfirmedException")
+            default:
+                throw Failure.incomplete
+            }
+        } catch let error as AuthError {
+            throw passwordFailure(error)
         }
-        try accept(reply.AuthenticationResult)
-        return nil
     }
 
-    func changeTemporaryPassword(username: String, password: String, challenge: String) async throws {
-        let attempt = generation
-        let data = try await call("RespondToAuthChallenge", [
-            "ChallengeName": "NEW_PASSWORD_REQUIRED", "Session": challenge,
-            "ChallengeResponses": ["USERNAME": username, "NEW_PASSWORD": password]
-        ])
-        guard attempt == generation else { throw CancellationError() }
-        try accept(JSONDecoder().decode(Reply.self, from: data).AuthenticationResult)
+    func changeTemporaryPassword(_ password: String) async throws {
+        let attempt = try beginSignIn()
+        defer { changingSession = false }
+        do {
+            let result = try await Amplify.Auth.confirmSignIn(challengeResponse: password)
+            guard result.isSignedIn else { throw Failure.incomplete }
+            try await finishSignIn(attempt)
+        } catch let error as AuthError {
+            throw passwordFailure(error)
+        }
+    }
+
+    func signInWithHostedProvider(_ provider: HostedProvider, from window: UIWindow) async throws {
+        if provider == .apple && !Self.appleSignInEnabled { throw Failure.unavailable }
+        let attempt = try beginSignIn()
+        defer { changingSession = false }
+        do {
+            let result = try await Amplify.Auth.signInWithWebUI(
+                for: provider.provider, presentationAnchor: window, options: .preferPrivateSession()
+            )
+            guard result.isSignedIn else { throw Failure.hostedSignIn(provider) }
+            try await finishSignIn(attempt)
+        } catch let error as AuthError {
+            if let code = error.underlyingError as? AWSCognitoAuthError, case .userCancelled = code { return }
+            if (error.underlyingError as? ASWebAuthenticationSessionError)?.code == .canceledLogin { return }
+            throw Failure.hostedSignIn(provider)
+        }
     }
 
     func accessToken() async throws -> String {
-        if let current, current.expires.timeIntervalSinceNow > 45 { return current.token }
-        guard let refresh = refreshToken() else { throw Failure.signedOut }
+        guard !changingSession, let owner else { throw Failure.signedOut }
         let attempt = generation
+        switch owner {
+        case .amplify:
+            do {
+                let token = try await amplifyAccessToken()
+                guard attempt == generation else { throw CancellationError() }
+                return token
+            } catch Failure.signedOut {
+                if attempt == generation { self.owner = nil }
+                throw Failure.signedOut
+            }
+        case .legacy:
+            if let current, current.expires.timeIntervalSinceNow > 45 { return current.token }
+            guard let refresh = refreshToken() else { throw Failure.signedOut }
+            do {
+                let reply = try await authenticate("REFRESH_TOKEN_AUTH", ["REFRESH_TOKEN": refresh])
+                guard attempt == generation else { throw CancellationError() }
+                try acceptLegacyRefresh(reply.AuthenticationResult)
+                guard let current else { throw Failure.incomplete }
+                return current.token
+            } catch Failure.rejected("NotAuthorizedException") {
+                if attempt == generation {
+                    try deleteLegacyRefreshToken()
+                    current = nil
+                    self.owner = nil
+                }
+                throw Failure.signedOut
+            }
+        }
+    }
+
+    func signOut(from window: UIWindow?) async throws {
+        guard !changingSession, let owner else { return }
+        generation = UUID()
+        changingSession = true
+        defer { changingSession = false }
+        current = nil
+        switch owner {
+        case .legacy:
+            try deleteLegacyRefreshToken()
+            self.owner = nil
+        case .amplify:
+            let result = await Amplify.Auth.signOut(options: .init(presentationAnchor: window))
+            guard let result = result as? AWSCognitoSignOutResult else { throw Failure.signOutFailed }
+            switch result {
+            case .complete:
+                self.owner = nil
+            case .partial:
+                self.owner = nil
+                throw Failure.partialSignOut
+            case .failed:
+                throw Failure.signOutFailed
+            }
+        }
+    }
+
+    private func beginSignIn() throws -> UUID {
+        guard Self.amplifyConfigured else { throw Failure.unavailable }
+        guard !changingSession, !restoring, owner == nil else { throw Failure.incomplete }
+        changingSession = true
+        generation = UUID()
+        return generation
+    }
+
+    private func finishSignIn(_ attempt: UUID) async throws {
         do {
-            let reply = try await authenticate("REFRESH_TOKEN_AUTH", ["REFRESH_TOKEN": refresh])
+            _ = try await amplifyAccessToken()
             guard attempt == generation else { throw CancellationError() }
-            try accept(reply.AuthenticationResult)
-            guard let current else { throw Failure.incomplete }
-            return current.token
-        } catch Failure.rejected("NotAuthorizedException") {
-            if attempt == generation { signOut() }
+            try deleteLegacyRefreshToken()
+            current = nil
+            owner = .amplify
+        } catch {
+            // Clear any partial SDK session before allowing another sign-in attempt.
+            _ = await Amplify.Auth.signOut()
+            throw error
+        }
+    }
+
+    private func amplifyAccessToken() async throws -> String {
+        do {
+            let session = try await Amplify.Auth.fetchAuthSession()
+            guard session.isSignedIn else { throw Failure.signedOut }
+            guard let provider = session as? AuthCognitoTokensProvider else { throw Failure.incomplete }
+            let token = try provider.getCognitoTokens().get().accessToken
+            guard !token.isEmpty else { throw Failure.incomplete }
+            return token
+        } catch AuthError.sessionExpired {
+            throw Failure.signedOut
+        } catch AuthError.signedOut {
             throw Failure.signedOut
         }
     }
 
-    func signOut() {
-        generation = UUID()
-        SecItemDelete(keychain as CFDictionary)
-        current = nil
-        signedIn = false
+    private func passwordFailure(_ error: AuthError) -> Failure {
+        if case .notAuthorized = error { return .rejected("NotAuthorizedException") }
+        guard let code = error.underlyingError as? AWSCognitoAuthError else { return .rejected("") }
+        switch code {
+        case .userNotConfirmed: return .rejected("UserNotConfirmedException")
+        case .userNotFound: return .rejected("NotAuthorizedException")
+        case .invalidPassword: return .rejected("InvalidPasswordException")
+        case .limitExceeded, .limitExceededException, .requestLimitExceeded:
+            return .rejected("LimitExceededException")
+        default: return .rejected("")
+        }
+    }
+
+    private func deleteLegacyRefreshToken() throws {
+        // UI tests use the same installed app. Keep their account flows away from its legacy key.
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiTesting") { return }
+        #endif
+        let status = SecItemDelete(keychain as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure.storage }
     }
 
     private func authenticate(_ flow: String, _ parameters: [String: String]) async throws -> Reply {
@@ -152,7 +341,7 @@ final class Account {
         return String(data: data, encoding: .utf8)
     }
 
-    private func accept(_ tokens: Tokens?) throws {
+    private func acceptLegacyRefresh(_ tokens: Tokens?) throws {
         guard let tokens else { throw Failure.incomplete }
         if let refresh = tokens.RefreshToken {
             let values = [kSecValueData as String: Data(refresh.utf8)]
@@ -164,19 +353,18 @@ final class Account {
             } else if updated != errSecSuccess { throw Failure.storage }
         }
         current = (tokens.AccessToken, .now.addingTimeInterval(Double(tokens.ExpiresIn)))
-        signedIn = true
     }
 }
 
 struct AccountView: View {
     private enum Step { case signIn, signUp, verify, replacePassword }
+    @Environment(\.colorScheme) private var appearance
     let account: Account
     @State private var step = Step.signIn
     @State private var username = ""
     @State private var email = ""
     @State private var password = ""
     @State private var code = ""
-    @State private var challenge = ""
     @State private var message = ""
     @State private var busy = false
 
@@ -184,21 +372,23 @@ struct AccountView: View {
         Form {
             if account.signedIn {
                 Text("Signed in")
-                Button("Sign out") { account.signOut(); message = "" }
+                Button("Sign out") { run { try await account.signOut(from: presentationWindow) } }
+                    .disabled(busy)
             } else {
                 Section {
-                    TextField("Username", text: $username).textContentType(.username)
+                    TextField("Username", text: $username, prompt: Text("Username").foregroundStyle(placeholderInk)).textContentType(.username)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .disabled(step == .verify || step == .replacePassword)
                     if step == .signUp {
-                        TextField("Email", text: $email).keyboardType(.emailAddress)
+                        TextField("Email", text: $email, prompt: Text("Email").foregroundStyle(placeholderInk)).keyboardType(.emailAddress)
                             .textContentType(.emailAddress).textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                     }
                     if step == .verify {
-                        TextField("Verification code", text: $code).textContentType(.oneTimeCode).keyboardType(.numberPad)
+                        TextField("Verification code", text: $code, prompt: Text("Verification code").foregroundStyle(placeholderInk)).textContentType(.oneTimeCode).keyboardType(.numberPad)
                     } else {
-                        SecureField(step == .replacePassword ? "New password" : "Password", text: $password)
+                        SecureField(step == .replacePassword ? "New password" : "Password", text: $password,
+                                    prompt: Text(step == .replacePassword ? "New password" : "Password").foregroundStyle(placeholderInk))
                             .textContentType(step == .signIn ? .password : .newPassword)
                     }
                     if step == .signUp || step == .replacePassword {
@@ -219,12 +409,41 @@ struct AccountView: View {
                         password = ""
                         message = ""
                     }
-                }.disabled(busy)
-                if busy { ProgressView() }
+                }.disabled(busy || account.restoring)
+                if step == .signIn {
+                    Section {
+                        Button("Continue with Google") { startHostedSignIn(.google) }
+                        if Account.appleSignInEnabled {
+                            HostedAppleSignInButton(appearance: appearance) { startHostedSignIn(.apple) }
+                                .id(appearance)
+                                .frame(height: 48)
+                        }
+                    }
+                    .disabled(busy || account.restoring || !Account.amplifyConfigured)
+                }
+                if busy || account.restoring { ProgressView() }
             }
             if !message.isEmpty { Text(message) }
-        }.navigationTitle("Account")
+        }.navigationTitle("Account").modifier(ThemedPage())
+            .task { await account.restoreSession() }
     }
+
+    private func startHostedSignIn(_ provider: Account.HostedProvider) {
+        run {
+            guard let presentationWindow else { throw Account.Failure.presentation(provider) }
+            try await account.signInWithHostedProvider(provider, from: presentationWindow)
+        }
+    }
+
+    private var presentationWindow: UIWindow? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)
+    }
+
+    private var placeholderInk: Color { appearance == .dark ? Color(white: 0.72) : Color(white: 0.35) }
 
     private var trimmedUsername: String { username.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var trimmedEmail: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -252,8 +471,7 @@ struct AccountView: View {
             message = "Email verified. Sign in to continue."
         case .signIn:
             do {
-                if let value = try await account.signIn(username: trimmedUsername, password: password) {
-                    challenge = value
+                if try await account.signIn(username: trimmedUsername, password: password) {
                     step = .replacePassword
                 }
                 password = ""
@@ -263,9 +481,8 @@ struct AccountView: View {
                 message = "Enter the verification code sent to your email."
             }
         case .replacePassword:
-            try await account.changeTemporaryPassword(username: trimmedUsername, password: password, challenge: challenge)
+            try await account.changeTemporaryPassword(password)
             password = ""
-            challenge = ""
             step = .signIn
         }
     }
@@ -276,8 +493,25 @@ struct AccountView: View {
         Task { @MainActor in
             defer { busy = false }
             do { try await work() }
+            catch is CancellationError {}
             catch let error as Account.Failure { message = error.localizedDescription }
             catch { message = "Could not reach the account service. Try again." }
         }
+    }
+}
+
+private struct HostedAppleSignInButton: UIViewRepresentable {
+    @Environment(\.isEnabled) private var isEnabled
+    let appearance: ColorScheme
+    let action: () -> Void
+
+    func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
+        ASAuthorizationAppleIDButton(type: .signIn, style: appearance == .dark ? .white : .black)
+    }
+
+    func updateUIView(_ button: ASAuthorizationAppleIDButton, context: Context) {
+        let identifier = UIAction.Identifier("agentbaby.appleSignIn")
+        button.addAction(UIAction(identifier: identifier) { _ in action() }, for: .touchUpInside)
+        button.isEnabled = isEnabled
     }
 }

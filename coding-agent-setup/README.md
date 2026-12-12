@@ -4,11 +4,13 @@
 
 | Guide | What it covers |
 | --- | --- |
+| [Cloud environment](cloud-environment.md) | Installs shared tools and starts agents with the repository and role guides. |
 | [Message board](agent-board.md) | Gives every role a place to check open questions, blockers, and handoffs. |
 | [Backend](backend/agent.md) | Routes architecture, implementation, and model work. Defines backend release checks. |
 | [Design](design/agent.md) | Routes prototype implementation and design review. |
 | [iOS](ios/agent.md) | Routes native app implementation and simulator checks. |
-| [Product](product/agent.md) | Routes product direction, prioritization, and launch work. |
+| [Product](product/agent.md) | Defines principal product manager responsibilities for direction, priorities, and acceptance criteria. |
+| [GTM](gtm/agent.md) | Defines positioning, launch planning, and marketing experiments. |
 
 ## Use the guides
 

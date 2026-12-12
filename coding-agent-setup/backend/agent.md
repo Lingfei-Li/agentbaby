@@ -17,6 +17,7 @@
 | Pip's voice, model selection, prompts, tuning, or inference quality | [ML engineer](<ml engineer/agent.md>) · `ml_engineering` | Synthetic evaluations, baseline comparison, and recommended change |
 | Web or iOS changes needed to use a backend contract | [Junior engineer](<junior engineer/agent.md>) · `web_frontend` for client work | Verified client flow, including failure and offline behavior |
 | Low-latency interaction between the caregiver and Pip | [Interaction Mode Engineer](<interaction mode engineer/agent.md>) · `interaction_mode_engineer` | On-device turn latency, interruption checks, and baseline comparison |
+| Native iOS monitoring, diagnostics, or debugging | [iOS observability engineer](../../ios/observability/agent.md) | Prioritized component findings, privacy checks, and verification evidence |
 | Product requirements or user experience decisions | [Product](../product/agent.md) or [Design](../design/agent.md) | Agreed behavior and acceptance checks |
 
 ## Coordinate the work
@@ -32,6 +33,10 @@
 - When the user asks you to delegate, stay with the assignment until each subagent finishes or a concrete blocker needs the user’s input.
 - Report what you assigned when work starts. Send a status update at least every five minutes while work is active. Report meaningful findings, completion, or blockers sooner.
 - Track the work of every delegated subagent. Verify the handoff and report the outcome, checks, and remaining work before closing the assignment.
+
+## CloudFormation deployments
+
+- Before every CloudFormation deployment, pull `origin/main` into your dedicated deployment worktree. Resolve conflicts and confirm the deployment revision contains the latest `origin/main` before building or creating a change set. If `main` advances before execution, pull again, revalidate, and rebuild the change set.
 
 ## AWS dev access
 

@@ -1,6 +1,34 @@
 import XCTest
 
 final class DebugCenterTests: XCTestCase {
+    @MainActor func testShowsInstalledGitRevisionOnSettings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launch()
+
+        app.tabBars.buttons["Settings"].tap()
+
+        let commit = app.staticTexts["settingsAppVersion"]
+        let timestamp = app.staticTexts["settingsCommitTimestamp"]
+        for _ in 0..<3 where !commit.isHittable || !timestamp.isHittable { app.swipeUp() }
+        XCTAssertTrue(commit.exists)
+        XCTAssertTrue(timestamp.exists)
+        XCTAssertGreaterThan(commit.frame.minY, app.buttons["Account"].frame.maxY)
+        XCTAssertGreaterThan(timestamp.frame.minY, commit.frame.minY)
+        XCTAssertLessThanOrEqual(timestamp.frame.maxY, app.buttons["More actions"].frame.minY)
+        XCTAssertNotNil(commit.label.range(of: #"^App Ver\. [0-9a-f]{7}$"#, options: .regularExpression), commit.label)
+        XCTAssertNotNil(ISO8601DateFormatter().date(from: timestamp.label), timestamp.label)
+
+        let metadata = XCTAttachment(string: "\(commit.label)\n\(timestamp.label)")
+        metadata.name = "Installed Git revision"
+        metadata.lifetime = .keepAlways
+        add(metadata)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Settings version footer"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
     @MainActor func testSelectsAndPersistsInferenceModel() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -10,6 +38,8 @@ final class DebugCenterTests: XCTestCase {
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Developer"].tap()
         let picker = app.buttons["llmInferenceModelPicker"]
+        XCTAssertFalse(picker.exists)
+        app.buttons["LLM"].tap()
         for model in ["API · DeepSeek V4.1 Flash", "Local · SmolLM2-360M-Instruct", "API · Kimi K3.1 Pro"] {
             picker.tap()
             app.buttons[model].tap()
@@ -20,8 +50,9 @@ final class DebugCenterTests: XCTestCase {
         app.launch()
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Developer"].tap()
+        app.buttons["LLM"].tap()
         XCTAssertEqual(picker.value as? String, "API · Kimi K3.1 Pro")
-        app.buttons["Data Inspector"].tap()
+        app.navigationBars.buttons["Developer"].tap()
         app.buttons["App Preferences"].tap()
         let storedModel = app.descendants(matching: .any)["inspectorPreference-llm_inference_model"]
         XCTAssertEqual(storedModel.value as? String, "API · Kimi K3.1 Pro")
@@ -44,14 +75,14 @@ final class DebugCenterTests: XCTestCase {
         app.buttons["Check dev gateway"].tap()
         XCTAssertTrue(app.staticTexts["Dev gateway is healthy."].waitForExistence(timeout: 20))
         app.navigationBars.buttons["Developer"].tap()
-        app.buttons["Activity Log"].tap()
+        app.buttons["API & Storage Log"].tap()
         let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Debug Activity Log"
+        attachment.name = "Debug API & Storage Log"
         attachment.lifetime = .keepAlways
         add(attachment)
         app.buttons.containing(.staticText, identifier: "GET /health").firstMatch.tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "\"status\" : 200")).firstMatch.exists)
-        app.navigationBars.buttons["Activity Log"].tap()
+        app.navigationBars.buttons["API & Storage Log"].tap()
         app.buttons.containing(.staticText, identifier: "Write care ledger").firstMatch.tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "\"kind\" : \"bottle\"")).firstMatch.exists)
     }
@@ -68,7 +99,6 @@ final class DebugCenterTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 45))
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Developer"].tap()
-        app.buttons["Data Inspector"].tap()
         app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
         app.buttons.containing(.staticText, identifier: "Agent actions").firstMatch.tap()
         let shot = XCTAttachment(screenshot: app.screenshot())

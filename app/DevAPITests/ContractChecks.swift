@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-// Build with swiftc -DDEBUG app/AgentBaby/{DevPipAPI,GuestPipSession,DebugActivityLog}.swift app/DevAPITests/*.swift -o /tmp/dev-api-checks
+// Build with swiftc -DDEBUG app/AgentBaby/{DevPipAPI,DevAPITestRequest,GuestPipSession,DebugActivityLog}.swift app/DevAPITests/*.swift -o /tmp/dev-api-checks
 @main
 struct ContractChecks {
     struct Failed: Error { let reason: String }
@@ -16,7 +16,72 @@ struct ContractChecks {
         return (try JSONSerialization.data(withJSONObject: json), response)
     }
 
+    static func checkManualRequests() async throws {
+        let base = URL(string: "https://fixture.invalid")!
+        let manifest = try DevAPITestRequest.manifest(region: " US ", locale: "en-US").urlRequest(base: base, token: "test")
+        try check(manifest.url?.query == "region=US&locale=en-US" && manifest.value(forHTTPHeaderField: "Authorization") == nil,
+                  "manifest parameters and public auth")
+        let profile = try DevAPITestRequest.profile.urlRequest(base: base, token: "test")
+        try check(profile.httpMethod == "GET" && profile.url?.path == "/v1/users/me" &&
+                  profile.value(forHTTPHeaderField: "Authorization") == "Bearer test", "profile request")
+        let help = try DevAPITestRequest.guide(.draft).urlRequest(base: base, token: "test")
+        let helpBody = try JSONSerialization.jsonObject(with: help.httpBody!) as? [String: Any]
+        try check(helpBody?["schemaVersion"] as? Int == 1 && helpBody?["topic"] as? String == "draft_confirmation", "guide parameters")
+
+        let prompt = "Explain \"white light\".\nUse a prism."
+        let plain = try DevAPITestRequest.turn(id: "plain", input: prompt, model: .serverDefault).urlRequest(base: base, token: "test")
+        let plainBody = try JSONSerialization.jsonObject(with: plain.httpBody!) as? [String: String]
+        try check(plainBody?["input"] == prompt, "encode ordinary text and preserve quotes and newlines")
+        do {
+            _ = try DevAPITestRequest.turn(id: "blank", input: " \n", model: .serverDefault).urlRequest(base: base, token: "test")
+            throw Failed(reason: "accepted an empty input")
+        } catch DevAPITestRequest.Validation.input {}
+
+        let input = #"{"question":"What is a prism?","token":"fixture-value"}"#
+        let turn = DevAPITestRequest.turn(id: "manual-1", input: input, model: .serverDefault)
+        let expected = try turn.urlRequest(base: base, token: "test").httpBody
+        let kimi = try DevAPITestRequest.turn(id: "manual-2", input: input, model: .kimi).urlRequest(base: base, token: "test")
+        let kimiBody = try JSONSerialization.jsonObject(with: kimi.httpBody!) as? [String: Any]
+        try check(kimiBody?["model"] as? String == "kimi_k3.1_pro", "optional model uses the gateway selector")
+        var count = 0
+        let api = DevPipAPI { request in
+            count += 1
+            try check(request.httpBody == expected && request.httpMethod == "POST", "manual replay preserves exact bytes")
+            let body = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any]
+            try check(body?["model"] == nil && body?["input"] is [String: String], "omit the default model and preserve JSON input")
+            try await Task.sleep(for: .milliseconds(18))
+            return try response(request, count == 1 ? 202 : 409,
+                                ["turnId": "manual-1", "token": "synthetic-output"],
+                                headers: ["Retry-After": "1", "Set-Cookie": "fixture-cookie"])
+        }
+        let pending = try await api.invoke(turn, token: "test")
+        try check(count == 1 && pending.response?.status == 202 && pending.response?.retryAfter == "1",
+                  "return the pending result without polling")
+        try check(pending.elapsedMilliseconds >= 18 && pending.request.body == expected.map { String(decoding: $0, as: UTF8.self) },
+                  "record elapsed time and exact request bytes")
+        try check(pending.request.headers.contains("Authorization: [redacted]") &&
+                  pending.response?.headers.localizedCaseInsensitiveContains("Set-Cookie: [redacted]") == true,
+                  "mask credential headers in both directions")
+        let log = await MainActor.run {
+            DebugActivity.shared.record(pending)
+            return DebugActivity.shared.entries.first?.payload
+        }
+        try check(log?.contains("fixture-value") == true && log?.contains("synthetic-output") == true &&
+                  log?.contains("fixture-cookie") == false, "keep raw payloads and mask credentials in the activity log")
+        let conflict = try await api.invoke(turn, token: "test")
+        try check(count == 2 && conflict.response?.status == 409 && conflict.response?.body.contains("manual-1") == true,
+                  "show non-success JSON")
+        let offline = DevPipAPI { _ in throw URLError(.notConnectedToInternet) }
+        let failed = try await offline.invoke(.health)
+        try check(failed.response == nil && failed.request.path == "/health", "keep request diagnostics on transport failure")
+        do {
+            _ = try await api.invoke(turn)
+            throw Failed(reason: "sent a protected manual request without a token")
+        } catch DevPipError.missingToken { try check(count == 2, "missing token reached the transport") }
+    }
+
     static func main() async throws {
+        try await checkManualRequests()
         let turn = try SyntheticPipTurn()
         var count = 0
         let api = DevPipAPI { request in
@@ -85,7 +150,7 @@ struct ContractChecks {
             do { try await content.verifyManifest(); try check(!tampered, "accepted corrupted bundle") }
             catch DevPipError.invalidResponse { try check(tampered, "rejected valid bundle") }
         }
-        print("Passed fixture, replay, error, cancellation, manifest and digest checks.")
+        print("Passed manual requests, fixture, replay, error, cancellation, manifest and digest checks.")
         try await checkGuestIdentity()
 
         if CommandLine.arguments.contains("--live") {

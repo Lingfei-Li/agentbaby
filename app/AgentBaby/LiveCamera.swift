@@ -34,7 +34,7 @@ final class LiveCamera {
         }
         #if DEBUG
         if ProcessInfo.processInfo.environment["SIMULATE_UNAVAILABLE_CAMERA"] == "1" || ProcessInfo.processInfo.arguments.contains("-uiTesting") {
-            status = .unavailable
+            status = ProcessInfo.processInfo.arguments.contains("-testLiveCamera") ? .live : .unavailable
             return
         }
         #endif
