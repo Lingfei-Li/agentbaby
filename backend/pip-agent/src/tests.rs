@@ -247,6 +247,11 @@ async fn routes_selected_models_and_rejects_switching_models_on_a_retry() {
             "api_deepseek_v4.1_flash_1017",
             Model::DeepSeekFlash1017,
         ),
+        (
+            "deepseek-ultrafast",
+            "api_deepseek_v4.1_flash_1017_ultrafast",
+            Model::DeepSeekFlash1017Ultrafast,
+        ),
         ("kimi", "kimi_k3.1_pro", Model::KimiPro),
     ] {
         let request = event(&json!({"turnId":turn_id,"input":INPUT,"model":selector}).to_string());
@@ -265,7 +270,7 @@ async fn routes_selected_models_and_rejects_switching_models_on_a_retry() {
     }
 
     let switched = event(
-        &json!({"turnId":"deepseek-1017","input":INPUT,"model":"api_deepseek_v4.1_flash"})
+        &json!({"turnId":"deepseek-ultrafast","input":INPUT,"model":"api_deepseek_v4.1_flash_1017"})
             .to_string(),
     );
     let reply = dispatch(&switched, ISSUER, &store, |_, _| async {
