@@ -356,6 +356,19 @@ flowchart LR
 - Pass selected composer chips to the provider as context. Clear selections when the caregiver edits the text directly.
 - Keep the provider contract independent of SwiftUI, model tokens, storage and transport. A future service adapter needs its own privacy design before receiving care data.
 
+### Track tool calls
+
+- Preview a bounded on-device tool loop behind the inference interface in Debug. Enable it in Developer and relaunch. Keep the default Track provider until the candidate meets the intent and write-safety gates.
+- Supply recent authorized turns, current composer choices, and a small typed tool catalog.
+- Let the model choose a read-only tool, propose a typed write, or ask for the missing detail. A lookup can provide a structured tool result for a follow-up step.
+- Keep offered and consumed volume distinct. Preserve nursing side and duration separately from bottle volume. An incomplete or negated event leaves confirmed records unchanged.
+- Apply feed corrections to the identified entry. Preserve its identity and unchanged fields.
+- Save explicit future reminders in Timeline. Use the app's receipt and Undo path and keep notification delivery under its existing permission.
+- Provide local app-help lookup. Any app-help API tool uses a fixed operation and sends no caregiver message or care data.
+- Keep professional care guidance behind the approved, applicable content and waiver requirements. Invalid or unavailable content does not authorize advice.
+- Test novel utterances, noisy input, ambiguity, corrections, failed saves, tool failure, retry, and interruption. Verify the visible result and actual local state.
+- [Implementation plan](https://github.com/Lingfei-Li/agentbaby/pull/65) · [Caregiving handoff](https://github.com/Lingfei-Li/agentbaby/issues/63)
+
 ## Native prototype checks
 
 - Keep Chat as the first visible tab while preserving existing internal navigation identifiers.
