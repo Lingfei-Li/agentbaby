@@ -19,7 +19,7 @@ struct DevAPITestView: View {
     @State private var input = SyntheticPipTurn.fixture
     @State private var model = DevAPITestRequest.Model.serverDefault
     @State private var active: Invocation?
-    @State private var response: DevAPITestResponse?
+    @State private var exchange: DevAPITestExchange?
     @State private var failure: String?
     @FocusState private var focusedField: Field?
 
@@ -53,7 +53,7 @@ struct DevAPITestView: View {
                 } else {
                     Button("Send request") {
                         focusedField = nil
-                        response = nil
+                        exchange = nil
                         failure = nil
                         active = Invocation(request: request)
                     }
@@ -69,25 +69,43 @@ struct DevAPITestView: View {
             if let failure {
                 Section { Text(failure).accessibilityIdentifier("apiTestingError") }
             }
-            if let response {
+            if let exchange {
                 Section("Response") {
-                    Text("HTTP \(response.status)")
-                        .font(.headline)
-                        .accessibilityIdentifier("apiTestingStatus")
-                    if let retryAfter = response.retryAfter {
-                        LabeledContent("Retry-After", value: retryAfter)
+                    LabeledContent("Total response time") {
+                        Text("\(exchange.elapsedMilliseconds) ms")
+                            .accessibilityIdentifier("apiTestingDuration")
                     }
-                    Text(response.body.isEmpty ? String(localized: "Empty response body") : response.body)
-                        .font(.footnote.monospaced())
-                        .textSelection(.enabled)
-                        .accessibilityIdentifier("apiTestingResponse")
+                    if let response = exchange.response {
+                        Text("HTTP \(response.status)")
+                            .font(.headline)
+                            .accessibilityIdentifier("apiTestingStatus")
+                        if let retryAfter = response.retryAfter {
+                            LabeledContent("Retry-After", value: retryAfter)
+                        }
+                        code(response.body.isEmpty ? String(localized: "Empty response body") : response.body)
+                            .accessibilityIdentifier("apiTestingResponse")
+                        DisclosureGroup("Response headers") {
+                            code(response.headers.isEmpty ? String(localized: "No response headers") : response.headers)
+                                .accessibilityIdentifier("apiTestingResponseHeaders")
+                        }
+                    }
+                }
+                Section("Request") {
+                    code("\(exchange.request.method) \(exchange.request.url)")
+                        .accessibilityIdentifier("apiTestingRequest")
+                    code(exchange.request.body ?? String(localized: "No request body"))
+                        .accessibilityIdentifier("apiTestingRequestBody")
+                    DisclosureGroup("Request headers") {
+                        code(exchange.request.headers.isEmpty ? String(localized: "No app-set request headers") : exchange.request.headers)
+                            .accessibilityIdentifier("apiTestingRequestHeaders")
+                    }
                 }
             }
         }
         .navigationTitle("API Testing")
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: endpoint) { _, _ in
-            response = nil
+            exchange = nil
             failure = nil
         }
         .onDisappear { active = nil }
@@ -148,6 +166,12 @@ struct DevAPITestView: View {
         }
     }
 
+    private func code(_ content: String) -> some View {
+        Text(verbatim: content)
+            .font(.footnote.monospaced())
+            .textSelection(.enabled)
+    }
+
     private func field(_ field: Field, text: Binding<String>) -> some View {
         LabeledContent(field.rawValue) {
             TextField(field.rawValue, text: text)
@@ -179,7 +203,11 @@ struct DevAPITestView: View {
                 else { localToken }
             let result = try await DevPipAPI.tester.invoke(invocation.request, token: token)
             guard !Task.isCancelled, active?.id == invocation.id else { return }
-            response = result
+            exchange = result
+            DebugActivity.shared.record(result)
+            if result.response == nil {
+                failure = String(localized: "Could not complete the request. Check your connection and try again.")
+            }
         } catch {
             guard !Task.isCancelled, active?.id == invocation.id else { return }
             switch error {

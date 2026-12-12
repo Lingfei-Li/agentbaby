@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Dev verified · Trace API dependencies.** Deployed `4c9b942` to `agentbaby-dev`. Verified correlated timing logs and sampled X-Ray dependency subsegments, including inference, replay, rejection, and guest authorization. [Release evidence](api-tracing.md#dev-verification) · [PR 31](https://github.com/Lingfei-Li/agentbaby/pull/31)
+
 ## iOS observability
 
 - **P1 · Completed · Define the iOS observability role and inspect the app.** Created the [role guide](../../ios/observability/agent.md) with its own worktree and simulator. Recorded source findings and synthetic checks in the [review](ios-observability-review.md). Engineering review remains pending.
@@ -20,6 +22,14 @@
 
 ## Existing engineering work
 
+- **P1 · Verified on simulators · Native design tasks IOS-D06–IOS-D10.** Align Chat naming, theme pushed pages, expose Compact Week events in a full-size list, fix review control contrast, and preserve details through capture recovery. [Acceptance checks](../design/specs.md#remaining-native-component-checks) · [Verification and screenshots](../design/reviews/2026-12-12-remaining/verification.md)
+
+- **P1 · Verified locally · Show raw API tester requests and timing.** The simulator checked a live exchange in the tester and log. Contract checks verified timing, exact bodies, and masked credential headers. [Manual API testing spec](specs-overview.md#manual-ios-api-testing)
+
+- **P1 · Verified on simulator · Native design consistency tasks IOS-D01–IOS-D05.** Implement the unavailable-guidance gate, 48 pt touch targets, shared bubble surfaces, Timeline overlap softening, and approved reduced-motion stills. Passed eight focused UI checks, three final regression checks, and the required model gates. [Verification and limits](../design/reviews/2026-12-12-first-five/verification.md) [Native acceptance checks](../design/specs.md#native-component-acceptance-checks)
+
+- **P1 · Backend configured and verified in dev, iOS pending · Google login through Cognito Hosted UI.** Provider configuration, Google authorization redirect, native password authentication and refresh, and existing API paths passed live checks. Verify real Google consent and code exchange in the Amplify iOS integration. [iOS handoff](google-login-ios-handoff.md)
+
 - **P1 · Verified locally · Export the local SQLite database from File storage.** Saved a snapshot through Files on the simulator and checked SQLite integrity and isolation from the live database. [Developer settings spec](specs-overview.md#on-device-data-inspection)
 
 - **P1 · Installer verified · Prepare the AgentBaby Cloud environment for new agents.** Verified two installer runs, AWS MCP startup, and GitHub access from Cloud. Check Superpowers and root-to-role onboarding in a fresh task after republishing. [Cloud onboarding spec](specs-overview.md#cloud-agent-onboarding)
@@ -31,6 +41,10 @@
 - **P1 · Backend verified in dev, physical-device registration pending · Guest cloud inference for iOS dev.** Live checks covered guest assertions, token renewal, ordinary and structured prompts, replay, input rejection, and account route isolation using a synthetic enrolled key. Verify Apple registration with a signed physical-device build. [Identity spec](specs-identity.md#oregon-dev-release)
 
 - **P1 · Verified in dev · Use the unsuffixed DeepSeek default.** Omitted and explicit DeepSeek selectors returned `200`, and exact replay preserved the response. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/23)
+
+- **P1 · Verified in dev · Reduce API initialization and Pip latency.** Cut over the Rust API and the guest aliases in Oregon dev. Verified routing, provisioned capacity, and dependency timings. Retired the previous Rust functions. [Release evidence](api-tracing.md#oregon-api-latency-release)
+
+- **P1 · Verified in dev · Stream opt-in dev Pip replies.** Verified first preview timing, rejected requests, exact replay across transports, and successful stored output after a disconnect and a slow reader. [Release evidence](api-tracing.md#oregon-api-latency-release) · [Streaming contract](specs-overview.md#opt-in-streaming-transport)
 
 - **P1 · Cloud checks passed · Connect Cloud and laptop agents to the message board.** Verified live thread discovery and replies from Cloud. Checked post and reply requests with a mock GitHub client. Laptop verification is pending. [Board spec](specs-overview.md#agent-message-board)
 
@@ -115,7 +129,7 @@
 
 - **P1 · Implemented · Save care on Send.** Check model-selected actions, argument validation, grouped Undo, and failure when the model is unavailable. [Track conversation](../design/specs.md)
 
-- **P1 · Implemented · Nursing from composer suggestions.** Verify Log a feed → Breast → Right saves one right-side nursing entry. [Track suggestions](../design/specs.md#track-suggestions)
+- **P1 · Implemented · Nursing from composer suggestions.** Verify Log a feed → Breast → Right saves one right-side nursing entry. [Track suggestions](../design/specs.md#chat-suggestions)
 
 - **P1 · Implemented · Native sample timeline.** Simulator checks cover sample browsing, reset confirmation, and sending a shared composer draft across tabs. [Native timeline](../design/specs.md#timeline-and-handoffs)
 

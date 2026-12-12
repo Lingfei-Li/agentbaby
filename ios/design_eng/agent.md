@@ -43,9 +43,14 @@
 - Attach the worktree to the current chat.
 - Create and use a dedicated iOS simulator for this role.
 - Target simulator commands by its explicit UDID.
+- Follow the [local development signing handoff](../../coding-agent-setup/ios/dev-signing-handoff.md).
+- Pass `PRODUCT_BUNDLE_IDENTIFIER=agentbaby.cslilingfei.gmail.com` for shared local development builds.
+- Check the built app's `CFBundleIdentifier` before installing; this bundle has separate data and sign-in state.
+- Keep canonical `com.agentbaby.ios` signing separate for Oregon App Attest verification, as specified in the handoff.
 - Keep build output and screenshots inside the dedicated worktree.
 - Do not install, launch, reset, or test on another contributor's simulator.
 - Keep other contributors' worktrees and simulator data untouched.
+- A delegated agent may share this role's worktree and simulator when the user authorizes it and the parent coordinates access.
 - Read all three teams' principles before changing the product.
 - Read the affected specs and shared backlogs before planning work.
 - Inspect rendered screens and the components that produce them.
@@ -87,7 +92,10 @@
 | Resource | Value |
 | --- | --- |
 | Worktree | `/Users/rouyiding/.codex/worktrees/ios-design-engineer/AgentBaby` |
-| Branch | `codex/ios-design-engineer` |
+| Branch | `codex/ios-design-remaining` |
+| Local development bundle ID | `agentbaby.cslilingfei.gmail.com` |
 | Simulator | AgentBaby iOS Design Engineer |
 | Device | iPhone 18 Pro · iOS 27.2 |
 | Simulator UDID | `3828F7D0-6A53-4250-9DF5-A3DDBEAC7554` |
+| Narrow review simulator | AgentBaby iOS Design Compact · iPhone SE (3rd generation) · iOS 27.2 · 375 × 667 pt |
+| Narrow simulator UDID | `00BA50C4-2A31-4E59-93ED-90BA086EB382` |

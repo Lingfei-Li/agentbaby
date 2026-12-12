@@ -141,7 +141,7 @@
 <option value="cover">iPhone Duo · cover</option><option value="inner">iPhone Duo · unfolded</option>
 <option value="fit">Fit available space</option></select></label><label class="preview-appearance" for="preview-appearance"><span>Theme</span><select id="preview-appearance"><option value="forest">Forest</option><option value="dusk">Dusk</option></select></label></aside>
 <section class="stage" aria-label="Interactive app"><div class="stage-wrap"><div class="phone"><div class="phone-island" aria-hidden="true"></div><header class="apphead" id="head"></header><section id="screen" class="screen" tabindex="-1" aria-label="App screen"></section><footer id="foot" class="appfoot"></footer><div class="home-indicator" aria-hidden="true"></div></div></div></section>
-<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls"><h2>Test data</h2><label>Track and Timeline<select id="cal-data"><option value="mock">Mock data</option><option value="empty">No data</option><option value="saved">Saved care</option></select></label></section><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><button type="button" class="btn outline" data-do="preview-suggestion">Replay a suggestion</button><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
+<aside class="panel" aria-label="Prototype controls"><div id="panel"></div><section class="recommendation-controls"><h2>Test data</h2><label>Chat and Timeline<select id="cal-data"><option value="mock">Mock data</option><option value="empty">No data</option><option value="saved">Saved care</option></select></label></section><section class="recommendation-controls" aria-label="Test recommendations"><h2>Test recommendations</h2><button type="button" class="btn outline" data-do="preview-suggestion">Replay a suggestion</button><label>Care context<select id="recommendation-context"><option>Automatic</option><option>Everyday</option><option>Feeding</option><option>Handoff</option><option>Sleep</option><option>None</option></select></label><label>Maximum suggestions<select id="recommendation-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label></section><button type="button" class="btn outline full reset-all" data-do="reset">Reset everything</button></aside>
 </main>
 <div id="message-menu" popover="manual" aria-label="Message actions"><button type="button" data-message-action="copy">Copy</button><button type="button" data-message-action="edit">Edit</button></div>
 <dialog id="edit-message" aria-labelledby="edit-message-title"><form method="dialog"><h2 id="edit-message-title">Edit message</h2><textarea name="revised" aria-label="Message text" rows="4" maxlength="320" required></textarea><p role="alert"></p><div class="actions"><button value="cancel" formnovalidate class="btn quiet">Cancel</button><button value="save" class="btn primary">Save edit</button></div></form></dialog><dialog id="calendar-suggestion" aria-labelledby="suggestion-title"><small>Tentative</small><h2 id="suggestion-title"></h2><p></p><form method="dialog" class="actions"><button class="btn primary" value="accept">Accept</button><button class="btn outline" value="decline">Decline</button><button class="btn quiet" value="cancel">Close</button></form></dialog><dialog id="sample-event" aria-labelledby="sample-event-title"><small>Sample event</small><h2 id="sample-event-title"></h2><p></p><form method="dialog"><button class="btn primary">Done</button></form></dialog>
@@ -740,7 +740,7 @@ async function startPreview(){
 }
 let voiceSample="Breast milk, 30 mL, left";
 function captureTestControls(){
-  const availability=multimodal?"":'<p id="capture-test-hint" class="bottomnote">Start multimodal mode on Track to enable these controls.</p>';
+  const availability=multimodal?"":'<p id="capture-test-hint" class="bottomnote">Start multimodal mode on Chat to enable these controls.</p>';
   return '<section class="detection-test"><h2>Test capture</h2>'+availability+'<fieldset class="capture-test-fields" '+(multimodal?'':'disabled aria-describedby="capture-test-hint"')+'><label>Camera sample<select id="test-object">'+
     options(["Bottle","Diaper"],testObject)+'</select></label>'+button("Trigger detection","test-detection",{full:true})+
     '<form id="sample-speech"><label>Voice sample<input name="words" value="'+esc(voiceSample)+'" required maxlength="320"></label>'+submit("Test voice capture")+'</form></fieldset></section>';
@@ -1221,8 +1221,8 @@ function settingsRows(entries){
 }
 function settings(){
   return title("Settings","Control what the agent remembers and suggests.")+settingsRows([
-    ["memoryEnabled","Use saved context","Your routines can inform guide replies and Track."],
-    ["suggestions","Proactive suggestions","Show one relevant Next up action on Track."]
+    ["memoryEnabled","Use saved context","Your routines can inform guide replies and Chat."],
+    ["suggestions","Proactive suggestions","Show one relevant Next up action on Chat."]
   ])+row("Reminder settings","Delivery and quiet hours","notifications","nav-reminder-settings")+'<div class="actions">'+button("Reset everything","reset",{kind:"outline",glyph:"refresh"})+'</div>';
 }
 function reminderSettings(){

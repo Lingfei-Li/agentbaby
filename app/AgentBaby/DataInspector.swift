@@ -85,13 +85,13 @@ struct DataInspectorLinks: View {
                         .accessibilityIdentifier("inspectorPreference-cameraPaused")
                     ThemePreferencePicker(forest: $nightAppearance)
                         .accessibilityIdentifier("inspectorPreference-nightAppearance")
-                    Toggle("Proactive suggestions", isOn: $showSuggestions)
+                    Toggle("Show composer suggestions", isOn: $showSuggestions)
                         .frame(minHeight: 48)
                         .accessibilityIdentifier("inspectorPreference-showSuggestions")
                     InferenceModelPreferencePicker(model: $llmInferenceModel)
                         .accessibilityIdentifier("inspectorPreference-llm_inference_model")
                 }
-                .navigationTitle("App Preferences")
+                .navigationTitle("App Preferences").modifier(ThemedPage())
             }
             .frame(minHeight: 48)
         }
@@ -209,7 +209,7 @@ private struct FileStorageInspector: View {
                 }
             }
         }
-        .navigationTitle("File storage")
+        .navigationTitle("File storage").modifier(ThemedPage())
         .sheet(item: $databaseSnapshot) { snapshot in
             DatabaseFileExporter(file: snapshot.file) { databaseSnapshot = nil }
         }
@@ -307,7 +307,7 @@ private struct CareLedgerInspector: View {
                     }
                 }
             }
-        }.navigationTitle("Database")
+        }.navigationTitle("Database").modifier(ThemedPage())
     }
 }
 
@@ -317,7 +317,7 @@ private struct InspectorCollectionReader: View {
 
     var body: some View {
         InspectorReader(load: load) { InspectorPage(collection: $0) }
-            .navigationTitle(Text(title))
+            .navigationTitle(Text(title)).modifier(ThemedPage())
     }
 }
 
@@ -395,7 +395,7 @@ private struct InspectorPage: View {
                     }
                 }
             }
-        }.navigationTitle(Text(collection.title))
+        }.navigationTitle(Text(collection.title)).modifier(ThemedPage())
     }
 }
 
@@ -427,7 +427,7 @@ private struct InspectorRecordDetail: View {
                     unavailable
                 }
             }
-        }.navigationTitle(Text(record.title))
+        }.navigationTitle(Text(record.title)).modifier(ThemedPage())
     }
 
     private var unavailable: some View {

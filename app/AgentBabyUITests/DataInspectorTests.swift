@@ -148,7 +148,7 @@ final class DataInspectorTests: XCTestCase {
 
         app.navigationBars.buttons["Developer"].tap()
         app.navigationBars.buttons["Settings"].tap()
-        XCTAssertEqual(app.switches["Proactive suggestions"].value as? String, newSuggestions)
+        XCTAssertEqual(app.switches["Show composer suggestions"].value as? String, newSuggestions)
         XCTAssertEqual(app.buttons["themePicker"].value as? String, newTheme)
 
         app.terminate()

@@ -60,6 +60,20 @@ pub struct Page<T> {
 }
 
 impl Store {
+    pub(crate) async fn prime(&self) -> Result<()> {
+        // This reserved key belongs to no user or household and is never written.
+        self.client
+            .get_item()
+            .table_name(&self.table)
+            .key("pk", s("API_INIT"))
+            .key("sk", s("API_INIT"))
+            .projection_expression("pk")
+            .send()
+            .await
+            .map(|_| ())
+            .map_err(|_| Failure::Unavailable)
+    }
+
     pub fn new(client: Client, table: String) -> Self {
         Self {
             client,
@@ -105,19 +119,21 @@ impl Store {
         limit: i32,
         after: Option<&str>,
     ) -> Result<Page<HouseholdView>> {
-        let result = self
-            .client
-            .query()
-            .table_name(&self.table)
-            .index_name(MEMBERSHIP_INDEX)
-            .key_condition_expression("sk = :member AND begins_with(pk, :households)")
-            .expression_attribute_values(":member", s(&format!("{MEMBER_PREFIX}{user_id}")))
-            .expression_attribute_values(":households", s(HOUSEHOLD_PREFIX))
-            .set_exclusive_start_key(after.map(|household| membership_key(household, user_id)))
-            .limit(limit)
-            .send()
-            .await
-            .map_err(|_| Failure::Unavailable)?;
+        let result = agentbaby_telemetry::measure_result(
+            "dynamodb.query",
+            self.client
+                .query()
+                .table_name(&self.table)
+                .index_name(MEMBERSHIP_INDEX)
+                .key_condition_expression("sk = :member AND begins_with(pk, :households)")
+                .expression_attribute_values(":member", s(&format!("{MEMBER_PREFIX}{user_id}")))
+                .expression_attribute_values(":households", s(HOUSEHOLD_PREFIX))
+                .set_exclusive_start_key(after.map(|household| membership_key(household, user_id)))
+                .limit(limit)
+                .send(),
+        )
+        .await
+        .map_err(|_| Failure::Unavailable)?;
         let household_position =
             |item: &Item| index_position(item, "pk", HOUSEHOLD_PREFIX, canonical_uuid);
         let households = result
@@ -144,19 +160,26 @@ impl Store {
         after: Option<&str>,
     ) -> Result<Page<CaregiverView>> {
         self.get_household(household, user_id).await?;
-        let result = self
-            .client
-            .query()
-            .table_name(&self.table)
-            .key_condition_expression("pk = :household AND begins_with(sk, :members)")
-            .expression_attribute_values(":household", s(&format!("{HOUSEHOLD_PREFIX}{household}")))
-            .expression_attribute_values(":members", s(MEMBER_PREFIX))
-            .set_exclusive_start_key(after.map(|member_id| membership_key(household, member_id)))
-            .consistent_read(true)
-            .limit(limit)
-            .send()
-            .await
-            .map_err(|_| Failure::Unavailable)?;
+        let result = agentbaby_telemetry::measure_result(
+            "dynamodb.query",
+            self.client
+                .query()
+                .table_name(&self.table)
+                .key_condition_expression("pk = :household AND begins_with(sk, :members)")
+                .expression_attribute_values(
+                    ":household",
+                    s(&format!("{HOUSEHOLD_PREFIX}{household}")),
+                )
+                .expression_attribute_values(":members", s(MEMBER_PREFIX))
+                .set_exclusive_start_key(
+                    after.map(|member_id| membership_key(household, member_id)),
+                )
+                .consistent_read(true)
+                .limit(limit)
+                .send(),
+        )
+        .await
+        .map_err(|_| Failure::Unavailable)?;
         let member_position =
             |item: &Item| index_position(item, "sk", MEMBER_PREFIX, opaque_user_id);
         let items = result
@@ -505,15 +528,18 @@ impl Store {
     }
 
     async fn read_item(&self, key: Item) -> Result<Option<Item>> {
-        self.client
-            .get_item()
-            .table_name(&self.table)
-            .set_key(Some(key))
-            .consistent_read(true)
-            .send()
-            .await
-            .map(|output| output.item)
-            .map_err(|_| Failure::Unavailable)
+        agentbaby_telemetry::measure_result(
+            "dynamodb.get_item",
+            self.client
+                .get_item()
+                .table_name(&self.table)
+                .set_key(Some(key))
+                .consistent_read(true)
+                .send(),
+        )
+        .await
+        .map(|output| output.item)
+        .map_err(|_| Failure::Unavailable)
     }
 
     async fn is_owner(&self, household: &str, user_id: &str) -> Result<bool> {
@@ -578,12 +604,14 @@ impl Store {
     }
 
     async fn transact<const N: usize>(&self, items: [TransactWriteItem; N]) -> Result<bool> {
-        match self
-            .client
-            .transact_write_items()
-            .set_transact_items(Some(items.into()))
-            .send()
-            .await
+        match agentbaby_telemetry::measure_result(
+            "dynamodb.transact_write_items",
+            self.client
+                .transact_write_items()
+                .set_transact_items(Some(items.into()))
+                .send(),
+        )
+        .await
         {
             Ok(_) => Ok(true),
             Err(error)

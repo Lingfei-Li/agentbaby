@@ -16,7 +16,7 @@
 - Keep build output in the dedicated `../DerivedData` directory.
 - Leave other agents' worktrees, build outputs, and simulators alone.
 - Run `app/LocalModel/prepare.sh` from the worktree root before the first build.
-- Build and test the `AgentBaby` scheme in `app/AgentBaby.xcodeproj` with `-destination 'platform=iOS Simulator,id=94C7ADAD-6625-4422-AEEA-A362A8372C13' -derivedDataPath ../DerivedData`.
+- Build and test the `AgentBaby` scheme in `app/AgentBaby.xcodeproj` with `-destination 'platform=iOS Simulator,id=94C7ADAD-6625-4422-AEEA-A362A8372C13' -derivedDataPath ../DerivedData PRODUCT_BUNDLE_IDENTIFIER=agentbaby.cslilingfei.gmail.com`. [Development signing handoff](../dev-signing-handoff.md)
 - Use `-parallel-testing-enabled NO` for UI tests so Xcode targets the dedicated device directly.
 
 ## Verification

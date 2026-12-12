@@ -16,18 +16,43 @@ final class DebugActivity {
     private(set) var entries: [Entry] = []
 
     func record(_ category: String, _ title: String, _ fields: [String: Any]) {
-        entries.insert(Entry(category: category, title: title, payload: Self.pretty(fields, maximumBytes: 32_768)), at: 0)
+        append(category, title, payload: Self.pretty(fields, maximumBytes: 32_768))
+    }
+
+    func record(_ exchange: DevAPITestExchange) {
+        let request = exchange.request
+        let response = exchange.response
+        let responseStatus = response.map { "HTTP \($0.status)" } ?? "No HTTP response"
+        let payload = [
+            "Total response time: \(exchange.elapsedMilliseconds) ms",
+            "Request: \(request.method) \(request.url)",
+            request.headers,
+            request.body ?? "",
+            "Response: \(responseStatus)",
+            response?.headers ?? "",
+            response?.rawBody ?? ""
+        ].joined(separator: "\n\n")
+        append("API", "\(request.method) \(request.path)", payload: payload)
+    }
+
+    private func append(_ category: String, _ title: String, payload: String) {
+        entries.insert(Entry(category: category, title: title, payload: payload), at: 0)
         if entries.count > 100 { entries.removeLast() }
     }
 
     func clear() { entries.removeAll() }
 
+    nonisolated static func isSensitiveKey(_ key: String) -> Bool {
+        let key = key.lowercased()
+        let sensitive = ["token", "password", "authorization", "cookie", "secret", "credential",
+                         "signature", "signedurl", "privatekey", "api-key"]
+        return sensitive.contains { key.contains($0) }
+    }
+
     private static func sanitize(_ value: Any) -> Any {
         if let object = value as? [String: Any] {
             return object.reduce(into: [String: Any]()) { result, field in
-                let key = field.key.lowercased()
-                let sensitive = ["token", "password", "authorization", "cookie", "secret", "credential", "signature", "signedurl", "privatekey"]
-                result[field.key] = sensitive.contains(where: { key.contains($0) }) ? "[redacted]" : sanitize(field.value)
+                result[field.key] = isSensitiveKey(field.key) ? "[redacted]" : sanitize(field.value)
             }
         }
         if let array = value as? [Any] { return array.map(sanitize) }
@@ -54,11 +79,10 @@ final class DebugActivity {
         return components.string ?? ""
     }
 
-    nonisolated static func send(_ request: URLRequest, using session: URLSession, accountAction: String? = nil, recordPayloads: Bool = true) async throws -> (Data, URLResponse) {
+    nonisolated static func send(_ request: URLRequest, using session: URLSession, accountAction: String? = nil) async throws -> (Data, URLResponse) {
         let start = ContinuousClock.now
         let title = accountAction ?? "\(request.httpMethod ?? "GET") \(request.url?.path ?? "/")"
         func payload(_ data: Data?) -> Any {
-            guard recordPayloads else { return "[omitted]" }
             guard accountAction == nil else { return "[redacted account payload]" }
             guard let data, !data.isEmpty else { return NSNull() }
             return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? ["bytes": data.count]

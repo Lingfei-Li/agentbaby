@@ -103,7 +103,7 @@ struct SampleCareExchange {
 
     private init(at date: Date, message: String, reply: String, actionName: String, entry: CareEntry? = nil) {
         self.message = ChatLine(date: date, caregiver: true, text: message)
-        self.reply = ChatLine(date: date.addingTimeInterval(2), caregiver: false, text: reply)
+        self.reply = ChatLine(date: date.addingTimeInterval(2), caregiver: false, text: reply, verifiedTrackingReply: true)
         self.actionName = actionName
         self.entry = entry
     }

@@ -103,19 +103,54 @@ enum DevAPITestRequest {
     }
 }
 
+struct DevAPITestExchange {
+    let request: Request
+    let response: DevAPITestResponse?
+    let elapsedMilliseconds: Int
+
+    struct Request {
+        let method: String
+        let url: String
+        let path: String
+        let headers: String
+        let body: String?
+
+        init(_ request: URLRequest) {
+            method = request.httpMethod ?? "GET"
+            url = request.url?.absoluteString ?? ""
+            path = request.url?.path ?? "/"
+            headers = DevAPITestExchange.headersText(request.allHTTPHeaderFields ?? [:])
+            body = request.httpBody.map { String(decoding: $0, as: UTF8.self) }
+        }
+    }
+
+    static func headersText(_ fields: [AnyHashable: Any]) -> String {
+        fields.map { field in
+            let name = String(describing: field.key)
+            let value = DebugActivity.isSensitiveKey(name) ? "[redacted]" : String(describing: field.value)
+            return "\(name): \(value)"
+        }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            .joined(separator: "\n")
+    }
+}
+
 struct DevAPITestResponse {
     let status: Int
     let retryAfter: String?
+    let headers: String
+    let rawBody: String
     let body: String
 
     init(http: HTTPURLResponse, data: Data) {
         status = http.statusCode
         retryAfter = http.value(forHTTPHeaderField: "Retry-After")
+        headers = DevAPITestExchange.headersText(http.allHeaderFields)
+        rawBody = String(decoding: data, as: UTF8.self)
         if let json = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed),
            let pretty = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys, .fragmentsAllowed]) {
             body = String(decoding: pretty, as: UTF8.self)
         } else {
-            body = String(decoding: data, as: UTF8.self)
+            body = rawBody
         }
     }
 }

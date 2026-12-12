@@ -2,30 +2,34 @@ import XCTest
 
 final class ReminderSuggestionTests: XCTestCase {
     @MainActor
-    func testSampleDecisionResetsAfterRelaunch() {
+    func testGuidanceAndTentativeRemindersStayUnavailableAcrossRelaunch() {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel", "-showSuggestions", "YES"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launchEnvironment["USE_SAMPLE_WEEK"] = "1"
         app.launch()
         continueAfterFailure = false
 
-        let suggestion = openSampleSuggestions(in: app)
-        XCTAssertTrue(suggestion.waitForExistence(timeout: 8))
-        suggestion.tap()
-        let decline = app.buttons["Decline"]
-        XCTAssertTrue(decline.waitForExistence(timeout: 8))
-        decline.tap()
-        XCTAssertTrue(suggestion.waitForNonExistence(timeout: 5))
+        verifyAvailability(in: app)
+        app.tabBars.buttons["Chat"].tap()
+        let composer = app.textFields["homeNote"]
+        composer.tap()
+        XCTAssertFalse(app.buttons["suggest-What should I do now?"].exists)
+        composer.typeText("What should I do now?\n")
+        XCTAssertTrue(app.staticTexts["Care guidance is currently unavailable."].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Review suggestion"].exists)
+        XCTAssertFalse(app.staticTexts["I couldn’t complete that request. Try again or use Manual entry."].exists)
 
         app.terminate()
         app.launchEnvironment.removeValue(forKey: "RESET_CARE_TEST_DATA")
         app.launch()
-        XCTAssertTrue(openSampleSuggestions(in: app).waitForExistence(timeout: 8))
+        verifyAvailability(in: app)
+        app.tabBars.buttons["Chat"].tap()
+        XCTAssertTrue(app.staticTexts["Care guidance is currently unavailable."].exists)
     }
 
     @MainActor
-    func testAcceptedReminderSurvivesRelaunch() {
+    func testExplicitReminderSurvivesRelaunchWhileGuidanceIsUnavailable() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
@@ -33,33 +37,39 @@ final class ReminderSuggestionTests: XCTestCase {
         continueAfterFailure = false
 
         app.buttons["More actions"].tap()
-        app.buttons["Suggest a reminder"].tap()
-        let review = app.buttons["Review suggestion"]
-        XCTAssertTrue(review.waitForExistence(timeout: 8))
-        review.tap()
-        let accept = app.buttons["Accept"]
-        XCTAssertTrue(accept.waitForExistence(timeout: 8))
-        accept.tap()
-        app.terminate()
+        XCTAssertFalse(app.buttons["Suggest a reminder"].exists)
+        app.buttons["Schedule check-in"].tap()
+        let name = app.textFields["Check-in name"]
+        name.tap()
+        name.typeText("Caregiver-set check-in")
+        // The first outside tap dismisses the keyboard.
+        app.buttons["Confirm check-in"].tap()
+        let tab = app.tabBars.buttons["Timeline"]
+        if !tab.isSelected { app.buttons["Confirm check-in"].tap() }
+        XCTAssertTrue(tab.isSelected)
 
+        app.terminate()
         app.launchEnvironment.removeValue(forKey: "RESET_CARE_TEST_DATA")
         app.launch()
-        app.tabBars.buttons["Settings"].tap()
-        app.buttons["Developer"].tap()
-        app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
-        app.buttons.containing(.staticText, identifier: "Reminders").firstMatch.tap()
-        app.buttons["inspectorRecord-0"].tap()
-        XCTAssertTrue(app.staticTexts["inspectorRecordData"].label.contains("Review my care log"))
-        app.navigationBars.buttons["Reminders"].tap()
-        XCTAssertFalse(app.buttons["inspectorRecord-1"].exists)
+        app.tabBars.buttons["Timeline"].tap()
+        let reminder = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "timelineReminder-")).firstMatch
+        XCTAssertTrue(reminder.waitForExistence(timeout: 8))
+        XCTAssertTrue(reminder.label.contains("Caregiver-set check-in"))
     }
 
-    @MainActor private func openSampleSuggestions(in app: XCUIApplication) -> XCUIElement {
+    @MainActor private func verifyAvailability(in app: XCUIApplication) {
+        app.tabBars.buttons["Guide"].tap()
+        XCTAssertTrue(app.staticTexts["guideGuidanceAvailability"].exists)
+        XCTAssertTrue(app.buttons["See what happened last"].exists)
+        XCTAssertFalse(app.staticTexts["Check the sleep space"].exists)
+        XCTAssertFalse(app.staticTexts["Notice feeding cues"].exists)
+        app.tabBars.buttons["Settings"].tap()
+        XCTAssertTrue(app.staticTexts["settingsGuidanceAvailability"].exists)
+        XCTAssertFalse(app.switches["Care guidance"].exists)
         app.tabBars.buttons["Timeline"].tap()
         app.buttons["careCategory"].tap()
-        app.buttons["Suggestions"].tap()
-        let suggestion = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Pack my changing bag")).firstMatch
-        if !suggestion.waitForExistence(timeout: 3) { app.buttons["Next period"].tap() }
-        return suggestion
+        XCTAssertFalse(app.buttons["Suggestions"].exists)
+        app.buttons["All events"].tap()
+        XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Pack my changing bag")).firstMatch.exists)
     }
 }

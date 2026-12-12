@@ -69,11 +69,11 @@
 
 - **P0 · Contextual Track suggestions and dedicated tab pages · Done**
   - Focus Track’s input to see recommendations. Switch tabs to open a separate page.
-  - [Design spec](specs.md#track-suggestions)
+  - [Design spec](specs.md#chat-suggestions)
 
 - **P0 · Conversational feed and diaper prompts · Done**
   - Reply in any order on Track. Sending details logs once. Later corrections update that entry.
-  - [Design spec](specs.md#track-suggestions)
+  - [Design spec](specs.md#chat-suggestions)
 
 - **P0 · Timeline calendar and handoff snapshots · Done**
   - Open the same handoff twice. Verify one event with the original details.
@@ -139,7 +139,7 @@
 
 - **P1 · Copy and edit Track messages · Done in prototype**
   - Edit a logged feed and a confirmed memory after sending. Verify the revised inference applies once.
-  - [Design spec](specs.md#editing-track-messages)
+  - [Design spec](specs.md#editing-chat-messages)
 
 - **P1 · Round composer controls and matching waveform shell · Done in prototype**
   - Compare text, active microphone, and unavailable microphone at phone and desktop widths.
@@ -152,7 +152,7 @@
 
 - **P1 · In-chat receipts and Undo prompts · Done in prototype**
   - Log a diaper and tap Undo in Pip’s reply. Verify a caregiver turn, a Pip reply, and removal of the correct entry.
-  - [Design spec](specs.md#track-suggestions)
+  - [Design spec](specs.md#chat-suggestions)
 
 - **P1 · Shared preview appearance and Timeline reminder cards · Done in prototype**
   - Switch appearance across tabs and reload. Check the home indicator, keyboard clearance, and single reminder button.
@@ -177,13 +177,17 @@
 
 | ID | Priority | Status | Work | Completion check |
 | --- | --- | --- | --- | --- |
-| IOS-D01 | P0 | Proposed | Gate Guide links and guidance controls. | Fresh guest access stays off until a valid local acknowledgment is saved; decline leaves tracking usable. |
-| IOS-D02 | P1 | Proposed | Expand chip and Retry touch targets. | Verify at least 48 × 48 pt with short labels and large text. |
-| IOS-D03 | P1 | Proposed | Unify conversation bubble surfaces. | Match the approved shape and 80% opacity over both themes and photos. |
-| IOS-D04 | P1 | Proposed | Soften Timeline overlap. | Event text no longer competes with the composer; boundary events remain reachable. |
-| IOS-D05 | P1 | Proposed | Use approved reduced-motion stills. | Both capture and home show the matching PNG when Reduce Motion is on. |
-| IOS-D06 | P2 | Needs owner decision | Resolve Chat versus Track naming. | Product and Design agree; visible labels and affected specs match. |
-| IOS-D07 | P1 | Proposed | Keep the theme on Account and pushed pages. | Forest and Dusk continue behind page content and shared controls. |
-| IOS-D08 | P1 | Proposed | Verify Compact Week event access. | Every overlapping event is independently reachable by touch and VoiceOver. |
-| IOS-D09 | P1 | Proposed | Fix bottle draft control contrast. | Measure readable unit, amount, error, and action colors in both themes. |
-| IOS-D10 | P1 | Proposed; extends capture recovery above | Add text or manual fallback in unavailable capture. | Keep details through camera-only, mic-only, and both-unavailable recovery. |
+| IOS-D01 | P0 | Implemented; simulator checked | Gate Guide links and guidance controls. | Guidance stays unavailable without approved waiver content; logging and factual recall remain usable. |
+| IOS-D02 | P1 | Implemented; simulator checked | Expand chip and Retry touch targets. | Verify at least 48 × 48 pt with short labels and large text. |
+| IOS-D03 | P1 | Implemented; simulator checked | Unify conversation bubble surfaces. | Match the approved shape and 80% opacity over both themes and photos. |
+| IOS-D04 | P1 | Implemented; simulator checked | Soften Timeline overlap. | Event text no longer competes with the composer; boundary events remain reachable. |
+| IOS-D05 | P1 | Implemented; simulator checked | Use approved reduced-motion stills. | Both capture and home show the matching PNG when Reduce Motion is on. |
+| IOS-D06 | P2 | Implemented; simulator checked | Resolve Chat versus Track naming. | Use the approved Chat name; visible labels and affected specs match. |
+| IOS-D07 | P1 | Implemented; simulator checked | Keep the theme on Account and pushed pages. | Forest and Dusk continue behind page content and shared controls. |
+| IOS-D08 | P1 | Implemented; simulator checked | Verify Compact Week event access. | Every overlapping event is independently reachable by touch and VoiceOver. |
+| IOS-D09 | P1 | Implemented; simulator checked | Fix bottle draft control contrast. | Measure readable unit, amount, error, and action colors in both themes. |
+| IOS-D10 | P1 | Implemented; simulator checked | Add text or manual fallback in unavailable capture. | Keep details through camera-only, mic-only, and both-unavailable recovery. |
+
+- [First-five implementation checks and remaining coverage](reviews/2026-12-12-first-five/verification.md) apply to IOS-D01 through IOS-D05.
+
+- [Remaining-task implementation checks and coverage limits](reviews/2026-12-12-remaining/verification.md) apply to IOS-D06 through IOS-D10.

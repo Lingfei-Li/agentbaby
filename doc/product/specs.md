@@ -53,7 +53,7 @@
 - Cancel preserves the message and its actions. Saving reverses the original action and reprocesses the revised message.
 - Apply a later correction to the existing care record.
 - If a later edit changed a linked record, preserve that record. Direct the caregiver to edit the latest message or record instead.
-- Offer copying for older messages without action history. [Chat interaction and checks](../design/specs.md#editing-track-messages)
+- Offer copying for older messages without action history. [Chat interaction and checks](../design/specs.md#editing-chat-messages)
 
 ## Baby care tracking catalog
 

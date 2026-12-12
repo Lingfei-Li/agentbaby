@@ -31,7 +31,10 @@ struct CaptureReview: View {
             Text(entry.kind == .bottle ? "Log a bottle feed?" : "Log a diaper change?").font(CareTypography.headline)
             DatePicker("Occurred", selection: $entry.date).frame(minHeight: 48)
             if entry.kind == .bottle {
-                TextField("Amount (optional)", text: $amount)
+                Text("Amount consumed").font(CareTypography.captionBold)
+                TextField("Amount (optional)", text: $amount,
+                          prompt: Text("Optional").foregroundStyle(CareReviewPalette.secondary))
+                    .accessibilityLabel("Amount (optional)")
                     .keyboardType(.decimalPad).monospacedDigit().textFieldStyle(.roundedBorder).frame(minHeight: 48)
                 Picker("Unit", selection: $entry.unit) {
                     ForEach(BottleUnit.allCases) { Text($0.rawValue).tag($0) }
@@ -42,7 +45,7 @@ struct CaptureReview: View {
                     ForEach(CareEntry.Diaper.allCases) { Text($0.label).tag($0) }
                 }.frame(minHeight: 48)
             }
-            if let problem { Text(problem) }
+            if let problem { Text(problem).foregroundStyle(CareReviewPalette.error) }
             Button {
                 if !amount.isEmpty {
                     guard let value = try? Decimal(amount, format: .number, lenient: false), value > 0 else {
@@ -58,7 +61,7 @@ struct CaptureReview: View {
             Button(action: discard) { Text("Discard").frame(minWidth: 48, minHeight: 48) }
         }
         .padding()
-        .foregroundStyle(.primary)
-        .background(.background, in: .rect(cornerRadius: 18))
+        .modifier(TrackBubbleSurface())
+        .modifier(CareReviewStyle())
     }
 }

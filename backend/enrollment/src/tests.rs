@@ -83,6 +83,29 @@ async fn call(event: &Value, store: &Store, now: u64) -> (u64, Value) {
     )
 }
 
+#[test]
+fn shared_dispatch_keeps_lifecycle_and_erasure_routes_gated() {
+    let request = |route| json!({"routeKey": route});
+    let mut api = Enrollment {
+        store: Store::new(local_client(), "unused".into()),
+        lifecycle_enabled: false,
+        erasure_enabled: false,
+    };
+    for route in [PROVISION, PROFILE_READ, "PATCH /v1/users/me"] {
+        assert!(api.is_request(&request(route)));
+    }
+    let lifecycle = request("GET /v1/users/me/devices");
+    let erase = request(lifecycle::erasure::STATUS);
+    assert!(!api.is_request(&lifecycle));
+    assert!(!api.is_request(&erase));
+    api.lifecycle_enabled = true;
+    assert!(api.is_request(&lifecycle));
+    assert!(!api.is_request(&erase));
+    api.erasure_enabled = true;
+    assert!(api.is_request(&erase));
+    assert!(!api.is_request(&request("POST /unknown")));
+}
+
 #[tokio::test]
 async fn requires_an_access_token_and_rejects_body_identity() {
     let store = Store::new(local_client(), "unused".into());

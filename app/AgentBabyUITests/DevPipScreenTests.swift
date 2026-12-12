@@ -13,6 +13,13 @@ final class DevPipScreenTests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 15))
         XCTAssertEqual(status.label, "HTTP 200")
         XCTAssertTrue(body.label.contains(#""status" : "ok""#))
+        XCTAssertTrue(app.staticTexts["apiTestingDuration"].exists)
+        let request = app.staticTexts["apiTestingRequest"]
+        for _ in 0..<3 where !request.isHittable { app.swipeUp() }
+        XCTAssertTrue(request.label.hasPrefix("GET https://"))
+        XCTAssertTrue(request.label.hasSuffix("/health"))
+        XCTAssertEqual(app.staticTexts["apiTestingRequestBody"].label, "No request body")
+        for _ in 0..<3 where !app.buttons["apiTestingEndpoint"].isHittable { app.swipeDown() }
 
         app.buttons["apiTestingEndpoint"].tap()
         app.buttons["Content manifest"].tap()
@@ -28,6 +35,14 @@ final class DevPipScreenTests: XCTestCase {
         XCTAssertTrue((400...599).contains(failureStatus))
         let failureJSON = try JSONSerialization.jsonObject(with: Data(body.label.utf8)) as? [String: Any]
         XCTAssertNotNil(failureJSON?["error"] ?? failureJSON?["message"])
+
+        app.navigationBars.buttons["Developer"].tap()
+        app.buttons["API & Storage Log"].tap()
+        app.buttons.containing(.staticText, identifier: "GET /v1/content/manifest").firstMatch.tap()
+        let details = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Total response time:")).firstMatch
+        XCTAssertTrue(details.exists)
+        XCTAssertTrue(details.label.contains("Request: GET https://"))
+        XCTAssertTrue(details.label.contains("Response: HTTP \(failureStatus)"))
     }
 
     @MainActor

@@ -47,16 +47,21 @@ struct DevPipAPI {
     }
 
     static var tester: Self {
-        Self { try await DebugActivity.send($0, using: Self.session, recordPayloads: false) }
+        Self { try await Self.session.data(for: $0) }
     }
 
-    func invoke(_ test: DevAPITestRequest, token: String = "") async throws -> DevAPITestResponse {
+    func invoke(_ test: DevAPITestRequest, token: String = "") async throws -> DevAPITestExchange {
         let request = try test.urlRequest(base: Self.base, token: token)
         try Task.checkCancellation()
-        let (data, response) = try await transport(request)
+        let started = ContinuousClock.now
+        let result = try? await transport(request)
+        let duration = started.duration(to: .now).components
         try Task.checkCancellation()
-        guard let http = response as? HTTPURLResponse else { throw DevPipError.invalidResponse }
-        return DevAPITestResponse(http: http, data: data)
+        let milliseconds = Int(duration.seconds * 1_000 + duration.attoseconds / 1_000_000_000_000_000)
+        let response = result.flatMap { data, response in
+            (response as? HTTPURLResponse).map { DevAPITestResponse(http: $0, data: data) }
+        }
+        return DevAPITestExchange(request: .init(request), response: response, elapsedMilliseconds: milliseconds)
     }
 
     func checkHealth() async throws {

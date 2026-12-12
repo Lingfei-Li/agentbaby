@@ -37,7 +37,7 @@ struct ContractChecks {
             throw Failed(reason: "accepted an empty input")
         } catch DevAPITestRequest.Validation.input {}
 
-        let input = #"{"question":"What is a prism?"}"#
+        let input = #"{"question":"What is a prism?","token":"fixture-value"}"#
         let turn = DevAPITestRequest.turn(id: "manual-1", input: input, model: .serverDefault)
         let expected = try turn.urlRequest(base: base, token: "test").httpBody
         let kimi = try DevAPITestRequest.turn(id: "manual-2", input: input, model: .kimi).urlRequest(base: base, token: "test")
@@ -49,12 +49,31 @@ struct ContractChecks {
             try check(request.httpBody == expected && request.httpMethod == "POST", "manual replay preserves exact bytes")
             let body = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any]
             try check(body?["model"] == nil && body?["input"] is [String: String], "omit the default model and preserve JSON input")
-            return try response(request, count == 1 ? 202 : 409, ["turnId": "manual-1"], headers: ["Retry-After": "1"])
+            try await Task.sleep(for: .milliseconds(18))
+            return try response(request, count == 1 ? 202 : 409,
+                                ["turnId": "manual-1", "token": "synthetic-output"],
+                                headers: ["Retry-After": "1", "Set-Cookie": "fixture-cookie"])
         }
         let pending = try await api.invoke(turn, token: "test")
-        try check(count == 1 && pending.status == 202 && pending.retryAfter == "1", "return the pending result without polling")
+        try check(count == 1 && pending.response?.status == 202 && pending.response?.retryAfter == "1",
+                  "return the pending result without polling")
+        try check(pending.elapsedMilliseconds >= 18 && pending.request.body == expected.map { String(decoding: $0, as: UTF8.self) },
+                  "record elapsed time and exact request bytes")
+        try check(pending.request.headers.contains("Authorization: [redacted]") &&
+                  pending.response?.headers.localizedCaseInsensitiveContains("Set-Cookie: [redacted]") == true,
+                  "mask credential headers in both directions")
+        let log = await MainActor.run {
+            DebugActivity.shared.record(pending)
+            return DebugActivity.shared.entries.first?.payload
+        }
+        try check(log?.contains("fixture-value") == true && log?.contains("synthetic-output") == true &&
+                  log?.contains("fixture-cookie") == false, "keep raw payloads and mask credentials in the activity log")
         let conflict = try await api.invoke(turn, token: "test")
-        try check(count == 2 && conflict.status == 409 && conflict.body.contains("manual-1"), "show non-success JSON")
+        try check(count == 2 && conflict.response?.status == 409 && conflict.response?.body.contains("manual-1") == true,
+                  "show non-success JSON")
+        let offline = DevPipAPI { _ in throw URLError(.notConnectedToInternet) }
+        let failed = try await offline.invoke(.health)
+        try check(failed.response == nil && failed.request.path == "/health", "keep request diagnostics on transport failure")
         do {
             _ = try await api.invoke(turn)
             throw Failed(reason: "sent a protected manual request without a token")

@@ -28,13 +28,16 @@ pub(crate) async fn current(secret: &str) -> Result<String, Failure> {
                 .build(),
         )
         .build();
-    let secret = Client::from_conf(config)
-        .get_secret_value()
-        .secret_id(secret)
-        .version_stage("AWSCURRENT")
-        .send()
-        .await
-        .map_err(|_| Failure::Unavailable)?;
+    let secret = agentbaby_telemetry::measure_result(
+        "secretsmanager.get_secret_value",
+        Client::from_conf(config)
+            .get_secret_value()
+            .secret_id(secret)
+            .version_stage("AWSCURRENT")
+            .send(),
+    )
+    .await
+    .map_err(|_| Failure::Unavailable)?;
     secret
         .secret_string()
         .map(str::to_owned)
