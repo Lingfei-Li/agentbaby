@@ -1,16 +1,16 @@
 # Design specs
 
-- [Design first principles](first-principles.md)
+- [Design first principles](first-principles.md) · [Product behavior and policy](../product/specs.md)
 - [Capture prototype](../../prototype/index.html) · [Lock-screen prototype](../../prototype/push-notifications.html)
 
 ## P0 · Core interactions
 
-- Launch in chat with the camera and microphone off.
+- Start with the Chat view. [First-use and sensor rules](../product/specs.md#p0--first-use-and-capture)
 - Tap the star to enter multimodal mode. Hide the conversation and open the foreground camera.
 - Pin the speaking and capture prompt at the top. Show Pip wearing headphones at a monitor.
 - Replace typing with a live microphone waveform. Align Back flush with the left edge. The waveform shows microphone activity.
-- Merge object detections and spoken details into a pending record. Confirm saves once and keeps capture active.
-- Back stops both sensors and returns to the previous view. Keep all five tabs visible. Selecting a tab stops capture and opens that tab. Discard unconfirmed details on exit.
+- Show camera and speech details in one pending card. Keep capture visible after confirmation. [Capture and save rules](../product/specs.md#p0--first-use-and-capture)
+- Keep all five tabs visible during capture. Back opens the previous view. A tab opens its own view and exits capture.
 - Extend the scrollable chat behind Pip and the composer. Fade and blur its top and bottom edges.
 - On iOS 26 and later, blur scrolling content behind the Chat header. Reduce the blur radius from the status area to zero below the Pip title. Keep the bubbles visible through the blur.
 - Open Chat at the newest message. Reveal older messages in pages as the caregiver scrolls up and keep the message they were reading in place.
@@ -28,40 +28,36 @@
 - Use fully rounded message bubbles and larger conversation text.
 - Bold stated amounts, units, and durations in conversation.
 - Use bold text for bubble actions. Underline the primary action. Add “Yesterday” or the month and day for older messages.
-- Press Enter to send a message and show Pip’s reply in the conversation. Keep the composer available across tabs and detail pages. Preserve draft text when switching. Route a sent message to Chat. Let the model interpret sent messages and choose an action. Save valid logging actions without a review step. Show a receipt and offer Undo. Ask a focused question when details are unclear. Keep uploads (+), typing, and the AI star in one bar.
-- Speak as the baby. “I spotted a bottle. Did I just have a feed?” Ask before logging.
+- Keep uploads (+), typing, and the AI star in one bar across tabs and details. Preserve drafts when switching.
+- Press Enter to send and open the reply in Chat. Show receipts and Undo in the thread. [Logging, correction, and recall rules](../product/specs.md#p0--record-correct-and-recall-care)
+- Speak as the baby. “I spotted a bottle. Did I just have a feed?”
 - Limit each screen to three inputs or questions. Use touch targets of at least 48 × 48 pt on iOS and 48 × 48 CSS px in the prototype.
-- At p95, acknowledge in 100 ms. Target 500 ms for local results and 2 s for assisted replies.
-- Accept multiple events per turn. Allow spoken or typed interruptions. Preserve untouched draft fields.
-- Ask one clarification at a time. Confirm the batch once, save each event once, and offer group Undo.
-- Offer one next step. Explain its basis. Notify only for agreed reminders. Honor quiet hours and dismissal.
-- Keep care data on-device. End-to-end encrypt sharing with invited caregivers. Show who logged care and what awaits sync.
-- Use confirmed records for handoffs. Never infer hunger, illness or distress from a detection or missing log.
+- Keep each event in a separate editable draft. Show one clarification at a time and one action for the batch. [Batch rules](../product/specs.md#p0--record-correct-and-recall-care)
+- Show why Next up appeared. [Recommendation, reminder, and guidance rules](../product/specs.md#p0--timers-reminders-and-personal-guidance)
+- Show the caregiver and pending sync state on shared care. [Sharing rules](../product/specs.md#p0--share-the-next-shift)
+- Follow [response targets and privacy rules](../product/specs.md#p0--language-privacy-and-accessible-use).
 
 ## P1 · Everyday use
 
-- On launch, ask only for the missing name or birth date. Pin the prompt above new messages. “Later” lasts one launch.
-- Stack each detected item once per capture session. Append messages. Reopening a push preserves the conversation.
+- Pin the baby-details prompt above new messages. [Profile fields and Later](../product/specs.md#p1--optional-baby-details)
+- Stack camera offers in detection order. Show each received reminder in the chat thread. [Capture sessions](../product/specs.md#p0--first-use-and-capture) · [Delivery and history](../product/specs.md#p0--record-correct-and-recall-care)
 - Show confirmed care and scheduled countdowns in Timeline. Keep History editable and Memory scrollable.
 - Show live volume and Back inside the composer. Keep typing and manual entry available.
-- Follow the caregiver’s language. Use reviewed, age- and region-appropriate care sources.
-- Review imports before saving. Preserve original times and units.
+- Show import dates, amounts, and units during review. [Import rules](../product/specs.md#p0--bring-history-and-take-it-with-me)
 
 ## P2 · Presentation and prototyping
 
 - Use Nunito throughout the native interface, including the composer, suggestions, tab labels, forms, and sheets. Use Medium for regular text and Bold for emphasis.
 - Keep timestamps and measurements aligned with Nunito’s equal-width digits.
 
-- Offer an optional name alongside birth date and weight.
-- Offer baby photos in the profile. Store them on-device and rotate the chat background every ten seconds.
-- Use the shared green gradient before photos are added. Hold a single photo when reduced motion is enabled.
+- Place photos beside the profile fields. Rotate the chat background every ten seconds. Hold a single photo when Reduce Motion is on.
 - Keep the camera quiet while searching for items.
 - Center Pip at the top. Show the saved baby name underneath with contrast over the active background. Default to “agentbaby”.
 - Use five liquid-glass tabs in order: Chat, Timeline, Guide, Memory, Settings.
 - Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Chat conversation when switching tabs.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
-- Give Memory editable starter examples. Save them only with caregiver approval.
-- Use the selected Forest or Dusk gradient behind chat. Give the composer a neutral, translucent glass surface with a visible rim.
+- Show editable starter examples in Memory. [Memory approval rules](../product/specs.md#p0--timers-reminders-and-personal-guidance)
+- Use the selected Forest or Dusk gradient behind chat until photos are added. Give the composer a neutral, translucent glass surface with a visible rim.
 - Use the same 42–44 px glass shell for Hold to talk, typing, and the waveform. Keep its edges and distance from the tab bar fixed across modes.
 - Draw the plus, AI, and capture Back controls as 40 px circles. Align them to the bar edges and preserve 48 px touch areas.
 - Open the shared composer on “Hold to talk”. Hold it to start on-device speech.
@@ -97,7 +93,7 @@
 - Keep the camera in the foreground. Stop capture when hidden.
 - Preserve each draft when opening optional fields.
 - Label pending edits and the last sync for shared care.
-- Keep push copy discreet. Offer Snooze, Skip, and an action.
+- Use discreet lock-screen copy. Label the main action, Snooze, and Skip. [Reminder delivery rules](../product/specs.md#p0--timers-reminders-and-personal-guidance)
 - Show [standing Pip](../../assets/pip/home-clear.gif) on Track.
 - Keep the area around Pip transparent on both the home and camera backgrounds.
 - Switch to [headphones Pip](../../assets/pip/listening-clear.gif) during multimodal capture. Restore standing Pip on exit.
@@ -113,17 +109,14 @@
 
 ## Language and regional settings
 
-- Set speech language, display units, and care region separately.
-- Ask parents to confirm the care region before giving regional guidance.
-- Preserve original quantities and times when a family travels or changes language.
-- Use reviewed local help routes. Keep urgent guidance available offline.
+- Give language, units, and region separate controls in Settings. [Language and travel rules](../product/specs.md#p0--language-privacy-and-accessible-use)
+- Show a focused confirmation for the care region. Keep the reviewed help route reachable. [Guidance eligibility](../product/specs.md#p0--opt-in-to-caregiving-guidance) · [Reviewed sources](../product/specs.md#p0--timers-reminders-and-personal-guidance)
 
 ## Timeline and handoffs
 
 - Open a caregiver handoff note on Timeline. Focus its saved event.
 - Open the event to read the snapshot. Keep Timeline selected.
-- Save the author, time, latest care details, timer, shared activity, routine, and scheduled reminders.
-- Reopening the same note keeps one snapshot. Later edits leave its contents intact.
+- Show the snapshot with its recorded author and time. [Handoff scope and snapshot rules](../product/specs.md#p0--bring-history-and-take-it-with-me)
 - Show day and Monday-to-Sunday week views. Use local dates.
 - Show relative time alongside event timestamps. Refresh it each minute.
 - Mark the current local time on today’s position in Day and Week. Refresh the marker every minute.
@@ -131,9 +124,7 @@
 - Read Day from top to bottom on an hourly grid. Color blocks by category. Place overlapping events side by side.
 - Keep the event title and start time readable in short Day blocks. Offer full timing and other details when opened.
 - In the prototype, default to Mock data. Use the sidebar to switch to No data or Saved care. Remember the chosen mode after reload.
-- On iOS, show the sample preview while the device has no saved timeline records, handoffs, reminders, or running timer.
-- In Settings, offer Reset to sample data. Confirm before replacing local care, chat, timers, reminders, and handoffs. Preserve the profile, photos, routines, preferences, and account.
-- After a confirmed reset, use the saved care, reminders, handoffs, and chat in Track, Timeline, and Guide. Show the same details and actions as for other saved records.
+- On iOS, show Reset to sample data in Settings and confirm in a dialog. [Sample eligibility and reset scope](../product/specs.md#native-sample-care-and-reset)
 - Label events in the sample preview. Open saved handoffs with their recorded care details.
 - Omit the reminder creation button below the Timeline calendar.
 - Show seven days of sample care ending today. Include overnight sleep and varied short and long naps. Include bottle and nursing feeds, diaper changes, shift handoffs, and reminders.
@@ -150,7 +141,7 @@
 - Put the bell before Next up and the countdown beside it. Show the reminder title and scheduled time below.
 - Mark reminder events with a bell in Day and Week.
 - Show Pip’s tentative suggestions with a dashed outline in Day, Week, and Compact Week.
-- Accept a suggestion to change that event into an in-app reminder. Decline removes it. Save real decisions across reloads.
+- Show Accept and Decline in the suggestion detail. [Decision and reminder rules](../product/specs.md#p0--timers-reminders-and-personal-guidance)
 - Include a sample suggestion in Mock data. Its acceptance and decline affect the preview only. Offer Replay a suggestion in prototype controls.
 - Format durations of an hour or more in hours and minutes.
 - Use Nunito Medium for Track’s Next up description.
@@ -165,19 +156,14 @@
 ## Live care completions
 
 - Update chips as a caregiver types or speaks. Use partial speech when available.
-- For a diaper, offer Wet, Dry, Dirty, and Mixed. For a feed, offer a volume, Breast, and Bottle.
-- Treat “breed” as a feed cue in the prototype.
-- Estimate a logging shortcut from the last two measured feeds. Add the last positive difference to the latest amount.
-- With one measured feed, reuse its amount and unit. With none, offer 30 mL.
-- Tapping a chip fills the draft. Sending text or confirming voice capture records the entry.
+- Show the relevant chips above the active input. Tap a chip to fill the draft.
+- Follow [Product’s chip choices, amount rules, and confirmation checks](../product/specs.md#floating-prompts-while-entering-care).
 
 ## Editing Track messages
 
 - Long-press a sent message to open Copy and Edit. Right-click or press Enter on the focused message to open the same menu.
-- Cancel leaves the message and its actions intact.
-- Save an edit to undo the original action and rerun Pip with the revised text. Mark the message Edited.
-- Preserve unrelated care records. Ask the caregiver to edit the latest message or record if it changed later.
-- Offer Copy for older messages that have no action history.
+- Mark a saved edit Edited. Show Copy alone when editing is unavailable.
+- Keep the composer draft intact. [Edit and conflict rules](../product/specs.md#edit-a-sent-message)
 
 ## Sample conversations
 
@@ -195,10 +181,10 @@
 - Automatic mode uses a running timer, scheduled reminders, or the latest recorded feed to pick the context.
 - Tap a suggested action to fill the focused composer. Keep the conversation and scroll position intact.
 - Refresh the chips immediately. Tap “Log a diaper” then “Wet” to compose “Log a diaper Wet”. Press Enter to send.
-- Invite free-form replies in any order. Keep details across messages and accept corrections.
-- Ask for unclear times. Sending the details saves the entry. Show a short receipt in chat and offer Undo in the bubble.
+- Invite free-form replies in any order. Use a short clarification message when a time is unclear.
+- Show a short receipt with Undo in the bubble. [Send and edit rules](../product/specs.md#p0--record-correct-and-recall-care)
 - Treat in-app status notices as Pip messages. Send a new caregiver message when they tap Undo, then show Pip’s reply.
-- Apply later corrections to the same entry. Keep earlier messages in chat.
+- Keep earlier messages in Chat when applying a correction.
 - Turn off browser autocomplete, autocorrect, and spellcheck in the Track composer.
 - Send “What should I do now?” for a next step from Pip.
 - Send “What’s in the next 30 minutes?” to see active reminders due within that window.

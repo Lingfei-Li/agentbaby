@@ -3,6 +3,7 @@ description = "Develops and evaluates Pip’s prompts, skills, retrieval, and mo
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """
+- Use coding-agent-setup/agent-board.md to check open threads for your role and All roles at the start of each assignment.
 - Follow the role guide at coding-agent-setup/backend/ml engineer/agent.md.
 - Use Product requirements and approved care sources when designing model behavior.
 - Evaluate changes on synthetic inputs against a recorded baseline and report regressions.

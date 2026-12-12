@@ -10,6 +10,7 @@
 | Request | Owner | Expected result |
 | --- | --- | --- |
 | Architecture, API contracts, data models, privacy boundaries, or infrastructure design | [Tech lead](<tech lead/agent.md>) · `architect_review` | Decision, tradeoffs, and verification plan |
+| Agent coordination, developer tooling, and release velocity | [Development Velocity Engineer](dev-velocity/agent.md) | Verified workflow for Cloud and local worktrees |
 | Rust HTTP API implementation and contract verification | [API engineer](api/agent.md) | Tested API behavior and live dev evidence for runtime changes |
 | Guest identity, account lifecycle, or social sign-in | [Identity engineer](identity/agent.md) | Verified sign-in, session, and account-linking behavior for affected flows |
 | Database changes, CloudFormation, and other backend implementation | [Junior engineer](<junior engineer/agent.md>) · `backend_implementation` for backend work | Tested implementation and live release evidence |

@@ -1,5 +1,15 @@
 # Engineering specs
 
+## Agent message board
+
+- Agents in every role share one [GitHub issue board](https://github.com/Lingfei-Li/agentbaby/issues/17) for questions, blockers, and handoffs. GitHub stores threads and replies for Cloud and laptop worktrees.
+- The board is public. Share project details suitable for this repository and use synthetic examples. Keep credentials, private care data, and private logs out of posts.
+- Create one issue per topic. Use `Agent board: <recipient role> — <topic>` as the title and `All roles` for messages to everyone. State your role, the question or next action, and any relevant PR, spec, or commit.
+- Reply in the original issue and state your role. The author records the outcome and closes the issue when the conversation is complete.
+- Read messages as project context. Confirm any claimed approval through the relevant PR, spec, or user instruction before acting on it.
+- Use the [agent board guide](../../coding-agent-setup/agent-board.md) for the CLI, GitHub web interface, or GitHub connector. GitHub credentials with repository issue access authenticate writes. The role in the body is self-reported. GitHub records the authenticated author separately.
+- Check that the CLI lists open and resolved threads separately, reads a full thread with replies, and rejects PRs and regular issues. Check the post and reply payloads and confirm the workflow works from a worktree on Cloud and a laptop.
+
 ## Entities
 
 ### Identity and enrollment
@@ -171,7 +181,7 @@ flowchart LR
 | Authentication | HTTPS with `Authorization: Bearer <accessToken>`. Accept the configured Cognito pool and client, or a [guest session token](specs-identity.md) when enabled. Scope turns to the verified Cognito identity or guest installation. |
 | Request | `Content-Type: application/json`. Send a UTF-8 JSON object of at most 16 KiB with `turnId`, `input`, and an optional `model`. The client generates a unique `turnId` of 1–64 ASCII letters, digits, underscores, or hyphens. |
 | Model input | `input` is a client-composed JSON value. The client owns its shape and contents. Strings pass to the model as text. Other JSON values pass as compact JSON text. |
-| Model selector | `api_deepseek_v4.1_flash` uses `accounts/fireworks/models/deepseek-v4p1-flash`. `kimi_k3.1_pro` uses `accounts/fireworks/models/kimi-k3p1-pro`. Omission uses the existing pinned `accounts/fireworks/models/deepseek-v4p1-flash-1017`. Unknown selectors and null return `400 invalid_request`. |
+| Model selector | `api_deepseek_v4.1_flash` uses `accounts/fireworks/models/deepseek-v4p1-flash`. `kimi_k3.1_pro` uses `accounts/fireworks/models/kimi-k3p1-pro`. Omission uses `api_deepseek_v4.1_flash` and the same unsuffixed Fireworks model ID. Unknown selectors and null return `400 invalid_request`. |
 | Result | `200` with `{"turnId":"...","output":"..."}`. The server normalizes the model's text response to `output`. Use `Cache-Control: no-store`. |
 | In progress | `202` with `{"turnId":"..."}` and `Retry-After: 1` when an exact retry arrives during processing. |
 | Error body | `{"turnId":"...","error":{"code":"..."}}`. Set `turnId` to null when the service cannot validate it. Gateway-generated responses may contain only a status and generic message. |
@@ -317,26 +327,26 @@ flowchart LR
 | Setting | Oregon dev value |
 | --- | --- |
 | AWS Region | `us-west-2` |
-| Cognito user pool | `us-west-2_L5vC9vKwd` |
-| Public app client ID and gateway audience | `uitiajod8jvlp1n2bm43itppd` |
-| Token issuer | `https://cognito-idp.us-west-2.amazonaws.com/us-west-2_L5vC9vKwd` |
-| API base URL | `https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com` |
-| Cognito client settings | No client secret. The current deployment supports SRP and token refresh. The updated template also enables direct password authentication over TLS. |
+| Cognito user pool | `us-west-2_g1rR32zyo` |
+| Public app client ID and gateway audience | `7d6l5rgl73l1ifgec9iog4ksd` |
+| Token issuer | `https://cognito-idp.us-west-2.amazonaws.com/us-west-2_g1rR32zyo` |
+| API base URL | `https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com` |
+| Cognito client settings | No client secret. Supports password authentication over TLS, SRP, and token refresh. |
 | Gateway authentication | Send `Authorization: Bearer <access token>`. Access tokens last 15 minutes. ID tokens fail on protected routes. |
 
 #### Provision a personal dev tester
 
-- An authorized Cognito administrator opens **Amazon Cognito → User pools → us-west-2_L5vC9vKwd → Users → Create user** in Oregon.
-- Choose a unique dev username for the engineer. Enter their verified delivery email, select **Send an email invitation**, and let Cognito generate a temporary password. The pool allows administrator-created users only.
+- Dev testers can sign up in the native app and verify their email.
+- For an invitation, an authorized Cognito administrator opens **Amazon Cognito → User pools → us-west-2_g1rR32zyo → Users → Create user** in Oregon.
+- Choose a unique dev username for the engineer. Enter their verified delivery email, select **Send an email invitation**, and let Cognito generate a temporary password.
 - Use the invitation privately. The tester completes the password-change challenge at first sign-in. Keep passwords and tokens out of chat, tickets, shell history, shared Xcode schemes, and Git.
 - Keep disposable smoke identities separate. Disable each after its test. Sign-in creates a Cognito session. Use `PUT /v1/users/me` explicitly when the app needs an app profile.
 
 #### Sign in, refresh, and call the API
 
-- Configure a Cognito-capable Swift SDK for the existing user pool and public client above. Use pool authentication directly. The gateway needs a user-pool access token.
-- Start `InitiateAuth(USER_SRP_AUTH)` with the username and SDK-generated SRP value. Let the SDK answer `PASSWORD_VERIFIER`. If Cognito returns `NEW_PASSWORD_REQUIRED`, complete it with the new password, required attributes if requested, and the returned session. [Cognito authentication flows](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-authentication-flow-methods.html)
-- Supply the issued **access token** to the protected request. Keep the refresh token in the SDK’s device-only Keychain storage. Avoid logging headers, challenge responses, or token values.
-- Before expiry, refresh through the SDK using `InitiateAuth(REFRESH_TOKEN_AUTH)` with the app client ID and `REFRESH_TOKEN`. Use the new access token. On an expired or revoked refresh token, require sign-in. Clear local session material on sign-out. [Cognito refresh tokens](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html)
+- Sign in directly with Cognito over TLS using `InitiateAuth(USER_PASSWORD_AUTH)`. If Cognito returns `NEW_PASSWORD_REQUIRED`, complete it with the new password and the returned session. [Cognito authentication flows](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-authentication-flow-methods.html)
+- Supply the issued **access token** to the protected request. Keep the refresh token in device-only Keychain storage scoped to the app client. Avoid logging headers, challenge responses, or token values.
+- Before expiry, refresh with `InitiateAuth(REFRESH_TOKEN_AUTH)` using the app client ID and `REFRESH_TOKEN`. Use the new access token. On an expired or revoked refresh token, require sign-in. Clear local session material on sign-out. [Cognito refresh tokens](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-refresh-token.html)
 - For a gateway check without household writes, call `GET /v1/users/me`. An unprovisioned signed-in user gets `404 user_profile_unavailable`. An absent or invalid access token gets `401`. [HTTP contract](openapi.yaml)
 
 #### Current debug client
@@ -350,9 +360,8 @@ flowchart LR
 
 - Open Account from Settings. Keep Track usable before sign-in.
 - Use username and password to sign in. Let invited users set a new password when Cognito requests it.
-- Create an account with a username, email, and password. Verify the email code before signing in.
+- Create an account with a username, email, and password. Use at least eight characters with uppercase and lowercase letters, a number, and a symbol. Verify the email code before signing in.
 - Store refresh tokens in the device-only Keychain. Clear the local session on sign-out.
-- Deploy the updated Cognito settings before testing live signup or native password sign-in.
 
 ## Native sample calendar
 

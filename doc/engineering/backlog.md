@@ -2,6 +2,10 @@
 
 - **P1 · Verified locally, awaiting dev rollout · Guest cloud inference for iOS dev.** Local tests covered proof verification, token renewal, replay, network quotas, and isolation from account identity. Verify the dev gateway with a signed physical-device build. [Identity spec](specs-identity.md)
 
+- **P1 · Verified in dev · Use the unsuffixed DeepSeek default.** Omitted and explicit DeepSeek selectors returned `200`, and exact replay preserved the response. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/23)
+
+- **P1 · Cloud checks passed · Connect Cloud and laptop agents to the message board.** Verified live thread discovery and replies from Cloud. Checked post and reply requests with a mock GitHub client. Laptop verification is pending. [Board spec](specs-overview.md#agent-message-board)
+
 - **P1 · Verified in dev · Accept synthetic or public Pip prompts without a fixed fixture.** Authenticated checks passed for ordinary text, structured input, prompt screening, replay, and account isolation. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
 
 - **P1 · Verified locally · Lock the iOS app to portrait.** Chat and a sheet stayed upright as the simulator rotated left and right. [Presentation spec](../design/specs.md#p2--presentation-and-prototyping)
@@ -65,7 +69,7 @@
 
 - **P1 · Implemented · iOS dev API client.** Live public calls and simulator checks passed. Stubbed tests cover retries and cancellation. Authenticated live verification needs a dev Cognito access token. See the [native dev API checks](specs-overview.md#ios-dev-api-verification).
 
-- **P1 · Implemented · Native account flow.** Verify the Settings entry point and form. Live sign-up and sign-in require the Cognito template rollout. [Account checks](specs-overview.md#native-account-flow)
+- **P1 · Verified in dev · Restore native account signup.** Cognito accepted signup and requested email verification. Unconfirmed sign-in failed. A confirmed disposable account signed in and reached the gateway. Verify actual email receipt and the signup form in an iOS build. [Account checks](specs-overview.md#native-account-flow)
 
 - **P1 · Implemented · Reveal newly logged events on Timeline.** Check that the Day grid opens near the newly saved event. [Timeline spec](../design/specs.md#timeline-and-handoffs)
 

@@ -23,8 +23,6 @@ const CREDENTIAL_TTL: Duration = Duration::from_secs(60);
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 pub(crate) enum Model {
     #[default]
-    #[serde(skip)]
-    PinnedDeepSeek,
     #[serde(rename = "api_deepseek_v4.1_flash")]
     DeepSeekFlash,
     #[serde(rename = "kimi_k3.1_pro")]
@@ -34,7 +32,6 @@ pub(crate) enum Model {
 impl Model {
     fn request_body(self, input: &str) -> Value {
         let model_id = match self {
-            Self::PinnedDeepSeek => "accounts/fireworks/models/deepseek-v4p1-flash-1017",
             Self::DeepSeekFlash => "accounts/fireworks/models/deepseek-v4p1-flash",
             Self::KimiPro => "accounts/fireworks/models/kimi-k3p1-pro",
         };

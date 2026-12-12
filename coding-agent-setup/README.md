@@ -4,6 +4,7 @@
 
 | Guide | What it covers |
 | --- | --- |
+| [Message board](agent-board.md) | Gives every role a place to check open questions, blockers, and handoffs. |
 | [Backend](backend/agent.md) | Routes architecture, implementation, and model work. Defines backend release checks. |
 | [Design](design/agent.md) | Routes prototype implementation and design review. |
 | [iOS](ios/agent.md) | Routes native app implementation and simulator checks. |
@@ -16,6 +17,7 @@
 - Start with the function’s `agent.md`. It explains who coordinates the work and which role to assign.
 - Open the role’s `agent.md` for its model, reasoning effort, responsibilities, exit criteria, and rules.
 - Give the assigned agent a clear scope and acceptance checks. Use the role’s exit criteria to verify its handoff.
+- Include the [message board hub](https://github.com/Lingfei-Li/agentbaby/issues/17) in the launch prompt. Ask the agent to check threads for its role and `All roles` before starting work.
 
 ## Maintain the guides
 
