@@ -79,7 +79,7 @@
 | --- | --- | --- |
 | Web frontend | HTML/CSS/JavaScript capture UI. Node.js serves the prototype and proxies public content. Service worker caches the shell. | Prototype · synthetic data, simulated sharing |
 | iOS client | SwiftUI, AVFoundation, Vision and on-device Speech. Group draft, save, timer and Undo. | Native prototype · device release checks pending |
-| Regional HTTP API | One Rust Lambda serves public and Cognito-authorized routes through its `live` alias. | AWS dev |
+| Regional HTTP API | One Rust Lambda serves public and Cognito-authorized routes through its `live` alias. | Awaiting dev rollout |
 | Background processing | Separate Lambdas consume the change delivery queue and run scheduled erasure. | AWS dev |
 | Encrypted relay | Check grant and epoch, relay ciphertext, return receipt. Approved clients decrypt and reconcile. | Proposed |
 
@@ -88,7 +88,7 @@
 - Keep one provisioned execution on the `live` alias. API Gateway invokes that alias for every HTTP route. Lambda can scale beyond the provisioned execution as requests arrive.
 - Preserve the existing route access rules, feature flags, and API Gateway throttles. Keep the worker event sources and concurrency limits separate.
 - Scope the HTTP runtime role to the resources used by its enabled handlers. Keep worker-only permissions on the worker roles.
-- For the initial cutover, create the function, version, alias, and invoke permission while the existing API integrations still serve traffic. Wait for provisioned concurrency to reach `READY` before redirecting the existing API Gateway routes. Keep the existing gateway, stage, data resources, and log retention.
+- For the initial cutover, create the function, version, alias, and invoke permission while the existing API integrations still serve traffic. Wait for provisioned concurrency to reach `READY`, redirect the existing API Gateway routes, and run live checks before removing their former functions. Keep the existing gateway, stage, data resources, and log retention.
 - Verify route and authorization parity, public liveness and content, a Cognito-protected read, and Pip inference and replay in AWS dev. [Backend deployment guide](../../backend/AGENTS.md)
 
 ## Architecture diagram
