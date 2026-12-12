@@ -179,11 +179,8 @@ private struct FileStorageInspector: View {
                             }.accessibilityIdentifier("inspectorPhotoArchive")
                         } else if file.path == CareStore.databaseFilename {
                             Button(action: exportDatabase) {
-                                HStack {
-                                    fileLabel(file)
-                                    Image(systemName: "square.and.arrow.up")
-                                        .accessibilityHidden(true)
-                                }.contentShape(Rectangle())
+                                fileLabel(file, showsExport: true)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint("Save a copy to Files")
@@ -227,10 +224,18 @@ private struct FileStorageInspector: View {
         }
     }
 
-    private func fileLabel(_ file: InspectorFile, titled title: LocalizedStringResource? = nil) -> some View {
+    private func fileLabel(_ file: InspectorFile, titled title: LocalizedStringResource? = nil, showsExport: Bool = false) -> some View {
         LabeledContent {
-            if let size = file.size {
-                Text(size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
+            HStack(alignment: .center, spacing: 12) {
+                if let size = file.size {
+                    Text(size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
+                }
+                if showsExport {
+                    Image(systemName: "square.and.arrow.up")
+                        .foregroundStyle(.primary)
+                        .frame(minWidth: 24)
+                        .accessibilityHidden(true)
+                }
             }
         } label: {
             VStack(alignment: .leading, spacing: 4) {

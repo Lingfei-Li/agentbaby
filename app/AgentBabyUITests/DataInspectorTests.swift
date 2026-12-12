@@ -37,6 +37,10 @@ final class DataInspectorTests: XCTestCase {
         openFileStorage(in: app)
 
         let database = app.buttons["inspectorStoredFile-records.sqlite"]
+        let row = XCTAttachment(screenshot: database.screenshot())
+        row.name = "File storage export row"
+        row.lifetime = .keepAlways
+        add(row)
         database.tap()
         XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 20))
         app.buttons["Cancel"].firstMatch.tap()

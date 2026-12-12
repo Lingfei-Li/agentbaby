@@ -144,6 +144,7 @@
 
 - Use Chat as the first visible tab and accessibility name; keep internal identifiers stable.
 - Carry Forest or Dusk behind Account and pushed native pages, including developer lists and detail views.
+- In File storage, center the database export icon next to the file size and give them separate space in the row.
 - In Compact Week, tap a day lane to open its event list; keep the date button's Day navigation.
 - Keep the current category filter in that list.
 - Give each event list row a touch area at least 48 pt high and a spoken label with its date, time, category, details, and sample state.
