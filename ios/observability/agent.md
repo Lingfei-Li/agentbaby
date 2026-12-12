@@ -28,6 +28,7 @@
 - Record any replacement worktree or simulator here before using it.
 - Use the shared local development bundle ID from the [signing handoff](../../coding-agent-setup/ios/dev-signing-handoff.md).
 - Check the built `CFBundleIdentifier` before installing or launching the app.
+- Keep normal simulator code signing enabled for verification. Use `CODE_SIGN_IDENTITY=-` for local ad-hoc signing so account browser checks can run.
 
 | Resource | Assigned value |
 | --- | --- |

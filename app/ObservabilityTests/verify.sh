@@ -38,7 +38,7 @@ xcrun --sdk macosx swiftc -D DEBUG "$sources"/{DebugActivityLog,HealthDiagnostic
 
 xcrun simctl bootstatus "$device" -b
 options=(-project app/AgentBaby.xcodeproj -scheme AgentBaby -destination "platform=iOS Simulator,id=$device"
-    -derivedDataPath "$derived" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
+    -derivedDataPath "$derived" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
     AGENTBABY_BUNDLE_ID="$app_bundle_id" ONLY_ACTIVE_ARCH=YES
     -skipPackageUpdates -onlyUsePackageVersionsFromResolvedFile -skipPackagePluginValidation)
 debug_start=$(date '+%Y-%m-%d %H:%M:%S')
@@ -50,6 +50,10 @@ xcodebuild "${options[@]}" -configuration Debug -resultBundlePath "$work/debug.x
     -only-testing:AgentBabyUITests/PipTraceTests/testDeveloperLogFilterCombinationsAndCareReset \
     -only-testing:AgentBabyUITests/DebugCenterTests/testLogsDatabaseWriteAndLiveHealthRequest \
     -only-testing:AgentBabyUITests/DataInspectorTests/testListsLedgerFileAndReadsConfirmedCare \
+    -only-testing:AgentBabyUITests/AccountTests/testAccountEntryAndSignUpForm \
+    -only-testing:AgentBabyUITests/AccountTests/testGoogleSignInCanBeCancelled \
+    -only-testing:AgentBabyUITests/CareFlowTests/testCaptureRecoveryKeepsDetailsAndStopsSensors \
+    -only-testing:AgentBabyUITests/LocalPipModelTests/testBundledModelCanLogCareOnSend \
     test > "$work/debug-xcode.log" 2>&1 || debug_status=$?
 if [[ $debug_status != 0 ]]; then
     echo "Debug UI verification failed. See $work/debug-xcode.log" >&2
@@ -64,6 +68,7 @@ fi
 
 predicate='subsystem == "com.agentbaby.ios.health" AND category == "event"'
 xcrun simctl spawn "$device" log show --start "$debug_start" --predicate "$predicate" --style compact > "$work/debug-health.log"
+grep 'op=accountSignIn .*stage=finished outcome=cancelled' "$work/debug-health.log"
 timing_status=0
 python3 - "$work/debug-health.log" <<'PYTHON' || timing_status=$?
 import csv

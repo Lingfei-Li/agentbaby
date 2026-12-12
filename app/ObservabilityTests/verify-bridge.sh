@@ -55,7 +55,7 @@ cp "$fixture" "$endpoint"
 start=$(date '+%Y-%m-%d %H:%M:%S')
 xcodebuild -project app/AgentBaby.xcodeproj -scheme AgentBaby -configuration Debug \
     -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$derived" -parallel-testing-enabled NO \
-    -resultBundlePath "$work/capture.xcresult" CODE_SIGNING_ALLOWED=NO \
+    -resultBundlePath "$work/capture.xcresult" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- \
     AGENTBABY_BUNDLE_ID="$app_bundle_id" ONLY_ACTIVE_ARCH=YES \
     -skipPackageUpdates -onlyUsePackageVersionsFromResolvedFile -skipPackagePluginValidation \
     -only-testing:AgentBabyUITests/ObservabilityTests/testSyntheticCaptureBridge test > "$work/xcode.log" 2>&1
