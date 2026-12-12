@@ -5,6 +5,11 @@
 - Own product direction, priorities, and acceptance criteria.
 - Align scope and release decisions with Design and Engineering.
 
+## Specialist review
+
+- Route caregiving content, care-record meaning, proposed care actions, and LLM response safety to the [Babycare specialist](<babycare specialist/agent.md>).
+- Keep clinical review status separate from product approval and implementation verification.
+
 ## Exit criteria
 
 - Record the outcome, acceptance checks, and unresolved decisions in the [product spec](../../doc/product/specs.md).
