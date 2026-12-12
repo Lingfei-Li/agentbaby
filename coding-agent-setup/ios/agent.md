@@ -12,3 +12,5 @@
 - The local development build installs as a separate app with its own app data and session.
 - If you create a native Google iOS OAuth client for this build, enter `agentbaby.cslilingfei.gmail.com` as its Bundle ID. For Cognito managed login, use the Web OAuth client and the redirect URLs in the [Google login contract](../../doc/engineering/specs-identity.md#google-login-with-amplify-swift).
 - For Oregon dev App Attest verification, sign the canonical `com.agentbaby.ios` build with the profile that matches `5V6E6Z26D5.com.agentbaby.ios`. [App Attest contract](../../doc/engineering/specs-identity.md)
+
+- Follow the [iOS development build handoff](dev-signing-handoff.md) for build commands and account checks.
