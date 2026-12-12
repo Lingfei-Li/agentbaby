@@ -20,6 +20,8 @@
 
 ## Existing engineering work
 
+- **P1 · Verified on simulator · Native design consistency tasks IOS-D01–IOS-D05.** Implement the unavailable-guidance gate, 48 pt touch targets, shared bubble surfaces, Timeline overlap softening, and approved reduced-motion stills. Passed eight focused UI checks, three final regression checks, and the required model gates. [Verification and limits](../design/reviews/2026-12-12-first-five/verification.md) [Native acceptance checks](../design/specs.md#native-component-acceptance-checks)
+
 - **P1 · Installer verified · Prepare the AgentBaby Cloud environment for new agents.** Verified two installer runs, AWS MCP startup, and GitHub access from Cloud. Check Superpowers and root-to-role onboarding in a fresh task after republishing. [Cloud onboarding spec](specs-overview.md#cloud-agent-onboarding)
 
 - **P1 · Backend verified in dev, physical-device registration pending · Guest cloud inference for iOS dev.** Live checks covered guest assertions, token renewal, ordinary and structured prompts, replay, input rejection, and account route isolation using a synthetic enrolled key. Verify Apple registration with a signed physical-device build. [Identity spec](specs-identity.md#oregon-dev-release)

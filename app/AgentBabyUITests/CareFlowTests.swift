@@ -90,10 +90,14 @@ final class CareFlowTests: XCTestCase {
         let field = app.textFields["homeNote"]
         XCTAssertFalse(app.buttons["suggest-Log a diaper"].exists)
         field.tap()
-        app.buttons["suggest-What should I do now?"].tap()
-        XCTAssertEqual(field.value as? String, "What should I do now?")
+        XCTAssertFalse(app.buttons["suggest-What should I do now?"].exists)
+        let recall = app.buttons["suggest-What happened last?"]
+        XCTAssertGreaterThanOrEqual(recall.frame.width, 48)
+        XCTAssertGreaterThanOrEqual(recall.frame.height, 48)
+        recall.tap()
+        XCTAssertEqual(field.value as? String, "What happened last?")
         field.typeText("\n")
-        XCTAssertTrue(app.staticTexts["Would you like to check my last feed, nap, or diaper change?"].waitForExistence(timeout: 40))
+        XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 40))
         field.tap()
         app.buttons["suggest-Log a diaper"].tap()
         XCTAssertEqual(field.value as? String, "Log a diaper")
@@ -102,7 +106,10 @@ final class CareFlowTests: XCTestCase {
         shot.name = "Track live diaper completions"
         shot.lifetime = .keepAlways
         add(shot)
-        app.buttons["suggest-Dry check"].tap()
+        let dryCheck = app.buttons["suggest-Dry check"]
+        XCTAssertGreaterThanOrEqual(dryCheck.frame.width, 48)
+        XCTAssertGreaterThanOrEqual(dryCheck.frame.height, 48)
+        dryCheck.tap()
         XCTAssertEqual(field.value as? String, "Log a diaper Dry check")
         field.typeText("\n")
         XCTAssertTrue(app.staticTexts["Entry saved."].waitForExistence(timeout: 40))
@@ -464,6 +471,10 @@ final class CareFlowTests: XCTestCase {
         app.buttons["More actions"].tap()
         app.buttons["Capture item"].tap()
         XCTAssertTrue(app.staticTexts["Camera unavailable"].waitForExistence(timeout: 5))
+        let retry = app.buttons["Retry"]
+        XCTAssertTrue(retry.isHittable)
+        XCTAssertGreaterThanOrEqual(retry.frame.width, 48)
+        XCTAssertGreaterThanOrEqual(retry.frame.height, 48)
         app.buttons["Exit multimodal mode"].tap()
         app.buttons["More actions"].tap()
         app.buttons["Manual entry"].firstMatch.tap()

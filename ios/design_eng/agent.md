@@ -46,6 +46,7 @@
 - Keep build output and screenshots inside the dedicated worktree.
 - Do not install, launch, reset, or test on another contributor's simulator.
 - Keep other contributors' worktrees and simulator data untouched.
+- A delegated agent may share this role's worktree and simulator when the user authorizes it and the parent coordinates access.
 - Read all three teams' principles before changing the product.
 - Read the affected specs and shared backlogs before planning work.
 - Inspect rendered screens and the components that produce them.
@@ -87,7 +88,7 @@
 | Resource | Value |
 | --- | --- |
 | Worktree | `/Users/rouyiding/.codex/worktrees/ios-design-engineer/AgentBaby` |
-| Branch | `codex/ios-design-engineer` |
+| Branch | `codex/ios-design-first-five` |
 | Simulator | AgentBaby iOS Design Engineer |
 | Device | iPhone 18 Pro · iOS 27.2 |
 | Simulator UDID | `3828F7D0-6A53-4250-9DF5-A3DDBEAC7554` |

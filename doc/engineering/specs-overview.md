@@ -310,6 +310,13 @@ flowchart LR
 
 ## Native prototype checks
 
+- Apply the [native guidance availability state](../design/specs.md#native-guidance-availability) at presentation and reply boundaries while approved waiver content is absent.
+- Keep unclassified generated care advice out of replies and cached conversation context while guidance is unavailable.
+- Preserve typed care actions, local factual recall, and explicit caregiver reminders through this gate.
+- Apply the gate again when asynchronous work completes so a late result cannot bypass the current state.
+- Reuse a shared message surface and the approved reduced-motion PNG resources across the affected native views.
+- Verify the [native component acceptance checks](../design/specs.md#native-component-acceptance-checks) on the dedicated simulator.
+
 - Resume listening when an interrupted foreground capture becomes active again.
 - Show the capture error and allow retry from the waveform bar.
 - Verify a spoken bottle and diaper through the Mac bridge.
