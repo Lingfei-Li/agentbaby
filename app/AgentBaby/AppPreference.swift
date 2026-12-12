@@ -14,6 +14,16 @@ enum AppPreference: String {
         case apiDeepSeek = "api_deepseek_v4.1_flash"
         case apiKimi = "api_kimi_k3.1_pro"
 
+        #if DEBUG
+        var devAPIModel: DevAPITestRequest.Model? {
+            switch self {
+            case .localSmolLM2: nil
+            case .apiDeepSeek: .deepSeek
+            case .apiKimi: .kimi
+            }
+        }
+        #endif
+
         var label: LocalizedStringResource {
             switch self {
             case .localSmolLM2: "Local · SmolLM2-360M-Instruct"
