@@ -54,7 +54,7 @@ impl Api {
                 .await),
             _ if self.enrollment.is_request(&event.payload) => {
                 self.enrollment
-                    .handle(event, &self.limiter, &self.issuer, &self.guest_pepper)
+                    .handle(event, &self.limiter, &self.issuer)
                     .await
             }
             _ => Ok(json!({
