@@ -367,6 +367,9 @@ flowchart LR
 
 ## iOS dev API verification
 
+- Use `agentbaby.cslilingfei.gmail.com` and development team `5672L74FQG` for the default Debug app. Use `com.agentbaby.ios` and team `5V6E6Z26D5` for Release and for a Debug build that needs the canonical App Attest identity.
+- Start the simulator capture bridge with the bundle ID of the selected build. Xcode passes it from the scheme. Manual launches default to the local development ID.
+
 - Use the [OpenAPI contract](openapi.yaml) for the native dev client.
 - Exercise public health and manifest calls against Oregon dev.
 - Use only the contract’s synthetic turn example in the debug interaction screen. Keep live caregiver turns on-device.

@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Verified locally · Use the shared iOS bundle ID by default in Debug.** Checked Debug and Release build settings, iPhone signing, and simulator capture routing for both IDs. [iOS dev checks](specs-overview.md#ios-dev-api-verification)
+
 - **P1 · Dev verified · Trace API dependencies.** Deployed `4c9b942` to `agentbaby-dev`. Verified correlated timing logs and sampled X-Ray dependency subsegments, including inference, replay, rejection, and guest authorization. [Release evidence](api-tracing.md#dev-verification) · [PR 31](https://github.com/Lingfei-Li/agentbaby/pull/31)
 
 ## iOS observability
