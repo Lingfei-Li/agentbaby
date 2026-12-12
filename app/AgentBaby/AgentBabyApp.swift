@@ -15,6 +15,11 @@ struct AgentBabyApp: App {
             replies = UnavailablePipModel()
             return
         }
+        if ProcessInfo.processInfo.arguments.contains("-testPipToolAgent")
+            || UserDefaults.standard.bool(forKey: AppPreference.toolAgentPreview) {
+            replies = PipToolAgent(inference: LocalPipModel())
+            return
+        }
         #endif
         replies = LocalPipModel()
     }
@@ -151,6 +156,8 @@ struct CareHome: View {
     @AppStorage(AppPreference.showSuggestions.rawValue) private var showSuggestions = AppPreference.showSuggestions.defaultValue
     #if DEBUG
     @AppStorage(AppPreference.llmInferenceModel) private var llmInferenceModel = AppPreference.LLMInferenceModel.localSmolLM2
+    @AppStorage("dev_app_help_api") private var devAppHelpAPI = false
+    @AppStorage(AppPreference.toolAgentPreview) private var toolAgentPreview = false
     #endif
     private let starterMemories: [LocalizedStringResource] = [
         "Sam takes over the evening handoff.",
@@ -258,6 +265,12 @@ struct CareHome: View {
                                              String(localized: "Pip chat currently uses the on-device model.")].joined(separator: "\n")
                                         }
                                     }.frame(minHeight: 48)
+                                    Section {
+                                        Toggle("Preview Chat tool agent", isOn: $toolAgentPreview)
+                                        Toggle("Use dev API for app help", isOn: $devAppHelpAPI)
+                                    } footer: {
+                                        Text("Relaunch AgentBaby after changing the Chat preview. Dev app help sends only a selected help topic when signed in.")
+                                    }
                                     NavigationLink("Developer Log") { DebugActivityView() }.frame(minHeight: 48)
                                     NavigationLink("API Testing") { DevAPITestView(account: account) }.frame(minHeight: 48)
                                     NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
@@ -1223,7 +1236,9 @@ struct CareHome: View {
         let placeholder = ChatLine(caregiver: false, text: "")
         let prior = PipConversation.trackingContext(store.recentChat(limit: 6))
         let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(submitted.prefix(1200)))],
-                                 lastEntryKind: store.lastChatEntry?.kind, composerSelections: submitted == composerSelectionText ? composerSelections : [])
+                                 lastEntryKind: store.lastChatEntry?.kind,
+                                 composerSelections: submitted == composerSelectionText ? composerSelections : [],
+                                 pendingReminderRequest: store.pendingReminderRequest())
         do {
             try store.beginMessage(line, reply: placeholder)
         } catch { feedback = "Couldn’t send your message. Try again."; return }
@@ -1237,18 +1252,32 @@ struct CareHome: View {
         responseTask = Task {
             defer { if respondingTo == placeholder.id { respondingTo = nil; pendingProse = nil } }
             do {
-                if let message = PipConversation.localTrackingResponse(to: submitted, store: store, now: line.date) {
+                if !(replies is PipToolAgent),
+                   let message = PipConversation.localTrackingResponse(to: submitted, store: store, now: line.date) {
                     try Task.checkCancellation()
                     guard respondingTo == placeholder.id else { return }
                     try store.updateReply(placeholder.id, text: message, agentAction: "localTrackingReply", verifiedTrackingReply: true)
                     return
                 }
-                let result = try await replies.tracedReply(to: request, id: placeholder.id, source: "Chat")
+                let result = try await replies.tracedReply(to: request, id: placeholder.id, source: "Chat") { [store] lookup in
+                    PipConversation.answer(lookup, store: store, now: line.date)
+                }
                 guard !Task.isCancelled, respondingTo == placeholder.id else {
                     finishTrace(placeholder.id, outcome: .discarded)
                     return
                 }
-                try PipConversation.finish(result, in: store, line: line, replyID: placeholder.id)
+                if case let .appHelp(topic) = result {
+                    let document = try await appHelp(for: topic)
+                    try Task.checkCancellation()
+                    guard respondingTo == placeholder.id else {
+                        finishTrace(placeholder.id, outcome: .discarded)
+                        return
+                    }
+                    try store.updateReply(placeholder.id, text: document.text, agentAction: result.actionName,
+                                          verifiedTrackingReply: true)
+                } else {
+                    try PipConversation.finish(result, in: store, line: line, replyID: placeholder.id)
+                }
                 finishTrace(placeholder.id, outcome: .completed, replyID: placeholder.id)
             } catch {
                 guard !Task.isCancelled, respondingTo == placeholder.id else {
@@ -1262,6 +1291,17 @@ struct CareHome: View {
         }
     }
 
+    private func appHelp(for topic: PipAppHelp.Topic) async throws -> PipAppHelp.Document {
+        #if DEBUG
+        if devAppHelpAPI, account.signedIn {
+            let token = try? await account.accessToken()
+            try Task.checkCancellation()
+            return try await PipAppHelp.resolve(topic, accessToken: token)
+        }
+        #endif
+        return PipAppHelp.local(topic)
+    }
+
     @MainActor private func replayMessage(_ line: ChatLine) async {
         let revised = revision.trimmingCharacters(in: .whitespacesAndNewlines)
         guard revised != line.text else { editLine = nil; return }
@@ -1272,7 +1312,8 @@ struct CareHome: View {
             let prior = PipConversation.trackingContext(store.recentChat(limit: 6, before: line.id))
             let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(revised.prefix(1200)))],
                                      lastEntryKind: edit.previousEntry?.kind)
-            if let message = PipConversation.localTrackingResponse(to: revised, store: store, entries: edit.entries, now: edit.submittedAt) {
+            if !(replies is PipToolAgent),
+               let message = PipConversation.localTrackingResponse(to: revised, store: store, entries: edit.entries, now: edit.submittedAt) {
                 try Task.checkCancellation()
                 guard editLine?.id == line.id else { return }
                 try store.commitEdit(edit, text: revised, entries: [], reply: message, agentAction: "localTrackingReply",
@@ -1280,7 +1321,11 @@ struct CareHome: View {
                 editLine = nil
                 return
             }
-            let result = try await replies.tracedReply(to: request, id: traceID, source: "Message edit")
+            let snapshot = edit.entries
+            let submittedAt = edit.submittedAt
+            let result = try await replies.tracedReply(to: request, id: traceID, source: "Message edit") { [store] lookup in
+                PipConversation.answer(lookup, store: store, entries: snapshot, now: submittedAt)
+            }
             guard !Task.isCancelled, editLine?.id == line.id else {
                 finishTrace(traceID, outcome: .discarded)
                 return
@@ -1360,6 +1405,8 @@ struct CareHome: View {
                             nightAppearance = AppPreference.nightAppearance.defaultValue
                             showSuggestions = true
                             llmInferenceModel = .localSmolLM2
+                            devAppHelpAPI = false
+                            toolAgentPreview = false
                             didReset()
                         } catch { inputFeedback = "Couldn’t reset this simulator. Try again." }
                     }
