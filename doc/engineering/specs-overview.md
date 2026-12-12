@@ -457,6 +457,8 @@ flowchart LR
 
 ## Native iOS observability
 
+- Use the [shared local development bundle ID](https://github.com/Lingfei-Li/agentbaby/blob/main/coding-agent-setup/ios/agent.md#local-development-bundle-id) for local verification. Read the built app's bundle ID for simulator container access and retain the stable `com.agentbaby.ios.health` logging subsystem.
+
 - Keep a fixed-size, process-local buffer of up to 256 health events in Debug and Release. Use an ephemeral operation number assigned by the process to correlate stages. Emit the same fixed fields as local OS log events and signposts.
 - Allow only app-defined operation, stage, outcome and error class values. Allow elapsed milliseconds, trusted numeric system error and HTTP status codes, bounded attempt numbers and retry intervals. Keep paths, private record identifiers, media, transcripts, arbitrary error text, credentials and request bodies out of health events.
 - Record startup directory, database open, migration and initial-read stages. Record failed reads with stable codes even where a caller needs a fallback for display. Propagate real read errors at care-write and inference boundaries. Measure commit separately from in-memory application. Keep transaction rollback and the originating error.

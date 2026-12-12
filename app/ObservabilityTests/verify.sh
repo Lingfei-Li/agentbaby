@@ -2,12 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-if [[ $# != 2 ]]; then
-    echo 'Usage: verify.sh <dedicated simulator UDID> <absolute DerivedData path>' >&2
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+    echo 'Usage: verify.sh <dedicated simulator UDID> <absolute DerivedData path> [bundle ID]' >&2
     exit 2
 fi
 device=$1
 derived=$2
+app_bundle_id=${3:-agentbaby.cslilingfei.gmail.com}
 mkdir -p "$derived"
 work=$(mktemp -d "$derived/observability.XXXXXX")
 echo "Observability results: $work"
@@ -34,7 +35,8 @@ xcrun --sdk macosx swiftc -O -D DEBUG "$sources"/{DevPipAPI,DebugActivityLog,Hea
 
 xcrun simctl bootstatus "$device" -b
 options=(-project app/AgentBaby.xcodeproj -scheme AgentBaby -destination "platform=iOS Simulator,id=$device"
-    -derivedDataPath "$derived" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO)
+    -derivedDataPath "$derived" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
+    PRODUCT_BUNDLE_IDENTIFIER="$app_bundle_id")
 debug_start=$(date '+%Y-%m-%d %H:%M:%S')
 debug_status=0
 xcodebuild "${options[@]}" -configuration Debug -resultBundlePath "$work/debug.xcresult" \
@@ -43,6 +45,12 @@ xcodebuild "${options[@]}" -configuration Debug -resultBundlePath "$work/debug.x
     -only-testing:AgentBabyUITests/PipTraceTests/testFailedProviderRetainsInputAndError \
     -only-testing:AgentBabyUITests/DataInspectorTests/testListsLedgerFileAndReadsConfirmedCare \
     test > "$work/debug-xcode.log" 2>&1 || debug_status=$?
+
+actual_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$derived/Build/Products/Debug-iphonesimulator/AgentBaby.app/Info.plist")
+if [[ $actual_bundle_id != "$app_bundle_id" ]]; then
+    echo "Debug build bundle ID mismatch: expected $app_bundle_id, got $actual_bundle_id" >&2
+    exit 1
+fi
 
 predicate='subsystem == "com.agentbaby.ios.health" AND category == "event"'
 xcrun simctl spawn "$device" log show --start "$debug_start" --predicate "$predicate" --style compact > "$work/debug-health.log"
@@ -75,6 +83,11 @@ PYTHON
 release_start=$(date '+%Y-%m-%d %H:%M:%S')
 xcodebuild "${options[@]}" -configuration Release -resultBundlePath "$work/release.xcresult" \
     -only-testing:AgentBabyUITests/ObservabilityTests/testReleasePrivacy test > "$work/release-xcode.log" 2>&1
+actual_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$derived/Build/Products/Release-iphonesimulator/AgentBaby.app/Info.plist")
+if [[ $actual_bundle_id != "$app_bundle_id" ]]; then
+    echo "Release build bundle ID mismatch: expected $app_bundle_id, got $actual_bundle_id" >&2
+    exit 1
+fi
 release_executable="$derived/Build/Products/Release-iphonesimulator/AgentBaby.app/AgentBaby"
 if nm "$release_executable" | grep -E 'DebugActivity|PipTraceLog' > "$work/unexpected-release-symbols.log"; then
     echo 'Detailed diagnostic symbols were present in Release.' >&2

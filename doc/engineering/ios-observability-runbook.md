@@ -5,6 +5,10 @@
 - Use the worktree, simulator UDID, and DerivedData path in the [observability role guide](../../ios/observability/agent.md#isolated-workspace-and-simulator).
 - Use synthetic care entries and maintain the normal privacy settings on the test device.
 - Prepare the checked model inputs with `app/LocalModel/prepare.sh`.
+- Use the shared local development bundle ID `agentbaby.cslilingfei.gmail.com` from the [signing handoff](https://github.com/Lingfei-Li/agentbaby/blob/main/coding-agent-setup/ios/dev-signing-handoff.md).
+- Pass `PRODUCT_BUNDLE_IDENTIFIER=agentbaby.cslilingfei.gmail.com` to local builds and check the built `Info.plist` before installation.
+- The local development and canonical apps have separate data containers and sign-in sessions.
+- Keep the health subsystem `com.agentbaby.ios.health` unchanged across these builds.
 - Keep local reports, traces, and test output in the ignored DerivedData directory. Share counts, timings, safe error classes, and reviewed method names.
 - Use Console on a connected device or `xcrun simctl spawn "$device" log show --last 10m --predicate 'subsystem == "com.agentbaby.ios.health" AND category == "event"'` on the assigned simulator.
 - Group health events by process, then by operation ID. Start a new group when the process relaunches.
@@ -41,14 +45,17 @@
 ## Verification
 
 - Run `app/ObservabilityTests/verify.sh "$device" "$derived"` on the dedicated simulator and use the paths from the role guide.
+- The workflow defaults to `agentbaby.cslilingfei.gmail.com` and checks the Debug and Release bundle identifiers. Pass a third bundle ID argument only when explicitly testing another build.
 - The workflow runs host Swift checks, a Debug UI suite, and a Release UI privacy check. It checks the Release binary for detailed diagnostic symbols and scans Release app-owned health events for synthetic private markers.
 - The Debug suite uses a controlled local provider to verify submission, feedback, provider completion, validation, durable writes, application, and viewport observation. Exercise the shipped model separately to verify generation and measure its latency.
 - Run `app/ObservabilityTests/verify-bridge.sh "$device" "$derived"` after a Debug build to exercise denial, readiness, first result, and failure through a local synthetic WebSocket peer. It uses a generated one-pixel frame and synthetic text. It requires no camera or microphone.
+- The bridge workflow reads the built bundle ID and uses it for installation, container lookup, and the Xcode test override.
 - Keep checks and unverified device scenarios in the [Engineering backlog](backlog.md#ios-observability).
 
 ## Simulator evidence
 
 - Used Xcode 27.2 and the dedicated iPhone 18 Pro simulator on iOS 27.2.
+- After the signing handoff, built, checked `CFBundleIdentifier`, installed, and launched `agentbaby.cslilingfei.gmail.com` on the same simulator. Its synthetic bridge check passed with its separate data container and the existing health subsystem. Full Release verification under the new ID and physical-device signing remain open.
 - The Debug workflow passed the inspector read, detailed-log reset, failed-provider trace, and three successful synthetic turns. The first turn committed a wet diaper entry and its reply. The next two committed chat replies.
 - Each synthetic turn used a deliberate one-second provider wait. These samples check the measurement boundaries on the simulator. Use a device trial for the beta targets.
 - The small sample uses the median for p50 and the nearest-rank value for p95.

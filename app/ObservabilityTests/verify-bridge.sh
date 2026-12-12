@@ -33,9 +33,12 @@ trap cleanup EXIT
 
 app="$derived/Build/Products/Debug-iphonesimulator/AgentBaby.app"
 test -d "$app"
+app_bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+test -n "$app_bundle_id"
+echo "Testing built app: $app_bundle_id"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
-container=$(xcrun simctl get_app_container "$device" com.agentbaby.ios data)
+container=$(xcrun simctl get_app_container "$device" "$app_bundle_id" data)
 endpoint="$container/Library/Caches/simulator-capture.json"
 mkdir -p "$(dirname "$endpoint")"
 [[ ! -f $endpoint ]] || cp "$endpoint" "$backup"
@@ -53,6 +56,7 @@ start=$(date '+%Y-%m-%d %H:%M:%S')
 xcodebuild -project app/AgentBaby.xcodeproj -scheme AgentBaby -configuration Debug \
     -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$derived" -parallel-testing-enabled NO \
     -resultBundlePath "$work/capture.xcresult" CODE_SIGNING_ALLOWED=NO \
+    PRODUCT_BUNDLE_IDENTIFIER="$app_bundle_id" \
     -only-testing:AgentBabyUITests/ObservabilityTests/testSyntheticCaptureBridge test > "$work/xcode.log" 2>&1
 
 predicate='subsystem == "com.agentbaby.ios.health" AND category == "event"'

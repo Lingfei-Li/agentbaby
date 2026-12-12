@@ -16,6 +16,9 @@
 | OBS-06 · Network and account error context | P2 | Host and Release read checks passed | Verified synthetic attempts, retry waits, cancellation, and allowed classes. The unsigned simulator reported a Keychain read status. Verify signed account and Keychain writes. |
 | OBS-07 · Bounded inspector work | P2 | Host and simulator checks passed | Verified 12,000 rows, diagnostic limits, oversized care data, and the inspector UI. Measure large-store memory and interaction latency on an iPhone. |
 | OBS-08 · Observability regression checks | P1 | Native workflow passed | Run the host, Debug UI, and Release privacy checks through the documented workflow. Track hardware acceptance above. |
+| OBS-09 · Local build bundle ID | P1 | Debug and bridge checks passed | Built and launched `agentbaby.cslilingfei.gmail.com`, verified its `Info.plist`, and passed the bridge check against its own container. Full Release verification with this ID and physical signing remain open. |
+
+- **P1 · Handoff pending · Reconcile the Developer Log drafts.** Read the Cloud handoff before resuming its paused work. [PR 38](https://github.com/Lingfei-Li/agentbaby/pull/38) records passing Swift host checks and pending simulator verification. Reconcile its shared files with [PR 24](https://github.com/Lingfei-Li/agentbaby/pull/24) and [PR 37](https://github.com/Lingfei-Li/agentbaby/pull/37), then verify the combined Developer screens on this role's simulator. The referenced `/workspace/shared/ios-observability-handoff.md` is not available on this Mac.
 
 - [Component evidence and proposed work order](ios-observability-review.md#components-needing-updates).
 - [Current diagnostic contracts](specs-overview.md#native-ios-observability) and [verification evidence](ios-observability-runbook.md#simulator-evidence).
