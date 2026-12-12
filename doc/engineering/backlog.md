@@ -22,7 +22,7 @@
 
 ## Existing engineering work
 
-- **P1 · Release preflight added, awaiting Google secret and IAM access · Google login through Cognito Hosted UI.** The Google Web client ID is recorded. Run the preflight and enable the provider after the stored secret and deployment permissions are available. Verify Amplify sign-in, refresh, cancellation, and password-account continuity. [Identity spec](specs-identity.md#google-login-with-amplify-swift)
+- **P1 · Cognito domain ready, awaiting Google credentials and IAM access · Google login through Cognito Hosted UI.** Run the preflight and enable the provider after the Google Web client ID, stored secret, and deployment permissions are available. Verify Amplify sign-in, refresh, cancellation, and password-account continuity. [Identity spec](specs-identity.md#google-login-with-amplify-swift)
 
 - **P1 · Installer verified · Prepare the AgentBaby Cloud environment for new agents.** Verified two installer runs, AWS MCP startup, and GitHub access from Cloud. Check Superpowers and root-to-role onboarding in a fresh task after republishing. [Cloud onboarding spec](specs-overview.md#cloud-agent-onboarding)
 

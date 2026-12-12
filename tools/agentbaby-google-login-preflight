@@ -28,7 +28,7 @@ read_aws() {
 
 stack=$("$aws_cli" --region us-west-2 --profile agentbaby-deploy --output json \
     cloudformation describe-stacks --stack-name agentbaby-dev \
-    --query 'Stacks[0].{status:StackStatus,id:StackId,outputs:Outputs}')
+    --query "Stacks[0].{status:StackStatus,id:StackId,outputs:Outputs,domainSettings:Parameters[?ParameterKey=='EnableGoogleLogin' || ParameterKey=='CreateCognitoDomain']}")
 stack_id=$(jq -er '.id' <<< "$stack")
 account=$(cut -d : -f 5 <<< "$stack_id")
 [[ $account =~ ^[0-9]{12}$ ]] || fail 'Could not identify the dev stack account.'
@@ -70,8 +70,19 @@ pool_domain=$(read_aws cognito-idp describe-user-pool --user-pool-id "$pool" --q
 jq -e --arg domain "$domain" '.domain == null or .domain == $domain' <<< "$pool_domain" >/dev/null \
     || fail 'The dev user pool already uses a different Cognito prefix.'
 
+create_domain=true
+if jq -e '.owner != {}' <<< "$domain_owner" >/dev/null; then
+    # Preserve stack ownership for releases that already manage this domain.
+    if ! jq -e '
+        (.domainSettings // [] | map({key: .ParameterKey, value: .ParameterValue}) | from_entries)
+        | .EnableGoogleLogin == "true" and .CreateCognitoDomain != "false"
+    ' <<< "$stack" >/dev/null; then
+        create_domain=false
+    fi
+fi
+
 printf 'Dev pool %s and public client %s match the API authorizer.\n' "$pool" "$client"
-printf 'Google redirect URI: https://%s/oauth2/idpresponse\n' "$host"
+printf 'Google redirect URI: https://%s/oauth2/idpresponse\nCreateCognitoDomain=%s\n' "$host" "$create_domain"
 
 secret=$(read_aws secretsmanager describe-secret --secret-id agentbaby-dev/google-oauth \
     --query '{arn:ARN,key:KmsKeyId,deleted:DeletedDate,versions:VersionIdsToStages}') \

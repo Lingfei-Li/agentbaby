@@ -10,6 +10,11 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
+  CreateCognitoDomain:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['false', 'true']
+    Description: Create a Cognito prefix domain with this stack. Set false to reuse a domain on the same pool.
   CognitoDomainPrefix:
     Type: String
     Default: agentbaby-dev-023840373516
@@ -154,6 +159,9 @@ Parameters:
 Conditions:
   DevelopmentDeployment: !Equals [!Ref DeploymentEnvironment, dev]
   GoogleLoginEnabled: !Equals [!Ref EnableGoogleLogin, 'true']
+  ManageCognitoDomain: !And
+    - !Condition GoogleLoginEnabled
+    - !Equals [!Ref CreateCognitoDomain, 'true']
   UseGoogleOAuthSecretVersion: !Not [!Equals [!Ref GoogleOAuthSecretVersionId, '']]
   ErasureRestoreLedgerEnabled: !And
     - !Equals [!Ref EnableErasureRestoreLedger, 'true']
@@ -665,7 +673,7 @@ Resources:
       TokenValidityUnits:
         AccessToken: minutes
   EnrollmentUserPoolDomain:
-    Condition: GoogleLoginEnabled
+    Condition: ManageCognitoDomain
     Type: AWS::Cognito::UserPoolDomain
     Properties:
       Domain: !Ref CognitoDomainPrefix

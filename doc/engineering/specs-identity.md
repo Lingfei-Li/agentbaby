@@ -62,7 +62,7 @@
 ## Google login with Amplify Swift
 
 - Use Cognito Hosted UI through Amplify Swift and `AWSCognitoAuthPlugin`. The plugin presents `ASWebAuthenticationSession`. Configure the plugin and Amplify once at app startup.
-- The backend configuration is prepared with `EnableGoogleLogin=false` by default. The Google Web client ID is recorded below. Live Google login remains pending the stored client secret, deployment permissions, deployment, and iOS integration.
+- The backend configuration is prepared with `EnableGoogleLogin=false` by default. The dev Cognito prefix domain exists. Live Google login is pending a Google Web OAuth client, its stored secret, deployment permissions, deployment, and iOS integration.
 - [Amplify Swift social sign-in](https://docs.amplify.aws/swift/build-a-backend/auth/add-social-provider/)
 
 ### Google and Cognito configuration
@@ -71,8 +71,8 @@
 | --- | --- |
 | User pool | `us-west-2_g1rR32zyo` in `us-west-2` |
 | Mobile app client | `7d6l5rgl73l1ifgec9iog4ksd`, public client with no secret |
-| Proposed Cognito domain prefix | `agentbaby-dev-023840373516`. Recheck availability immediately before deployment. |
-| Proposed Hosted UI domain | `https://agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com` |
+| Cognito domain prefix | `agentbaby-dev-023840373516` on the existing dev pool. |
+| Hosted UI domain | `https://agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com` |
 | Google authorized redirect URI | `https://agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com/oauth2/idpresponse` |
 | iOS callback URL | `com.agentbaby.ios://oauth/callback` |
 | iOS sign-out URL | `com.agentbaby.ios://oauth/signout` |
@@ -80,7 +80,6 @@
 | OAuth grant | Authorization code with PKCE using S256 |
 | Cognito scopes | `openid email profile aws.cognito.signin.user.admin` |
 | Google provider scopes | `openid email profile` |
-| Google Web OAuth client ID | `464368193654-du89c4asptbeh628kq7osm22htb97dcj.apps.googleusercontent.com` |
 | Attribute mapping | Google `email` and `email_verified` to the same Cognito attributes |
 | Provider | `Google`. Retain `COGNITO` for native accounts. |
 
@@ -89,8 +88,8 @@
 - Store the Google client secret as the `clientSecret` field of a JSON secret named `agentbaby-dev/google-oauth` in AWS Secrets Manager in Oregon. Supply its ARN as `GoogleOAuthSecretArn`. Supply the public Google client ID as `GoogleOAuthClientId`.
 - An authorized IAM operator grants the CloudFormation execution role `secretsmanager:GetSecretValue` on the exact secret. Add `kms:Decrypt` on the relevant key if the secret uses a customer-managed KMS key. Apply permissions directly through IAM.
 - Run `tools/agentbaby-google-login-preflight GOOGLE_WEB_CLIENT_ID` with the AWS CLI and `jq`. The read profile needs Cognito and API Gateway reads and `secretsmanager:DescribeSecret` on the exact secret. The check confirms the pool and client, API token audience, Cognito prefix and AWSCURRENT version. Confirm the Google redirect and the secret JSON field separately.
-- Set `CognitoDomainPrefix=agentbaby-dev-023840373516` and `EnableGoogleLogin=true` for the reviewed dev release. Set `GoogleOAuthSecretVersionId` to the AWSCURRENT version reported by the preflight. An empty version selects AWSCURRENT at the time CloudFormation resolves the reference.
-- Review the change set for creation of a domain and Google provider and an in-place update of the existing app client. Preserve other dev parameters, the existing pool and client IDs, and the guest and account API authorizers.
+- Set `CognitoDomainPrefix=agentbaby-dev-023840373516`, `CreateCognitoDomain=false`, and `EnableGoogleLogin=true` for the reviewed dev release. The prefix was provisioned directly on the dev pool. Set `GoogleOAuthSecretVersionId` to the AWSCURRENT version reported by the preflight. An empty version selects AWSCURRENT at the time CloudFormation resolves the reference.
+- Review the dev change set for creation of the Google provider and an in-place update of the existing app client. Preserve other dev parameters, the existing pool and client IDs, and the guest and account API authorizers.
 - Read `CognitoHostedLoginDomain` and `GoogleOAuthRedirectUri` from stack outputs after deployment. Populate Amplify's user pool, client, region, web domain, scopes, and redirect URLs from the agreed values.
 - Rotate the secret by writing a new `clientSecret` version and deploying with its new `GoogleOAuthSecretVersionId`. Confirm the change set updates the existing Google provider. Keep the previous Google credential valid until the deployment and sign-in checks pass so that CloudFormation can roll back to the previous version.
 - [Google provider setup](https://docs.aws.amazon.com/cognito/latest/developerguide/google.html)
