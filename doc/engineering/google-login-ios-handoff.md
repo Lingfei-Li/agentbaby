@@ -10,7 +10,8 @@
 ## Backend readiness
 
 - PR #32 merged the opt-in Cognito Google configuration and identity contract. [Configuration PR](https://github.com/Lingfei-Li/agentbaby/pull/32)
-- The Google Web OAuth client ID is `464368193654-du89c4asptbeh628kq7osm22htb97dcj.apps.googleusercontent.com`. Backend activation is awaiting the secret ARN, deployment-role IAM access, and the release.
+- The earlier Google iOS OAuth client was deleted. Backend activation is awaiting a new Google Web OAuth client ID, its secret ARN, deployment-role IAM access, and the release.
+- Created and verified the Cognito domain on the existing pool on December 12, 2026. Domain status is `ACTIVE`. Google federation is still disabled.
 - The follow-up release PR adds a read-only preflight and explicit secret-version handling. Its checks cover configuration failures and the live pool, client, authorizer, and domain. [Release PR](https://github.com/Lingfei-Li/agentbaby/pull/35)
 - The current source principal was denied the deployment-role IAM update and secret metadata read. An authorized IAM operator must apply the [Cognito lifecycle permissions](specs-identity.md#dev-cognito-lifecycle-permissions), grant exact-secret access to the execution role, and grant metadata read to the preflight profile.
 - Use stack outputs from the completed release to confirm the domain before live Google testing.
@@ -23,7 +24,7 @@
 | Cognito user pool | `us-west-2_g1rR32zyo` |
 | Cognito public app client | `7d6l5rgl73l1ifgec9iog4ksd` |
 | Cognito issuer | `https://cognito-idp.us-west-2.amazonaws.com/us-west-2_g1rR32zyo` |
-| Proposed Amplify WebDomain | `agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com` |
+| Amplify WebDomain | `agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com` |
 | App callback | `com.agentbaby.ios://oauth/callback` |
 | App sign-out callback | `com.agentbaby.ios://oauth/signout` |
 | URL scheme | `com.agentbaby.ios` |
@@ -74,4 +75,4 @@
 5. Register `https://agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com/oauth2/idpresponse` as its authorized redirect URI.
 6. In AWS Secrets Manager in Oregon, store an **Other type of secret** with the JSON key `clientSecret`. Name it `agentbaby-dev/google-oauth`.
 7. Give Backend Identity the public Google client ID and secret ARN through the project handoff. Keep the secret value in Secrets Manager.
-8. Backend Identity confirms the redirect, grants exact-secret access to the deployment execution role through IAM, pins the secret version, reviews the change set, and activates Google federation.
+8. Backend Identity confirms the redirect, grants exact-secret access to the deployment execution role through IAM, pins the secret version, reviews the change set, and activates Google federation. The release reuses the domain created directly through Cognito.
