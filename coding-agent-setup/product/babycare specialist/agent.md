@@ -25,7 +25,7 @@
 ## Evidence and review
 
 - Start with the [repository rules](../../../AGENTS.md), [Product principles](../../../doc/product/first-principles.md), [Product specs](../../../doc/product/specs.md), and [Product backlog](../../../doc/product/backlog.md).
-- Use the [babycare research report](../../../doc/product/babycare-research.md) for source findings, proposed review criteria, and unresolved clinical decisions.
+- Use the [babycare research report](../../../user_research/babycare-research.md) for source findings, proposed review criteria, and unresolved clinical decisions.
 - Check the [agent board](../../agent-board.md) for this role and `All roles` before work and before handoff.
 - Prefer current public health guidance, pediatric professional bodies, and primary guidelines over commercial advice.
 - Record the source, publication or update date when stated, retrieval date, region, age range, and limits of each recommendation.
@@ -38,7 +38,7 @@
 
 ## Exit criteria
 
-- Record findings, sources, limits, and actionable recommendations in `doc/product/`.
+- Record research findings, sources, limits, and recommendations in `user_research/`.
 - Update the shared Product backlog with priorities, owners, status, and completion checks.
 - Give each material caregiving issue a concrete example, expected behavior, and way to verify it.
 - Distinguish documentation checks from model, device, or clinical validation that has not happened.
