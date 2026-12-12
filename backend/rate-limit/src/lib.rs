@@ -8,7 +8,7 @@ use std::{
 
 use aws_sdk_dynamodb::{
     Client,
-    config::{Credentials, Region, retry::RetryConfig, timeout::TimeoutConfig},
+    config::{Credentials, Region, SharedHttpClient, retry::RetryConfig, timeout::TimeoutConfig},
     types::{AttributeValue, Update},
 };
 use hmac::{Hmac, KeyInit, Mac};
@@ -139,7 +139,7 @@ pub struct Limiter {
 }
 
 impl Limiter {
-    pub fn configured() -> Result<Self, SetupError> {
+    pub fn configured(http: SharedHttpClient) -> Result<Self, SetupError> {
         let config = aws_sdk_dynamodb::Config::builder()
             .behavior_version_latest()
             .region(Region::new(env::var("AWS_REGION")?))
@@ -150,6 +150,7 @@ impl Limiter {
                 None,
                 "LambdaExecutionRole",
             ))
+            .http_client(http)
             // An uncertain UpdateItem outcome cannot be safely retried.
             .retry_config(RetryConfig::disabled())
             .timeout_config(

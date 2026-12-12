@@ -95,14 +95,26 @@ impl Receipts for DynamoReceipts {
         fingerprint: String,
         now: u64,
     ) -> Result<Claim, Rejection> {
-        let existing = self.read(&key).await.map_err(|_| Rejection::Unavailable)?;
+        let budget = self.limiter.model_budget(account, now / 1000);
+        let receipt = self.read(&key);
+        tokio::pin!(budget, receipt);
+        // A replay only needs the receipt, including when the entitlement read fails.
+        let (existing, ready_budget) = tokio::select! {
+            biased;
+            existing = &mut receipt => (existing, None),
+            budget = &mut budget => (receipt.await, Some(budget)),
+        };
+        let existing = existing.map_err(|_| Rejection::Unavailable)?;
         if let Some((lease, outcome)) = existing.filter(|(lease, _)| lease.expires_ms > now) {
             return Ok(Claim::Existing(lease, outcome));
         }
 
-        let lease = Lease::new(key, fingerprint, now);
+        let budget = match ready_budget {
+            Some(result) => result?,
+            None => budget.await?,
+        };
+        let lease = Lease::new(key.clone(), fingerprint, now);
         let now_seconds = now / 1000;
-        let budget = self.limiter.model_budget(account, now_seconds).await?;
         let counters = [&budget.minute, &budget.day, &budget.global];
         let limiter_table = self.limiter.table();
         let receipt = Put::builder()

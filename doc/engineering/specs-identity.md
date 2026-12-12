@@ -5,7 +5,7 @@
 - First launch, tracking, history, and regular Pip chat remain available offline. Keep personal care data on-device in this rollout.
 - Guest cloud access is an opt-in Oregon dev flow for synthetic or public Pip prompts. Guests and signed-in callers use the same prompt format, input screening, and model options. Signed-in callers continue to use Cognito access tokens.
 - A guest identity represents an attested app installation. It carries no account, device enrollment, household, profile, or sync permission.
-- Use the active dev stack's `ApiUrl` for all calls. App Attest must be enabled in the signed app and the entitlement environment must match the stack. Use the development environment for development-signed builds and production for TestFlight or distribution builds. Test on a physical iPhone.
+- Use the active dev stack's `ApiUrl` for bootstrap and buffered turns. Use `PipStreamUrl` for opt-in [streaming turns](specs-overview.md#opt-in-streaming-transport). App Attest must be enabled in the signed app and the entitlement environment must match the stack. Use the development environment for development-signed builds and production for TestFlight or distribution builds. Test on a physical iPhone.
 
 ## iOS request sequence
 
@@ -46,7 +46,7 @@
 - Store only a hash of the random bearer token. Use a separate guest installation scope for HTTP quotas and model replay. Retain the existing global inference budget across guests and accounts.
 - Share the public network budget across health, content manifest, guest bootstrap, and authenticated guest turns. Apply a per-installation request budget and the basic per-minute and daily model caps to each guest. Exact retries consume request quota only.
 - Before enabling `EnableGuestIdentity`, an authorized IAM operator provisions the two guest Lambda runtime roles and scoped rollback permissions directly through IAM. The application stack references the existing roles. Keep Pip inference enabled. Set `GuestAppAttestAppId` and `GuestAppAttestEnvironment` for the signed build. Check the change set for DynamoDB and route authorization changes. Verify health, manifest, and Cognito-only routes after rollout.
-- Use the `agentbaby-dev-GuestIdentityRuntime` and `agentbaby-dev-PipGuestAuthorizerRuntime` roles under `/agentbaby/dev/runtime/`. The application change set should add no IAM roles or policies.
+- Use the `agentbaby-dev-GuestIdentityRuntime` and `agentbaby-dev-PipGuestAuthorizerRuntime` roles under `/agentbaby/dev/runtime/`. Keep each guest function behind its versioned `live` alias. The streaming authorizer uses the same authorizer role when guest identity is disabled.
 - In dev, verify registration and renewal on a physical device, expired and repeated challenges, invalid proofs, Cognito access and ID token behavior, guest denial on account routes, quota behavior, and byte-identical turn replay after renewal.
 - [Apple server verification](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server)
 
