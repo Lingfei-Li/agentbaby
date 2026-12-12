@@ -16,7 +16,7 @@
 - The follow-up release PR adds a read-only preflight and explicit secret-version handling. Its checks cover configuration failures and the live pool, client, authorizer, and domain. [Release PR](https://github.com/Lingfei-Li/agentbaby/pull/35)
 - Scoped deployment and metadata permissions are applied. The dev stack reached `UPDATE_COMPLETE` after enabling Google. [Backend verification](specs-identity.md#google-dev-release-verification)
 - Use stack outputs from the completed release to confirm the domain before live Google testing.
-- iOS Integration can implement the Amplify flow and test against the live dev provider. Backend checks confirmed the redirect to Google, password-session continuity, and API authorization. Google user consent and code exchange remain unverified.
+- iOS Integration can implement the Amplify flow and test against the live dev provider. Backend checks confirmed the redirect to Google, password-session continuity, and API authorization. The user reported that the integration works end to end on December 12, 2026. Device, build, and individual acceptance-check results were not supplied.
 
 | Setting | Integration value |
 | --- | --- |

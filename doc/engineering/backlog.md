@@ -1,6 +1,6 @@
 # Engineering backlog
 
-- **P1 · Proposed · Use a branded URL for Google sign-in.** Confirm an AgentBaby-owned domain, configure the Cognito custom domain and Google redirect, and update the iOS login host. Verify that Google displays the branded hostname and sign-in returns to Account. [Identity spec](specs-identity.md#google-login-with-amplify-swift) · [Cognito custom domain](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-add-custom-domain.html)
+- **P1 · Completed · Record the pre-provisioning API baseline.** Preserved 32 synthetic requests measured before API consolidation and provisioned concurrency. [Historical baseline](api-latency-2026-12-12.md) · [Current per-stage profile](agent-turns-profile-2026-12-12-1545.md)
 
 - **P1 · Completed · Reprofile provisioned agent turns.** Measured 18 live requests, correlated handler and authorizer spans, and separated Fireworks work from the observed server window and Cloud transport time. [2026-12-12 profile](agent-turns-profile-2026-12-12-1545.md)
 
@@ -26,13 +26,27 @@
 
 ## Existing engineering work
 
+- **P1 · Implemented · Show the installed Git revision in Settings.** Check that the seven-character commit and timestamp below the list match the checkout used to build the installed app. [Installed app version spec](specs-overview.md#installed-ios-app-version)
+
+- **P1 · Deployed to dev, signed-in retest pending · DeepSeek V4.1 Flash 1017 for Pip turns.** The consolidated API build from `d8080e9` passed 19 local tests. Verify a signed-in fresh turn and exact replay in dev. [Pip agent turns](specs-overview.md#pip-agent-turns)
+
 - **P1 · Verified on simulators · Native design tasks IOS-D06–IOS-D10.** Align Chat naming, theme pushed pages, expose Compact Week events in a full-size list, fix review control contrast, and preserve details through capture recovery. [Acceptance checks](../design/specs.md#remaining-native-component-checks) · [Verification and screenshots](../design/reviews/2026-12-12-remaining/verification.md)
+
+- **P1 · Verified locally · Show raw API tester requests and timing.** The simulator checked a live exchange in the tester and log. Contract checks verified timing, exact bodies, and masked credential headers. [Manual API testing spec](specs-overview.md#manual-ios-api-testing)
 
 - **P1 · Verified on simulator · Native design consistency tasks IOS-D01–IOS-D05.** Implement the unavailable-guidance gate, 48 pt touch targets, shared bubble surfaces, Timeline overlap softening, and approved reduced-motion stills. Passed eight focused UI checks, three final regression checks, and the required model gates. [Verification and limits](../design/reviews/2026-12-12-first-five/verification.md) [Native acceptance checks](../design/specs.md#native-component-acceptance-checks)
 
-- **P1 · Backend configured and verified in dev, iOS pending · Google login through Cognito Hosted UI.** Provider configuration, Google authorization redirect, native password authentication and refresh, and existing API paths passed live checks. Verify real Google consent and code exchange in the Amplify iOS integration. [iOS handoff](google-login-ios-handoff.md)
+- **P1 · End-to-end verified by user · Google login through Cognito Hosted UI.** Backend live checks passed, and the user confirmed successful end-to-end integration on December 12, 2026. Device and build details were not supplied. [Identity contract](specs-identity.md#google-dev-release-verification)
+
+- **P1 · Proposed · Use a branded URL for Google sign-in.** Confirm an AgentBaby-owned domain, configure the Cognito custom domain and Google redirect, and update the iOS login host. Verify that Google displays the branded hostname and sign-in returns to Account. [Identity spec](specs-identity.md#google-login-with-amplify-swift) · [Cognito custom domain](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-add-custom-domain.html)
+
+- **P1 · Verified locally · Export the local SQLite database from File storage.** Saved a snapshot through Files on the simulator and checked SQLite integrity and isolation from the live database. [Developer settings spec](specs-overview.md#on-device-data-inspection)
 
 - **P1 · Installer verified · Prepare the AgentBaby Cloud environment for new agents.** Verified two installer runs, AWS MCP startup, and GitHub access from Cloud. Check Superpowers and root-to-role onboarding in a fresh task after republishing. [Cloud onboarding spec](specs-overview.md#cloud-agent-onboarding)
+
+- **P1 · Verified locally · Fill the native sample database around the reset time.** Checked linked rows in every SQLite table, timestamps across midnight, and all Database collections on the simulator. [Sample reset spec](specs-overview.md#native-sample-calendar)
+
+- **P1 · Verified locally · Bring data inspection links up to Developer.** The simulator checked direct navigation to Database, File storage, and App Preferences. [Developer settings spec](specs-overview.md#on-device-data-inspection)
 
 - **P1 · Backend verified in dev, physical-device registration pending · Guest cloud inference for iOS dev.** Live checks covered guest assertions, token renewal, ordinary and structured prompts, replay, input rejection, and account route isolation using a synthetic enrolled key. Verify Apple registration with a signed physical-device build. [Identity spec](specs-identity.md#oregon-dev-release)
 
@@ -43,6 +57,18 @@
 - **P1 · Verified in dev · Stream opt-in dev Pip replies.** Verified first preview timing, rejected requests, exact replay across transports, and successful stored output after a disconnect and a slow reader. [Release evidence](api-tracing.md#oregon-api-latency-release) · [Streaming contract](specs-overview.md#opt-in-streaming-transport)
 
 - **P1 · Cloud checks passed · Connect Cloud and laptop agents to the message board.** Verified live thread discovery and replies from Cloud. Checked post and reply requests with a mock GitHub client. Laptop verification is pending. [Board spec](specs-overview.md#agent-message-board)
+
+- **P1 · Verified locally · Accept plain text in the Pip API tester.** The simulator checked the plain text prompt. Contract checks covered quotes, line breaks, and pasted JSON. [Manual API testing spec](specs-overview.md#manual-ios-api-testing)
+
+- **P1 · Verified locally · Keep Developer controls clear of the care composer.** The simulator checked Send request above the tab bar and the composer on Settings and Account. [Developer settings spec](specs-overview.md#on-device-data-inspection)
+
+- **P1 · Verified locally · Edit iOS App Preferences inline.** The dedicated simulator checked all four controls, synchronization with Settings, and persistence after relaunch. [Developer settings spec](specs-overview.md#on-device-data-inspection)
+
+- **P1 · Verified locally · Add iOS API Testing forms.** The simulator checked a live health response, a live manifest error, and the Pip form before sign-in. Stubbed checks verified protected request parameters. [Manual API testing spec](specs-overview.md#manual-ios-api-testing)
+
+- **P1 · Verified locally · Clarify the iOS developer log name.** The dedicated simulator opened API & Storage Log and checked a live gateway request and a local care write. [Developer log spec](specs-overview.md#debug-activity-and-capability-catalog)
+
+- **P1 · Verified locally · Move the inference model picker into the iOS LLM menu.** The dedicated simulator checked its location, all three choices, and persistence after relaunch. [Developer settings spec](specs-overview.md#on-device-data-inspection)
 
 - **P1 · Verified in dev · Accept synthetic or public Pip prompts without a fixed fixture.** Authenticated checks passed for ordinary text, structured input, prompt screening, replay, and account isolation. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
 

@@ -7,7 +7,7 @@ struct DebugActivityView: View {
     var body: some View {
         List {
             if activity.entries.isEmpty {
-                ContentUnavailableView("No activity yet", systemImage: "clock.arrow.circlepath")
+                ContentUnavailableView("No API or storage entries yet", systemImage: "clock.arrow.circlepath")
             }
             ForEach(activity.entries) { entry in
                 NavigationLink {
@@ -27,7 +27,7 @@ struct DebugActivityView: View {
                 }
             }
         }
-        .navigationTitle("Activity Log").modifier(ThemedPage())
+        .navigationTitle("API & Storage Log").modifier(ThemedPage())
         .toolbar { Button("Clear") { activity.clear() }.disabled(activity.entries.isEmpty) }
     }
 }

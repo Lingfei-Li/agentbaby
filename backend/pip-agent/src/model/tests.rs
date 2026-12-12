@@ -151,6 +151,13 @@ fn uses_allowlisted_fireworks_ids_and_model_specific_options() {
     );
     assert_eq!(deepseek["reasoning_effort"], "none");
 
+    let mut deepseek_1017 = deepseek;
+    deepseek_1017["model"] = json!("accounts/fireworks/models/deepseek-v4p1-flash-1017");
+    assert_eq!(
+        Model::DeepSeekFlash1017.request_body(SYNTHETIC_INPUT),
+        deepseek_1017
+    );
+
     let kimi = Model::KimiPro.request_body(SYNTHETIC_INPUT);
     assert_eq!(
         kimi,

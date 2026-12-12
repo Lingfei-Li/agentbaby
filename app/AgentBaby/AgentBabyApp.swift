@@ -9,6 +9,7 @@ struct AgentBabyApp: App {
 
     init() {
         CareTypography.install()
+        _ = Account.amplifyConfigured
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-testUnavailableModel") {
             replies = UnavailablePipModel()
@@ -30,7 +31,13 @@ struct AgentBabyApp: App {
 private struct CareHomeRoot: View {
     let replies: any PipReplyProvider
     @State private var session = UUID()
-    var body: some View { CareHome(replies: replies, didReset: { session = UUID() }).id(session) }
+    @State private var account = Account()
+
+    var body: some View {
+        CareHome(replies: replies, account: account, didReset: { session = UUID() })
+            .id(session)
+            .task { await account.restoreSession() }
+    }
 }
 
 struct SampleDataResetButton: View {
@@ -50,7 +57,7 @@ struct SampleDataResetButton: View {
                     } catch { status = "Couldn’t replace the care data. Try again." }
                 }
             } message: {
-                Text("This replaces care records, reminders, handoffs, and chat on this device with sample data and clears active timers. Your profile and account are kept.")
+                Text("This replaces care history, chat, reminders, handoffs, and the nap timer with sample data. Existing profile and account details are kept.")
             }
         if let status { Text(status) }
     }
@@ -79,6 +86,7 @@ private struct ComposerShell: ViewModifier {
 
 struct CareHome: View {
     let replies: any PipReplyProvider
+    let account: Account
     let didReset: () -> Void
     @State private var confirmingReset = false
     @State private var profileName = ""
@@ -157,8 +165,6 @@ struct CareHome: View {
 
     private var background: some View { ThemeBackdrop(forest: nightAppearance) }
 
-    @State private var account = Account()
-
     var body: some View {
         TabView(selection: Binding(get: { tab }, set: { destination in
             if capturing { endCapture() }
@@ -215,58 +221,61 @@ struct CareHome: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
                 .tabItem { Label("Memory", systemImage: "book.closed") }.tag(Tab.memory)
             NavigationStack {
-                Form {
-                    Picker("Theme", selection: $nightAppearance) {
-                        Text("Forest").tag(true)
-                        Text("Dusk").tag(false)
-                    }.accessibilityIdentifier("themePicker").frame(minHeight: 48)
-                    Text(PipConversation.guidanceUnavailable)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("settingsGuidanceAvailability")
-                        .frame(minHeight: 48)
-                    Toggle("Show composer suggestions", isOn: $showSuggestions).frame(minHeight: 48)
-                    Button("Baby details") { openProfile() }.frame(minHeight: 48)
-                    SampleDataResetButton(reset: resetSampleData)
-                    NavigationLink("Account") { AccountView(account: account) }.frame(minHeight: 48)
-                    #if DEBUG
-                    NavigationLink("Developer") {
-                        List {
-                            Section {
-                                Picker("LLM inference model", selection: $llmInferenceModel) {
-                                    ForEach(AppPreference.LLMInferenceModel.allCases, id: \.self) { model in
-                                        Text(model.label).tag(model)
-                                    }
-                                }
-                                .pickerStyle(.menu)
+                VStack(spacing: 0) {
+                    Form {
+                        Section {
+                            ThemePreferencePicker(forest: $nightAppearance)
+                                .accessibilityIdentifier("themePicker")
+                            Text(PipConversation.guidanceUnavailable)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("settingsGuidanceAvailability")
                                 .frame(minHeight: 48)
-                                .accessibilityValue(Text(llmInferenceModel.label))
-                                .accessibilityIdentifier("llmInferenceModelPicker")
-                            } footer: {
-                                Text("Pip chat currently uses the on-device model.")
-                            }
-                            NavigationLink("LLM") {
+                            Toggle("Show composer suggestions", isOn: $showSuggestions).frame(minHeight: 48)
+                            Button("Baby details") { openProfile() }.frame(minHeight: 48)
+                            SampleDataResetButton(reset: resetSampleData)
+                            NavigationLink("Account") {
+                                AccountView(account: account)
+                                    .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
+                            }.frame(minHeight: 48)
+                            #if DEBUG
+                            NavigationLink("Developer") {
                                 List {
-                                    NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
-                                    NavigationLink("Skills") { PipCapabilityCatalogView(kind: .skills) }.frame(minHeight: 48)
-                                    NavigationLink("Traces") { PipTraceView() }.frame(minHeight: 48)
+                                    NavigationLink("LLM") {
+                                        List {
+                                            Section {
+                                                InferenceModelPreferencePicker(model: $llmInferenceModel)
+                                                    .accessibilityIdentifier("llmInferenceModelPicker")
+                                            } footer: {
+                                                Text("Pip chat currently uses the on-device model.")
+                                            }
+                                            NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
+                                            NavigationLink("Skills") { PipCapabilityCatalogView(kind: .skills) }.frame(minHeight: 48)
+                                            NavigationLink("Traces") { PipTraceView() }.frame(minHeight: 48)
+                                        }
+                                        .navigationTitle("LLM")
+                                        .modifier(ThemedPage())
+                                    }.frame(minHeight: 48)
+                                    NavigationLink("API & Storage Log") { DebugActivityView() }.frame(minHeight: 48)
+                                    NavigationLink("API Testing") { DevAPITestView(account: account) }.frame(minHeight: 48)
+                                    NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
+                                    DataInspectorLinks(store: store, reset: resetSampleData, cameraPaused: $cameraPaused,
+                                                       nightAppearance: $nightAppearance, showSuggestions: $showSuggestions,
+                                                       llmInferenceModel: $llmInferenceModel)
                                 }
-                                .navigationTitle("LLM")
+                                .navigationTitle("Developer")
                                 .modifier(ThemedPage())
                             }.frame(minHeight: 48)
-                            NavigationLink("Activity Log") { DebugActivityView() }.frame(minHeight: 48)
-                            NavigationLink("Data Inspector") { DataInspector(store: store, reset: resetSampleData) }
-                                .frame(minHeight: 48)
-                            NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
+                            #endif
+                        } footer: {
+                            SettingsVersionFooter()
                         }
-                        .navigationTitle("Developer")
-                        .modifier(ThemedPage())
-                    }.frame(minHeight: 48)
-                    #endif
+                    }
+                    .scrollContentBackground(.hidden)
+                    sharedComposer
                 }
-                .scrollContentBackground(.hidden).background(background)
+                .background(background)
                 .navigationTitle("Settings")
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
             .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
         }
         #if DEBUG

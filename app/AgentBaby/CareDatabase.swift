@@ -31,7 +31,7 @@ final class CareDatabase {
     private let decoder = JSONDecoder()
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-    init(file: URL) throws {
+    private static func openConnection(at file: URL) throws -> OpaquePointer {
         var handle: OpaquePointer?
         var flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
         #if os(iOS)
@@ -42,7 +42,11 @@ final class CareDatabase {
             sqlite3_close(handle)
             throw Failure(code: result)
         }
-        connection = handle
+        return handle
+    }
+
+    init(file: URL) throws {
+        connection = try Self.openConnection(at: file)
         try check(sqlite3_busy_timeout(connection, 3_000))
         try execute("PRAGMA journal_mode = DELETE")
         try execute("PRAGMA synchronous = FULL")
@@ -51,6 +55,18 @@ final class CareDatabase {
     }
 
     deinit { sqlite3_close(connection) }
+
+    func backup(to file: URL) throws {
+        let handle = try Self.openConnection(at: file)
+        defer { sqlite3_close(handle) }
+        guard let backup = sqlite3_backup_init(handle, "main", connection, "main") else {
+            throw Failure(code: sqlite3_errcode(handle))
+        }
+        let copied = sqlite3_backup_step(backup, -1)
+        let finished = sqlite3_backup_finish(backup)
+        guard copied == SQLITE_DONE else { throw Failure(code: copied) }
+        try check(finished)
+    }
 
     func initialize(importLegacy: () throws -> Bool) throws -> Bool {
         try transaction {

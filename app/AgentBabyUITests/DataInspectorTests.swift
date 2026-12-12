@@ -7,7 +7,7 @@ final class DataInspectorTests: XCTestCase {
         app.buttons["Manual entry"].tap()
         app.buttons["Bottle"].tap()
         app.buttons["Confirm entry"].tap()
-        openInspector(in: app)
+        openDeveloper(in: app)
         let overview = XCTAttachment(screenshot: app.screenshot())
         overview.name = "Data Inspector stores"
         overview.lifetime = .keepAlways
@@ -17,7 +17,7 @@ final class DataInspectorTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["records.sqlite"].exists)
         XCTAssertFalse(app.buttons["inspectorPhotoArchive"].exists)
         XCTAssertFalse(app.staticTexts["simulator-capture.json"].exists)
-        app.navigationBars.buttons["Data Inspector"].tap()
+        app.navigationBars.buttons["Developer"].tap()
         app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
         app.buttons.containing(.staticText, identifier: "Care events").firstMatch.tap()
         app.buttons["inspectorRecord-0"].tap()
@@ -31,9 +31,26 @@ final class DataInspectorTests: XCTestCase {
         add(record)
     }
 
+    @MainActor func testDatabaseFileOpensFilesExport() {
+        let app = launchInspectorApp()
+        openDeveloper(in: app)
+        openFileStorage(in: app)
+
+        let database = app.buttons["inspectorStoredFile-records.sqlite"]
+        database.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(database.waitForExistence(timeout: 5))
+
+        database.tap()
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 20))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(database.waitForExistence(timeout: 5))
+    }
+
     @MainActor func testFileInventoryShowsBundledFilesAndStoredPhotos() {
         let app = launchInspectorApp(profilePhoto: true)
-        openInspector(in: app)
+        openDeveloper(in: app)
         openFileStorage(in: app)
         XCTAssertTrue(app.staticTexts["On this device"].exists)
         XCTAssertTrue(app.staticTexts["Pre-installed"].exists)
@@ -59,10 +76,10 @@ final class DataInspectorTests: XCTestCase {
 
     @MainActor func testPagesEverySampleRecord() {
         let app = launchInspectorApp()
-        openInspector(in: app)
+        openDeveloper(in: app)
         app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
         XCTAssertFalse(app.staticTexts["Sample week"].exists)
-        app.navigationBars.buttons["Data Inspector"].tap()
+        app.navigationBars.buttons["Developer"].tap()
         openFileStorage(in: app)
         let sample = app.buttons["inspectorBundleFile-sample-care-week.json"]
         for _ in 0..<4 where !sample.isHittable { app.swipeUp() }
@@ -98,32 +115,58 @@ final class DataInspectorTests: XCTestCase {
         if let newest, let oldestDate { XCTAssertGreaterThan(newest, String(oldest[oldestDate])) }
     }
 
-    @MainActor func testReadsStoredPreference() {
+    @MainActor func testEditsPreferencesInlineAndPersistsThem() throws {
         let app = launchInspectorApp()
-        app.tabBars.buttons["Settings"].tap()
-        let toggle = app.switches["Show composer suggestions"]
-        let original = toggle.value as? String
-        XCTAssertNotNil(original)
-        toggle.tap()
-        let expected = toggle.value as? String == "1" ? "On" : "Off"
-
-        openInspector(in: app)
-        let preference = app.descendants(matching: .any)["inspectorPreference-showSuggestions"]
-        XCTAssertFalse(preference.exists)
+        openDeveloper(in: app)
         app.buttons["App Preferences"].tap()
-        XCTAssertEqual(preference.label, "Show composer suggestions")
-        XCTAssertEqual(preference.value as? String, expected)
-        XCTAssertFalse(app.buttons["inspectorPreference-showSuggestions"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["inspectorPreference-cameraPaused"].exists)
-        let theme = app.descendants(matching: .any)["inspectorPreference-nightAppearance"]
-        XCTAssertEqual(theme.label, "Theme")
-        XCTAssertTrue(["Forest", "Dusk"].contains(theme.value as? String ?? ""))
 
-        app.navigationBars.buttons["Data Inspector"].tap()
+        let camera = app.switches["inspectorPreference-cameraPaused"]
+        let suggestions = app.switches["inspectorPreference-showSuggestions"]
+        let theme = app.buttons["inspectorPreference-nightAppearance"]
+        let model = app.buttons["inspectorPreference-llm_inference_model"]
+        let originalCamera = try XCTUnwrap(camera.value as? String)
+        let originalSuggestions = try XCTUnwrap(suggestions.value as? String)
+        let originalTheme = try XCTUnwrap(theme.value as? String)
+        let originalModel = try XCTUnwrap(model.value as? String)
+        let newCamera = originalCamera == "1" ? "0" : "1"
+        let newSuggestions = originalSuggestions == "1" ? "0" : "1"
+        let newTheme = originalTheme == "Forest" ? "Dusk" : "Forest"
+        let localModel = "Local · SmolLM2-360M-Instruct"
+        let newModel = originalModel == localModel ? "API · DeepSeek V4.1 Flash" : localModel
+
+        let switchPosition = CGVector(dx: 0.93, dy: 0.5)
+        camera.coordinate(withNormalizedOffset: switchPosition).tap()
+        XCTAssertEqual(camera.value as? String, newCamera)
+        suggestions.coordinate(withNormalizedOffset: switchPosition).tap()
+        XCTAssertEqual(suggestions.value as? String, newSuggestions)
+        theme.tap()
+        app.buttons[newTheme].tap()
+        model.tap()
+        app.buttons[newModel].tap()
+        XCTAssertEqual(theme.value as? String, newTheme)
+        XCTAssertEqual(model.value as? String, newModel)
+
         app.navigationBars.buttons["Developer"].tap()
         app.navigationBars.buttons["Settings"].tap()
-        toggle.tap()
-        XCTAssertEqual(toggle.value as? String, original)
+        XCTAssertEqual(app.switches["Show composer suggestions"].value as? String, newSuggestions)
+        XCTAssertEqual(app.buttons["themePicker"].value as? String, newTheme)
+
+        app.terminate()
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = nil
+        app.launch()
+        openDeveloper(in: app)
+        app.buttons["App Preferences"].tap()
+        XCTAssertEqual(camera.value as? String, newCamera)
+        XCTAssertEqual(suggestions.value as? String, newSuggestions)
+        XCTAssertEqual(theme.value as? String, newTheme)
+        XCTAssertEqual(model.value as? String, newModel)
+
+        camera.coordinate(withNormalizedOffset: switchPosition).tap()
+        suggestions.coordinate(withNormalizedOffset: switchPosition).tap()
+        theme.tap()
+        app.buttons[originalTheme].tap()
+        model.tap()
+        app.buttons[originalModel].tap()
     }
 
     @MainActor func testDatabaseResetReplacesCareWithSavedRecords() {
@@ -132,7 +175,7 @@ final class DataInspectorTests: XCTestCase {
         app.buttons["Manual entry"].tap()
         app.buttons["Bottle"].tap()
         app.buttons["Confirm entry"].tap()
-        openInspector(in: app)
+        openDeveloper(in: app)
         app.buttons.containing(.staticText, identifier: "Database").firstMatch.tap()
 
         let reset = app.buttons["Reset to sample data"]
@@ -148,8 +191,10 @@ final class DataInspectorTests: XCTestCase {
         let care = app.buttons.containing(.staticText, identifier: "Care events").firstMatch
         for _ in 0..<8 where !care.isHittable { app.swipeDown() }
         XCTAssertFalse(app.staticTexts["Sample week"].exists)
-        for collection in ["Care events", "Conversation", "Reminders", "Handoffs"] {
+        for collection in ["Care events", "Conversation", "Agent actions", "Reminders", "Active nap", "Handoffs",
+                           "Baby profile", "Approved routine", "Saved bottle amount", "Record links and state", "Reminder suggestions"] {
             let row = app.buttons.containing(.staticText, identifier: collection).firstMatch
+            for _ in 0..<4 where !row.isHittable { app.swipeUp() }
             row.tap()
             let record = app.buttons["inspectorRecord-0"]
             XCTAssertTrue(record.exists)
@@ -163,7 +208,7 @@ final class DataInspectorTests: XCTestCase {
         app.tabBars.buttons["Timeline"].tap()
         XCTAssertFalse(app.staticTexts["Sample calendar"].exists)
         app.tabBars.buttons["Settings"].tap()
-        app.navigationBars.buttons["Data Inspector"].tap()
+        app.navigationBars.buttons["Developer"].tap()
         openFileStorage(in: app)
         XCTAssertTrue(app.buttons["inspectorPhotoArchive"].exists)
     }
@@ -183,10 +228,10 @@ final class DataInspectorTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["File storage"].exists)
     }
 
-    @MainActor private func openInspector(in app: XCUIApplication) {
+    @MainActor private func openDeveloper(in app: XCUIApplication) {
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Developer"].tap()
-        app.buttons["Data Inspector"].tap()
-        XCTAssertTrue(app.navigationBars["Data Inspector"].exists)
+        XCTAssertTrue(app.navigationBars["Developer"].exists)
+        XCTAssertFalse(app.buttons["Data Inspector"].exists)
     }
 }
