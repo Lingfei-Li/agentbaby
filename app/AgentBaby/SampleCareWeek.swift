@@ -80,13 +80,13 @@ struct SampleChatTurn: Identifiable {
         func at(_ hour: Int, _ minute: Int) -> Date {
             calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
         }
-        func time(_ hour: Int, _ minute: Int) -> String { at(hour, minute).formatted(date: .omitted, time: .shortened) }
+        func time(_ hour: Int, _ minute: Int) -> String { AppLocalization.date(at(hour, minute), .dateTime.hour().minute()) }
         let pairs: [(Int, Int, String, String)] = [
-            (6, 51, "70 mL expressed milk just now.", "I logged 70 mL of expressed milk at \(time(6, 50))."),
-            (7, 2, "Changed a dirty diaper at \(time(6, 38)).", "I logged the dirty diaper at \(time(6, 38))."),
-            (10, 7, "She woke from her nap. It started at \(time(8, 54)).", "I logged my nap from \(time(8, 54)) to \(time(10, 6)). 1 hour 12 minutes."),
-            (17, 25, "Remind me in 30 minutes to pack milk for tomorrow.", "I’ll remind you at \(time(17, 55)) to pack my milk."),
-            (18, 43, "What should Sam know for the evening shift?", "My last nap ended at \(time(15, 10)). My changing bag is packed.")
+            (6, 51, AppLocalization.text("70 mL expressed milk just now."), AppLocalization.text("I logged 70 mL of expressed milk at \(time(6, 50)).")),
+            (7, 2, AppLocalization.text("Changed a dirty diaper at \(time(6, 38))."), AppLocalization.text("I logged the dirty diaper at \(time(6, 38)).")),
+            (10, 7, AppLocalization.text("She woke from her nap. It started at \(time(8, 54))."), AppLocalization.text("I logged my nap from \(time(8, 54)) to \(time(10, 6)). 1 hour 12 minutes.")),
+            (17, 25, AppLocalization.text("Remind me in 30 minutes to pack milk for tomorrow."), AppLocalization.text("I’ll remind you at \(time(17, 55)) to pack my milk.")),
+            (18, 43, AppLocalization.text("What should Sam know for the evening shift?"), AppLocalization.text("My last nap ended at \(time(15, 10)). My changing bag is packed."))
         ]
         return pairs.enumerated().flatMap { i, pair in
             [Self(id: 2*i, date: at(pair.0, pair.1), caregiver: true, text: pair.2),
@@ -116,16 +116,50 @@ struct SampleCareExchange {
         let bottle = CareEntry(kind: .bottle, date: ago(107), milk: "Breast milk", amount: 80)
         let diaper = CareEntry(kind: .diaper, date: ago(47), diaper: .wet)
         return [
-            Self(at: ago(253), message: "Nursed on the left for 12 minutes.",
-                 reply: "I logged my 12-minute nursing session on the left.", actionName: "logNursing", entry: nursing),
-            Self(at: ago(150), message: "Just woke up from a 64-minute nap.",
-                 reply: "I logged my 64-minute nap.", actionName: "logNap", entry: nap),
-            Self(at: bottle.date, message: "Finished an 80 mL bottle of breast milk.",
-                 reply: "I logged my 80 mL bottle of breast milk.", actionName: "logBottle", entry: bottle),
-            Self(at: diaper.date, message: "Changed a wet diaper.",
-                 reply: "I logged my wet diaper.", actionName: "logDiaper", entry: diaper),
-            Self(at: ago(34), message: "How much was the last bottle?",
-                 reply: "My last bottle was 80 mL of breast milk.", actionName: "latestBottle")
+            Self(at: ago(253), message: AppLocalization.text("Nursed on the left for 12 minutes."),
+                 reply: AppLocalization.text("I logged my 12-minute nursing session on the left."), actionName: "logNursing", entry: nursing),
+            Self(at: ago(150), message: AppLocalization.text("Just woke up from a 64-minute nap."),
+                 reply: AppLocalization.text("I logged my 64-minute nap."), actionName: "logNap", entry: nap),
+            Self(at: bottle.date, message: AppLocalization.text("Finished an 80 mL bottle of breast milk."),
+                 reply: AppLocalization.text("I logged my 80 mL bottle of breast milk."), actionName: "logBottle", entry: bottle),
+            Self(at: diaper.date, message: AppLocalization.text("Changed a wet diaper."),
+                 reply: AppLocalization.text("I logged my wet diaper."), actionName: "logDiaper", entry: diaper),
+            Self(at: ago(34), message: AppLocalization.text("How much was the last bottle?"),
+                 reply: AppLocalization.text("My last bottle was 80 mL of breast milk."), actionName: "latestBottle")
         ]
+    }
+}
+
+/// Sample provenance comes from the fixture. Ordinary user titles and notes bypass these labels.
+enum SampleCareCopy {
+    static let routineKey = "Keep a spare bottle and burp cloth by the rocker."
+    static var routine: String { AppLocalization.text("Keep a spare bottle and burp cloth by the rocker.") }
+
+    static func checkIn(_ title: String) -> String {
+        switch title {
+        case "Bottle reminder": AppLocalization.text("Bottle reminder")
+        case "Pack a bottle for the morning": AppLocalization.text("Pack a bottle for the morning")
+        case "Pack milk for tomorrow": AppLocalization.text("Pack milk for tomorrow")
+        case "Restock the changing bag": AppLocalization.text("Restock the changing bag")
+        case "Pack a spare bottle": AppLocalization.text("Pack a spare bottle")
+        case "Check the spare clothes": AppLocalization.text("Check the spare clothes")
+        default: title
+        }
+    }
+
+    static func note(_ note: String) -> String {
+        switch note {
+        case "Alex is on overnight care. The afternoon bottle was expressed milk.":
+            AppLocalization.text("Alex is on overnight care. The afternoon bottle was expressed milk.")
+        case "Alex is taking over. My last feed was nursing on the right.":
+            AppLocalization.text("Alex is taking over. My last feed was nursing on the right.")
+        case "Sam has the evening shift. The changing bag is packed.":
+            AppLocalization.text("Sam has the evening shift. The changing bag is packed.")
+        case "Sam is taking the evening shift. The spare bottles are in the fridge.":
+            AppLocalization.text("Sam is taking the evening shift. The spare bottles are in the fridge.")
+        case "The last bottle and diaper change are both logged.":
+            AppLocalization.text("The last bottle and diaper change are both logged.")
+        default: note
+        }
     }
 }

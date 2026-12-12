@@ -72,9 +72,9 @@ enum CalendarTiming {
     static func relative(_ date: Date, to now: Date) -> String {
         let seconds = date.timeIntervalSince(now)
         let minutes = Int(seconds > 0 ? ceil(seconds / 60) : floor(-seconds / 60))
-        guard minutes > 0 else { return String(localized: "just now") }
-        let duration = Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .wide))
-        return seconds > 0 ? String(localized: "in \(duration)") : String(localized: "\(duration) ago")
+        guard minutes > 0 else { return AppLocalization.text("just now") }
+        let duration = Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(AppLocalization.locale))
+        return seconds > 0 ? AppLocalization.text("in \(duration)") : AppLocalization.text("\(duration) ago")
     }
 }
 

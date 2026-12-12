@@ -6,7 +6,8 @@
 - Engineering owns locale resolution, catalogs, stored identifiers, speech integration, and automated checks.
 - Product owns supported-language behavior and preserving record meaning.
 - Design owns translated copy, layout, and accessibility review.
-- Keep all first principles unchanged.
+- Follow the approved [Engineering language principles](first-principles.md).
+- A units preference changes presentation; an intentional record correction can still change the record.
 - Keep owner review pending until each owner records a decision in the PR.
 
 ## Language resolution
@@ -16,10 +17,12 @@
 - Resolve System from the ordered preferred languages using bundle language matching, including Chinese script and regional variants.
 - Use English only when no preferred language matches a supported language.
 - Persist explicit language selection locally and apply it to app-authored text, accessibility, and formatting.
-- Keep language independent of region, time zone, recorded units, and care guidance eligibility.
+- Keep interface language, speech language, units, care region, current help region, and time zone independent.
+- A language switch cannot silently change either region or its reviewed human-help route.
 - Keep speech selection independent; offer a default that follows the interface and show a localized typing fallback when on-device recognition is unavailable.
 - Changing language must not rewrite care records, names, user messages, notes, timestamps, units, or technical identifiers.
-- Preserve historical conversation text as authored; localize new app replies and current UI chrome.
+- Preserve historical conversation text as authored in storage; localize new app replies and current UI chrome.
+- Keep cached and historical guidance hidden whenever the current language or region has no applicable approved waiver. Recheck this boundary for late asynchronous replies.
 
 ## Copy and presentation
 
@@ -45,6 +48,8 @@
 - Verify read-only questions and negated events produce zero writes in every supported language.
 - Preserve guidance availability and on-device privacy boundaries in every language.
 - Use the selected speech language for device recognition and the simulator bridge.
+- Apply Follow interface to the next capture session after a language change.
+- Keep automatic supported-language switch detection pending until its language and device scope is verified on physical devices. Explicit speech selection alone does not satisfy that Product requirement.
 - Do not claim physical-device speech support from simulator results.
 
 ## Acceptance checks
@@ -55,11 +60,17 @@
 | Locale resolution | Spanish regional tags and Chinese script or region tags resolve correctly; unsupported languages follow the ordered supported fallback. |
 | Fresh launch | Chat, tabs, composer, samples, and Settings use one resolved language offline. |
 | Language change | Current UI changes, the choice survives relaunch, and stored care and caregiver text remain unchanged. |
+| Independent speech | Choose Spanish UI and Traditional Chinese speech. Change the UI and relaunch; speech selection, region, and units stay fixed. Follow interface uses the new language on the next capture. |
 | Core care | Manual entry, save, receipt, correction, recall, and Undo work in all four languages. |
-| Input safety | Questions, negated events, and ambiguous quantities never create unsupported care writes. |
+| Input safety | Questions, negated events, plans, and ambiguous quantities never create unsupported care writes. A diaper check cannot become a change. A sleep duration without an occurrence anchor cannot invent an end time. |
+| Numeric evidence | Full-width Chinese digits remain consistent through extraction and validation. Ambiguous Spanish separators such as `1.000 mL` require clarification. Injected actions cannot change the stated amount, unit, side, or duration. |
 | Secondary screens | Account, Guide availability, Memory, Developer lists, error states, and accessibility labels are localized. |
+| Region independence | Change interface and speech languages. Verify care region, current help region, recorded units, and reviewed human-help route are unchanged. |
+| Guidance applicability | Switch from a synthetic applicable-waiver state to a language or region with none. Historical or cached guidance and late replies stay hidden; factual recall, logging, and existing reviewed human-help access remain available. The current build remains guidance unavailable. |
 | Formatting | Spanish decimal input, localized times, Chinese script labels, and singular or plural counts render correctly. |
-| Permissions and speech | Usage descriptions ship for each language; unavailable recognition preserves typing and draft content. |
+| Accessibility and layout | Exercise Settings and primary Chat and care flows on narrow portrait at default and accessibility text sizes in all languages. Keep essential labels unclipped and Save, Stop, and typing or manual fallbacks reachable with 48 × 48 pt targets. Verify VoiceOver labels and selected values, recording/failure/success status, focus and keyboard order, and both-theme contrast. |
+| Presentation regressions | Follow [Product accessible use](../product/specs.md#p0--language-privacy-and-accessible-use) and [Design handoff](../design/specs.md#handoff) for Reduce Motion, reduced transparency, and right-to-left checks. Report untested combinations separately. |
+| Permissions and speech | Usage descriptions ship for each language; unavailable recognition preserves typed and captured drafts and keeps typing and manual entry reachable. |
 | Build checks | Required model and Track safety gates pass; Debug and Release compile with all resources. |
 
 ## Evidence and limits

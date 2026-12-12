@@ -17,7 +17,7 @@ struct DeveloperCopyButton: View {
             UIPasteboard.general.setItems([[UTType.plainText.identifier: value]], options: [.localOnly: true])
             copied = true
         } label: {
-            Label(copied ? String(localized: "Copied") : String(localized: title),
+            Label(copied ? AppLocalization.text("Copied") : AppLocalization.text(title),
                   systemImage: copied ? "checkmark" : "doc.on.doc")
         }
         .accessibilityLabel(accessibilityLabel)
@@ -32,9 +32,9 @@ struct DeveloperCopyButton: View {
     }
 
     private var accessibilityLabel: String {
-        if copied { return String(localized: "Copied") }
-        if let section { return String(localized: "Copy \(section)") }
-        return String(localized: title)
+        if copied { return AppLocalization.text("Copied") }
+        if let section { return AppLocalization.text("Copy \(section)") }
+        return AppLocalization.text(title)
     }
 }
 
@@ -47,7 +47,7 @@ struct DeveloperCopySectionHeader: View {
         HStack {
             Text(title)
             Spacer()
-            DeveloperCopyButton(title: "Copy", identifier: identifier, section: String(localized: title), text: text)
+            DeveloperCopyButton(title: "Copy", identifier: identifier, section: AppLocalization.text(title), text: text)
                 .buttonStyle(.borderless)
                 .textCase(nil)
         }

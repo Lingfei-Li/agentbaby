@@ -15,6 +15,8 @@ enum PipTraceOutcome: String, Encodable {
     case requestFailed = "Request failed"
 
     #if DEBUG
+    var displayLabel: String { AppLocalization.catalogText(rawValue) }
+
     var level: DebugActivity.Level {
         switch self {
         case .providerReturned, .pending, .completed: .info
@@ -68,6 +70,8 @@ final class PipTraceLog {
         var outcome: PipTraceOutcome
         var visibleReply: String?
         var error: String?
+
+        var displaySource: String { AppLocalization.catalogText(source) }
 
         var json: String {
             let encoder = JSONEncoder()
@@ -169,8 +173,8 @@ struct PipTraceView: View {
                         .navigationTitle("Trace").modifier(ThemedPage())
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: entry.source).font(CareTypography.headline)
-                        Text(verbatim: entry.outcome.rawValue).foregroundStyle(.secondary)
+                        Text(verbatim: entry.displaySource).font(CareTypography.headline)
+                        Text(verbatim: entry.outcome.displayLabel).foregroundStyle(.secondary)
                         Text(entry.date, format: .dateTime.hour().minute().second()).font(CareTypography.footnote)
                     }.frame(minHeight: 48, alignment: .leading)
                 }.accessibilityIdentifier("pipTraceEntry")

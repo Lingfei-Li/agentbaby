@@ -25,7 +25,9 @@ final class VoiceCapture {
         transcript = ""
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
-            if ProcessInfo.processInfo.arguments.contains("-testLiveMicrophone") {
+            if ProcessInfo.processInfo.arguments.contains("-testUnavailableSpeech") {
+                message = "On-device speech is unavailable. You can type your care note."
+            } else if ProcessInfo.processInfo.arguments.contains("-testLiveMicrophone") {
                 sessionID = UUID()
                 recording = true
             }
@@ -33,9 +35,10 @@ final class VoiceCapture {
         }
         #endif
         let id = UUID()
+        let speechLocale = AppLocalization.speechLocale
         sessionID = id
         #if DEBUG && targetEnvironment(simulator)
-        bridge = SimulatorCaptureClient(channel: "voice " + Locale.current.identifier, receive: { [weak self] packet in
+        bridge = SimulatorCaptureClient(channel: "voice " + speechLocale.identifier, receive: { [weak self] packet in
             guard let self, self.sessionID == id, case .data(let bytes) = packet,
                   let update = try? JSONDecoder().decode(SimulatorVoiceUpdate.self, from: bytes) else { return }
             self.recording = update.recording
@@ -57,7 +60,7 @@ final class VoiceCapture {
         if bridge != nil { return }
         #endif
         Task {
-            let recognizer = SFSpeechRecognizer(locale: .current)
+            let recognizer = SFSpeechRecognizer(locale: speechLocale)
             guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
                 finish(id, message: "On-device speech is unavailable. You can type your care note.")
                 return

@@ -264,6 +264,10 @@ struct CaptureBatch {
             if let milk = detail.milk { entries[index].milk = milk }
             if let side = detail.side { entries[index].side = side }
             if let minutes = detail.nursingMinutes { entries[index].nursingMinutes = minutes }
+            if let end = detail.end {
+                entries[index].date = detail.date
+                entries[index].end = end
+            }
             if detail.kind == .bottle || detail.kind == .nursing {
                 if note.contains("breast milk") { entries[index].milk = "Breast milk" }
                 if let match = note.firstMatch(of: /\b(left|right)\b/) { entries[index].side = String(match.1) }

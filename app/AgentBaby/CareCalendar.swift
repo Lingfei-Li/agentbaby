@@ -17,6 +17,16 @@ enum CalendarPeriod: Hashable {
 private enum CalendarCategory: String, CaseIterable {
     case feeds = "Feeds", sleep = "Sleep", diapers = "Diapers", handoffs = "Handoffs", reminders = "Reminders"
 
+    var label: LocalizedStringResource {
+        switch self {
+        case .feeds: "Feeds"
+        case .sleep: "Sleep"
+        case .diapers: "Diapers"
+        case .handoffs: "Handoffs"
+        case .reminders: "Reminders"
+        }
+    }
+
     var fill: Color {
         switch self {
         case .feeds: Color(red: 216/255, green: 238/255, blue: 224/255)
@@ -68,12 +78,12 @@ struct CareCalendar: View {
         var checkIn: AgreedCheckIn?
 
         var time: String {
-            let start = date.formatted(date: .omitted, time: .shortened)
-            return end.map { start + " – " + $0.formatted(date: .omitted, time: .shortened) } ?? start
+            let start = AppLocalization.date(date, .dateTime.hour().minute())
+            return end.map { start + " – " + AppLocalization.date($0, .dateTime.hour().minute()) } ?? start
         }
 
         var label: String {
-            [title, time, detail, isSample ? "Sample" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            [title, time, detail, isSample ? AppLocalization.text("Sample") : ""].filter { !$0.isEmpty }.joined(separator: " · ")
         }
 
         var identifier: String { careKind.map { "careRecord-" + $0.rawValue } ?? "calendarEvent-" + id }
@@ -91,23 +101,23 @@ struct CareCalendar: View {
             case .nap: .sleep
             }
             var details: [String] = []
-            if let amount = entry.amount { details.append(amount.formatted() + " " + entry.unit.rawValue) }
-            if let milk = entry.milk { details.append(milk) }
-            if let amount = entry.amountOffered { details.append("Offered " + amount.formatted() + " " + (entry.offeredUnit ?? entry.unit).rawValue) }
-            if entry.kind == .diaper { details.append(String(localized: entry.diaper.label)) }
-            if let side = entry.side { details.append(side.prefix(1).uppercased() + side.dropFirst()) }
-            if let minutes = entry.nursingMinutes { details.append(Duration.seconds(minutes * 60).formatted(.units(allowed: [.minutes]))) }
+            if let amount = entry.amount { details.append(AppLocalization.number(amount) + " " + entry.unit.rawValue) }
+            if let milk = entry.displayMilk { details.append(milk) }
+            if let amount = entry.amountOffered { details.append(AppLocalization.text("Offered \(AppLocalization.number(amount)) \((entry.offeredUnit ?? entry.unit).rawValue)")) }
+            if entry.kind == .diaper { details.append(AppLocalization.text(entry.diaper.label)) }
+            if let side = entry.displaySide { details.append(side) }
+            if let minutes = entry.nursingMinutes { details.append(Duration.seconds(minutes * 60).formatted(.units(allowed: [.minutes]).locale(AppLocalization.locale))) }
             if let notes = entry.notes { details.append(notes) }
             return Mark(id: "care-" + entry.id.uuidString, category: group, date: entry.date, end: entry.end,
-                        title: entry.sleepLabel ?? String(localized: entry.kind.label), detail: details.joined(separator: " · "),
+                        title: entry.displaySleepLabel ?? AppLocalization.text(entry.kind.label), detail: details.joined(separator: " · "),
                         isSample: entry.isSample == true, careKind: entry.kind, careID: entry.id)
         }
         let reminders = checkIns.map { $0.displayed(at: .now) }.map {
-            Mark(id: "reminder-" + $0.id.uuidString, category: .reminders, date: $0.due, title: $0.title, detail: "Scheduled",
+            Mark(id: "reminder-" + $0.id.uuidString, category: .reminders, date: $0.due, title: $0.displayTitle, detail: AppLocalization.text("Scheduled"),
                  isSample: $0.isSample == true, checkIn: $0)
         }
         let snapshots = handoffs.map {
-            Mark(id: "handoff-" + $0.id, category: .handoffs, date: $0.date, title: "Caregiver handoff", detail: $0.author,
+            Mark(id: "handoff-" + $0.id, category: .handoffs, date: $0.date, title: AppLocalization.text("Caregiver handoff"), detail: $0.author,
                  isSample: $0.isSample == true, snapshot: $0)
         }
         return (care + reminders + snapshots).filter { category == nil || $0.category == category }.sorted { $0.date < $1.date }
@@ -147,28 +157,28 @@ struct CareCalendar: View {
         List {
             if item.isSample { Text("Sample event") }
             TimelineView(.everyMinute) { clock in
-                Text(item.date.formatted() + " · " + CalendarTiming.relative(item.date, to: clock.date))
+                Text(AppLocalization.date(item.date) + " · " + CalendarTiming.relative(item.date, to: clock.date))
             }
-            if let end = item.end { Text("Ended \(end.formatted())") }
+            if let end = item.end { Text("Ended \(AppLocalization.date(end))") }
             if !item.detail.isEmpty { Text(item.detail) }
             if let snapshot = item.snapshot {
-                if let note = snapshot.note { Text(note) }
+                if let note = snapshot.displayNote { Text(note) }
                 ForEach(snapshot.entries) { entry in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry.kind.label).font(CareTypography.headline)
-                        if let amount = entry.amount { Text("\(amount.formatted()) \(entry.unit.rawValue)") }
+                        if let amount = entry.amount { Text("\(AppLocalization.number(amount)) \(entry.unit.rawValue)") }
                         if entry.kind == .diaper { Text(entry.diaper.label) }
-                        if let minutes = entry.nursingMinutes { Text("\(minutes.formatted()) min") }
-                        if let side = entry.side { Text(side) }
-                        if let end = entry.end { Text("Ended \(end.formatted())") }
-                        Text(entry.date.formatted())
+                        if let minutes = entry.nursingMinutes { Text(Duration.seconds(minutes * 60).formatted(.units(allowed: [.minutes]).locale(AppLocalization.locale))) }
+                        if let side = entry.displaySide { Text(side) }
+                        if let end = entry.end { Text("Ended \(AppLocalization.date(end))") }
+                        Text(AppLocalization.date(entry.date))
                     }
                 }
-                if let start = snapshot.napStart { Text("Nap started \(start.formatted())") }
+                if let start = snapshot.napStart { Text("Nap started \(AppLocalization.date(start))") }
                 if let routine = snapshot.routine { Text(routine) }
                 Section("Scheduled check-ins") {
                     if snapshot.checkIns.isEmpty { Text("None scheduled") }
-                    ForEach(snapshot.checkIns) { check in Text(check.title + " · " + check.due.formatted()) }
+                    ForEach(snapshot.checkIns) { check in Text(check.displayTitle + " · " + AppLocalization.date(check.due)) }
                 }
             }
             if let check = item.checkIn, !item.isSample {
@@ -204,7 +214,7 @@ struct CareCalendar: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .contentShape(.rect)
                     }
-                    .accessibilityLabel(item.date.formatted(date: .complete, time: .omitted) + " · " + item.category.rawValue + " · " + item.label)
+                    .accessibilityLabel(AppLocalization.date(item.date, .dateTime.weekday(.wide).month(.wide).day().year()) + " · " + AppLocalization.text(item.category.label) + " · " + item.label)
                     .accessibilityIdentifier(item.identifier)
                 }
             }
@@ -233,7 +243,7 @@ struct CareCalendar: View {
                 HStack(spacing: 6) {
                     ForEach([CalendarCategory.feeds, .sleep, .diapers], id: \.self) { item in
                         Button { category = category == item ? nil : item } label: {
-                            chip(item.rawValue, selected: category == item)
+                            chip(item.label, selected: category == item)
                         }.accessibilityAddTraits(category == item ? .isSelected : [])
                     }
                     Menu {
@@ -242,14 +252,14 @@ struct CareCalendar: View {
                         Button("Reminders") { category = .reminders }
                     } label: {
                         let extra = category.flatMap { [.handoffs, .reminders].contains($0) ? $0 : nil }
-                        chip(extra?.rawValue ?? "More", selected: extra != nil, menu: true)
+                        chip(extra?.label ?? "More", selected: extra != nil, menu: true)
                     }.accessibilityIdentifier("careCategory")
                 }
             }.scrollIndicators(.hidden)
             HStack(spacing: 2) {
-                let heading = period == .day ? date.formatted(.dateTime.weekday(.abbreviated).month(.wide).day()) :
-                    span.start.formatted(.dateTime.month(.abbreviated).day()) + " – " +
-                    span.end.addingTimeInterval(-1).formatted(.dateTime.month(.abbreviated).day())
+                let heading = period == .day ? AppLocalization.date(date, .dateTime.weekday(.abbreviated).month(.wide).day()) :
+                    AppLocalization.date(span.start, .dateTime.month(.abbreviated).day()) + " – " +
+                    AppLocalization.date(span.end.addingTimeInterval(-1), .dateTime.month(.abbreviated).day())
                 Text(heading).font(CareTypography.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if !span.contains(Date.now) { Button("Today") { date = .now }.frame(minHeight: 48) }
@@ -273,7 +283,7 @@ struct CareCalendar: View {
         .background { TimelineEdgeWash(edge: .top, strength: .controls) }
     }
 
-    private func chip(_ title: String, selected: Bool, menu: Bool = false) -> some View {
+    private func chip(_ title: LocalizedStringResource, selected: Bool, menu: Bool = false) -> some View {
         HStack(spacing: 4) {
             Text(title)
             if menu { Image(systemName: "chevron.down").font(.caption2) }
@@ -297,8 +307,8 @@ struct CareCalendar: View {
                     HStack(alignment: .top, spacing: 8) {
                         ForEach(upcoming) { check in
                             Button {
-                                detail = Mark(id: "reminder-" + check.id.uuidString, category: .reminders, date: check.due, title: check.title,
-                                              detail: "Scheduled", isSample: check.isSample == true, checkIn: check)
+                                detail = Mark(id: "reminder-" + check.id.uuidString, category: .reminders, date: check.due, title: check.displayTitle,
+                                              detail: AppLocalization.text("Scheduled"), isSample: check.isSample == true, checkIn: check)
                             } label: {
                                 reminderCard(check, now: clock.date)
                                     .containerRelativeFrame(.horizontal) { size, _ in
@@ -326,7 +336,7 @@ struct CareCalendar: View {
                 Label("Next up", systemImage: "bell").font(CareTypography.captionBold)
                 Text(CalendarTiming.relative(check.due, to: now)).font(CareTypography.footnote)
             }
-            Text(check.title).font(CareTypography.headline)
+            Text(check.displayTitle).font(CareTypography.headline)
             Text(check.due, format: .dateTime.month(.abbreviated).day().hour().minute())
                 .font(CareTypography.footnote)
         }
@@ -478,7 +488,7 @@ struct CareCalendar: View {
                                         Text(day, format: .dateTime.weekday(.abbreviated)).font(CareTypography.captionBold)
                                         Text(day, format: .dateTime.day()).font(CareTypography.caption)
                                     }.frame(minWidth: 48, minHeight: 48)
-                                }.accessibilityLabel("Open \(day.formatted(date: .complete, time: .omitted))")
+                                }.accessibilityLabel("Open \(AppLocalization.date(day, .dateTime.weekday(.wide).month(.wide).day().year()))")
                                 Button { eventListDay = day } label: {
                                     Color.clear
                                         .frame(height: 48)
@@ -490,15 +500,15 @@ struct CareCalendar: View {
                                         .allowsHitTesting(false)
                                         .accessibilityHidden(true)
                                 }
-                                .accessibilityLabel("Events for " + day.formatted(date: .complete, time: .omitted))
-                                .accessibilityValue("\(events.count) events" + (currentTime.map { " · Current time " + $0.formatted(date: .omitted, time: .shortened) } ?? ""))
+                                .accessibilityLabel("Events for \(AppLocalization.date(day, .dateTime.weekday(.wide).month(.wide).day().year()))")
+                                .accessibilityValue([AppLocalization.text("\(events.count) events"), currentTime.map(currentTimeLabel)].compactMap { $0 }.joined(separator: " · "))
                                 .accessibilityHint("Opens the event list for this day.")
                                 .accessibilityIdentifier("compactDay-\(Calendar.current.component(.weekday, from: day))")
                             }.frame(minHeight: max(48, (viewport.size.height - 72) / 7))
                         } else {
                             Text(day, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
                                 .font(CareTypography.headline).padding(.vertical, 5).accessibilityAddTraits(.isHeader)
-                                .accessibilityValue(currentTime.map { "Current time " + $0.formatted(date: .omitted, time: .shortened) } ?? "")
+                                .accessibilityValue(currentTime.map(currentTimeLabel) ?? "")
                             if events.isEmpty {
                                 Text("No events").font(CareTypography.caption).foregroundStyle(.secondary)
                                     .padding(.bottom, 6)
@@ -544,7 +554,7 @@ struct CareCalendar: View {
         ForEach(CalendarCategory.allCases.filter { category == nil || category == $0 }, id: \.self) { item in
             HStack(spacing: 3) {
                 Circle().fill(item.color).frame(width: 7, height: 7)
-                Text(item.rawValue).font(CareTypography.caption2)
+                Text(item.label).font(CareTypography.caption2)
             }
         }
     }
@@ -565,6 +575,10 @@ struct CareCalendar: View {
         }
         let lowerLane = mark.category == .diapers || mark.category == .handoffs
         return CGRect(x: x, y: lowerLane ? size.height * 0.56 : 0, width: width, height: size.height * 0.44)
+    }
+
+    private func currentTimeLabel(_ date: Date) -> String {
+        AppLocalization.text("Current time \(AppLocalization.date(date, .dateTime.hour().minute()))")
     }
 
     private var nowInk: Color {

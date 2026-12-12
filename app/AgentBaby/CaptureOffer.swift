@@ -48,7 +48,7 @@ struct CaptureReview: View {
             if let problem { Text(problem).foregroundStyle(CareReviewPalette.error) }
             Button {
                 if !amount.isEmpty {
-                    guard let value = try? Decimal(amount, format: .number, lenient: false), value > 0 else {
+                    guard let value = AppLocalization.decimal(amount), value > 0 else {
                         problem = "Enter an amount greater than zero."
                         return
                     }

@@ -100,9 +100,9 @@ struct PipCapabilityCatalogView: View {
                         )
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(entry.name).font(CareTypography.headline)
+                            Text(AppLocalization.catalogText(entry.name)).font(CareTypography.headline)
                             Text(entry.id).font(.system(.caption, design: .monospaced))
-                            Text(entry.description).foregroundStyle(.secondary)
+                            Text(AppLocalization.catalogText(entry.description)).foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 4)
                         .frame(minHeight: 48)
@@ -115,7 +115,7 @@ struct PipCapabilityCatalogView: View {
         }
         .navigationTitle(Text(kind.title)).modifier(ThemedPage())
         .developerCopyAll(disabled: entries.isEmpty) {
-            DeveloperTextSection.document(entries.map { .init(title: $0.name, text: "\($0.id)\n\($0.description)") })
+            DeveloperTextSection.document(entries.map { .init(title: AppLocalization.catalogText($0.name), text: "\($0.id)\n\(AppLocalization.catalogText($0.description))") })
         }
     }
 }
@@ -128,15 +128,15 @@ private struct PipCapabilityDetailView: View {
     private var operation: LocalizedStringResource { PipLookup(rawValue: capability.id) == nil ? "Care action" : "Read-only" }
 
     private var detailsText: String {
-        var lines = [capability.name, capability.description, String(localized: "Identifier: \(capability.id)")]
-        if kind == .tools { lines.append(String(localized: "Operation: \(String(localized: operation))")) }
+        var lines = [AppLocalization.catalogText(capability.name), AppLocalization.catalogText(capability.description), AppLocalization.text("Identifier: \(capability.id)")]
+        if kind == .tools { lines.append(AppLocalization.text("Operation: \(AppLocalization.text(operation))")) }
         return lines.joined(separator: "\n")
     }
 
     private var examplesText: String {
         examples.map { example in
-            var lines = [example.message, String(localized: "Action: \(example.action)")]
-            if let result = example.result { lines.append(String(localized: "Expected result") + "\n" + result) }
+            var lines = [AppLocalization.catalogText(example.message), AppLocalization.text("Action: \(example.action)")]
+            if let result = example.result { lines.append(AppLocalization.text("Expected result") + "\n" + result) }
             return lines.joined(separator: "\n")
         }.joined(separator: "\n\n")
     }
@@ -144,7 +144,7 @@ private struct PipCapabilityDetailView: View {
     var body: some View {
         List {
             Section {
-                Text(capability.description)
+                Text(AppLocalization.catalogText(capability.description))
                 LabeledContent("Identifier") {
                     Text(capability.id).font(.system(.body, design: .monospaced))
                 }
@@ -159,7 +159,7 @@ private struct PipCapabilityDetailView: View {
                     ForEach(examples.indices, id: \.self) { index in
                         let example = examples[index]
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(example.message).font(CareTypography.headline)
+                            Text(AppLocalization.catalogText(example.message)).font(CareTypography.headline)
                             LabeledContent("Action") {
                                 Text(example.action).font(.system(.footnote, design: .monospaced))
                             }
@@ -176,11 +176,11 @@ private struct PipCapabilityDetailView: View {
             }
         }
         .textSelection(.enabled)
-        .navigationTitle(capability.name)
+        .navigationTitle(AppLocalization.catalogText(capability.name))
         .modifier(ThemedPage())
         .developerCopyAll {
-            var sections = [DeveloperTextSection(title: String(localized: "Details"), text: detailsText)]
-            if !examples.isEmpty { sections.append(.init(title: String(localized: "Examples"), text: examplesText)) }
+            var sections = [DeveloperTextSection(title: AppLocalization.text("Details"), text: detailsText)]
+            if !examples.isEmpty { sections.append(.init(title: AppLocalization.text("Examples"), text: examplesText)) }
             return DeveloperTextSection.document(sections)
         }
     }

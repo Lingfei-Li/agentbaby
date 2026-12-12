@@ -53,7 +53,7 @@ struct InspectorRecord {
 
     init(photoNumber: Int, data: Data) {
         title = "Photo \(photoNumber)"
-        subtitle = data.count.formatted(.byteCount(style: .file))
+        subtitle = data.count.formatted(.byteCount(style: .file).locale(AppLocalization.locale))
         contents = .photo(data)
     }
 }
@@ -93,12 +93,12 @@ struct DataInspectorLinks: View {
                 }
                 .navigationTitle("App Preferences").modifier(ThemedPage())
                 .developerCopyAll {
-                    let camera = cameraPaused ? String(localized: "On") : String(localized: "Off")
-                    let theme = nightAppearance ? String(localized: "Forest") : String(localized: "Dusk")
-                    let suggestions = showSuggestions ? String(localized: "On") : String(localized: "Off")
-                    return [String(localized: "Camera paused: \(camera)"), String(localized: "Theme: \(theme)"),
-                            String(localized: "Show composer suggestions: \(suggestions)"),
-                            String(localized: "LLM inference model: \(String(localized: llmInferenceModel.label))")].joined(separator: "\n")
+                    let camera = cameraPaused ? AppLocalization.text("On") : AppLocalization.text("Off")
+                    let theme = nightAppearance ? AppLocalization.text("Forest") : AppLocalization.text("Dusk")
+                    let suggestions = showSuggestions ? AppLocalization.text("On") : AppLocalization.text("Off")
+                    return [AppLocalization.text("Camera paused: \(camera)"), AppLocalization.text("Theme: \(theme)"),
+                            AppLocalization.text("Show composer suggestions: \(suggestions)"),
+                            AppLocalization.text("LLM inference model: \(AppLocalization.text(llmInferenceModel.label))")].joined(separator: "\n")
                 }
             }
             .frame(minHeight: 48)
@@ -227,8 +227,8 @@ private struct FileStorageInspector: View {
             }
             .developerCopyAll(disabled: files.0.isEmpty && files.1.isEmpty) {
                 DeveloperTextSection.document([
-                    .init(title: String(localized: "On this device"), text: fileList(files.0)),
-                    .init(title: String(localized: "Pre-installed"), text: fileList(files.1))
+                    .init(title: AppLocalization.text("On this device"), text: fileList(files.0)),
+                    .init(title: AppLocalization.text("Pre-installed"), text: fileList(files.1))
                 ])
             }
         }
@@ -253,7 +253,7 @@ private struct FileStorageInspector: View {
     private func fileList(_ files: [InspectorFile]) -> String {
         files.map { file in
             guard let size = file.size else { return file.path }
-            return "\(file.path)\t\(size.formatted(.byteCount(style: .file)))"
+            return "\(file.path)\t\(size.formatted(.byteCount(style: .file).locale(AppLocalization.locale)))"
         }.joined(separator: "\n")
     }
 
@@ -282,7 +282,7 @@ private struct FileStorageInspector: View {
 
     @ViewBuilder private func fileSize(_ file: InspectorFile) -> some View {
         if let size = file.size {
-            Text(size.formatted(.byteCount(style: .file))).foregroundStyle(.secondary)
+            Text(size.formatted(.byteCount(style: .file).locale(AppLocalization.locale))).foregroundStyle(.secondary)
         }
     }
 }
@@ -338,7 +338,7 @@ private struct CareLedgerInspector: View {
                         InspectorPage(collection: collection)
                     } label: {
                         LabeledContent {
-                            Text(collection.records.count.formatted())
+                            Text(collection.records.count.formatted(.number.locale(AppLocalization.locale)))
                         } label: {
                             Text(collection.title)
                         }.frame(minHeight: 48)
@@ -352,7 +352,7 @@ private struct CareLedgerInspector: View {
                 }
             }
             .developerCopyAll(disabled: collections.isEmpty) {
-                collections.map { "\(String(localized: $0.title))\t\($0.records.count.formatted())" }.joined(separator: "\n")
+                collections.map { "\(AppLocalization.text($0.title))\t\($0.records.count.formatted(.number.locale(AppLocalization.locale)))" }.joined(separator: "\n")
             }
         }.navigationTitle("Database").modifier(ThemedPage())
     }
@@ -443,7 +443,7 @@ private struct InspectorPage: View {
                 }
                 .developerCopyAll {
                     collection.records.map { record in
-                        [String(localized: record.title), record.subtitle,
+                        [AppLocalization.text(record.title), record.subtitle,
                          record.date?.formatted(.iso8601)].compactMap { $0 }.joined(separator: " · ")
                     }.joined(separator: "\n")
                 }

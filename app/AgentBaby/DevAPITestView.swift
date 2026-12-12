@@ -86,13 +86,13 @@ struct DevAPITestView: View {
                         if let retryAfter = response.retryAfter {
                             LabeledContent("Retry-After", value: retryAfter)
                         }
-                        code(response.body.isEmpty ? String(localized: "Empty response body") : response.body)
+                        code(response.body.isEmpty ? AppLocalization.text("Empty response body") : response.body)
                             .accessibilityIdentifier("apiTestingResponse")
                         if !response.rawBody.isEmpty {
                             DeveloperCopyButton(title: "Copy response body", identifier: "developerCopyAPIResponseBody") { response.rawBody }
                         }
                         DisclosureGroup("Response headers") {
-                            code(response.headers.isEmpty ? String(localized: "No response headers") : response.headers)
+                            code(response.headers.isEmpty ? AppLocalization.text("No response headers") : response.headers)
                                 .accessibilityIdentifier("apiTestingResponseHeaders")
                             if !response.headers.isEmpty {
                                 DeveloperCopyButton(title: "Copy response headers", identifier: "developerCopyAPIResponseHeaders") { response.headers }
@@ -105,13 +105,13 @@ struct DevAPITestView: View {
                 Section {
                     code("\(exchange.request.method) \(exchange.request.url)")
                         .accessibilityIdentifier("apiTestingRequest")
-                    code(exchange.request.body ?? String(localized: "No request body"))
+                    code(exchange.request.body ?? AppLocalization.text("No request body"))
                         .accessibilityIdentifier("apiTestingRequestBody")
                     if let body = exchange.request.body {
                         DeveloperCopyButton(title: "Copy request body", identifier: "developerCopyAPIRequestBody") { body }
                     }
                     DisclosureGroup("Request headers") {
-                        code(exchange.request.headers.isEmpty ? String(localized: "No app-set request headers") : exchange.request.headers)
+                        code(exchange.request.headers.isEmpty ? AppLocalization.text("No app-set request headers") : exchange.request.headers)
                             .accessibilityIdentifier("apiTestingRequestHeaders")
                         if !exchange.request.headers.isEmpty {
                             DeveloperCopyButton(title: "Copy request headers", identifier: "developerCopyAPIRequestHeaders") { exchange.request.headers }
@@ -195,7 +195,7 @@ struct DevAPITestView: View {
 
     private var requiredParameters: String {
         switch endpoint {
-        case .health, .profile: String(localized: "This endpoint has no request parameters.")
+        case .health, .profile: AppLocalization.text("This endpoint has no request parameters.")
         case .manifest: "region: \(region)\nlocale: \(locale)"
         case .guide: "topic: \(topic.rawValue)\nschemaVersion: 1"
         case .turn: "turnId: \(turnID)\ninput: \(input)"
@@ -203,20 +203,20 @@ struct DevAPITestView: View {
     }
 
     private var optionalParameters: String {
-        let selection = model == .serverDefault ? String(localized: "Server default") : model.rawValue
+        let selection = model == .serverDefault ? AppLocalization.text("Server default") : model.rawValue
         return "model: \(selection)"
     }
 
     private var copySections: [DeveloperTextSection] {
         var sections = [
-            DeveloperTextSection(title: String(localized: "Endpoint"), text: "\(String(localized: endpoint.label))\n\(endpoint.method) \(endpoint.rawValue)"),
-            DeveloperTextSection(title: String(localized: "Parameters"), text: requiredParameters)
+            DeveloperTextSection(title: AppLocalization.text("Endpoint"), text: "\(AppLocalization.text(endpoint.label))\n\(endpoint.method) \(endpoint.rawValue)"),
+            DeveloperTextSection(title: AppLocalization.text("Parameters"), text: requiredParameters)
         ]
-        if endpoint == .turn { sections.append(.init(title: String(localized: "Optional"), text: optionalParameters)) }
-        if let failure { sections.append(.init(title: String(localized: "Error"), text: failure)) }
+        if endpoint == .turn { sections.append(.init(title: AppLocalization.text("Optional"), text: optionalParameters)) }
+        if let failure { sections.append(.init(title: AppLocalization.text("Error"), text: failure)) }
         if let exchange {
-            sections.append(.init(title: String(localized: "Response"), text: exchange.responseText))
-            sections.append(.init(title: String(localized: "Request"), text: exchange.requestText))
+            sections.append(.init(title: AppLocalization.text("Response"), text: exchange.responseText))
+            sections.append(.init(title: AppLocalization.text("Request"), text: exchange.requestText))
         }
         return sections
     }
@@ -262,7 +262,7 @@ struct DevAPITestView: View {
             exchange = result
             DebugActivity.shared.record(result, session: logSession)
             if result.response == nil {
-                failure = String(localized: "Could not complete the request. Check your connection and try again.")
+                failure = AppLocalization.text("Could not complete the request. Check your connection and try again.")
             }
         } catch {
             guard !Task.isCancelled, active?.id == invocation.id else { return }
@@ -270,9 +270,9 @@ struct DevAPITestView: View {
             case let validation as DevAPITestRequest.Validation:
                 failure = validation.localizedDescription
             case DevPipError.missingToken, Account.Failure.signedOut:
-                failure = String(localized: "Sign in under Settings → Account and try again.")
+                failure = AppLocalization.text("Sign in under Settings → Account and try again.")
             default:
-                failure = String(localized: "Could not complete the request. Check your connection and try again.")
+                failure = AppLocalization.text("Could not complete the request. Check your connection and try again.")
             }
         }
         active = nil

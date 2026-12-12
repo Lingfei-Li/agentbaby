@@ -8,3 +8,5 @@
 - Make retries safe. Apply each confirmed change once.
 - Preserve authors, times, units, and corrections across devices.
 - Use local rules for care writes. Verify models and native features on devices.
+- Keep app-authored text consistent with the selected interface language.
+- Preserve record meaning and user-authored text when language, region, units, or time zone changes.

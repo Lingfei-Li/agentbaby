@@ -20,7 +20,7 @@
             outputPaths = ("$(TARGET_TEMP_DIR)/pip-eval.passed");
             runOnlyForDeploymentPostprocessing = 0;
             shellPath = /bin/bash;
-            shellScript = "bash \"$SRCROOT/../mle/evals/build-gate.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\" \"$TARGET_TEMP_DIR/pip-eval.passed\"";
+            shellScript = "bash \"$SRCROOT/../mle/evals/build-gate.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\" \"$TARGET_TEMP_DIR/pip-eval.passed\" \"$TARGET_TEMP_DIR/Objects-normal\"";
         };
         B00000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = LocalModel/Artifacts/llama.xcframework; sourceTree = "<group>"; };
         B00000000000000000000002 = {isa = PBXBuildFile; fileRef = B00000000000000000000001; };
@@ -154,6 +154,9 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				"zh-Hans",
+				"zh-Hant",
+				es,
 				Base,
 			);
 			mainGroup = A00000000000000000000002;

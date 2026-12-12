@@ -31,7 +31,8 @@
 
 ## Exit criteria
 
-- Run catalog coverage and placeholder checks for all supported languages.
+- Run `python3 app/BuildTools/check-localizations.py` for catalog coverage and placeholders.
+- Build with the native gate enabled to check compiler-extracted text.
 - Check Chat, Timeline, manual care, Settings, Account, Developer screens, and error states in each language.
 - Verify language persistence, system-language resolution, relaunch, and language changes without record changes.
 - Verify multilingual care input and read-only or negated requests before claiming conversational support.

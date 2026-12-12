@@ -24,6 +24,17 @@
 | Debug tools | Developer controls mix localizable chrome with raw technical strings. | Translate app-owned controls while preserving exact payloads, file paths, and identifiers. |
 | Guidance | The build has no applicable approved waiver. | Translate availability copy and preserve the guidance gate in every language. |
 
+## Principle decisions and team impact
+
+| Team | Decision | Impact |
+| --- | --- | --- |
+| Product | Product reviewer approved both Engineering language principles as written. | Complete supported-language behavior and preserve record meaning. |
+| Design | Principal Designer approved both Engineering language principles as written. | Keep text, expanded layouts, and accessibility consistent. |
+| Engineering | Tech Lead and implementation coordinator approved both principles as written. | Use one locale path, complete catalogs, and build coverage checks. |
+
+- The principles apply to preference changes; deliberate care-record corrections remain available.
+- Copy review, rendered accessibility, and physical-device evidence remain separate from principle approval.
+
 ## Contributor rules
 
 - Follow the [language contract](specs-i18n.md) and [root contribution rules](../../AGENTS.md#native-language-changes).
@@ -37,12 +48,63 @@
 
 | Owner | Decision |
 | --- | --- |
-| Product | Pending review of supported-language behavior and preservation rules. |
-| Design | Pending translated-copy, layout, and accessibility review. |
+| Product | Approved revised spec through the Product reviewer subagent. Implementation, translation, and physical-device verification remain separate. |
+| Design | Approved revised spec through the Principal Designer subagent. Rendered UI and native-speaker review remain pending. |
 | Engineering | Pending implementation and verification review. |
 
 ## Verification
 
-- Baseline catalog inventory confirmed 247 keys with no translated values.
-- Implementation checks are pending.
-- Physical-device speech and native-speaker translation review are pending.
+- Used the dedicated iPhone 18 Pro simulator on iOS 27.2: `953C3903-DD9F-4E88-AB01-D28835D67F6B`.
+- The implementation subagent made the app changes; the coordinating engineer reviewed the diff, catalogs, documentation, and test output.
+- The Tech Lead used independent Swift and SQLite probes for full-width digits, negative input, and correction identity, occurrence time, and reopen behavior.
+- A separate reviewer audited Account and Developer dynamic copy.
+- A standalone Foundation probe confirmed that an explicit `LocalizedStringResource.locale` selects translated text while the process language stays English.
+
+| Check | Result |
+| --- | --- |
+| Catalog coverage and placeholders | Passed for 669 UI keys and 3 permission descriptions in all four languages. |
+| Runtime fixture coverage | Passed for 69 bundled tool and skill labels or examples. |
+| Compiler extraction | Passed for 535 emitted keys; the native build rejects missing translations. |
+| Existing care model | Passed 22 synthetic turns and 9 capability probes. |
+| Existing Track safety | Passed retry, relaunch, interruption, failed persistence, grouped Undo, and guidance checks. |
+| Locale and speech preference | Passed 10 ordered locale-resolution cases, Chinese scripts and regional variants, independent speech selection, and Spanish decimals. |
+| Multilingual care | Passed 18 committed turns, including three grouped examples, 26 zero-write probes, and three corrections. |
+| Read-only recall chips | Passed five routes, including Spanish opening question marks. |
+| Native UI | All six tests passed on the dedicated simulator. |
+| Release build | In progress. |
+| Final Debug build | In progress after the last recall refinement. |
+| Document links and format | Passed for the role, contribution rules, principles, language spec, and audit. |
+
+## Native UI coverage
+
+- Ran `AgentBabyUITests/LocalizationTests` with parallel testing disabled.
+- Passed English, Simplified Chinese, Traditional Chinese, and Spanish surface tests.
+- Checked Chat navigation, Timeline samples, guidance-unavailable copy, manual entry, translated diaper labels and selection, saved receipt, Account sign-in label, and Developer entry.
+- Passed live interface changes and relaunch with independently selected Traditional Chinese speech.
+- Passed unavailable-speech recovery with a Spanish typed draft preserved.
+- Used standard text size and the default theme in portrait.
+- The coordinating engineer visually checked fresh Spanish and Traditional Chinese Chat samples, dates, composer, and tab labels. Essential text remained visible at this size.
+
+## Reproduce the checks
+
+- Prepare local inference inputs with `app/LocalModel/prepare.sh`.
+- Run catalog checks with `python3 app/BuildTools/check-localizations.py`.
+- Run the host suites with `bash mle/evals/run-care-skills.sh`.
+- Build the `AgentBaby` scheme in `app/AgentBaby.xcodeproj` with the dedicated simulator and `-derivedDataPath ../DerivedData`.
+- For the UI suite, pass `-parallel-testing-enabled NO -only-testing:AgentBabyUITests/LocalizationTests test`.
+- Keep the native regression gate enabled; it checks the target's compiler extraction and current model inputs.
+- This run used a private copy of dependencies with identical resolved pins at `../PreparedSourcePackages`.
+
+## Limits and follow-ups
+
+- Native-speaker copy review remains pending for each new language.
+- Physical-device speech recognition and automatic language-switch detection remain unverified.
+- Explicit speech selection and Follow app language do not establish automatic detection.
+- OS-owned permission and sign-in surfaces follow iOS language behavior; their match after an in-app-only language change remains a device check.
+- The full matrix for large text, VoiceOver and status announcements, keyboard focus, both themes, reduced motion, reduced transparency, right-to-left regression, and each failure state remains pending.
+- Local conversational parsing uses a finite set of supported statements; unsupported or ambiguous wording asks for details or manual entry.
+- User-authored text, historical conversations, and raw technical payloads retain their original wording.
+- New generated sample labels retain provenance for language changes; older unflagged saved text retains its wording because its origin is ambiguous.
+- New freeform milk values retain their authored text; older values identical to built-in names have ambiguous origin, while the stored values remain unchanged.
+- No live backend, real account, clinical-content approval, or physical-device verification is claimed by these checks.
+- Track the remaining work in the [Engineering backlog](backlog.md#ios-internationalization).
