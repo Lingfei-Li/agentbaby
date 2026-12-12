@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Simulator verified · Explain voice permissions on first open.** Checked welcome, typing fallback, and Settings instructions with simulated permission states. Verify the system prompts and Settings return on an iPhone. [Native checks](specs-overview.md#native-prototype-checks)
+
 - **P1 · Simulator verified · Default the iOS composer to Hold to talk.** Checked draft preservation, release, slide-away cancellation, silence, and fallback with synthetic speech. Verify live speech on an iPhone. [Composer design](../design/specs.md#p2--presentation-and-prototyping)
 
 - **P1 · Verified locally · Verify the merged Developer Log handoff.** Debug and Release builds passed on the Observability simulator. Both tests named in [handoff 42](https://github.com/Lingfei-Li/agentbaby/issues/42) passed. Added checks for combined filters, manual and care-reset clearing, and Release UI exclusion. [Verification and screenshots](developer-log-handoff-verification.md) · [Developer Log contract](specs-overview.md#debug-activity-and-capability-catalog)

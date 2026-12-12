@@ -374,7 +374,8 @@ flowchart LR
 - Verify a spoken bottle and diaper through the Mac bridge.
 - Use the [Chat and Timeline design](../design/specs.md#timeline-and-handoffs) for native navigation and recommendations.
 - Use the [Product care-entry rules](../product/specs.md#floating-prompts-while-entering-care) for bottle amounts, ambiguous speech, and write confirmation.
-- Open the native shared composer in Hold to talk. Check that release sends one final transcript. Cancel a hold or release in silence and verify that nothing is sent. Switch to typing and back without losing an existing draft.
+- Check the first-open welcome with both voice permissions granted, either denied, and both skipped. Verify typing is the default unless both permissions are granted. Tap the mic after denial and check for instructions and an Open Settings action.
+- With both voice permissions granted, open the native shared composer in Hold to talk. Check that release sends one final transcript. Cancel a hold or release in silence and verify that nothing is sent. Switch to typing and back without losing an existing draft.
 - Tap a Track shortcut to fill the focused composer. Add details, send, and confirm from the conversation.
 - Open the keyboard in Chat and a form sheet. Tap outside to dismiss it and check that drafts stay intact. Verify that tapping a second field moves focus. Tap a button outside the field once to dismiss the keyboard and again to perform its action.
 - Show a vertical hourly grid for Day. Place concurrent events in separate columns. Keep simulator preview events read-only.

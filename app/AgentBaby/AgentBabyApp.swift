@@ -30,13 +30,55 @@ struct AgentBabyApp: App {
 
 private struct CareHomeRoot: View {
     let replies: any PipReplyProvider
+    @Environment(\.scenePhase) private var scene
+    @AppStorage(AppPreference.nightAppearance.rawValue) private var forest = AppPreference.nightAppearance.defaultValue
+    @AppStorage("completedSpeechWelcome") private var completedWelcome = false
     @State private var session = UUID()
     @State private var account = Account()
+    @State private var speechPermissions = SpeechPermissions()
+    @State private var continuedWithTyping = false
+    #if DEBUG
+    @State private var completedTestWelcome = false
+    #endif
 
     var body: some View {
-        CareHome(replies: replies, account: account, didReset: { session = UUID() })
-            .id(session)
-            .task { await account.restoreSession() }
+        Group {
+            if showsWelcome {
+                SpeechWelcome(permissions: speechPermissions, forest: forest) { choseTyping in
+                    continuedWithTyping = choseTyping
+                    finishWelcome()
+                }
+                .tint(forest ? leaf : pine)
+            } else {
+                CareHome(speechPermissions: speechPermissions, startsInTyping: continuedWithTyping,
+                         replies: replies, account: account, didReset: { session = UUID() })
+                    .id(session)
+                    .task { await account.restoreSession() }
+            }
+        }
+        .onChange(of: scene) { _, phase in
+            if phase == .active { speechPermissions.refresh() }
+        }
+    }
+
+    private var showsWelcome: Bool {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-uiTesting") {
+            return arguments.contains("-testSpeechWelcome") && !completedTestWelcome
+        }
+        #endif
+        return !completedWelcome
+    }
+
+    private func finishWelcome() {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
+            completedTestWelcome = true
+            return
+        }
+        #endif
+        completedWelcome = true
     }
 }
 
@@ -85,6 +127,10 @@ private struct ComposerShell: ViewModifier {
 }
 
 struct CareHome: View {
+    let speechPermissions: SpeechPermissions
+    let startsInTyping: Bool
+    @Environment(\.openURL) private var openURL
+    @State private var showingSpeechPermissionHelp = false
     let replies: any PipReplyProvider
     let account: Account
     let didReset: () -> Void
@@ -172,6 +218,31 @@ struct CareHome: View {
     private var background: some View { ThemeBackdrop(forest: nightAppearance) }
 
     var body: some View {
+        tabContent
+            .onAppear {
+                if startsInTyping && speechPermissions.canSpeak { composerTyping = true }
+            }
+            .alert("Hold to talk needs permission", isPresented: $showingSpeechPermissionHelp) {
+                if speechPermissions.needsSettings {
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                } else if !speechPermissions.isRestricted {
+                    Button("Enable voice input") { requestComposerPermissions() }
+                }
+                Button("Keep typing", role: .cancel) {}
+            } message: {
+                if speechPermissions.isRestricted {
+                    Text("Speech Recognition is restricted on this iPhone. Ask a parent or device administrator to allow it, or keep typing.")
+                } else if speechPermissions.needsSettings {
+                    Text("In Settings, open AgentBaby and turn on Microphone and Speech Recognition. You can also manage both permissions under Privacy & Security.")
+                } else {
+                    Text("Allow Microphone and Speech Recognition to talk to Pip. You can keep typing without either permission.")
+                }
+            }
+    }
+
+    private var tabContent: some View {
         TabView(selection: Binding(get: { tab }, set: { destination in
             if capturing { endCapture() }
             tab = destination
@@ -1134,23 +1205,20 @@ struct CareHome: View {
 
     private var composerModeButton: some View {
         composerButton(
-            composerTyping ? "Switch to hold to talk" : "Type a message",
-            icon: composerTyping ? "mic" : "keyboard"
+            usesTypedComposer ? "Switch to hold to talk" : "Type a message",
+            icon: usesTypedComposer ? "mic" : "keyboard"
         ) {
-            if composerTyping {
-                composing = false
-                composerTyping = false
-                composerVoiceMessage = nil
-            } else {
-                showTypedComposer()
-            }
+            if usesTypedComposer { switchToHoldToTalk() }
+            else { showTypedComposer() }
         }
         .accessibilityIdentifier("composerMode")
         .background { KeyboardDismissalExclusion() }
     }
 
+    private var usesTypedComposer: Bool { composerTyping || !speechPermissions.canSpeak }
+
     @ViewBuilder private var composerInput: some View {
-        if composerTyping {
+        if usesTypedComposer {
             composerField
         } else {
             Text(voiceTurn == .idle ? "Hold to talk" : voiceTurn == .holding ? "Listening…" : "Finishing…")
@@ -1168,6 +1236,21 @@ struct CareHome: View {
         }
     }
 
+    private func switchToHoldToTalk() {
+        composing = false
+        composerTyping = false
+        composerVoiceMessage = nil
+        speechPermissions.refresh()
+        showingSpeechPermissionHelp = !speechPermissions.canSpeak
+    }
+
+    private func requestComposerPermissions() {
+        Task {
+            await speechPermissions.request()
+            showingSpeechPermissionHelp = speechPermissions.needsSettings || speechPermissions.isRestricted
+        }
+    }
+
     private func showTypedComposer() {
         cancelComposerVoice()
         composerTyping = true
@@ -1176,6 +1259,11 @@ struct CareHome: View {
 
     private func beginComposerVoice() {
         guard voiceTurn == .idle, scene == .active, route == nil else { return }
+        speechPermissions.refresh()
+        guard speechPermissions.canSpeak else {
+            showingSpeechPermissionHelp = true
+            return
+        }
         stopReply()
         composerVoiceMessage = nil
         composerVoiceLevels.removeAll()
