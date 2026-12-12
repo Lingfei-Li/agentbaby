@@ -2,8 +2,9 @@
 # Run after installing the Debug app on the selected simulator.
 set -euo pipefail
 device=${1:-booted}
+bundle_id=${2:-agentbaby.cslilingfei.gmail.com}
 src=$(cd "$(dirname "$0")" && pwd)
-container=$(xcrun simctl get_app_container "$device" com.agentbaby.ios data)
+container=$(xcrun simctl get_app_container "$device" "$bundle_id" data)
 cache="$container/Library/Caches/simulator-capture.json"
 bundle="$HOME/Library/Application Support/agentbaby/SimulatorCapture.app"
 exe="$bundle/Contents/MacOS/SimulatorCapture"

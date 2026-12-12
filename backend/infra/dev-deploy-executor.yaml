@@ -519,6 +519,10 @@ Resources:
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
+          - Sid: ManageDevApiLatencyDashboard
+            Effect: Allow
+            Action: [cloudwatch:GetDashboard, cloudwatch:PutDashboard, cloudwatch:DeleteDashboards]
+            Resource: !Sub arn:${AWS::Partition}:cloudwatch::${AWS::AccountId}:dashboard/agentbaby-dev-api-latency
           - Sid: ApiVersionAliasAndProvisioning
             Effect: Allow
             Action:

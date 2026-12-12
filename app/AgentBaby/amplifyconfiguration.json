@@ -1,0 +1,27 @@
+{
+  "auth": {
+    "plugins": {
+      "awsCognitoAuthPlugin": {
+        "CognitoUserPool": {
+          "Default": {
+            "PoolId": "us-west-2_g1rR32zyo",
+            "AppClientId": "7d6l5rgl73l1ifgec9iog4ksd",
+            "Region": "us-west-2"
+          }
+        },
+        "Auth": {
+          "Default": {
+            "authenticationFlowType": "USER_PASSWORD_AUTH",
+            "OAuth": {
+              "WebDomain": "agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com",
+              "AppClientId": "7d6l5rgl73l1ifgec9iog4ksd",
+              "SignInRedirectURI": "com.agentbaby.ios://oauth/callback",
+              "SignOutRedirectURI": "com.agentbaby.ios://oauth/signout",
+              "Scopes": ["openid", "email", "profile", "aws.cognito.signin.user.admin"]
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -2,6 +2,12 @@
 
 - **P1 · Simulator verified · Default the iOS composer to Hold to talk.** Checked draft preservation, release, slide-away cancellation, silence, and fallback with synthetic speech. Verify live speech on an iPhone. [Composer design](../design/specs.md#p2--presentation-and-prototyping)
 
+- **P1 · Verified locally · Verify the merged Developer Log handoff.** Debug and Release builds passed on the Observability simulator. Both tests named in [handoff 42](https://github.com/Lingfei-Li/agentbaby/issues/42) passed. Added checks for combined filters, manual and care-reset clearing, and Release UI exclusion. [Verification and screenshots](developer-log-handoff-verification.md) · [Developer Log contract](specs-overview.md#debug-activity-and-capability-catalog)
+
+- **P1 · Dev verified · Add the API latency dashboard.** Deployed 20 panels. Verified all 11 live log queries, seven native metric charts, and exact dashboard readback. [Live dashboard and runbook](api-tracing.md#live-dashboard) · [PR #61](https://github.com/Lingfei-Li/agentbaby/pull/61)
+
+- **P1 · Verified locally · Use the shared iOS bundle ID by default in Debug.** Checked Debug and Release build settings, iPhone signing, and simulator capture routing for both IDs. [iOS dev checks](specs-overview.md#ios-dev-api-verification)
+
 - **P1 · Completed · Record the pre-provisioning API baseline.** Preserved 32 synthetic requests measured before API consolidation and provisioned concurrency. [Historical baseline](api-latency-2026-12-12.md) · [Current per-stage profile](agent-turns-profile-2026-12-12-1545.md)
 
 - **P1 · Completed · Reprofile provisioned agent turns.** Measured 18 live requests, correlated handler and authorizer spans, and separated Fireworks work from the observed server window and Cloud transport time. [2026-12-12 profile](agent-turns-profile-2026-12-12-1545.md)
@@ -22,13 +28,28 @@
 | OBS-06 · Network and account error context | P2 | Proposed | Inspect retry timing, attempt chain, cancellation, service error class, and Keychain status without revealing credentials. |
 | OBS-07 · Bounded inspector work | P2 | Proposed | Measure a large synthetic store and oversized diagnostic input. Verify bounded memory, responsive inspection, and safe failure detail. |
 | OBS-08 · Observability regression checks | P1 | Proposed | Automate redaction, retention, clear races, reset, failed-save diagnostics, and Release privacy checks. Record simulator and device coverage separately. |
+| OBS-09 · Unified developer log | P1 | Verified locally · review pending | Host checks cover HTTP levels, redaction, and clear during a request. Simulator checks cover the combined filters, detail views, clearing both sources, and Release UI exclusion. [Evidence](developer-log-handoff-verification.md) |
 
 - [Component evidence and proposed work order](ios-observability-review.md#components-needing-updates).
 - [Current diagnostic contracts](specs-overview.md#debug-activity-and-capability-catalog).
 
+## Identity
+
+- **P1 · Client and template prepared, dev activation pending · Sign in with Apple through Cognito.** Enable the Apple provider in Oregon dev. Verify first and repeat sign-in, Hide My Email, Pip access, refresh, and sign-out. [Identity spec](specs-identity.md#sign-in-with-apple-via-cognito)
+
+- **P1 · Backend verified in dev, iOS checked with stubs · Guest cloud inference for iOS dev.** Test Apple registration, assertion renewal, and same-turn replay on a physical iPhone with an App Attest development profile. [Native checks](specs-identity.md#native-dev-verification) · [Live backend checks](specs-identity.md#oregon-dev-release)
+
 ## Existing engineering work
 
-- **P1 · Implemented · Show the installed Git revision in Settings.** Check that the seven-character commit and timestamp below the list match the checkout used to build the installed app. [Installed app version spec](specs-overview.md#installed-ios-app-version)
+- **P1 · Implemented · Copy Developer text.** Check full and section copies for logs, traces, API output, and catalog details. Compare the copied API body with the captured response. [Developer copy spec](specs-overview.md#copying-developer-text)
+
+- **P1 · Implemented · Align the File storage export icon.** Check the icon and size in the `records.sqlite` row and verify the row still opens the Files picker. [Native component checks](../design/specs.md#remaining-native-component-checks)
+
+- **P1 · Implemented · Open tool and skill details from the LLM menu.** Verify that a tool opens and shows a matching skill example, and a skill opens and shows an expected result. [Capability catalog spec](specs-overview.md#debug-activity-and-capability-catalog)
+
+- **P1 · Implemented · Move sample reset into Developer.** Check that the action opens from Developer and that cancel, confirm, and relaunch preserve the expected records. [Sample reset spec](specs-overview.md#native-sample-calendar)
+
+- **P1 · Implemented · Show the installed Git revision in Settings.** Check the seven-character commit, source branch, and commit time to the minute with its original time zone offset. [Installed app version spec](specs-overview.md#installed-ios-app-version)
 
 - **P1 · Deployed to dev, signed-in retest pending · DeepSeek V4.1 Flash 1017 for Pip turns.** The consolidated API build from `d8080e9` passed 19 local tests. Verify a signed-in fresh turn and exact replay in dev. [Pip agent turns](specs-overview.md#pip-agent-turns)
 
@@ -40,6 +61,8 @@
 
 - **P1 · End-to-end verified by user · Google login through Cognito Hosted UI.** Backend live checks passed, and the user confirmed successful end-to-end integration on December 12, 2026. Device and build details were not supplied. [Identity contract](specs-identity.md#google-dev-release-verification)
 
+- **P1 · Proposed · Use a branded URL for Google sign-in.** Confirm an AgentBaby-owned domain, configure the Cognito custom domain and Google redirect, and update the iOS login host. Verify that Google displays the branded hostname and sign-in returns to Account. [Identity spec](specs-identity.md#google-login-with-amplify-swift) · [Cognito custom domain](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-add-custom-domain.html)
+
 - **P1 · Verified locally · Export the local SQLite database from File storage.** Saved a snapshot through Files on the simulator and checked SQLite integrity and isolation from the live database. [Developer settings spec](specs-overview.md#on-device-data-inspection)
 
 - **P1 · Installer verified · Prepare the AgentBaby Cloud environment for new agents.** Verified two installer runs, AWS MCP startup, and GitHub access from Cloud. Check Superpowers and root-to-role onboarding in a fresh task after republishing. [Cloud onboarding spec](specs-overview.md#cloud-agent-onboarding)
@@ -47,8 +70,6 @@
 - **P1 · Verified locally · Fill the native sample database around the reset time.** Checked linked rows in every SQLite table, timestamps across midnight, and all Database collections on the simulator. [Sample reset spec](specs-overview.md#native-sample-calendar)
 
 - **P1 · Verified locally · Bring data inspection links up to Developer.** The simulator checked direct navigation to Database, File storage, and App Preferences. [Developer settings spec](specs-overview.md#on-device-data-inspection)
-
-- **P1 · Backend verified in dev, physical-device registration pending · Guest cloud inference for iOS dev.** Live checks covered guest assertions, token renewal, ordinary and structured prompts, replay, input rejection, and account route isolation using a synthetic enrolled key. Verify Apple registration with a signed physical-device build. [Identity spec](specs-identity.md#oregon-dev-release)
 
 - **P1 · Verified in dev · Use the unsuffixed DeepSeek default.** Omitted and explicit DeepSeek selectors returned `200`, and exact replay preserved the response. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/23)
 

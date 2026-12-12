@@ -35,14 +35,23 @@ final class DevPipScreenTests: XCTestCase {
         XCTAssertTrue((400...599).contains(failureStatus))
         let failureJSON = try JSONSerialization.jsonObject(with: Data(body.label.utf8)) as? [String: Any]
         XCTAssertNotNil(failureJSON?["error"] ?? failureJSON?["message"])
+        let copyAll = app.buttons["developerCopyAll"]
+        copyAll.tap()
+        XCTAssertEqual(copyAll.label, "Copied")
+        let copyResponse = app.buttons["developerCopyAPIResponse"]
+        for _ in 0..<3 where !copyResponse.isHittable { app.swipeUp() }
+        copyResponse.tap()
+        XCTAssertEqual(copyResponse.label, "Copied")
 
         app.navigationBars.buttons["Developer"].tap()
-        app.buttons["API & Storage Log"].tap()
+        app.buttons["Developer Log"].tap()
         app.buttons.containing(.staticText, identifier: "GET /v1/content/manifest").firstMatch.tap()
         let details = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Total response time:")).firstMatch
         XCTAssertTrue(details.exists)
         XCTAssertTrue(details.label.contains("Request: GET https://"))
         XCTAssertTrue(details.label.contains("Response: HTTP \(failureStatus)"))
+        app.buttons["developerCopyPayloadSections"].tap()
+        app.buttons["Copy Response"].tap()
     }
 
     @MainActor

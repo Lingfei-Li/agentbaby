@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-// Build with swiftc -DDEBUG app/AgentBaby/{DevPipAPI,DevAPITestRequest,DebugActivityLog}.swift app/DevAPITests/ContractChecks.swift -o /tmp/dev-api-checks
+// Build with swiftc -DDEBUG app/AgentBaby/{DevPipAPI,DevAPITestRequest,GuestPipSession,DebugActivityLog}.swift app/DevAPITests/{ContractChecks,GuestChecks}.swift -o /tmp/dev-api-checks
 @main
 struct ContractChecks {
     struct Failed: Error { let reason: String }
@@ -62,12 +62,23 @@ struct ContractChecks {
         try check(pending.request.headers.contains("Authorization: [redacted]") &&
                   pending.response?.headers.localizedCaseInsensitiveContains("Set-Cookie: [redacted]") == true,
                   "mask credential headers in both directions")
-        let log = await MainActor.run {
-            DebugActivity.shared.record(pending)
-            return DebugActivity.shared.entries.first?.payload
+        try await MainActor.run {
+            let log = DebugActivity()
+            let originalSession = log.session
+            log.clear()
+            log.record(pending, session: originalSession)
+            try check(log.entries.isEmpty, "in-flight manual exchange repopulated cleared log")
+            log.record(pending, session: log.session)
+            let entry = log.entries.first
+            try check(entry?.category == .api && entry?.level == .info, "classify a pending manual response")
+            try check(entry?.payload.contains("fixture-value") == true && entry?.payload.contains("synthetic-output") == true &&
+                      entry?.payload.contains("fixture-cookie") == false, "keep raw payloads and mask credentials in the activity log")
+            let sections = entry?.sections ?? []
+            try check(sections.map(\.title) == ["Request", "Response"], "keep request and response copy sections")
+            try check(sections[0].text.hasSuffix(pending.request.body ?? "") &&
+                      sections[1].text.hasSuffix(pending.response?.rawBody ?? "") &&
+                      !DeveloperTextSection.document(sections).contains("fixture-cookie"), "copy raw bodies with masked headers")
         }
-        try check(log?.contains("fixture-value") == true && log?.contains("synthetic-output") == true &&
-                  log?.contains("fixture-cookie") == false, "keep raw payloads and mask credentials in the activity log")
         let conflict = try await api.invoke(turn, token: "test")
         try check(count == 2 && conflict.response?.status == 409 && conflict.response?.body.contains("manual-1") == true,
                   "show non-success JSON")
@@ -151,6 +162,7 @@ struct ContractChecks {
             catch DevPipError.invalidResponse { try check(tampered, "rejected valid bundle") }
         }
         print("Passed manual requests, fixture, replay, error, cancellation, manifest and digest checks.")
+        try await checkGuestIdentity()
 
         if CommandLine.arguments.contains("--live") {
             let live = DevPipAPI()

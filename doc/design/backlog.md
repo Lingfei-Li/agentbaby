@@ -1,5 +1,38 @@
 # Design backlog
 
+## Current design work
+
+- **P1 · Review rendered Chat and Timeline · Done in prototype**
+  - Check hierarchy, readability, touch targets, and one-handed use in the current prototype.
+  - Check phone and desktop layouts, large text, light and dark themes, and keyboard focus.
+  - Complete when findings have current screenshots, scoped fixes, and verification results.
+  - Fixed text action targets, prompt clipping, dark hover contrast, and enlarged preview layout.
+  - [Review, screenshots, and verification](usability-review-2026-12-12.md).
+- **P1 · Clarify feed entry and correction · In progress**
+  - Refine the existing draft, saved receipt, correction target, and Undo presentation.
+  - Complete when parents can tell what they are editing, what was saved, and how to undo it.
+  - Keep behavior within the [recording and correction rules](../product/specs.md#p0--record-correct-and-recall-care).
+  - Implemented an explicit saved-event heading and original time. Checked receipt, correction, Save changes, and Undo.
+  - Next: simplify the primary amount and unit fields against the approved tracking catalog.
+  - [Prototype acceptance checks](specs.md#prototype-usability-refinements).
+- **P1 · Improve handoff readability · Done in prototype**
+  - Make the last feed, running timer, and next agreed reminder easy to scan in existing handoff views.
+  - Complete when amount, time, author, and reminder status remain readable at phone width and large text.
+  - Follow the [handoff design](specs.md#timeline-and-handoffs).
+  - Grouped feed, timer, and next reminder in one overview. Checked empty and populated states and snapshot preservation.
+  - [Review and screenshots](usability-review-2026-12-12.md#reviewed-flow).
+- **P1 · Design capture interruptions and fallbacks · In progress**
+  - Cover denied permissions, failed speech, and switching to typing without losing captured details.
+  - Complete when each state has clear copy, a reachable next action, and a checked prototype flow.
+  - Coordinate with the existing denied-permissions item below.
+  - Implemented typing during capture without dropping pending cards. Checked confirmation and unknown input recovery.
+  - Kept recognized words in typing after a simulated speech failure.
+  - Next: verify separate permission failures and interruption states on hardware.
+  - [Prototype acceptance checks](specs.md#prototype-usability-refinements).
+- **P1 · Review native presentation and accessibility · Planned**
+  - Compare native Chat and Timeline with this [prototype pass](usability-review-2026-12-12.md).
+  - Complete when native large text, screen readers, right-to-left layouts, and capture interruptions have recorded results.
+
 ## P0
 
 - **Keep new feeds separate from corrections · Proposed**

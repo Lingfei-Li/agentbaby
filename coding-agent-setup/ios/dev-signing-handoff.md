@@ -4,8 +4,8 @@
 
 - Use your own worktree and the simulator UDID in your role guide. See the [shared bundle ID and signing settings](agent.md#local-development-bundle-id).
 - From the worktree root, prepare the bundled model with `app/LocalModel/prepare.sh` before the first build.
-- Build for your simulator with `xcodebuild -project app/AgentBaby.xcodeproj -scheme AgentBaby -configuration Debug -destination 'platform=iOS Simulator,id=<your simulator UDID>' -derivedDataPath app/DerivedData PRODUCT_BUNDLE_IDENTIFIER=agentbaby.cslilingfei.gmail.com build`.
-- In the build command, use `-destination 'generic/platform=iOS'` and add `DEVELOPMENT_TEAM=5672L74FQG` to sign the local build for an iPhone covered by the development profile.
+- Build for your simulator with `xcodebuild -project app/AgentBaby.xcodeproj -scheme AgentBaby -configuration Debug -destination 'platform=iOS Simulator,id=<your simulator UDID>' -derivedDataPath app/DerivedData build`.
+- In the build command, use `-destination 'generic/platform=iOS'` to sign the local build for an iPhone covered by the development profile.
 - Check the built app's `CFBundleIdentifier` before installing. The local build has its own app data and sign-in session, including when both AgentBaby builds are installed on the same device.
 - The local build launched on **AgentBaby iOS Integration**. The iPhone build passed signature verification. Physical installation is pending.
 

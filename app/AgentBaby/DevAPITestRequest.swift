@@ -108,6 +108,20 @@ struct DevAPITestExchange {
     let response: DevAPITestResponse?
     let elapsedMilliseconds: Int
 
+    var requestText: String {
+        ["\(request.method) \(request.url)", request.headers, request.body ?? ""].joined(separator: "\n\n")
+    }
+
+    var responseText: String {
+        var parts = ["Total response time: \(elapsedMilliseconds) ms"]
+        if let response {
+            parts.append(contentsOf: ["HTTP \(response.status)", response.headers, response.rawBody])
+        } else {
+            parts.append("No HTTP response")
+        }
+        return parts.joined(separator: "\n\n")
+    }
+
     struct Request {
         let method: String
         let url: String
@@ -152,6 +166,28 @@ struct DevAPITestResponse {
         } else {
             body = rawBody
         }
+    }
+}
+extension DebugActivity {
+    func record(_ exchange: DevAPITestExchange, session: UUID) {
+        guard session == self.session else { return }
+        let request = exchange.request
+        let response = exchange.response
+        let responseStatus = response.map { "HTTP \($0.status)" } ?? "No HTTP response"
+        let payload = [
+            "Total response time: \(exchange.elapsedMilliseconds) ms",
+            "Request: \(request.method) \(request.url)",
+            request.headers,
+            request.body ?? "",
+            "Response: \(responseStatus)",
+            response?.headers ?? "",
+            response?.rawBody ?? ""
+        ].joined(separator: "\n\n")
+        recordHTTPExchange("\(request.method) \(request.path)", status: response?.status, payload: payload, session: session,
+                           sections: [
+                               DeveloperTextSection(title: "Request", text: exchange.requestText),
+                               DeveloperTextSection(title: "Response", text: exchange.responseText)
+                           ])
     }
 }
 #endif

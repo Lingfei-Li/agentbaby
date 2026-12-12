@@ -37,6 +37,10 @@ final class DataInspectorTests: XCTestCase {
         openFileStorage(in: app)
 
         let database = app.buttons["inspectorStoredFile-records.sqlite"]
+        let row = XCTAttachment(screenshot: database.screenshot())
+        row.name = "File storage export row"
+        row.lifetime = .keepAlways
+        add(row)
         database.tap()
         XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 20))
         app.buttons["Cancel"].firstMatch.tap()
@@ -68,8 +72,8 @@ final class DataInspectorTests: XCTestCase {
         app.navigationBars.buttons["Profile photos"].tap()
         app.navigationBars.buttons["File storage"].tap()
 
-        let seed = app.staticTexts["sample-care-week.json"]
-        for _ in 0..<4 where !seed.isHittable { app.swipeUp() }
+        let seed = app.buttons["inspectorBundleFile-sample-care-week.json"]
+        for _ in 0..<12 where !seed.isHittable { app.swipeUp(velocity: .fast) }
         XCTAssertTrue(seed.isHittable)
         XCTAssertFalse(app.staticTexts["embedded.mobileprovision"].exists)
     }

@@ -251,6 +251,16 @@ flowchart LR
 - Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The shared HTTP role receives this permission only when Pip is enabled. Preserve the route, receipts, and other deployed data during rollout.
 - Keep the external provider dev-only and private retrieval on-device. Review the account's applicable prompt and generation handling before expanding use beyond synthetic or public input. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
 
+### API latency dashboard
+
+- Manage the dev CloudWatch dashboard `${AWS::StackName}-api-latency` in the application CloudFormation stack. Publish its console link as `ApiLatencyDashboardUrl`.
+- Show gateway and handler p50/p95/p99, provider duration by transport, successful fresh turns versus replays, database and receipt operations, authorization, credential lookups, application outcomes, runtime faults, throttling, and provisioned-concurrency health.
+- Read existing bounded timing logs and native AWS metrics. Do not add payloads, user identifiers, or new runtime instrumentation for the dashboard.
+- Classify a successful invocation with one provider-header span as fresh inference and one without a provider call as a replay. Group by request ID before calculating percentiles. Failed requests and in-flight duplicates have their own outcome counts.
+- Label database spans as covering all API routes. Distinguish Lambda runtime errors from HTTP application errors. Treat nested durations as inclusive.
+- Keep client/device latency separate. Streaming gateway timing is not completed-reply time. Show sample counts with percentile summaries.
+- Scope dashboard deployment permissions to the one dev dashboard ARN. Keep dashboard write permissions out of runtime roles.
+
 ### API tracing
 
 - Enable Lambda active X-Ray tracing for HTTP handlers and the guest authorizer. HTTP API Gateway uses request IDs for correlation. Its HTTP API does not supply the REST API X-Ray tracing feature.
@@ -372,6 +382,9 @@ flowchart LR
 
 ## iOS dev API verification
 
+- Use `agentbaby.cslilingfei.gmail.com` and development team `5672L74FQG` for the default Debug app. Use `com.agentbaby.ios` and team `5V6E6Z26D5` for Release and for a Debug build that needs the canonical App Attest identity.
+- Start the simulator capture bridge with the bundle ID of the selected build. Xcode passes it from the scheme. Manual launches default to the local development ID.
+
 - Use the [OpenAPI contract](openapi.yaml) for the native dev client.
 - Exercise public health and manifest calls against Oregon dev.
 - Use only the contract’s synthetic turn example in the debug interaction screen. Keep live caregiver turns on-device.
@@ -428,7 +441,8 @@ flowchart LR
 - Check all 80 fixture rows with `node app/CalendarTests/check-fixture.mjs`.
 - Keep preview rows out of caregiver history, Pip lookups, and notification scheduling.
 - Show the five sample chat exchanges with yesterday’s local times while the sample calendar is active.
-- After confirmation in Settings or Developer → Database, replace local care, chat, reminders, suggestions, handoffs, and action history with linked records in one SQLite transaction.
+- Expose Reset to sample data in Settings → Developer and in Developer → Database in Debug builds.
+- After confirmation, replace local care, chat, reminders, suggestions, handoffs, and action history with linked records in one SQLite transaction.
 - Use the reset timestamp for recent care, chat, handoffs, the active nap, and upcoming reminders and suggestions. Use the prior week’s local dates for older history. Keep completed care and past handoffs at or before the reset time.
 - Seed pending, accepted, and declined reminder suggestions. Link the accepted suggestion to its reminder. Link seeded chat actions to the saved messages and care records.
 - Keep existing profile, account, photos, preferences, bottle template, and routine. Fill missing profile, routine, and bottle template fields with sample values.
@@ -452,18 +466,19 @@ flowchart LR
 - Keep the turn ID and request bytes stable when the form is unchanged. Show the result of each explicit request.
 - Show the request method, URL, exact body, and app-set request headers. Show the HTTP status, response headers, formatted body, and Retry-After header when present.
 - Measure total response time from sending the HTTP request until the complete body is received. Keep request details and elapsed time when transport fails.
-- Record manual tester exchanges in API & Storage Log with verbatim request and response bodies. Mask credential headers. Keep account sign-in payloads redacted.
+- Record manual tester exchanges in Developer Log with verbatim request and response bodies. Mask credential headers. Keep account sign-in payloads redacted.
 - Verify public responses and error bodies on the simulator. Check protected parameters and payloads with stubbed responses.
 
 ## Installed iOS app version
 
-- Capture the Git commit and ISO 8601 committer timestamp from the source checkout at build time in Debug and Release.
-- Show the seven-character commit and timestamp below the main Settings list. Show `App Ver. Unavailable` when Git metadata is missing.
-- Verify that both lines in Settings match the commit used to build the installed app.
+- Capture the Git commit, committer timestamp, and checked-out branch at build time in Debug and Release.
+- Show the seven-character commit and branch below the main Settings list, with the timestamp on the next line. Show `Detached HEAD` when the build uses a detached commit. Show `App Ver. Unavailable` when Git metadata is missing.
+- Display the committer timestamp as `yyyy-MM-dd HH:mm ±HH:mm` with the original Git time zone offset.
+- Verify that the SHA, timestamp, and branch in Settings match the source checkout used to build the installed app.
 
 ## On-device data inspection
 
-- In debug builds, open Settings → Developer for API Testing, Dev API, API & Storage Log, and LLM.
+- In debug builds, open Settings → Developer for API Testing, Dev API, Developer Log, and LLM.
 - Open Database, File storage, and App Preferences directly from Developer.
 - Keep the composer on Settings and Account. Leave it off Developer screens so buttons and input fields stay clear of the tab bar.
 - In Settings → Developer → LLM, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
@@ -490,6 +505,14 @@ flowchart LR
 - Show each request, bounded conversation context, composer selections, model prompts, routing and extraction stages, outputs, and timings. Show the visible reply or failure when the app applies a turn.
 - Include message replays and synthetic Dev API turns. Exclude HTTP credentials. Keep trace contents local to the debug viewer and out of release builds and external logs.
 
+## Copying Developer text
+
+- Provide Copy all for Developer logs, traces, API output, tool and skill details, file inventories, preferences, and database listings and records.
+- Copy only matching entries when the Developer Log is filtered.
+- Offer individual copy actions for visible sections and structured payload fields. Keep entire payloads available to copy in their displayed form.
+- Copy exact API tester bodies and displayed headers. Preserve existing masking for credential headers and account log fields.
+- Write copied text to the local iOS pasteboard only after a tap. Verify full and section copies with synthetic data on the simulator.
+
 ## Timeline reminder suggestions
 
 - Save real proposals with their source so a replay finds the pending proposal or its decision.
@@ -510,9 +533,14 @@ flowchart LR
 ## Debug activity and capability catalog
 
 - Sort timestamped inspector records newest first before pagination. Use stable storage order when no timestamp exists.
-- Show recorded HTTP requests and local storage operations in Developer → API & Storage Log. Include status and elapsed time where available. Show structured payloads as formatted JSON.
-- Redact account payloads, credentials, and signed URL query values in general activity entries. Keep the newest 100 entries in memory. Show a size summary for general activity payloads over 32 KiB.
-- List the bundled native tool catalog and the same ML skill library used by inference in Debug → Pip Tools & Skills. Load both offline as app resources.
+- Show app-originated API, database, file storage, preferences, and LLM events in Settings → Developer → Developer Log. Sort the combined feed newest first. Open an entry for its structured details or original LLM trace.
+- Filter by level (`Info`, `Warning`, `Error`) and category (`API`, `Database`, `Storage`, `LLM`). Apply both filters together. Show a separate empty state when events exist and the filters match none.
+- Show HTTP status and elapsed time. Classify successful HTTP responses as info, redirects, throttling, and cancellations as warnings, and other HTTP and transport failures as errors. Show database open and save failures with elapsed time and a safe error code.
+- Redact account payloads and URL credentials, fragments, and signed query values in general activity entries. Keep up to 100 activity entries and 50 LLM traces in memory in Debug. Show a size summary for general activity payloads over 32 KiB.
+- Clear the combined feed with Clear or a successful care reset. Completions from requests and traces started before a clear stay cleared. Verify category and severity filters together, unfiltered details, and clear during an in-flight request.
+- List the bundled native tools and the same ML skill library used by inference under Settings → Developer → LLM. Load both offline as app resources.
+- Open each tool and skill for its identifier and description. Show whether a tool can change care data.
+- Show bundled examples with the caregiver message, selected action, and expected result when present. If an entry has no examples of its own, show examples that select it as the action.
 - Keep the Agent actions journal separate from the capability catalog.
 - Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.
 - Mark actions triggered by a caregiver message as reactive. Use proactive for an autonomous model action with no source message.
