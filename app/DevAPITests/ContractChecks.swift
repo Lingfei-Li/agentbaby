@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-// Build with swiftc -DDEBUG app/AgentBaby/{DevPipAPI,DevAPITestRequest,GuestPipSession,DebugActivityLog}.swift app/DevAPITests/{ContractChecks,GuestChecks}.swift -o /tmp/dev-api-checks
+// Build with swiftc -DDEBUG app/AgentBaby/{DevPipAPI,DevAPITestRequest,GuestPipSession,DebugActivityLog,PipAppHelp}.swift app/DevAPITests/{ContractChecks,GuestChecks}.swift -o /tmp/dev-api-checks
 @main
 struct ContractChecks {
     struct Failed: Error { let reason: String }
@@ -91,8 +91,42 @@ struct ContractChecks {
         } catch DevPipError.missingToken { try check(count == 2, "missing token reached the transport") }
     }
 
+    static func checkPipAppHelp() async throws {
+        let offline = try await PipAppHelp.resolve(.draft)
+        try check(offline.text == PipAppHelp.local(.draft).text, "default to bundled app help")
+
+        let recorded = DevPipAPI { request in
+            try check(request.httpMethod == "POST" && request.url?.path == "/v1/guide/help" &&
+                      request.url?.query == nil, "restrict app help to the existing route")
+            let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? NSDictionary
+            try check(body == ["schemaVersion": 1, "topic": "draft_confirmation"],
+                      "online app help must send a fixed topic and no conversation or state")
+            return try response(request, 200, [
+                "schemaVersion": 1, "replyId": "draft_edit", "text": "untrusted fixture text"
+            ])
+        }
+        let online = try await PipAppHelp.developerHelp(.draft, accessToken: "test", api: recorded)
+        try check(online.source != offline.source && online.text.contains("edit") &&
+                  !online.text.contains("untrusted fixture text"), "render only the local text for an allowed ID")
+
+        for (status, schema, replyID) in [
+            (200, 1, "track_capture"), (200, 1, "unknown"), (200, 2, "draft_edit"), (503, 1, "draft_edit")
+        ] {
+            let denied = DevPipAPI { request in
+                try response(request, status, ["schemaVersion": schema, "replyId": replyID])
+            }
+            let result = try await PipAppHelp.developerHelp(.draft, accessToken: "test", api: denied)
+            try check(result.text == offline.text && result.source == offline.source,
+                      "use bundled help for wrong-topic, unknown, invalid-version and unavailable responses")
+        }
+        let disconnected = DevPipAPI { _ in throw URLError(.notConnectedToInternet) }
+        let fallback = try await PipAppHelp.developerHelp(.draft, accessToken: "test", api: disconnected)
+        try check(fallback.text == offline.text, "use bundled help when the dev API is unreachable")
+    }
+
     static func main() async throws {
         try await checkManualRequests()
+        try await checkPipAppHelp()
         let turn = try SyntheticPipTurn()
         var count = 0
         let api = DevPipAPI { request in
@@ -161,7 +195,7 @@ struct ContractChecks {
             do { try await content.verifyManifest(); try check(!tampered, "accepted corrupted bundle") }
             catch DevPipError.invalidResponse { try check(tampered, "rejected valid bundle") }
         }
-        print("Passed manual requests, fixture, replay, error, cancellation, manifest and digest checks.")
+        print("Passed manual requests, app-help privacy and fallback, fixture, replay, error, cancellation, manifest and digest checks.")
         try await checkGuestIdentity()
 
         if CommandLine.arguments.contains("--live") {
