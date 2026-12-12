@@ -1,3 +1,5 @@
+import AVFoundation
+import MetricKit
 import SwiftUI
 
 private let pine = Color(red: 23 / 255, green: 56 / 255, blue: 44 / 255)
@@ -8,11 +10,20 @@ struct AgentBabyApp: App {
     private let replies: any PipReplyProvider
 
     init() {
+        HealthDiagnostics.begin(.app).record(.launch)
+        MXMetricManager.shared.add(NativeHealthMetrics.shared)
         CareTypography.install()
         _ = Account.amplifyConfigured
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-testUnavailableModel") {
             replies = UnavailablePipModel()
+            return
+        }
+        #endif
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-uiTesting"),
+           ProcessInfo.processInfo.arguments.contains("-testObservabilityModel") {
+            replies = ObservabilityTestModel()
             return
         }
         #endif
@@ -136,6 +147,14 @@ struct CareHome: View {
     @State private var captureBatch = CaptureBatch()
     @State private var levels: [Double] = []
     @State private var responseTask: Task<Void, Never>?
+    @State private var replyObservation: ReplyObservation?
+
+    private struct ReplyObservation {
+        let row: UUID
+        let span: HealthDiagnostics.Span
+        var feedbackSeen = false
+        var replySeen = false
+    }
     @State private var editLine: ChatLine?
     @State private var revision = ""
     @State private var savingRevision = false
@@ -166,11 +185,52 @@ struct CareHome: View {
     private var background: some View { ThemeBackdrop(forest: nightAppearance) }
 
     var body: some View {
+        presentedTabs
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                HealthDiagnostics.begin(.app).record(.memoryWarning)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification), perform: audioInterrupted)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+                HealthDiagnostics.begin(.app).record(.protectedData)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+                HealthDiagnostics.begin(.app).record(.protectedData, .unavailable)
+            }
+            .onChange(of: scene, initial: true, handleScene)
+    }
+
+    private func audioInterrupted(_ notification: Notification) {
+        guard let value = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let kind = AVAudioSession.InterruptionType(rawValue: value) else { return }
+        voice.observeInterruption(kind)
+    }
+
+    private func handleScene(_ previous: ScenePhase, _ phase: ScenePhase) {
+        let span = HealthDiagnostics.begin(.app)
+        switch phase {
+        case .active: span.record(.active)
+        case .inactive: span.record(.inactive)
+        case .background: span.record(.background)
+        @unknown default: break
+        }
+        guard previous != phase else { return }
+        if phase == .background {
+            endCapture()
+            stopReply()
+        } else if phase == .inactive && voice.recording {
+            if capturing && !voice.transcript.isEmpty { captureBatch.hear(voice.transcript) }
+            voice.stop(interrupted: true)
+        } else if phase == .active && capturing && !voice.recording && voice.message == nil {
+            voice.start()
+        }
+    }
+
+    private var presentedTabs: some View {
         TabView(selection: Binding(get: { tab }, set: { destination in
             if capturing { endCapture() }
             tab = destination
         })) {
-            chatPage
+            captureHome
                 .tabItem { Label("Chat", systemImage: "bubble.left") }
                 .tag(Tab.track)
             timelinePage
@@ -245,7 +305,7 @@ struct CareHome: View {
                                                 InferenceModelPreferencePicker(model: $llmInferenceModel)
                                                     .accessibilityIdentifier("llmInferenceModelPicker")
                                             } footer: {
-                                                Text("API models open a synthetic test chat. Use SmolLM2 for private care chat.")
+                                                Text("API choices apply to synthetic samples in Dev API. Chat uses on-device inference.")
                                             }
                                             NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
                                             NavigationLink("Skills") { PipCapabilityCatalogView(kind: .skills) }.frame(minHeight: 48)
@@ -255,12 +315,14 @@ struct CareHome: View {
                                         .modifier(ThemedPage())
                                         .developerCopyAll {
                                             [String(localized: llmInferenceModel.label),
-                                             String(localized: "API models open a synthetic test chat. Use SmolLM2 for private care chat.")].joined(separator: "\n")
+                                             String(localized: "API choices apply to synthetic samples in Dev API. Chat uses on-device inference.")].joined(separator: "\n")
                                         }
                                     }.frame(minHeight: 48)
                                     NavigationLink("Developer Log") { DebugActivityView() }.frame(minHeight: 48)
                                     NavigationLink("API Testing") { DevAPITestView(account: account) }.frame(minHeight: 48)
-                                    NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
+                                    NavigationLink("Dev API") {
+                                        DevPipView(account: account, model: llmInferenceModel.devAPIModel)
+                                    }.frame(minHeight: 48)
                                     DataInspectorLinks(store: store, reset: resetSampleData, cameraPaused: $cameraPaused,
                                                        nightAppearance: $nightAppearance, showSuggestions: $showSuggestions,
                                                        llmInferenceModel: $llmInferenceModel)
@@ -357,14 +419,6 @@ struct CareHome: View {
                 reviewing = nil
             }
             if selected != .guide { showingHistory = false }
-        }
-        .onChange(of: scene) { _, phase in
-            if phase == .background { endCapture(); stopReply() }
-            else if phase == .inactive && voice.recording {
-                if capturing && !voice.transcript.isEmpty { captureBatch.hear(voice.transcript) }
-                voice.stop()
-            }
-            else if phase == .active && capturing && !voice.recording && voice.message == nil { voice.start() }
         }
         .onChange(of: route) { _, current in
             if current != .manual { activityQuery = "" }
@@ -464,20 +518,6 @@ struct CareHome: View {
 
     private var shouldPreview: Bool {
         capturing && scene == .active && route == nil && !cameraPaused && !composing
-    }
-
-    @ViewBuilder private var chatPage: some View {
-        #if DEBUG
-        if let model = llmInferenceModel.devAPIModel {
-            NavigationStack {
-                DevPipChatView(account: account, model: model, modelLabel: llmInferenceModel.label)
-            }.id(model)
-        } else {
-            captureHome
-        }
-        #else
-        captureHome
-        #endif
     }
 
     private var captureHome: some View {
@@ -669,8 +709,17 @@ struct CareHome: View {
         ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
             let next = lines.indices.contains(index + 1) ? lines[index + 1].date : nil
             let sharedTime = next.map { Calendar.current.isDate(line.date, equalTo: $0, toGranularity: .minute) } ?? false
-            chatRow(line, timestamp: sharedTime ? nil : line.date)
-                .id(ChatScrollTarget.message(line.id))
+            let row = chatRow(line, timestamp: sharedTime ? nil : line.date)
+            Group {
+                if let observation = replyObservation, observation.row == line.id {
+                    row.modifier(ReplyRowObservation(
+                        revision: observation.span.id, isPending: pendingProse == line.id, hasReply: !line.text.isEmpty,
+                        onVisible: { observeReplyRow(line.id, pending: pendingProse == line.id, hasReply: !line.text.isEmpty) }
+                    ))
+                } else {
+                    row
+                }
+            }.id(ChatScrollTarget.message(line.id))
         }
     }
 
@@ -1036,10 +1085,11 @@ struct CareHome: View {
     }
 
     private func offer(_ kind: CareKind) {
-        guard !store.hasUnresolvedOffer(kind) else { return }
-        let item = CaptureOffer(kind: kind)
-        do { try store.appendChat([ChatLine(caregiver: false, text: String(localized: item.message), offer: kind)]) }
-        catch { feedback = "Couldn’t update your care log. Try again." }
+        do {
+            guard try !store.hasUnresolvedOffer(kind) else { return }
+            let item = CaptureOffer(kind: kind)
+            try store.appendChat([ChatLine(caregiver: false, text: String(localized: item.message), offer: kind)])
+        } catch { feedback = "Couldn’t update your care log. Try again." }
     }
 
     private func resolve(_ line: ChatLine, item: CaptureOffer, accept: Bool) {
@@ -1066,15 +1116,7 @@ struct CareHome: View {
         }
     }
 
-    @ViewBuilder private var sharedComposer: some View {
-        #if DEBUG
-        if llmInferenceModel.devAPIModel == nil { localComposer }
-        #else
-        localComposer
-        #endif
-    }
-
-    private var localComposer: some View {
+    private var sharedComposer: some View {
         VStack(spacing: 0) {
             if composing && showSuggestions {
                 suggestions.background { KeyboardDismissalExclusion() }
@@ -1241,14 +1283,24 @@ struct CareHome: View {
         guard !submitted.isEmpty else { return }
         tab = .track
         stopReply()
+        let span = HealthDiagnostics.begin(.turn)
+        span.record(.submit, .started)
         let line = ChatLine(caregiver: true, text: submitted)
         let placeholder = ChatLine(caregiver: false, text: "")
-        let prior = PipConversation.trackingContext(store.recentChat(limit: 6))
-        let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(submitted.prefix(1200)))],
-                                 lastEntryKind: store.lastChatEntry?.kind, composerSelections: submitted == composerSelectionText ? composerSelections : [])
+        let request: PipRequest
         do {
-            try store.beginMessage(line, reply: placeholder)
-        } catch { feedback = "Couldn’t send your message. Try again."; return }
+            request = try HealthDiagnostics.$turn.withValue(span) {
+                let prior = PipConversation.trackingContext(try store.recentChat(limit: 6))
+                try store.beginMessage(line, reply: placeholder)
+                return PipRequest(conversation: prior + [.init(role: .caregiver, text: String(submitted.prefix(1200)))],
+                                  lastEntryKind: store.lastChatEntry?.kind,
+                                  composerSelections: submitted == composerSelectionText ? composerSelections : [])
+            }
+        } catch {
+            span.record(.finished, .failed, failure: CareDatabase.diagnosticFailure(error))
+            feedback = "Couldn’t send your message. Try again."
+            return
+        }
         if clearComposer { text = ""; composerSelections = []; composerSelectionText = "" }
         feedback = nil
         inputFeedback = nil
@@ -1256,30 +1308,40 @@ struct CareHome: View {
         route = nil
         respondingTo = placeholder.id
         pendingProse = placeholder.id
+        replyObservation = .init(row: placeholder.id, span: span)
         responseTask = Task {
-            defer { if respondingTo == placeholder.id { respondingTo = nil; pendingProse = nil } }
-            do {
-                if let message = PipConversation.localTrackingResponse(to: submitted, store: store, now: line.date) {
-                    try Task.checkCancellation()
-                    guard respondingTo == placeholder.id else { return }
-                    try store.updateReply(placeholder.id, text: message, agentAction: "localTrackingReply", verifiedTrackingReply: true)
-                    return
+            await HealthDiagnostics.$turn.withValue(span) {
+                defer { if respondingTo == placeholder.id { respondingTo = nil; pendingProse = nil } }
+                do {
+                    let validationStart = ContinuousClock.now
+                    if let message = PipConversation.localTrackingResponse(to: submitted, store: store, now: line.date) {
+                        try Task.checkCancellation()
+                        guard respondingTo == placeholder.id else { return }
+                        span.record(.validation, since: validationStart)
+                        try store.updateReply(placeholder.id, text: message, agentAction: "localTrackingReply", verifiedTrackingReply: true)
+                        span.record(.finished)
+                        return
+                    }
+                    let result = try await replies.tracedReply(to: request, id: placeholder.id, source: "Chat")
+                    guard !Task.isCancelled, respondingTo == placeholder.id else {
+                        span.record(.provider, .discarded)
+                        finishTrace(placeholder.id, outcome: .discarded)
+                        return
+                    }
+                    try PipConversation.finish(result, in: store, line: line, replyID: placeholder.id)
+                    finishTrace(placeholder.id, outcome: .completed, replyID: placeholder.id)
+                    span.record(.finished)
+                } catch {
+                    guard !Task.isCancelled, respondingTo == placeholder.id else {
+                        span.record(.provider, .discarded)
+                        finishTrace(placeholder.id, outcome: .discarded, error: error)
+                        return
+                    }
+                    do { try PipConversation.fail(in: store, replyID: placeholder.id) }
+                    catch { feedback = "Couldn’t send your message. Try again." }
+                    finishTrace(placeholder.id, outcome: .failed, replyID: placeholder.id, error: error)
+                    span.record(.finished, .failed, failure: CareDatabase.diagnosticFailure(error))
                 }
-                let result = try await replies.tracedReply(to: request, id: placeholder.id, source: "Chat")
-                guard !Task.isCancelled, respondingTo == placeholder.id else {
-                    finishTrace(placeholder.id, outcome: .discarded)
-                    return
-                }
-                try PipConversation.finish(result, in: store, line: line, replyID: placeholder.id)
-                finishTrace(placeholder.id, outcome: .completed, replyID: placeholder.id)
-            } catch {
-                guard !Task.isCancelled, respondingTo == placeholder.id else {
-                    finishTrace(placeholder.id, outcome: .discarded, error: error)
-                    return
-                }
-                do { try PipConversation.fail(in: store, replyID: placeholder.id) }
-                catch { feedback = "Couldn’t send your message. Try again." }
-                finishTrace(placeholder.id, outcome: .failed, replyID: placeholder.id, error: error)
             }
         }
     }
@@ -1289,38 +1351,65 @@ struct CareHome: View {
         guard revised != line.text else { editLine = nil; return }
         defer { if editLine?.id == line.id { savingRevision = false } }
         let traceID = UUID()
-        do {
-            let edit = try store.prepareEdit(line.id)
-            let prior = PipConversation.trackingContext(store.recentChat(limit: 6, before: line.id))
-            let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(revised.prefix(1200)))],
-                                     lastEntryKind: edit.previousEntry?.kind)
-            if let message = PipConversation.localTrackingResponse(to: revised, store: store, entries: edit.entries, now: edit.submittedAt) {
-                try Task.checkCancellation()
-                guard editLine?.id == line.id else { return }
-                try store.commitEdit(edit, text: revised, entries: [], reply: message, agentAction: "localTrackingReply",
+        let span = HealthDiagnostics.begin(.replay)
+        span.record(.submit, .started)
+        await HealthDiagnostics.$turn.withValue(span) {
+            do {
+                let edit = try store.prepareEdit(line.id)
+                let prior = PipConversation.trackingContext(try store.recentChat(limit: 6, before: line.id))
+                let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(revised.prefix(1200)))],
+                                         lastEntryKind: edit.previousEntry?.kind)
+                let validationStart = ContinuousClock.now
+                if let message = PipConversation.localTrackingResponse(to: revised, store: store, entries: edit.entries, now: edit.submittedAt) {
+                    try Task.checkCancellation()
+                    guard editLine?.id == line.id else { return }
+                    span.record(.validation, since: validationStart)
+                    try store.commitEdit(edit, text: revised, entries: [], reply: message, agentAction: "localTrackingReply",
+                                         verifiedTrackingReply: true)
+                    replyObservation = .init(row: edit.replyID, span: span)
+                    span.record(.finished)
+                    editLine = nil
+                    return
+                }
+                let result = try await replies.tracedReply(to: request, id: traceID, source: "Message edit")
+                guard !Task.isCancelled, editLine?.id == line.id else {
+                    span.record(.finished, Task.isCancelled ? .cancelled : .discarded)
+                    finishTrace(traceID, outcome: .discarded)
+                    return
+                }
+                let outcome = try PipConversation.interpret(result, store: store, submitted: revised, previous: edit.previousEntry,
+                                            now: edit.submittedAt, lookupEntries: edit.entries)
+                try store.commitEdit(edit, text: revised, entries: outcome.entries, reply: outcome.message, agentAction: result.actionName,
                                      verifiedTrackingReply: true)
+                replyObservation = .init(row: edit.replyID, span: span)
+                finishTrace(traceID, outcome: .completed, replyID: edit.replyID)
+                span.record(.finished)
                 editLine = nil
-                return
+            } catch {
+                guard !Task.isCancelled, editLine?.id == line.id else {
+                    span.record(.finished, Task.isCancelled ? .cancelled : .discarded)
+                    finishTrace(traceID, outcome: .discarded, error: error)
+                    return
+                }
+                span.record(.finished, .failed, failure: CareDatabase.diagnosticFailure(error))
+                finishTrace(traceID, outcome: .failed, error: error)
+                editError = (error as? LocalizedError)?.errorDescription ?? "Couldn’t apply the edit. Your original message and records are still here."
             }
-            let result = try await replies.tracedReply(to: request, id: traceID, source: "Message edit")
-            guard !Task.isCancelled, editLine?.id == line.id else {
-                finishTrace(traceID, outcome: .discarded)
-                return
-            }
-            let outcome = try PipConversation.interpret(result, store: store, submitted: revised, previous: edit.previousEntry,
-                                        now: edit.submittedAt, lookupEntries: edit.entries)
-            try store.commitEdit(edit, text: revised, entries: outcome.entries, reply: outcome.message, agentAction: result.actionName,
-                                 verifiedTrackingReply: true)
-            finishTrace(traceID, outcome: .completed, replyID: edit.replyID)
-            editLine = nil
-        } catch {
-            guard !Task.isCancelled, editLine?.id == line.id else {
-                finishTrace(traceID, outcome: .discarded, error: error)
-                return
-            }
-            finishTrace(traceID, outcome: .failed, error: error)
-            editError = (error as? LocalizedError)?.errorDescription ?? "Couldn’t apply the edit. Your original message and records are still here."
         }
+    }
+
+    private func observeReplyRow(_ id: UUID, pending: Bool, hasReply: Bool) {
+        guard tab == .track, scene == .active, var observation = replyObservation, observation.row == id else { return }
+        if pending, !observation.feedbackSeen {
+            observation.span.record(.feedbackRow)
+            observation.feedbackSeen = true
+        } else if !pending, hasReply, !observation.replySeen {
+            observation.span.record(.replyRow)
+            observation.replySeen = true
+        } else {
+            return
+        }
+        replyObservation = observation
     }
 
     private func finishTrace(_ id: UUID, outcome: PipTraceOutcome, replyID: UUID? = nil, error: Error? = nil) {
@@ -1331,6 +1420,10 @@ struct CareHome: View {
     }
 
     private func stopReply() {
+        if let row = respondingTo, replyObservation?.row == row {
+            replyObservation?.span.record(.finished, .cancelled)
+            replyObservation = nil
+        }
         responseTask?.cancel()
         responseTask = nil
         pendingProse = nil
@@ -1376,8 +1469,8 @@ struct CareHome: View {
                     Button("Clear simulator data", role: .destructive) {
                         do {
                             try store.resetSimulatorData()
-                            DebugActivity.shared.clear()
-                            PipTraceLog.shared.clear()
+                            clearDetailedDiagnostics()
+                            stopReply()
                             cameraPaused = false
                             nightAppearance = AppPreference.nightAppearance.defaultValue
                             showSuggestions = true
@@ -1476,8 +1569,7 @@ struct CareHome: View {
     private func resetSampleData() throws {
         try store.resetToSampleData()
         #if DEBUG
-        DebugActivity.shared.clear()
-        PipTraceLog.shared.clear()
+        clearDetailedDiagnostics()
         #endif
         chatScrollTarget = nil
         stopReply()
@@ -1492,6 +1584,13 @@ struct CareHome: View {
         calendarSession = UUID()
         calendarDate = .now
     }
+
+    #if DEBUG
+    private func clearDetailedDiagnostics() {
+        PipTraceLog.shared.clear()
+        DebugActivity.shared.clear()
+    }
+    #endif
 
     private var timelinePage: some View {
         let sample = store.calendarSample
@@ -1915,5 +2014,31 @@ struct CareHome: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+private struct ReplyRowObservation: ViewModifier {
+    let revision: UInt64
+    let isPending: Bool
+    let hasReply: Bool
+    let onVisible: () -> Void
+    @State private var isVisible = false
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content
+                .onScrollVisibilityChange(threshold: 0.1) { visible in
+                    isVisible = visible
+                    if visible { onVisible() }
+                }
+                .onChange(of: revision) { _, _ in if isVisible { onVisible() } }
+                .onChange(of: isPending) { _, _ in if isVisible { onVisible() } }
+                .onChange(of: hasReply) { _, _ in if isVisible { onVisible() } }
+        } else {
+            content.onAppear(perform: onVisible)
+                .onChange(of: isPending) { _, _ in onVisible() }
+                .onChange(of: revision) { _, _ in onVisible() }
+        }
     }
 }

@@ -65,6 +65,12 @@ final class DebugCenterTests: XCTestCase {
         app.buttons["Developer"].tap()
         app.buttons["LLM"].tap()
         XCTAssertEqual(picker.value as? String, "API · Kimi K3.1 Pro")
+        app.tabBars.buttons["Chat"].tap()
+        XCTAssertTrue(app.textFields["homeNote"].isHittable)
+        app.tabBars.buttons["Settings"].tap()
+        app.navigationBars.buttons["Developer"].tap()
+        app.buttons["Dev API"].tap()
+        XCTAssertTrue(app.staticTexts["accounts/fireworks/models/kimi-k3p1-pro"].exists)
         app.navigationBars.buttons["Developer"].tap()
         app.buttons["App Preferences"].tap()
         let storedModel = app.descendants(matching: .any)["inspectorPreference-llm_inference_model"]

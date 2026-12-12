@@ -15,9 +15,9 @@ enum AppPreference: String {
         case apiKimi = "api_kimi_k3.1_pro"
 
         #if DEBUG
-        var devAPIModel: DevAPITestRequest.Model? {
+        var devAPIModel: DevAPITestRequest.Model {
             switch self {
-            case .localSmolLM2: nil
+            case .localSmolLM2: .serverDefault
             case .apiDeepSeek: .deepSeek
             case .apiKimi: .kimi
             }

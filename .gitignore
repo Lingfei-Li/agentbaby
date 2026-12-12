@@ -1,4 +1,5 @@
 .aws-sam/
 target/
 app/LocalModel/Artifacts/
+
 /.derivedData/

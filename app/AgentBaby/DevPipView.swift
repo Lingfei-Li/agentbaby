@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DevPipView: View {
     let account: Account
+    let model: DevAPITestRequest.Model
     private enum Identity { case account, developerToken, guest }
     private struct Sample {
         let turn: SyntheticPipTurn
@@ -41,6 +42,7 @@ struct DevPipView: View {
             }
             Section {
                 Text(SyntheticPipTurn.fixture)
+                Text(verbatim: model.modelIdentifier).font(CareTypography.footnote)
                 if !AppleGuestAppAttest.isSupported {
                     Text("Guest samples require App Attest on an iPhone. Local Pip is available.")
                 } else if signedInIdentity != nil {
@@ -52,7 +54,7 @@ struct DevPipView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Button("Start new sample") {
                             guard let sampleIdentity else { return }
-                            do { start(.run(Sample(turn: try SyntheticPipTurn(), identity: sampleIdentity))) }
+                            do { start(.run(Sample(turn: try SyntheticPipTurn(model: model), identity: sampleIdentity))) }
                             catch { status = "Could not prepare the sample." }
                         }
                         .disabled(sampleIdentity == nil)
@@ -91,7 +93,7 @@ struct DevPipView: View {
     }
 
     private var sampleText: String {
-        var lines = [SyntheticPipTurn.fixture]
+        var lines = [SyntheticPipTurn.fixture, model.modelIdentifier]
         if !AppleGuestAppAttest.isSupported {
             lines.append(String(localized: "Guest samples require App Attest on an iPhone. Local Pip is available."))
         } else if signedInIdentity != nil {
@@ -139,7 +141,16 @@ struct DevPipView: View {
             }
         } catch let DevPipError.service(status, code, retryAfter) {
             switch status {
-            case 429, 503:
+            case 429:
+                let wait = retryAfter.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 1
+                delay = wait
+                if wait >= 60 {
+                    let retryTime = Date().addingTimeInterval(wait).formatted(date: .abbreviated, time: .shortened)
+                    message = "Dev API rate limit reached. Try again at \(retryTime)."
+                } else {
+                    message = "Dev API rate limit reached. Try again shortly."
+                }
+            case 503:
                 delay = retryAfter ?? 1
                 message = "The dev gateway is busy. Try again later. Local Pip is available."
             case 404:

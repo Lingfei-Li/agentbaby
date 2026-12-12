@@ -480,12 +480,11 @@ flowchart LR
 
 - In debug builds, open Settings → Developer for API Testing, Dev API, Developer Log, and LLM.
 - Open Database, File storage, and App Preferences directly from Developer.
-- Keep the local composer on Settings and Account when SmolLM2 is selected. Leave it off Developer screens so buttons and input fields stay clear of the tab bar.
+- Keep the composer on Settings and Account. Leave it off Developer screens so buttons and input fields stay clear of the tab bar.
 - In Settings → Developer → LLM, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
-- Open a separate API test chat in the Chat tab when the Developer picker selects an API model. Default to SmolLM2 for private care chat.
-- Send only the submitted synthetic text through the dev gateway. Map the stored Kimi choice to `kimi_k3.1_pro` and show the API model and latency in Traces.
-- Require sign-in to send test prompts. Keep writes, attachments, and the private care composer outside API test chat.
-- Show gateway errors in API test chat. Honor Retry-After for rate limits and keep the selected API model.
+- Offer `api_deepseek_v4.1_flash` and `api_kimi_k3.1_pro` alongside the local option. Keep the Chat conversation, composer, and on-device inference available for all choices.
+- Apply the selected API model to new synthetic samples in Settings → Developer → Dev API. Map Kimi to `kimi_k3.1_pro`. Use the server default for these samples when SmolLM2 is selected.
+- Display the selected model in Dev API and show the next available time when the dev gateway returns a rate limit.
 - Verify all three options are selectable in the LLM menu and the selected value survives relaunch.
 - Open Developer → LLM for separate Tools, Skills, and Traces screens.
 - List the local care records under Database and the app files under File storage.
@@ -506,7 +505,7 @@ flowchart LR
 
 - Keep up to 50 recent LLM interactions in memory in debug builds. Clear them when the caregiver clears Traces or resets local care.
 - Show each request, bounded conversation context, composer selections, model prompts, routing and extraction stages, outputs, and timings. Show the visible reply or failure when the app applies a turn.
-- Include message replays and synthetic Dev API turns. Exclude HTTP credentials. Keep trace contents local to the debug viewer and out of release builds and external logs.
+- Show the inference path, model when available, and elapsed time. Include message replays and synthetic Dev API turns. Exclude HTTP credentials. Keep trace contents local to the debug viewer and out of release builds and external logs.
 
 ## Copying Developer text
 
@@ -548,3 +547,21 @@ flowchart LR
 - Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.
 - Mark actions triggered by a caregiver message as reactive. Use proactive for an autonomous model action with no source message.
 - Write reactive journal rows atomically with their reply or care changes. Keep older edit history readable.
+
+## Native iOS observability
+
+- Use the [shared local development bundle ID](https://github.com/Lingfei-Li/agentbaby/blob/main/coding-agent-setup/ios/agent.md#local-development-bundle-id) for local verification. Read the built app's bundle ID for simulator container access and retain the stable `com.agentbaby.ios.health` logging subsystem.
+
+- Keep a fixed-size, process-local buffer of up to 256 health events in Debug and Release. Use an ephemeral operation number assigned by the process to correlate stages. Emit the same fixed fields as local OS log events and signposts.
+- Allow only app-defined operation, stage, outcome and error class values. Allow elapsed milliseconds, trusted numeric system error and HTTP status codes, bounded attempt numbers and retry intervals. Keep paths, private record identifiers, media, transcripts, arbitrary error text, credentials and request bodies out of health events.
+- Record startup directory, database open, migration and initial-read stages. Record failed reads with stable codes even where a caller needs a fallback for display. Propagate real read errors at care-write and inference boundaries. Measure commit separately from in-memory application. Keep transaction rollback and the originating error.
+- Clear both detailed Debug logs after a successful local care reset. Invalidate pending Debug writes from the old sessions. Keep the content-free health events for process diagnosis.
+- Strip URL user info and fragments even when there is no query. Keep only the existing region and locale query fields with their supported formats. Limit activity work by input size, traversal depth and node count before rendering. Keep at most 100 activity entries. Bound general activity details to 32 KiB each. Preserve the exact manual API tester exchanges under the existing [manual testing contract](#manual-ios-api-testing).
+- Bound traces to 50 entries and 64 KiB per entry. Record a size omission when details exceed the limit. Keep both detailed Debug views out of Release.
+- Record turn submission, feedback row appearance, provider execution, cold model load, generation, validation, commit and state application separately. Measure SwiftUI reply row appearance where it occurs. Treat row appearance as a UI observation and use external device measurements for display latency.
+- Record camera and voice permission, readiness, first usable result, failures, interruptions and stop. Bound repeated frame errors. Keep bridge transport classes content-free.
+- Record account and Dev API attempts, status, allowed service classes, retry waits and cancellation. Record Keychain operation and OSStatus without any identifier or value.
+- Read and format database inspection on a background task with its own read-only SQLite connection. Keep a consistent read snapshot during database inspection. Show only a stable failure code in the inspector.
+- Receive native metric and diagnostic reports through MetricKit. Emit numeric totals only. Follow the [local triage runbook](ios-observability-runbook.md) for symbolication and evidence handling.
+- Engineering approved the content-free event schema, independent operation IDs and local retention for this implementation. Coordinate storage with Engineering, model timing with ML Engineering and capture timing with Interaction Mode during review.
+- Run [the observability checks](ios-observability-runbook.md#verification) in Debug and Release. Record simulator and hardware results separately.

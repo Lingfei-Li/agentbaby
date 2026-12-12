@@ -50,6 +50,7 @@ final class DebugActivity {
         let sections: [DeveloperTextSection]?
     }
 
+    nonisolated static let maximumBytes = 32_768
     static let shared = DebugActivity()
     private(set) var entries: [Entry] = []
     @ObservationIgnored private(set) var session = UUID()
@@ -95,39 +96,99 @@ final class DebugActivity {
         return sensitive.contains { key.contains($0) }
     }
 
-    private static func sanitize(_ value: Any) -> Any {
-        if let object = value as? [String: Any] {
-            return object.reduce(into: [String: Any]()) { result, field in
-                result[field.key] = isSensitiveKey(field.key) ? "[redacted]" : sanitize(field.value)
+    struct LimitedPayload {
+        static let omission = "{\n  \"omitted\": \"Payload exceeds 32 KiB or diagnostic structure limits\"\n}"
+        private static let sensitive = ["token", "password", "authorization", "cookie", "secret", "credential",
+                                        "signature", "signedurl", "privatekey"]
+        private var remainingNodes = 512
+        private var remainingBytes: Int
+
+        init(bytes: Int) { remainingBytes = bytes }
+
+        mutating func sanitize(_ value: Any, depth: Int = 0) throws -> Any {
+            guard depth <= 10, remainingNodes > 0 else { throw Oversized() }
+            remainingNodes -= 1
+            if let object = value as? [String: Any] {
+                guard object.count <= remainingNodes else { throw Oversized() }
+                var result: [String: Any] = [:]
+                for (key, field) in object {
+                    try consume(key)
+                    let sensitive = DebugActivity.isSensitiveKey(key)
+                    result[key] = sensitive ? "[redacted]" : try sanitize(field, depth: depth + 1)
+                }
+                return result
             }
+            if let array = value as? [Any] {
+                guard array.count <= remainingNodes else { throw Oversized() }
+                return try array.map { try sanitize($0, depth: depth + 1) }
+            }
+            if let url = value as? URL {
+                try consume(url.absoluteString)
+                return DebugActivity.safeURL(url)
+            }
+            if let string = value as? String {
+                try consume(string)
+                if let url = URLComponents(string: string), url.host != nil {
+                    return DebugActivity.safeURL(url)
+                }
+            }
+            return value
         }
-        if let array = value as? [Any] { return array.map(sanitize) }
-        if let string = value as? String, let url = URLComponents(string: string),
-           url.host != nil { return safeURL(url.url) }
-        return value
+
+        private mutating func consume(_ value: String) throws {
+            let bytes = value.utf8.prefix(remainingBytes + 1).count
+            guard bytes <= remainingBytes else { throw Oversized() }
+            remainingBytes -= bytes
+        }
     }
 
-    static func pretty(_ value: Any, maximumBytes: Int? = nil) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: sanitize(value), options: [.prettyPrinted, .sortedKeys, .fragmentsAllowed]) else {
+    private struct Oversized: Error {}
+
+    nonisolated static func pretty(_ value: Any, maximumBytes: Int = maximumBytes) -> String {
+        var payload = LimitedPayload(bytes: maximumBytes)
+        do {
+            let sanitized = try payload.sanitize(value)
+            let data = try JSONSerialization.data(withJSONObject: sanitized, options: [.prettyPrinted, .sortedKeys, .fragmentsAllowed])
+            if data.count > maximumBytes { return LimitedPayload.omission }
+            return String(decoding: data, as: UTF8.self)
+        } catch is Oversized {
+            return LimitedPayload.omission
+        } catch {
             return "Payload unavailable."
         }
-        if let maximumBytes, data.count > maximumBytes { return "{\n  \"omitted\": \"Payload exceeds 32 KiB\",\n  \"bytes\": \(data.count)\n}" }
-        return String(decoding: data, as: UTF8.self)
     }
 
     nonisolated private static func safeURL(_ url: URL?) -> String {
-        guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return "" }
+        guard let url, let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return "" }
+        return safeURL(components)
+    }
+
+    nonisolated private static func safeURL(_ url: URLComponents) -> String {
+        var components = url
         components.user = nil
         components.password = nil
         components.fragment = nil
-        components.queryItems = components.queryItems?.filter { ["region", "locale"].contains($0.name) }
-        if components.queryItems?.isEmpty == true { components.queryItems = nil }
+        let allowed = components.queryItems?.filter { item in
+            guard let value = item.value, value.utf8.prefix(6).count <= 5 else { return false }
+            let bytes = Array(value.utf8)
+            switch item.name {
+            case "region": return bytes.count == 2 && bytes.allSatisfy { (65...90).contains($0) }
+            case "locale":
+                let pieces = value.split(separator: "-", omittingEmptySubsequences: false)
+                return (1...2).contains(pieces.count)
+                    && pieces[0].utf8.count == 2 && pieces[0].utf8.allSatisfy { (97...122).contains($0) }
+                    && (pieces.count == 1 || (pieces[1].utf8.count == 2 && pieces[1].utf8.allSatisfy { (65...90).contains($0) }))
+            default: return false
+            }
+        }
+        components.queryItems = allowed?.isEmpty == false ? allowed : nil
         return components.string ?? ""
     }
 
-    nonisolated private static func payload(_ data: Data?, redactAccount: Bool) -> Any {
+    nonisolated static func payload(_ data: Data?, redactAccount: Bool = false) -> Any {
         guard !redactAccount else { return "[redacted account payload]" }
         guard let data, !data.isEmpty else { return NSNull() }
+        guard data.count <= maximumBytes else { return ["omitted": "Payload exceeds 32 KiB", "bytes": data.count] as [String: Any] }
         return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? ["bytes": data.count]
     }
 
@@ -150,7 +211,7 @@ final class DebugActivity {
             let cancelled = error is CancellationError || (error as? URLError)?.code == .cancelled
             await shared.recordRequest(title, level: cancelled ? .warning : .error, [
                 "url": url, "method": request.httpMethod ?? "GET", "request": payload(request.httpBody, redactAccount: redactAccount),
-                "elapsed": start.duration(to: .now).description, "errorDomain": failure.domain, "errorCode": failure.code
+                "elapsed": start.duration(to: .now).description, "errorClass": HealthDiagnostics.Failure.classify(error).kind.rawValue, "errorCode": failure.code
             ], session: logSession)
             throw error
         }

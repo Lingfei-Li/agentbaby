@@ -28,11 +28,12 @@
 - Record any replacement worktree or simulator here before using it.
 - Use the shared local development bundle ID from the [signing handoff](../../coding-agent-setup/ios/dev-signing-handoff.md).
 - Check the built `CFBundleIdentifier` before installing or launching the app.
+- Keep normal simulator code signing enabled for verification. Use `CODE_SIGN_IDENTITY=-` for local ad-hoc signing so account browser checks can run.
 
 | Resource | Assigned value |
 | --- | --- |
 | Worktree | `/Users/rouyiding/.codex/worktrees/ios-observability/AgentBaby` |
-| Branch | `codex/ios-developer-log-handoff` |
+| Branch | `codex/ios-observability-implementation` |
 | DerivedData | `/Users/rouyiding/.codex/worktrees/ios-observability/AgentBaby/.derivedData` |
 | Simulator | AgentBaby iOS Observability |
 | Device | iPhone 18 Pro · iOS 27.2 |

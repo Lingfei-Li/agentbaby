@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-// Build with swiftc -DDEBUG app/AgentBaby/{DevPipAPI,DevAPITestRequest,GuestPipSession,DebugActivityLog}.swift app/DevAPITests/{ContractChecks,GuestChecks}.swift -o /tmp/dev-api-checks
+// Build with swiftc -DDEBUG app/AgentBaby/{DevPipAPI,DevAPITestRequest,GuestPipSession,DebugActivityLog,HealthDiagnostics}.swift app/DevAPITests/{ContractChecks,GuestChecks}.swift -o /tmp/dev-api-checks
 @main
 struct ContractChecks {
     struct Failed: Error { let reason: String }
@@ -92,14 +92,13 @@ struct ContractChecks {
     }
 
     static func checkSelectedModelTurns() async throws {
-        let input = "Why does the Moon have phases?"
         for (model, selector) in [(DevAPITestRequest.Model.kimi, "kimi_k3.1_pro"),
                                   (.deepSeek, "api_deepseek_v4.1_flash")] {
-            let turn = try SyntheticPipTurn(input: input, model: model)
+            let turn = try SyntheticPipTurn(model: model)
             let api = DevPipAPI { request in
                 let body = try JSONDecoder().decode([String: String].self, from: request.httpBody!)
-                try check(body == ["turnId": turn.id, "input": input, "model": selector],
-                          "send only the synthetic prompt and selected API model")
+                try check(body == ["turnId": turn.id, "input": SyntheticPipTurn.fixture, "model": selector],
+                          "send the synthetic fixture with the selected API model")
                 return try response(request, 200, ["turnId": turn.id, "output": "Test response"])
             }
             guard case .completed("Test response") = try await api.run(turn, token: "test") else {
@@ -110,7 +109,6 @@ struct ContractChecks {
 
     static func main() async throws {
         try await checkManualRequests()
-        try await checkSelectedModelTurns()
         let turn = try SyntheticPipTurn()
         var count = 0
         let api = DevPipAPI { request in
@@ -127,6 +125,13 @@ struct ContractChecks {
         if case let .completed(text) = try await api.run(turn, token: "test") {
             try check(count == 2 && text == "A synthetic answer.", "pending replay")
         } else { throw Failed(reason: "expected completion") }
+        let observed = HealthDiagnostics.snapshot()
+        guard let firstAttempt = observed.first(where: { $0.stage == .attempt }) else { throw Failed(reason: "missing attempt chain") }
+        let events = observed.filter { $0.id == firstAttempt.id }
+        try check(events.filter { $0.stage == .attempt }.compactMap(\.attempt) == [1, 2], "attempt correlation")
+        try check(events.contains { $0.stage == .retry && $0.outcome == .success && $0.value == 1_000 },
+                  "retry delay missing")
+        try await checkSelectedModelTurns()
         do {
             _ = try await api.run(turn, token: "")
             throw Failed(reason: "missing token accepted")
@@ -162,6 +167,8 @@ struct ContractChecks {
             _ = try await canceled.value
             throw Failed(reason: "delivered canceled result")
         } catch is CancellationError {}
+        try check(HealthDiagnostics.snapshot().contains { $0.stage == .attempt && $0.outcome == .cancelled },
+                  "attempt cancellation missing")
 
         for tampered in [false, true] {
             let bytes = Data("synthetic".utf8)
