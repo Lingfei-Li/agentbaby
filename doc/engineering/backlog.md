@@ -33,7 +33,9 @@
 
 ## Identity
 
-- **P1 · Client and template prepared, dev activation pending · Sign in with Apple through Cognito.** Enable the Apple provider in Oregon dev. Verify first and repeat sign-in, Hide My Email, Pip access, refresh, and sign-out. [Identity spec](specs-identity.md#sign-in-with-apple-via-cognito)
+- **P1 · Setup blocked · WeChat login.** Obtain an approved WeChat Open Platform mobile application, login eligibility, AppID, and a backend-only AppSecret. Resolve paid-team Associated Domains support and a controlled HTTPS callback domain. Review the backend bridge with iOS Integration before implementation. Verify first and repeat sign-in, state and replay rejection, refresh, sign-out, account separation, and guest data retention. [Setup guide](wechat-login-setup.md) · [Identity preparation](specs-identity.md#wechat-login-preparation)
+
+- **P1 · Deferred by user · Sign in with Apple through Cognito.** Client and template are prepared. Resume after Apple Developer Program enrollment; keep the provider and iOS flag disabled. Verify first and repeat sign-in, Hide My Email, Pip access, refresh, and sign-out. [Identity spec](specs-identity.md#sign-in-with-apple-via-cognito)
 
 - **P1 · Backend verified in dev, iOS checked with stubs · Guest cloud inference for iOS dev.** Test Apple registration, assertion renewal, and same-turn replay on a physical iPhone with an App Attest development profile. [Native checks](specs-identity.md#native-dev-verification) · [Live backend checks](specs-identity.md#oregon-dev-release)
 
