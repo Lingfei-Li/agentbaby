@@ -56,7 +56,7 @@
 - Use five liquid-glass tabs in order: Chat, Timeline, Guide, Memory, Settings.
 - Open Timeline, Guide, Memory, and Settings as separate pages. Keep the Chat conversation when switching tabs.
 - Put the gear in Settings. Keep the tab labels readable on narrow and unfolded screens.
-- Place `App Ver. <short commit>` on the first line below the main Settings list and the commit timestamp on the second line. Show the date, 24-hour time to the minute, and time zone offset.
+- Place `App Ver. <short commit> · <branch>` below the main Settings list. Show the commit date, 24-hour time to the minute, and time zone offset beneath it.
 - Keep both lines readable above the Settings composer at the bottom of the scroll area.
 - Give native Developer pages the full space above the tab bar. Hide the shared care composer while the Developer pages are open.
 - Show editable starter examples in Memory. [Memory approval rules](../product/specs.md#p0--timers-reminders-and-personal-guidance)

@@ -16,7 +16,7 @@ final class DebugCenterTests: XCTestCase {
         XCTAssertGreaterThan(commit.frame.minY, app.buttons["Account"].frame.maxY)
         XCTAssertGreaterThan(timestamp.frame.minY, commit.frame.minY)
         XCTAssertLessThanOrEqual(timestamp.frame.maxY, app.buttons["More actions"].frame.minY)
-        XCTAssertNotNil(commit.label.range(of: #"^App Ver\. [0-9a-f]{7}$"#, options: .regularExpression), commit.label)
+        XCTAssertNotNil(commit.label.range(of: #"^App Ver\. [0-9a-f]{7} · .+$"#, options: .regularExpression), commit.label)
         XCTAssertNotNil(timestamp.label.range(of: #"^\d{4}-\d{2}-\d{2} \d{2}:\d{2} ([+-]\d{2}:\d{2}|Z)$"#,
                                               options: .regularExpression), timestamp.label)
 

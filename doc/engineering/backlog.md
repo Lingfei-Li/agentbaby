@@ -43,7 +43,7 @@
 
 - **P1 · Implemented · Move sample reset into Developer.** Check that the action opens from Developer and that cancel, confirm, and relaunch preserve the expected records. [Sample reset spec](specs-overview.md#native-sample-calendar)
 
-- **P1 · Implemented · Show the installed Git revision in Settings.** Check the seven-character commit and the commit time to the minute with its original time zone offset. [Installed app version spec](specs-overview.md#installed-ios-app-version)
+- **P1 · Implemented · Show the installed Git revision in Settings.** Check the seven-character commit, source branch, and commit time to the minute with its original time zone offset. [Installed app version spec](specs-overview.md#installed-ios-app-version)
 
 - **P1 · Deployed to dev, signed-in retest pending · DeepSeek V4.1 Flash 1017 for Pip turns.** The consolidated API build from `d8080e9` passed 19 local tests. Verify a signed-in fresh turn and exact replay in dev. [Pip agent turns](specs-overview.md#pip-agent-turns)
 

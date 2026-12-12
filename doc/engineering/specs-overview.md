@@ -460,10 +460,10 @@ flowchart LR
 
 ## Installed iOS app version
 
-- Capture the Git commit and ISO 8601 committer timestamp from the source checkout at build time in Debug and Release.
-- Show the seven-character commit and timestamp below the main Settings list. Show `App Ver. Unavailable` when Git metadata is missing.
+- Capture the Git commit, committer timestamp, and checked-out branch at build time in Debug and Release.
+- Show the seven-character commit and branch below the main Settings list, with the timestamp on the next line. Show `Detached HEAD` when the build uses a detached commit. Show `App Ver. Unavailable` when Git metadata is missing.
 - Display the committer timestamp as `yyyy-MM-dd HH:mm ±HH:mm` with the original Git time zone offset.
-- Verify that both lines in Settings match the commit used to build the installed app.
+- Verify that the SHA, timestamp, and branch in Settings match the source checkout used to build the installed app.
 
 ## On-device data inspection
 
