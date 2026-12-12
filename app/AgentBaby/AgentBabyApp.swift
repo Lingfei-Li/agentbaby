@@ -1268,7 +1268,7 @@ struct CareHome: View {
         composerVoiceMessage = nil
         composerVoiceLevels.removeAll()
         voiceTurn = .holding
-        composerVoice.start(useSimulatorBridge: false)
+        composerVoice.start(holdToTalk: true)
     }
 
     private func releaseComposerVoice() {
@@ -1296,9 +1296,13 @@ struct CareHome: View {
 
     private func recoverComposerVoice(_ message: LocalizedStringResource) {
         let partial = composerVoice.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !partial.isEmpty { text = text.isEmpty ? partial : text + " " + partial }
         composerVoiceMessage = message
-        showTypedComposer()
+        if partial.isEmpty && composerVoice.retryableFailure {
+            cancelComposerVoice()
+        } else {
+            if !partial.isEmpty { text = text.isEmpty ? partial : text + " " + partial }
+            showTypedComposer()
+        }
     }
 
     private var composerField: some View {

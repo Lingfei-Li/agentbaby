@@ -253,6 +253,7 @@
 - Type capture details in the same bottom composer. Keep pending cards visible and require Confirm to save them.
 - When camera access fails, explain that typing and available voice input still work.
 - When Hold to talk fails after speech arrives, keep the recognized words in the typing composer. Let the caregiver check and send them.
+- When speech recognition stops before capturing words, keep Hold to talk available. Offer a retry and keep typing one tap away.
 - Check a 375 px Fit preview, desktop device previews, both themes, and enlarged text.
 - Check a saved feed edit, a handoff with no timer or reminder, and unavailable capture with an existing pending card.
 

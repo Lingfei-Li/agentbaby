@@ -55,6 +55,19 @@ final class HoldToTalkTests: XCTestCase {
     }
 
     @MainActor
+    func testImmediateSpeechFailureKeepsHoldToTalkAvailable() {
+        let app = launch("-testHeldComposerInterrupt")
+        let hold = app.buttons["holdToTalk"]
+        hold.press(forDuration: 0.7)
+        XCTAssertTrue(app.staticTexts["No speech was captured. Hold to try again, or type your care note."]
+            .waitForExistence(timeout: 5))
+        XCTAssertTrue(hold.isHittable)
+        XCTAssertFalse(app.textFields["homeNote"].exists)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        XCTAssertTrue(app.typedComposer().exists)
+    }
+
+    @MainActor
     private func launch(_ extraArgument: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testUnavailableModel"]

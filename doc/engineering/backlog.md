@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Simulator verified · Recover from an early Hold to talk error.** Checked retry without a transcript in the app and confirmed that the Mac capture bridge returns one final result on release. [Native checks](specs-overview.md#native-prototype-checks)
+
 - **P1 · Simulator verified · Explain voice permissions on first open.** Checked welcome, typing fallback, and Settings instructions with simulated permission states. Verify the system prompts and Settings return on an iPhone. [Native checks](specs-overview.md#native-prototype-checks)
 
 - **P1 · Simulator verified · Default the iOS composer to Hold to talk.** Checked draft preservation, release, slide-away cancellation, silence, and fallback with synthetic speech. Verify live speech on an iPhone. [Composer design](../design/specs.md#p2--presentation-and-prototyping)
