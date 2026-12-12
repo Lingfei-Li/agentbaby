@@ -2,6 +2,8 @@
 
 - **P1 · Routing verified · Connect the Developer model picker to API test chat.** Verified all three choices in the simulator and both API selectors in contract checks. The signed-in Kimi request reached the dev gateway and returned HTTP 429. Verify a completed live turn after the daily quota resets. [Model picker](specs-overview.md#on-device-data-inspection)
 
+- **P1 · Dev verified · Add DeepSeek Ultrafast inference.** Deployed `c6eec76` to `agentbaby-dev`. Authenticated buffered and streaming inference, exact replay, changed-model conflict, unknown selector, input screening and authentication checks passed. [Pip turns contract](specs-overview.md#pip-agent-turns) · [PR #69](https://github.com/Lingfei-Li/agentbaby/pull/69)
+
 - **P1 · Verified locally · Verify the merged Developer Log handoff.** Debug and Release builds passed on the Observability simulator. Both tests named in [handoff 42](https://github.com/Lingfei-Li/agentbaby/issues/42) passed. Added checks for combined filters, manual and care-reset clearing, and Release UI exclusion. [Verification and screenshots](developer-log-handoff-verification.md) · [Developer Log contract](specs-overview.md#debug-activity-and-capability-catalog)
 
 - **P1 · Dev verified · Add the API latency dashboard.** Deployed 20 panels. Verified all 11 live log queries, seven native metric charts, and exact dashboard readback. [Live dashboard and runbook](api-tracing.md#live-dashboard) · [PR #61](https://github.com/Lingfei-Li/agentbaby/pull/61)
