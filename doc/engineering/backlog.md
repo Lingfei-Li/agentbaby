@@ -190,3 +190,11 @@
 - **P1 · Implemented · Inspect LLM turns locally.** Simulator traces showed the model prompt and output for a completed turn and the input and error for a failed turn. [LLM traces](specs-overview.md#llm-traces)
 
 - **P1 · Implemented · ML-owned Pip skill library.** Verified that iOS bundles the ML-owned definitions and that the local evaluator uses them. [Skill guide](../../mle/llm/skills/README.md) · [Chat inference spec](specs-overview.md#chat-inference)
+
+## iOS internationalization
+
+| Item | Priority | Status | Completion check |
+| --- | --- | --- | --- |
+| I18N-01 · Role and audit | P1 | Complete; review pending | Role, baseline findings, contributor rules, and acceptance checks are recorded in the [audit](ios-i18n-audit.md) and [spec](specs-i18n.md). |
+| I18N-02 · Four-language app | P0 | In progress | English, Simplified Chinese, Traditional Chinese, and Spanish pass catalog, locale, care safety, and simulator checks in the [spec](specs-i18n.md). |
+| I18N-03 · Device and translation review | P1 | Planned | Record native-speaker copy review and physical-device recognition results for each supported language. |

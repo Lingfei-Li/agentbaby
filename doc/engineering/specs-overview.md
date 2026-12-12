@@ -305,6 +305,8 @@ flowchart LR
 
 ### Internationalization
 
+- Follow the [native iOS language contract](specs-i18n.md) for supported languages, contributors, and acceptance checks.
+
 - Swift String Catalogs and Foundation formatters. Separate UI/speech languages, units, care region and current help region.
 - Preserve original quantity, unit, instant and time zone. Test right-to-left layout, larger text, travel and daylight-saving changes.
 
