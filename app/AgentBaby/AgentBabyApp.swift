@@ -1288,11 +1288,10 @@ struct CareHome: View {
         let request: PipRequest
         do {
             request = try HealthDiagnostics.$turn.withValue(span) {
-                let prior = PipConversation.trackingContext(try store.recentChat(limit: 6))
+                let prior = try store.recentChat(limit: PipConversation.contextLimit)
                 try store.beginMessage(line, reply: placeholder)
-                return PipRequest(conversation: prior + [.init(role: .caregiver, text: String(submitted.prefix(1200)))],
-                                  lastEntryKind: store.lastChatEntry?.kind,
-                                  composerSelections: submitted == composerSelectionText ? composerSelections : [])
+                return PipConversation.request(for: submitted, prior: prior, lastEntryKind: store.lastChatEntry?.kind,
+                                               composerSelections: submitted == composerSelectionText ? composerSelections : [])
             }
         } catch {
             span.record(.finished, .failed, failure: CareDatabase.diagnosticFailure(error))
@@ -1354,9 +1353,8 @@ struct CareHome: View {
         await HealthDiagnostics.$turn.withValue(span) {
             do {
                 let edit = try store.prepareEdit(line.id)
-                let prior = PipConversation.trackingContext(try store.recentChat(limit: 6, before: line.id))
-                let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(revised.prefix(1200)))],
-                                         lastEntryKind: edit.previousEntry?.kind)
+                let prior = try store.recentChat(limit: PipConversation.contextLimit, before: line.id)
+                let request = PipConversation.request(for: revised, prior: prior, lastEntryKind: edit.previousEntry?.kind)
                 let validationStart = ContinuousClock.now
                 if let message = PipConversation.localTrackingResponse(to: revised, store: store, entries: edit.entries, now: edit.submittedAt) {
                     try Task.checkCancellation()

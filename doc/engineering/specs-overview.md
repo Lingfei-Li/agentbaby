@@ -361,6 +361,19 @@ flowchart LR
 - Pass selected composer chips to the provider as context. Clear selections when the caregiver edits the text directly.
 - Keep the provider contract independent of SwiftUI, model tokens, storage and transport. A future service adapter needs its own privacy design before receiving care data.
 
+### Local Chat playground
+
+- Run the [Chat playground](../../tools/agent-playground/README.md) on macOS to try synthetic turns with the bundled model or a localhost agent.
+- Use the native request builder, tool and skill catalogs, reply validation, and a temporary SQLite store. Show the proposed action separately from the visible reply and committed care.
+- Match the Forest theme. List the bundled tools and skills. Show MCP availability for the selected provider.
+- Preview the recent chat messages that the native request builder will include on the next turn.
+- Show the captured system prompt and the selected action for each completed turn. Show whether the app applied the action and which care records changed.
+- Offer a focused view and a complete request view. For bundled inference, show every captured stage with the exact messages after the token budget is applied, plus generation settings. For a candidate, show the outgoing request and any model details the candidate reports.
+- Load the buffered Dev API endpoint and model choices from the OpenAPI turn schema. Send only the current synthetic draft with the signed-in access token.
+- Show the Dev API request, attempts, and text reply. Treat the reply as synthetic text and keep it out of confirmed care and verified tracking context.
+- Keep a session activity log for observed skill lookups, model stages, tool proposals, dispatch outcomes, gateway calls, and Undo. Label actions and decision evidence supplied by a candidate as reported.
+- Use observable routing, stage output, and validation as the decision summary. Show provider-owned details only when the provider reports them.
+
 ## Native prototype checks
 
 - Keep Chat as the first visible tab while preserving existing internal navigation identifiers.

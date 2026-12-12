@@ -33,6 +33,14 @@ enum PipConversation {
         }
     }
 
+    static let contextLimit = 6
+
+    static func request(for submitted: String, prior: [ChatLine], lastEntryKind: CareKind?,
+                        composerSelections: [String] = []) -> PipRequest {
+        PipRequest(conversation: trackingContext(prior) + [.init(role: .caregiver, text: String(submitted.prefix(1200)))],
+                   lastEntryKind: lastEntryKind, composerSelections: composerSelections)
+    }
+
     static var turnFailure: String { String(localized: "I couldn’t complete that request. Try again or use Manual entry.") }
 
     @MainActor

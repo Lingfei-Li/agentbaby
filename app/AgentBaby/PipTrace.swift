@@ -25,7 +25,7 @@ enum PipTraceOutcome: String, Encodable {
     #endif
 }
 
-#if DEBUG
+#if DEBUG || PIP_PLAYGROUND
 
 private struct TraceBudget {
     static let maximumBytes = 65_536
@@ -46,7 +46,11 @@ private struct TraceBudget {
     }
 
     mutating func include(_ turns: [PipRequest.Turn]) -> Bool {
+        #if PIP_PLAYGROUND
+        guard turns.count <= 128 else { return false }
+        #else
         guard turns.count <= 32 else { return false }
+        #endif
         for turn in turns where !include(turn.text) { return false }
         return true
     }
@@ -85,7 +89,21 @@ struct PipGenerationTrace: Encodable, Sendable {
     let includedMessages: Int?
     let promptTokens: Int?
     let output: String?
+    #if PIP_PLAYGROUND
+    let sampler = "greedy"
+    #endif
 }
+
+#if PIP_PLAYGROUND
+struct PipPlaygroundEvent: Encodable, Sendable {
+    enum Kind: String, Encodable, Sendable { case skill, model, tool, gateway, candidate, app }
+
+    let kind: Kind
+    let name: String
+    let status: String
+    let detail: String?
+}
+#endif
 
 final class PipGenerationRecorder: @unchecked Sendable {
     @TaskLocal static var current: PipGenerationRecorder?
@@ -93,9 +111,24 @@ final class PipGenerationRecorder: @unchecked Sendable {
     private var values: [PipGenerationTrace] = []
     private var budget = TraceBudget()
     private var omitted = false
+    #if PIP_PLAYGROUND
+    private var events: [PipPlaygroundEvent] = []
+
+    func record(_ event: PipPlaygroundEvent) {
+        lock.withLock { events.append(event) }
+    }
+
+    func activity() -> [PipPlaygroundEvent] {
+        lock.withLock { events }
+    }
+    #endif
 
     func append(_ value: PipGenerationTrace) {
         lock.withLock {
+            #if PIP_PLAYGROUND
+            events.append(.init(kind: .model, name: value.stage, status: value.output == nil ? "Failed" : "Returned",
+                                detail: value.output.map { String($0.prefix(240)) }))
+            #endif
             guard !omitted, values.count < 16, budget.include(value) else {
                 omitted = true
                 return
@@ -108,7 +141,9 @@ final class PipGenerationRecorder: @unchecked Sendable {
         lock.withLock { (values, omitted) }
     }
 }
+#endif
 
+#if DEBUG
 @MainActor @Observable
 final class PipTraceLog {
     struct Entry: Encodable, Identifiable {
