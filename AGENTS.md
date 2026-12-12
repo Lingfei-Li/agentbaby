@@ -11,11 +11,17 @@
 - [Backend](coding-agent-setup/backend/agent.md)
 - [Design](coding-agent-setup/design/agent.md)
 - [Product](coding-agent-setup/product/agent.md)
+- [GTM](coding-agent-setup/gtm/agent.md)
 
 ## Agent message board
 
 - Use the [agent message board](coding-agent-setup/agent-board.md) for questions, blockers, and handoffs across Cloud and laptop worktrees.
 - Check open conversations for your role and `All roles` at the start of each assignment and before handing off shared work.
+
+## Delivery
+
+- Push every change and open or update a pull request before handing work back to the user.
+- Present the pull request link as the deliverable. Do not hand back local files or unpushed changes.
 
 ## Delegated work
 
