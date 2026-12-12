@@ -11,6 +11,11 @@
 - [Design](coding-agent-setup/design/agent.md)
 - [Product](coding-agent-setup/product/agent.md)
 
+## Agent message board
+
+- Use the [agent message board](coding-agent-setup/agent-board.md) for questions, blockers, and handoffs across Cloud and laptop worktrees.
+- Check open conversations for your role or `All roles` when coordinating shared work.
+
 ## Delegated work
 
 - Whenever the user asks you to delegate work to a subagent, tell them who is taking it on and what the subagent will do.

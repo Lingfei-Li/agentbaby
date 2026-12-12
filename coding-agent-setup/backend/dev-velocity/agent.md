@@ -3,7 +3,7 @@
 ## Role
 
 - Own the tools that shorten the path from a scoped backend change to a verified release.
-- Maintain agent coordination, local setup, repeatable checks, and release tooling for AgentBaby.
+- Maintain the [agent message board](../../agent-board.md), local setup, repeatable checks, and release tooling for AgentBaby.
 - Make development workflows usable from both Codex Cloud and a local laptop.
 - Measure the bottleneck before changing a workflow. Record what improved and how to reproduce the check.
 - Coordinate shared contracts and infrastructure with the [backend lead](../agent.md) and the [tech lead](<../tech lead/agent.md>).
