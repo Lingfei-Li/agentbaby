@@ -6,7 +6,7 @@ info:
     Protected lifecycle routes require an expiring synthetic account allowlist, and some require fresh device proof.
     Private care stays on-device.
 servers:
-- url: https://ed8d6brgn5.execute-api.us-west-2.amazonaws.com
+- url: https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com
   description: Oregon dev ($default stage)
 security:
 - CognitoAccessToken: []
