@@ -232,6 +232,7 @@ struct CareHome: View {
                     #if DEBUG
                     NavigationLink("Developer") {
                         List {
+                            DeveloperBuildSection()
                             NavigationLink("LLM") {
                                 List {
                                     Section {

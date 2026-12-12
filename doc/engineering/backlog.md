@@ -22,6 +22,8 @@
 
 ## Existing engineering work
 
+- **P1 · Implemented · Show the installed Git revision.** Check that the full commit and timestamp in Developer match the checkout used to build the simulator app. [Developer settings spec](specs-overview.md#on-device-data-inspection)
+
 - **P1 · Verified on simulators · Native design tasks IOS-D06–IOS-D10.** Align Chat naming, theme pushed pages, expose Compact Week events in a full-size list, fix review control contrast, and preserve details through capture recovery. [Acceptance checks](../design/specs.md#remaining-native-component-checks) · [Verification and screenshots](../design/reviews/2026-12-12-remaining/verification.md)
 
 - **P1 · Verified locally · Show raw API tester requests and timing.** The simulator checked a live exchange in the tester and log. Contract checks verified timing, exact bodies, and masked credential headers. [Manual API testing spec](specs-overview.md#manual-ios-api-testing)

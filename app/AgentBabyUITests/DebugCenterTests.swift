@@ -1,6 +1,27 @@
 import XCTest
 
 final class DebugCenterTests: XCTestCase {
+    @MainActor func testShowsInstalledGitRevision() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launch()
+
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Developer"].tap()
+
+        let commit = app.staticTexts["installedGitCommit"]
+        let timestamp = app.staticTexts["installedGitCommitTimestamp"]
+        XCTAssertTrue(commit.isHittable)
+        XCTAssertTrue(timestamp.isHittable)
+        XCTAssertNotNil(commit.label.range(of: "^[0-9a-f]{40}$", options: .regularExpression))
+        XCTAssertNotNil(ISO8601DateFormatter().date(from: timestamp.label), timestamp.label)
+
+        let metadata = XCTAttachment(string: "\(commit.label)\n\(timestamp.label)")
+        metadata.name = "Installed Git revision"
+        metadata.lifetime = .keepAlways
+        add(metadata)
+    }
+
     @MainActor func testSelectsAndPersistsInferenceModel() {
         continueAfterFailure = false
         let app = XCUIApplication()

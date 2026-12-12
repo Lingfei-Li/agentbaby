@@ -457,6 +457,8 @@ flowchart LR
 ## On-device data inspection
 
 - In debug builds, open Settings → Developer for API Testing, Dev API, API & Storage Log, and LLM.
+- Show the full Git commit and ISO 8601 committer timestamp under Build in Developer. Capture both values from the source checkout each time Xcode builds the Debug app. Show Unavailable when Git metadata is missing.
+- Verify that the commit and timestamp shown on the simulator match the checkout used to build the installed app.
 - Open Database, File storage, and App Preferences directly from Developer.
 - Keep the composer on Settings and Account. Leave it off Developer screens so buttons and input fields stay clear of the tab bar.
 - In Settings → Developer → LLM, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.
