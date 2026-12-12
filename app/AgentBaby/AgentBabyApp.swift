@@ -170,7 +170,7 @@ struct CareHome: View {
             if capturing { endCapture() }
             tab = destination
         })) {
-            captureHome
+            chatPage
                 .tabItem { Label("Chat", systemImage: "bubble.left") }
                 .tag(Tab.track)
             timelinePage
@@ -245,7 +245,7 @@ struct CareHome: View {
                                                 InferenceModelPreferencePicker(model: $llmInferenceModel)
                                                     .accessibilityIdentifier("llmInferenceModelPicker")
                                             } footer: {
-                                                Text("Pip chat currently uses the on-device model.")
+                                                Text("API models open a synthetic test chat. Use SmolLM2 for private care chat.")
                                             }
                                             NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
                                             NavigationLink("Skills") { PipCapabilityCatalogView(kind: .skills) }.frame(minHeight: 48)
@@ -255,7 +255,7 @@ struct CareHome: View {
                                         .modifier(ThemedPage())
                                         .developerCopyAll {
                                             [String(localized: llmInferenceModel.label),
-                                             String(localized: "Pip chat currently uses the on-device model.")].joined(separator: "\n")
+                                             String(localized: "API models open a synthetic test chat. Use SmolLM2 for private care chat.")].joined(separator: "\n")
                                         }
                                     }.frame(minHeight: 48)
                                     NavigationLink("Developer Log") { DebugActivityView() }.frame(minHeight: 48)
@@ -464,6 +464,20 @@ struct CareHome: View {
 
     private var shouldPreview: Bool {
         capturing && scene == .active && route == nil && !cameraPaused && !composing
+    }
+
+    @ViewBuilder private var chatPage: some View {
+        #if DEBUG
+        if let model = llmInferenceModel.devAPIModel {
+            NavigationStack {
+                DevPipChatView(account: account, model: model, modelLabel: llmInferenceModel.label)
+            }.id(model)
+        } else {
+            captureHome
+        }
+        #else
+        captureHome
+        #endif
     }
 
     private var captureHome: some View {
@@ -1052,7 +1066,15 @@ struct CareHome: View {
         }
     }
 
-    private var sharedComposer: some View {
+    @ViewBuilder private var sharedComposer: some View {
+        #if DEBUG
+        if llmInferenceModel.devAPIModel == nil { localComposer }
+        #else
+        localComposer
+        #endif
+    }
+
+    private var localComposer: some View {
         VStack(spacing: 0) {
             if composing && showSuggestions {
                 suggestions.background { KeyboardDismissalExclusion() }
