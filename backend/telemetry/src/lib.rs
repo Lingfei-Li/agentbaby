@@ -112,21 +112,26 @@ impl Drop for Span {
             "failed": self.failed
         });
         eprintln!("{timing}");
-        if let Some(document) = self.document() {
-            // Lambda's local X-Ray daemon owns delivery and sampling. Diagnostics never block requests.
-            if let Ok(address) = env::var("AWS_XRAY_DAEMON_ADDRESS")
-                && let Ok(address) = address.parse::<SocketAddr>()
-                && let Ok(socket) = UdpSocket::bind(if address.is_ipv6() {
-                    "[::]:0"
-                } else {
-                    "0.0.0.0:0"
-                })
-                && socket.set_nonblocking(true).is_ok()
-            {
-                let packet = format!("{{\"format\":\"json\",\"version\":1}}\n{document}");
-                let _ = socket.send_to(packet.as_bytes(), address);
-            }
+        if let Some(document) = self.document()
+            && let Ok(address) = env::var("AWS_XRAY_DAEMON_ADDRESS")
+        {
+            export(&document, &address);
         }
+    }
+}
+
+fn export(document: &Value, address: &str) {
+    // Lambda's local X-Ray daemon owns delivery and sampling.
+    if let Ok(address) = address.parse::<SocketAddr>()
+        && let Ok(socket) = UdpSocket::bind(if address.is_ipv6() {
+            "[::]:0"
+        } else {
+            "0.0.0.0:0"
+        })
+        && socket.set_nonblocking(true).is_ok()
+    {
+        let packet = format!("{{\"format\":\"json\",\"version\":1}}\n{document}");
+        let _ = socket.send_to(packet.as_bytes(), address);
     }
 }
 
@@ -268,6 +273,33 @@ mod tests {
             .await;
         assert!(CONTEXT.try_with(|_| ()).is_err());
         assert_eq!(measure("outside-request", async { 42 }).await, 42);
+    }
+
+    #[test]
+    fn emits_the_xray_udp_protocol() {
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        socket
+            .set_read_timeout(Some(std::time::Duration::from_secs(1)))
+            .unwrap();
+        let c = Context {
+            request_id: "fixture".into(),
+            gateway_id: None,
+            trace: Trace::parse(HEADER),
+            origin: Instant::now(),
+        };
+        let span = Span::new(c, "fixture");
+        let doc = span.document().unwrap();
+        export(&doc, &socket.local_addr().unwrap().to_string());
+        let mut bytes = [0; 2048];
+        let length = socket.recv(&mut bytes).unwrap();
+        let packet = std::str::from_utf8(&bytes[..length]).unwrap();
+        let (header, body) = packet.split_once('\n').unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(header).unwrap(),
+            json!({"format":"json","version":1})
+        );
+        assert_eq!(serde_json::from_str::<Value>(body).unwrap(), doc);
+        export(&doc, "invalid-address");
     }
 
     #[test]
