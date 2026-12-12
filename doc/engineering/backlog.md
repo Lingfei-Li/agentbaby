@@ -26,7 +26,7 @@
 
 - **P1 · Verified on simulator · Native design consistency tasks IOS-D01–IOS-D05.** Implement the unavailable-guidance gate, 48 pt touch targets, shared bubble surfaces, Timeline overlap softening, and approved reduced-motion stills. Passed eight focused UI checks, three final regression checks, and the required model gates. [Verification and limits](../design/reviews/2026-12-12-first-five/verification.md) [Native acceptance checks](../design/specs.md#native-component-acceptance-checks)
 
-- **P1 · Backend configured and verified in dev, iOS pending · Google login through Cognito Hosted UI.** Provider configuration, Google authorization redirect, native password authentication and refresh, and existing API paths passed live checks. Verify real Google consent and code exchange in the Amplify iOS integration. [iOS handoff](google-login-ios-handoff.md)
+- **P1 · iOS browser flow verified, consent pending · Google login through Cognito Hosted UI.** The simulator opened Google and returned to Account on cancel. Verify successful consent, a Cognito access-token API call, session restoration, refresh, and sign-out with an authorized Google tester. [iOS handoff](google-login-ios-handoff.md)
 
 - **P1 · Installer verified · Prepare the AgentBaby Cloud environment for new agents.** Verified two installer runs, AWS MCP startup, and GitHub access from Cloud. Check Superpowers and root-to-role onboarding in a fresh task after republishing. [Cloud onboarding spec](specs-overview.md#cloud-agent-onboarding)
 

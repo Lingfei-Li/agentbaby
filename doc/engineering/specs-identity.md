@@ -119,8 +119,9 @@
 
 ### iOS account behavior
 
-- Add the Amplify Swift package products `Amplify` and `AWSCognitoAuthPlugin`. Register the callback scheme in the app target's URL types.
-- Add **Continue with Google** in Account. Invoke `Amplify.Auth.signInWithWebUI(for: .google, presentationAnchor:)` with the current scene's window. Handle cancellation as a return to Account.
+- Use Amplify Swift 2.65.0 with the `Amplify` and `AWSCognitoAuthPlugin` products. Register the callback scheme in the app target's URL types.
+- The AWS SDK uses the pinned Smithy code generation plug-in. Xcode prompts for approval the first time it builds that plug-in.
+- Add **Continue with Google** in Account. Invoke `Amplify.Auth.signInWithWebUI(for: .google, presentationAnchor:)` with the current scene's window and a private browser session. Handle cancellation as a return to Account.
 - Let Amplify manage PKCE, the browser callback, token exchange, and its secure session storage. Keep the Google client secret in Cognito and Secrets Manager.
 - Route Google and password sign-in through one `Account` façade. Use `Amplify.Auth.fetchAuthSession()` and `AuthCognitoTokensProvider` to obtain the Cognito access token for API calls. Treat token absence or an incomplete session as signed out.
 - Preserve an existing valid direct-Cognito session during the transition until explicit sign-out or reauthentication. On a successful Amplify sign-in, switch session ownership and clear the old client-specific refresh-token entry. Serialize refresh and sign-out with account generation checks.
