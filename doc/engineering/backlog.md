@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Handoff ready; native implementation pending · Integrate streaming turns and recovery on iOS.** iOS Integration leads transport, pending storage and UI coordination; Backend API supports contract and live checks. Verify incremental preview, one final local commit, same-identity exact replay, relaunch, cancellation, expiry and privacy. [Joint implementation plan](streaming-ios-handoff.md)
+
 - **P1 · Verified locally · Integrate iOS health diagnostics.** [PR 37](https://github.com/Lingfei-Li/agentbaby/pull/37) preserves current account, care-write, capture recovery, and Developer Log behavior. Host checks, eleven Debug UI cases, Release privacy, and a synthetic bridge case passed. The source review found no remaining merge blockers. [Contract](specs-overview.md#native-ios-observability) · [Evidence](ios-observability-runbook.md#simulator-evidence)
 
 - **P1 · Dev verified · Add DeepSeek Ultrafast inference.** Deployed `c6eec76` to `agentbaby-dev`. Authenticated buffered and streaming inference, exact replay, changed-model conflict, unknown selector, input screening and authentication checks passed. [Pip turns contract](specs-overview.md#pip-agent-turns) · [PR #69](https://github.com/Lingfei-Li/agentbaby/pull/69)
@@ -206,4 +208,4 @@
 
 - **I18N-04 · P1 · Planned · Complete the language accessibility and OS-surface matrix.** Check expanded text, VoiceOver, focus, both themes, motion and transparency settings, and native permission or sign-in surfaces for all supported languages. Record device and simulator results separately in the [audit](ios-i18n-audit.md#limits-and-follow-ups).
 
-- **I18N-05 · P0 · Implemented; final build check in progress · Keep language choices editable in previews.** Consume language launch overrides as initial preferences. Show a globe beside App language. Verify a Spanish-seeded launch can switch through every language, preserve a draft and independent speech choice, and keep the chosen language on a normal relaunch. [Language contract](specs-i18n.md#language-resolution).
+- **I18N-05 · P0 · Locally verified · Keep language choices editable in previews.** Consume language launch overrides as initial preferences. Show a globe beside App language. Verify a Spanish-seeded launch can switch through every language, preserve a draft and independent speech choice, and keep the chosen language on a normal relaunch. [Language contract](specs-i18n.md#language-resolution).

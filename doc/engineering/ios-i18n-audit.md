@@ -123,4 +123,7 @@
 - The coordinating engineer inspected the captured Settings screen and confirmed the globe and unclipped translated label.
 - Model, capability, Track safety, catalog, and localization checks passed again.
 - Independent Debug health checks passed for redaction, clear races, bounded traces, and storage after integration.
-- Release verification and the final unforced preview handoff are in progress.
+- The active-architecture Release simulator build passed with the same app sources as [the follow-up fix](https://github.com/Lingfei-Li/agentbaby/commit/8a241c78adab8d00dceadb40fed05a525f419674).
+- Debug passed at commit `8a241c7` and was installed on the dedicated simulator.
+- Seeded Spanish once, then relaunched normally with no language fixture arguments. The running process has no launch overrides and the stored language is Spanish.
+- The globe and editable language control are ready in the installed preview.
