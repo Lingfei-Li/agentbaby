@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Dev verified · Raise signed-in Pip attempts to 500 per UTC day and the shared dev cap to 5,000.** Deployed `58f0edb`. Basic and elevated accounts passed live 500/501 boundary checks, replay at the cap, streaming, authentication and health. Guests retain 20/day; the model minute cap stays three. [Rate limits and release evidence](specs-overview.md#http-rate-limits) · [PR #74](https://github.com/Lingfei-Li/agentbaby/pull/74)
+
 - **P1 · Handoff ready; native implementation pending · Integrate streaming turns and recovery on iOS.** iOS Integration leads transport, pending storage and UI coordination; Backend API supports contract and live checks. Verify incremental preview, one final local commit, same-identity exact replay, relaunch, cancellation, expiry and privacy. [Joint implementation plan](streaming-ios-handoff.md)
 
 - **P1 · Verified locally · Integrate iOS health diagnostics.** [PR 37](https://github.com/Lingfei-Li/agentbaby/pull/37) preserves current account, care-write, capture recovery, and Developer Log behavior. Host checks, eleven Debug UI cases, Release privacy, and a synthetic bridge case passed. The source review found no remaining merge blockers. [Contract](specs-overview.md#native-ios-observability) · [Evidence](ios-observability-runbook.md#simulator-evidence)

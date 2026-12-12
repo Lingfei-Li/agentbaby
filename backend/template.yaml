@@ -130,15 +130,19 @@ Parameters:
     MinValue: 1
   RateModelBasicPerDay:
     Type: Number
+    Default: 500
+    MinValue: 1
+  RateModelGuestPerDay:
+    Type: Number
     Default: 20
     MinValue: 1
   RateModelElevatedPerDay:
     Type: Number
-    Default: 50
+    Default: 500
     MinValue: 1
   RateModelGlobalPerDay:
     Type: Number
-    Default: 50
+    Default: 5000
     MinValue: 1
   GatewayDefaultRequestsPerSecond:
     Type: Number
@@ -1317,6 +1321,7 @@ Resources:
           GUIDE_ENABLED: !If [GuideHelpEnabled, '1', '0']
           PIP_ENABLED: !If [PipAgentEnabled, '1', '0']
           PIP_STREAM_ENABLED: !If [PipStreamingEnabled, '1', '0']
+          RATE_MODEL_GUEST_PER_DAY: !Ref RateModelGuestPerDay
           RATE_ENTITLEMENTS_TABLE: !If [PipAgentEnabled, !Ref RateEntitlements, !Ref AWS::NoValue]
           PIP_FIREWORKS_SECRET_ARN: !If [PipAgentEnabled, !Ref PipFireworksSecretArn, !Ref AWS::NoValue]
           PIP_TURNS_TABLE: !If [PipAgentEnabled, !Ref PipTurnReceipts, !Ref AWS::NoValue]
