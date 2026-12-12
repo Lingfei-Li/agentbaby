@@ -215,54 +215,60 @@ struct CareHome: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
                 .tabItem { Label("Memory", systemImage: "book.closed") }.tag(Tab.memory)
             NavigationStack {
-                Form {
-                    ThemePreferencePicker(forest: $nightAppearance)
-                        .accessibilityIdentifier("themePicker")
-                    Text(PipConversation.guidanceUnavailable)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("settingsGuidanceAvailability")
-                        .frame(minHeight: 48)
-                    Toggle("Show composer suggestions", isOn: $showSuggestions).frame(minHeight: 48)
-                    Button("Baby details") { openProfile() }.frame(minHeight: 48)
-                    SampleDataResetButton(reset: resetSampleData)
-                    NavigationLink("Account") {
-                        AccountView(account: account)
-                            .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
-                    }.frame(minHeight: 48)
-                    #if DEBUG
-                    NavigationLink("Developer") {
-                        List {
-                            DeveloperBuildSection()
-                            NavigationLink("LLM") {
+                VStack(spacing: 0) {
+                    Form {
+                        Section {
+                            ThemePreferencePicker(forest: $nightAppearance)
+                                .accessibilityIdentifier("themePicker")
+                            Text(PipConversation.guidanceUnavailable)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("settingsGuidanceAvailability")
+                                .frame(minHeight: 48)
+                            Toggle("Show composer suggestions", isOn: $showSuggestions).frame(minHeight: 48)
+                            Button("Baby details") { openProfile() }.frame(minHeight: 48)
+                            SampleDataResetButton(reset: resetSampleData)
+                            NavigationLink("Account") {
+                                AccountView(account: account)
+                                    .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
+                            }.frame(minHeight: 48)
+                            #if DEBUG
+                            NavigationLink("Developer") {
                                 List {
-                                    Section {
-                                        InferenceModelPreferencePicker(model: $llmInferenceModel)
-                                            .accessibilityIdentifier("llmInferenceModelPicker")
-                                    } footer: {
-                                        Text("Pip chat currently uses the on-device model.")
-                                    }
-                                    NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
-                                    NavigationLink("Skills") { PipCapabilityCatalogView(kind: .skills) }.frame(minHeight: 48)
-                                    NavigationLink("Traces") { PipTraceView() }.frame(minHeight: 48)
+                                    NavigationLink("LLM") {
+                                        List {
+                                            Section {
+                                                InferenceModelPreferencePicker(model: $llmInferenceModel)
+                                                    .accessibilityIdentifier("llmInferenceModelPicker")
+                                            } footer: {
+                                                Text("Pip chat currently uses the on-device model.")
+                                            }
+                                            NavigationLink("Tools") { PipCapabilityCatalogView(kind: .tools) }.frame(minHeight: 48)
+                                            NavigationLink("Skills") { PipCapabilityCatalogView(kind: .skills) }.frame(minHeight: 48)
+                                            NavigationLink("Traces") { PipTraceView() }.frame(minHeight: 48)
+                                        }
+                                        .navigationTitle("LLM")
+                                        .modifier(ThemedPage())
+                                    }.frame(minHeight: 48)
+                                    NavigationLink("API & Storage Log") { DebugActivityView() }.frame(minHeight: 48)
+                                    NavigationLink("API Testing") { DevAPITestView(account: account) }.frame(minHeight: 48)
+                                    NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
+                                    DataInspectorLinks(store: store, reset: resetSampleData, cameraPaused: $cameraPaused,
+                                                       nightAppearance: $nightAppearance, showSuggestions: $showSuggestions,
+                                                       llmInferenceModel: $llmInferenceModel)
                                 }
-                                .navigationTitle("LLM")
+                                .navigationTitle("Developer")
                                 .modifier(ThemedPage())
                             }.frame(minHeight: 48)
-                            NavigationLink("API & Storage Log") { DebugActivityView() }.frame(minHeight: 48)
-                            NavigationLink("API Testing") { DevAPITestView(account: account) }.frame(minHeight: 48)
-                            NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
-                            DataInspectorLinks(store: store, reset: resetSampleData, cameraPaused: $cameraPaused,
-                                               nightAppearance: $nightAppearance, showSuggestions: $showSuggestions,
-                                               llmInferenceModel: $llmInferenceModel)
+                            #endif
+                        } footer: {
+                            SettingsVersionFooter()
                         }
-                        .navigationTitle("Developer")
-                        .modifier(ThemedPage())
-                    }.frame(minHeight: 48)
-                    #endif
+                    }
+                    .scrollContentBackground(.hidden)
+                    sharedComposer
                 }
-                .scrollContentBackground(.hidden).background(background)
+                .background(background)
                 .navigationTitle("Settings")
-                .safeAreaInset(edge: .bottom, spacing: 0) { sharedComposer }
             }
             .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Tab.settings)
         }

@@ -199,7 +199,7 @@ flowchart LR
 | Authentication | HTTPS with `Authorization: Bearer <accessToken>`. Accept the configured Cognito pool and client, or a [guest session token](specs-identity.md) when enabled. Scope turns to the verified Cognito identity or guest installation. |
 | Request | `Content-Type: application/json`. Send a UTF-8 JSON object of at most 16 KiB with `turnId`, `input`, and an optional `model`. The client generates a unique `turnId` of 1–64 ASCII letters, digits, underscores, or hyphens. |
 | Model input | `input` is a client-composed JSON value. The client owns its shape and contents. Strings pass to the model as text. Other JSON values pass as compact JSON text. |
-| Model selector | `api_deepseek_v4.1_flash` uses `accounts/fireworks/models/deepseek-v4p1-flash`. `kimi_k3.1_pro` uses `accounts/fireworks/models/kimi-k3p1-pro`. Omission uses `api_deepseek_v4.1_flash` and the same unsuffixed Fireworks model ID. Unknown selectors and null return `400 invalid_request`. |
+| Model selector | `api_deepseek_v4.1_flash` uses `accounts/fireworks/models/deepseek-v4p1-flash`. `api_deepseek_v4.1_flash_1017` uses `accounts/fireworks/models/deepseek-v4p1-flash-1017`. `kimi_k3.1_pro` uses `accounts/fireworks/models/kimi-k3p1-pro`. Omission uses `api_deepseek_v4.1_flash` and the same unsuffixed Fireworks model ID. Unknown selectors and null return `400 invalid_request`. |
 | Result | `200` with `{"turnId":"...","output":"..."}`. The server normalizes the model's text response to `output`. Use `Cache-Control: no-store`. |
 | In progress | `202` with `{"turnId":"..."}` and `Retry-After: 1` when an exact retry arrives during processing. |
 | Error body | `{"turnId":"...","error":{"code":"..."}}`. Set `turnId` to null when the service cannot validate it. Gateway-generated responses may contain only a status and generic message. |
@@ -454,11 +454,15 @@ flowchart LR
 - Record manual tester exchanges in API & Storage Log with verbatim request and response bodies. Mask credential headers. Keep account sign-in payloads redacted.
 - Verify public responses and error bodies on the simulator. Check protected parameters and payloads with stubbed responses.
 
+## Installed iOS app version
+
+- Capture the Git commit and ISO 8601 committer timestamp from the source checkout at build time in Debug and Release.
+- Show the seven-character commit and timestamp below the main Settings list. Show `App Ver. Unavailable` when Git metadata is missing.
+- Verify that both lines in Settings match the commit used to build the installed app.
+
 ## On-device data inspection
 
 - In debug builds, open Settings → Developer for API Testing, Dev API, API & Storage Log, and LLM.
-- Show the full Git commit and ISO 8601 committer timestamp under Build in Developer. Capture both values from the source checkout each time Xcode builds the Debug app. Show Unavailable when Git metadata is missing.
-- Verify that the commit and timestamp shown on the simulator match the checkout used to build the installed app.
 - Open Database, File storage, and App Preferences directly from Developer.
 - Keep the composer on Settings and Account. Leave it off Developer screens so buttons and input fields stay clear of the tab bar.
 - In Settings → Developer → LLM, choose an LLM inference model. Store the choice on-device as `llm_inference_model` and default to `local_smollm2-360m-instruct`.

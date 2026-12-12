@@ -1,25 +1,32 @@
 import XCTest
 
 final class DebugCenterTests: XCTestCase {
-    @MainActor func testShowsInstalledGitRevision() {
+    @MainActor func testShowsInstalledGitRevisionOnSettings() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
         app.launch()
 
         app.tabBars.buttons["Settings"].tap()
-        app.buttons["Developer"].tap()
 
-        let commit = app.staticTexts["installedGitCommit"]
-        let timestamp = app.staticTexts["installedGitCommitTimestamp"]
-        XCTAssertTrue(commit.isHittable)
-        XCTAssertTrue(timestamp.isHittable)
-        XCTAssertNotNil(commit.label.range(of: "^[0-9a-f]{40}$", options: .regularExpression))
+        let commit = app.staticTexts["settingsAppVersion"]
+        let timestamp = app.staticTexts["settingsCommitTimestamp"]
+        for _ in 0..<3 where !commit.isHittable || !timestamp.isHittable { app.swipeUp() }
+        XCTAssertTrue(commit.exists)
+        XCTAssertTrue(timestamp.exists)
+        XCTAssertGreaterThan(commit.frame.minY, app.buttons["Account"].frame.maxY)
+        XCTAssertGreaterThan(timestamp.frame.minY, commit.frame.minY)
+        XCTAssertLessThanOrEqual(timestamp.frame.maxY, app.buttons["More actions"].frame.minY)
+        XCTAssertNotNil(commit.label.range(of: #"^App Ver\. [0-9a-f]{7}$"#, options: .regularExpression), commit.label)
         XCTAssertNotNil(ISO8601DateFormatter().date(from: timestamp.label), timestamp.label)
 
         let metadata = XCTAttachment(string: "\(commit.label)\n\(timestamp.label)")
         metadata.name = "Installed Git revision"
         metadata.lifetime = .keepAlways
         add(metadata)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Settings version footer"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 
     @MainActor func testSelectsAndPersistsInferenceModel() {

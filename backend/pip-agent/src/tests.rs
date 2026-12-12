@@ -242,6 +242,11 @@ async fn routes_selected_models_and_rejects_switching_models_on_a_retry() {
     let store = Memory::default();
     for (turn_id, selector, expected) in [
         ("deepseek", "api_deepseek_v4.1_flash", Model::DeepSeekFlash),
+        (
+            "deepseek-1017",
+            "api_deepseek_v4.1_flash_1017",
+            Model::DeepSeekFlash1017,
+        ),
         ("kimi", "kimi_k3.1_pro", Model::KimiPro),
     ] {
         let request = event(&json!({"turnId":turn_id,"input":INPUT,"model":selector}).to_string());
@@ -259,8 +264,10 @@ async fn routes_selected_models_and_rejects_switching_models_on_a_retry() {
         assert_eq!(replay, reply);
     }
 
-    let switched =
-        event(&json!({"turnId":"deepseek","input":INPUT,"model":"kimi_k3.1_pro"}).to_string());
+    let switched = event(
+        &json!({"turnId":"deepseek-1017","input":INPUT,"model":"api_deepseek_v4.1_flash"})
+            .to_string(),
+    );
     let reply = dispatch(&switched, ISSUER, &store, |_, _| async {
         panic!("switched model reached provider")
     })
