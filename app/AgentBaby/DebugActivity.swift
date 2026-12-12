@@ -71,6 +71,7 @@ struct DebugActivityView: View {
                             .padding()
                     }
                     .navigationTitle(row.category.rawValue)
+                    .modifier(ThemedPage())
                 } label: {
                     VStack(alignment: .leading) {
                         Text(row.title)
@@ -83,6 +84,7 @@ struct DebugActivityView: View {
             }
         }
         .navigationTitle("Developer Log")
+        .modifier(ThemedPage())
         .toolbar {
             Button("Clear") {
                 activity.clear()

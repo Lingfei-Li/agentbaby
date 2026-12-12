@@ -242,6 +242,11 @@ async fn routes_selected_models_and_rejects_switching_models_on_a_retry() {
     let store = Memory::default();
     for (turn_id, selector, expected) in [
         ("deepseek", "api_deepseek_v4.1_flash", Model::DeepSeekFlash),
+        (
+            "deepseek-1017",
+            "api_deepseek_v4.1_flash_1017",
+            Model::DeepSeekFlash1017,
+        ),
         ("kimi", "kimi_k3.1_pro", Model::KimiPro),
     ] {
         let request = event(&json!({"turnId":turn_id,"input":INPUT,"model":selector}).to_string());
@@ -259,8 +264,10 @@ async fn routes_selected_models_and_rejects_switching_models_on_a_retry() {
         assert_eq!(replay, reply);
     }
 
-    let switched =
-        event(&json!({"turnId":"deepseek","input":INPUT,"model":"kimi_k3.1_pro"}).to_string());
+    let switched = event(
+        &json!({"turnId":"deepseek-1017","input":INPUT,"model":"api_deepseek_v4.1_flash"})
+            .to_string(),
+    );
     let reply = dispatch(&switched, ISSUER, &store, |_, _| async {
         panic!("switched model reached provider")
     })
@@ -444,6 +451,21 @@ async fn dynamo_reservations_and_terminal_results_are_conditional() {
     })
     .await;
     assert_eq!(replay, turn_response("sample".into(), positive.unwrap()));
+    let missing_entitlement_table =
+        DynamoReceipts::new(client.clone(), table.clone(), limiter.clone());
+    assert_eq!(
+        dispatch(&request, ISSUER, &missing_entitlement_table, |_, _| async {
+            panic!("entitlement failure must not trigger a second provider call")
+        })
+        .await,
+        replay
+    );
+    assert!(matches!(
+        missing_entitlement_table
+            .claim("fixture-account", "fresh".into(), fingerprint.clone(), now)
+            .await,
+        Err(Rejection::Unavailable)
+    ));
     let Claim::Acquired(new) = store
         .claim("fixture-account", key, fingerprint, now + REPLAY_MS)
         .await

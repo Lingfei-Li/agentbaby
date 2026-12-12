@@ -15,7 +15,7 @@ enum CalendarPeriod: Hashable {
 }
 
 private enum CalendarCategory: String, CaseIterable {
-    case feeds = "Feeds", sleep = "Sleep", diapers = "Diapers", handoffs = "Handoffs", reminders = "Reminders", suggestions = "Suggestions"
+    case feeds = "Feeds", sleep = "Sleep", diapers = "Diapers", handoffs = "Handoffs", reminders = "Reminders"
 
     var fill: Color {
         switch self {
@@ -24,7 +24,6 @@ private enum CalendarCategory: String, CaseIterable {
         case .diapers: Color(red: 1, green: 234/255, blue: 208/255)
         case .handoffs: Color(red: 217/255, green: 234/255, blue: 247/255)
         case .reminders: Color(red: 245/255, green: 223/255, blue: 235/255)
-        case .suggestions: Color(red: 250/255, green: 243/255, blue: 221/255)
         }
     }
 
@@ -35,7 +34,6 @@ private enum CalendarCategory: String, CaseIterable {
         case .diapers: .orange
         case .handoffs: .blue
         case .reminders: .pink
-        case .suggestions: .brown
         }
     }
 }
@@ -46,9 +44,6 @@ struct CareCalendar: View {
     let recentlySaved: Set<UUID>
     let checkIns: [AgreedCheckIn]
     let handoffs: [HandoffSnapshot]
-    let suggestions: [CareReminderSuggestion]
-    let sampleSuggestionID: UUID
-    let resolveSuggestion: (CareReminderSuggestion, CareReminderSuggestion.Decision) -> Void
     let openHandoff: (HandoffSnapshot) -> Void
     let completeCheckIn: (AgreedCheckIn) -> Void
 
@@ -56,6 +51,7 @@ struct CareCalendar: View {
     @State private var compact = false
     @State private var category: CalendarCategory?
     @State private var detail: Mark?
+    @State private var eventListDay: Date?
     @Environment(\.colorScheme) private var appearance
 
     private struct Mark: Identifiable {
@@ -67,9 +63,9 @@ struct CareCalendar: View {
         let detail: String
         let isSample: Bool
         var careKind: CareKind?
+        var careID: UUID?
         var snapshot: HandoffSnapshot?
         var checkIn: AgreedCheckIn?
-        var suggestion: CareReminderSuggestion?
 
         var time: String {
             let start = date.formatted(date: .omitted, time: .shortened)
@@ -102,23 +98,19 @@ struct CareCalendar: View {
             if let side = entry.side { details.append(side.prefix(1).uppercased() + side.dropFirst()) }
             if let minutes = entry.nursingMinutes { details.append(Duration.seconds(minutes * 60).formatted(.units(allowed: [.minutes]))) }
             if let notes = entry.notes { details.append(notes) }
-            return Mark(id: entry.id.uuidString, category: group, date: entry.date, end: entry.end,
+            return Mark(id: "care-" + entry.id.uuidString, category: group, date: entry.date, end: entry.end,
                         title: entry.sleepLabel ?? String(localized: entry.kind.label), detail: details.joined(separator: " · "),
-                        isSample: entry.isSample == true, careKind: entry.kind)
+                        isSample: entry.isSample == true, careKind: entry.kind, careID: entry.id)
         }
         let reminders = checkIns.map { $0.displayed(at: .now) }.map {
-            Mark(id: $0.id.uuidString, category: .reminders, date: $0.due, title: $0.title, detail: "Scheduled",
+            Mark(id: "reminder-" + $0.id.uuidString, category: .reminders, date: $0.due, title: $0.title, detail: "Scheduled",
                  isSample: $0.isSample == true, checkIn: $0)
         }
         let snapshots = handoffs.map {
-            Mark(id: $0.id, category: .handoffs, date: $0.date, title: "Caregiver handoff", detail: $0.author,
+            Mark(id: "handoff-" + $0.id, category: .handoffs, date: $0.date, title: "Caregiver handoff", detail: $0.author,
                  isSample: $0.isSample == true, snapshot: $0)
         }
-        let proposed = suggestions.map {
-            Mark(id: $0.id.uuidString, category: .suggestions, date: $0.due, title: $0.title, detail: "Tentative",
-                 isSample: $0.id == sampleSuggestionID, suggestion: $0)
-        }
-        return (care + reminders + snapshots + proposed).filter { category == nil || $0.category == category }.sorted { $0.date < $1.date }
+        return (care + reminders + snapshots).filter { category == nil || $0.category == category }.sorted { $0.date < $1.date }
     }
 
     private var span: DateInterval { period.interval(containing: date) }
@@ -142,29 +134,83 @@ struct CareCalendar: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { reminders }
         .sheet(item: $detail) { item in
             NavigationStack {
-                List {
-                    if let suggestion = item.suggestion {
-                        Text(item.isSample ? "Sample suggestion" : "Suggested by Pip")
-                        TimelineView(.everyMinute) { clock in
-                            Text(item.date.formatted() + " · " + CalendarTiming.relative(item.date, to: clock.date))
-                            Button("Accept") { resolveSuggestion(suggestion, .accepted); detail = nil }
-                                .disabled(suggestion.due <= clock.date)
-                        }
-                        Button("Decline") { resolveSuggestion(suggestion, .declined); detail = nil }
-                    } else {
-                        if item.isSample { Text("Sample event") }
-                        TimelineView(.everyMinute) { clock in
-                            Text(item.date.formatted() + " · " + CalendarTiming.relative(item.date, to: clock.date))
-                        }
-                    }
-                    if let end = item.end { Text("Ended \(end.formatted())") }
-                    if !item.detail.isEmpty { Text(item.detail) }
-                    if let check = item.checkIn, !item.isSample {
-                        Button("Complete check-in") { completeCheckIn(check); detail = nil }
-                    }
-                }.navigationTitle(item.title)
-                .toolbar { Button("Done") { detail = nil } }
+                eventDetails(item)
+                    .toolbar { Button("Done") { detail = nil } }
             }.presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: Binding(get: { eventListDay != nil }, set: { if !$0 { eventListDay = nil } })) {
+            if let day = eventListDay { compactEvents(on: day) }
+        }
+    }
+
+    private func eventDetails(_ item: Mark) -> some View {
+        List {
+            if item.isSample { Text("Sample event") }
+            TimelineView(.everyMinute) { clock in
+                Text(item.date.formatted() + " · " + CalendarTiming.relative(item.date, to: clock.date))
+            }
+            if let end = item.end { Text("Ended \(end.formatted())") }
+            if !item.detail.isEmpty { Text(item.detail) }
+            if let snapshot = item.snapshot {
+                if let note = snapshot.note { Text(note) }
+                ForEach(snapshot.entries) { entry in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(entry.kind.label).font(CareTypography.headline)
+                        if let amount = entry.amount { Text("\(amount.formatted()) \(entry.unit.rawValue)") }
+                        if entry.kind == .diaper { Text(entry.diaper.label) }
+                        if let minutes = entry.nursingMinutes { Text("\(minutes.formatted()) min") }
+                        if let side = entry.side { Text(side) }
+                        if let end = entry.end { Text("Ended \(end.formatted())") }
+                        Text(entry.date.formatted())
+                    }
+                }
+                if let start = snapshot.napStart { Text("Nap started \(start.formatted())") }
+                if let routine = snapshot.routine { Text(routine) }
+                Section("Scheduled check-ins") {
+                    if snapshot.checkIns.isEmpty { Text("None scheduled") }
+                    ForEach(snapshot.checkIns) { check in Text(check.title + " · " + check.due.formatted()) }
+                }
+            }
+            if let check = item.checkIn, !item.isSample {
+                Button("Complete check-in") { completeCheckIn(check); detail = nil; eventListDay = nil }
+            }
+        }
+        .navigationTitle(item.title)
+        .modifier(ThemedPage())
+    }
+
+    private func compactEvents(on day: Date) -> some View {
+        let interval = CalendarPeriod.day.interval(containing: day)
+        let events = marks.filter { $0.overlaps(interval) }
+        return NavigationStack {
+            List {
+                Text(day, format: .dateTime.weekday(.wide).month().day().year())
+                    .accessibilityAddTraits(.isHeader)
+                if events.isEmpty { Text("No events") }
+                ForEach(events) { item in
+                    NavigationLink {
+                        eventDetails(item)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.title).font(CareTypography.headline)
+                            if !Calendar.current.isDate(item.date, inSameDayAs: day) {
+                                Text(item.date, format: .dateTime.month().day()).font(CareTypography.caption)
+                            }
+                            Text(item.time).monospacedDigit()
+                            if !item.detail.isEmpty { Text(item.detail) }
+                            if item.isSample { Text("Sample event").font(CareTypography.caption) }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentShape(.rect)
+                    }
+                    .accessibilityLabel(item.date.formatted(date: .complete, time: .omitted) + " · " + item.category.rawValue + " · " + item.label)
+                    .accessibilityIdentifier(item.identifier)
+                }
+            }
+            .navigationTitle("Day events")
+            .modifier(ThemedPage())
+            .toolbar { Button("Done") { eventListDay = nil }.frame(minWidth: 48, minHeight: 48) }
         }
     }
 
@@ -175,7 +221,13 @@ struct CareCalendar: View {
                     Text("Day").tag(CalendarPeriod.day)
                     Text("Week").tag(CalendarPeriod.week)
                 }.pickerStyle(.segmented)
-                Toggle("Compact", isOn: $compact).font(CareTypography.captionBold).fixedSize()
+                HStack(spacing: 4) {
+                    Text("Compact").font(CareTypography.captionBold).accessibilityHidden(true)
+                    Toggle("Compact", isOn: $compact)
+                        .labelsHidden()
+                        .frame(minWidth: 48, minHeight: 48)
+                        .fixedSize()
+                }
             }.frame(minHeight: 48)
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
@@ -188,9 +240,8 @@ struct CareCalendar: View {
                         Button("All events") { category = nil }
                         Button("Handoffs") { category = .handoffs }
                         Button("Reminders") { category = .reminders }
-                        Button("Suggestions") { category = .suggestions }
                     } label: {
-                        let extra = category.flatMap { [.handoffs, .reminders, .suggestions].contains($0) ? $0 : nil }
+                        let extra = category.flatMap { [.handoffs, .reminders].contains($0) ? $0 : nil }
                         chip(extra?.rawValue ?? "More", selected: extra != nil, menu: true)
                     }.accessibilityIdentifier("careCategory")
                 }
@@ -219,7 +270,7 @@ struct CareCalendar: View {
             }
         }
         .padding(.horizontal, 12)
-        .background(.regularMaterial)
+        .background { TimelineEdgeWash(edge: .top, strength: .controls) }
     }
 
     private func chip(_ title: String, selected: Bool, menu: Bool = false) -> some View {
@@ -246,7 +297,7 @@ struct CareCalendar: View {
                     HStack(alignment: .top, spacing: 8) {
                         ForEach(upcoming) { check in
                             Button {
-                                detail = Mark(id: check.id.uuidString, category: .reminders, date: check.due, title: check.title,
+                                detail = Mark(id: "reminder-" + check.id.uuidString, category: .reminders, date: check.due, title: check.title,
                                               detail: "Scheduled", isSample: check.isSample == true, checkIn: check)
                             } label: {
                                 reminderCard(check, now: clock.date)
@@ -263,6 +314,7 @@ struct CareCalendar: View {
                 }.scrollTargetBehavior(.viewAligned).scrollIndicators(.hidden)
                 .contentMargins(.horizontal, 12, for: .scrollContent)
                 .padding(.vertical, 3)
+                .background { TimelineEdgeWash(edge: .bottom, strength: .reminders) }
                 .accessibilityLabel("Upcoming reminders")
             }
         }
@@ -333,7 +385,7 @@ struct CareCalendar: View {
         let step: CGFloat = compact ? 72 : 100
         let hours = Int(ceil(day.duration / 3600))
         let layout = blocks(items, in: day, step: step)
-        let recent = items.last { UUID(uuidString: $0.id).map(recentlySaved.contains) == true }
+        let recent = items.last { $0.careID.map(recentlySaved.contains) == true }
         let morning = Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: day.start) ?? day.start
         let sample = category == nil ? items.first { $0.isSample && $0.date >= morning && [.feeds, .diapers].contains($0.category) } : nil
         let focus = recent?.date ?? sample?.date ?? items.first?.date ?? (day.contains(.now) ? .now : morning)
@@ -370,12 +422,7 @@ struct CareCalendar: View {
                                 .frame(width: max(1, lane - 3), height: block.height, alignment: .leading)
                                 .foregroundStyle(Color(red: 24/255, green: 46/255, blue: 39/255))
                                 .background(block.mark.category.fill, in: .rect(cornerRadius: 5))
-                                .overlay {
-                                    if block.mark.suggestion != nil {
-                                        RoundedRectangle(cornerRadius: 5).strokeBorder(block.mark.category.color, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                                    }
-                                }
-                                .overlay(alignment: .leading) { if block.mark.suggestion == nil { Rectangle().fill(block.mark.category.color).frame(width: 3) } }
+                                .overlay(alignment: .leading) { Rectangle().fill(block.mark.category.color).frame(width: 3) }
                             }.buttonStyle(.plain).accessibilityLabel(block.mark.label + " · " + CalendarTiming.relative(block.mark.date, to: now)).accessibilityIdentifier(block.mark.identifier)
                             .offset(x: 64 + lane * CGFloat(block.lane), y: block.top)
                         }
@@ -432,7 +479,21 @@ struct CareCalendar: View {
                                         Text(day, format: .dateTime.day()).font(CareTypography.caption)
                                     }.frame(minWidth: 48, minHeight: 48)
                                 }.accessibilityLabel("Open \(day.formatted(date: .complete, time: .omitted))")
-                                timeBar(events, day: interval, interactive: true, now: currentTime).frame(minHeight: 48)
+                                Button { eventListDay = day } label: {
+                                    Color.clear
+                                        .frame(height: 48)
+                                        .contentShape(.rect)
+                                }
+                                .buttonStyle(.plain)
+                                .background {
+                                    timeBar(events, day: interval, interactive: true, now: currentTime)
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
+                                }
+                                .accessibilityLabel("Events for " + day.formatted(date: .complete, time: .omitted))
+                                .accessibilityValue("\(events.count) events" + (currentTime.map { " · Current time " + $0.formatted(date: .omitted, time: .shortened) } ?? ""))
+                                .accessibilityHint("Opens the event list for this day.")
+                                .accessibilityIdentifier("compactDay-\(Calendar.current.component(.weekday, from: day))")
                             }.frame(minHeight: max(48, (viewport.size.height - 72) / 7))
                         } else {
                             Text(day, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
@@ -452,10 +513,19 @@ struct CareCalendar: View {
                                             if item.category == .reminders { Image(systemName: "bell") }
                                             Text(item.title + " · " + item.time + " · " + CalendarTiming.relative(item.date, to: now))
                                         }.font(CareTypography.footnote).multilineTextAlignment(.leading)
-                                        timeBar([item], day: interval, interactive: false, now: item.id == events.first?.id ? currentTime : nil).frame(height: 8)
+                                        Color.clear.frame(height: 8)
                                     }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                                     .contentShape(.rect)
-                                }.buttonStyle(.plain).accessibilityLabel(item.label + " · " + CalendarTiming.relative(item.date, to: now)).accessibilityIdentifier(item.identifier)
+                                }
+                                .buttonStyle(.plain)
+                                .background(alignment: .bottom) {
+                                    timeBar([item], day: interval, interactive: false, now: item.id == events.first?.id ? currentTime : nil)
+                                        .frame(height: 8)
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
+                                }
+                                .accessibilityLabel(item.label + " · " + CalendarTiming.relative(item.date, to: now))
+                                .accessibilityIdentifier(item.identifier)
                             }
                         }
                     }
@@ -480,9 +550,7 @@ struct CareCalendar: View {
     }
 
     @ViewBuilder private func weekMark(_ event: Mark) -> some View {
-        if event.category == .suggestions {
-            RoundedRectangle(cornerRadius: 3).strokeBorder(event.category.color, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
-        } else if event.category == .reminders {
+        if event.category == .reminders {
             Image(systemName: "bell.fill").resizable().scaledToFit().foregroundStyle(event.category.color)
         } else { Capsule().fill(event.category.color) }
     }
@@ -490,7 +558,7 @@ struct CareCalendar: View {
     private func markerRect(_ mark: Mark, day: DateInterval, size: CGSize) -> CGRect {
         let start = max(mark.date, day.start)
         let duration = min(mark.end ?? start, day.end).timeIntervalSince(start)
-        let width = min(size.width, max(mark.category == .suggestions || mark.category == .reminders ? 16 : 7, size.width * duration / day.duration))
+        let width = min(size.width, max(mark.category == .reminders ? 16 : 7, size.width * duration / day.duration))
         let x = min(size.width - width, size.width * start.timeIntervalSince(day.start) / day.duration)
         if mark.end != nil {
             return CGRect(x: x, y: size.height * 0.40, width: width, height: size.height * 0.22)
@@ -526,34 +594,13 @@ struct CareCalendar: View {
                 ForEach([morningX, width / 2, eveningX], id: \.self) { x in
                     Rectangle().fill(Color.secondary.opacity(0.35)).frame(width: 1).offset(x: x)
                 }
-                if interactive {
-                    Color.clear.contentShape(.rect)
-                        .onTapGesture { point in
-                            // Also accept taps near thin point markers, prioritizing the closest event.
-                            let nearest = events.map { event in
-                                let rect = markerRect(event, day: day, size: geo.size)
-                                let dx = max(rect.minX - point.x, point.x - rect.maxX, 0)
-                                let dy = max(rect.minY - point.y, point.y - rect.maxY, 0)
-                                return (event, hypot(dx, dy))
-                            }.min { $0.1 < $1.1 }
-                            if let nearest, nearest.1 <= 24 { open(nearest.0) }
-                        }
-                        .accessibilityHidden(true)
-                }
                 ForEach(events) { event in
                     let rect = markerRect(event, day: day, size: geo.size)
-                    if interactive {
-                        Button { open(event) } label: {
-                            weekMark(event)
-                                .frame(width: rect.width, height: rect.height)
-                                .contentShape(.rect)
-                        }.buttonStyle(.plain)
-                        .accessibilityLabel(event.label).accessibilityIdentifier(event.identifier)
-                        .offset(x: rect.minX, y: rect.midY - geo.size.height / 2)
-                    } else {
-                        weekMark(event).frame(width: rect.width).offset(x: rect.minX)
-                    }
+                    weekMark(event)
+                        .frame(width: rect.width, height: interactive ? rect.height : geo.size.height)
+                        .offset(x: rect.minX, y: interactive ? rect.midY - geo.size.height / 2 : 0)
                 }
+
             }.clipShape(.rect(cornerRadius: interactive ? 6 : 3))
             .overlay(alignment: .topLeading) {
                 if let now {
@@ -565,10 +612,6 @@ struct CareCalendar: View {
                                 .position(x: max(32, min(width - 32, x)), y: 0)
                         }
                     }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Current time \(now, format: .dateTime.hour().minute())")
-                    .accessibilityIdentifier("calendarCurrentTime")
-                    .accessibilityHidden(!interactive)
                     .allowsHitTesting(false)
                 }
             }

@@ -4,6 +4,8 @@
 
 ## Before deployment
 
+- Before every CloudFormation deployment, pull the latest `origin/main` into your dedicated worktree. Reconcile the release with any backend changes and rebuild affected artifacts.
+
 - Use `agentbaby-deploy` for routine dev releases. Verify the assumed role with `aws sts get-caller-identity --profile agentbaby-deploy`.
 - In Cloud SSH, use the home-directory AWS config and credentials if the shell points at a managed outbound identity path. Set `AWS_CONFIG_FILE="$HOME/.aws/config"` and `AWS_SHARED_CREDENTIALS_FILE="$HOME/.aws/credentials"`.
 - Keep access keys, session tokens, and sign-in codes out of logs and Git.

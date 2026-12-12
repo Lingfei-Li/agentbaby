@@ -31,6 +31,22 @@
         B00000000000000000000007 = {isa = PBXBuildFile; fileRef = B00000000000000000000006; };
         B00000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../mle/llm/skills/pip-skills.json"; sourceTree = "<group>"; };
         B00000000000000000000009 = {isa = PBXBuildFile; fileRef = B00000000000000000000008; };
+        B0000000000000000000000B = {isa = PBXFileReference; lastKnownFileType = image.png; path = "../assets/pip/home.png"; sourceTree = "<group>"; };
+        B0000000000000000000000C = {isa = PBXBuildFile; fileRef = B0000000000000000000000B; };
+        B0000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = image.png; path = "../assets/pip/listening.png"; sourceTree = "<group>"; };
+        B0000000000000000000000E = {isa = PBXBuildFile; fileRef = B0000000000000000000000D; };
+        B0000000000000000000000F /* Record Git Commit */ = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ("$(SRCROOT)/BuildTools/record-git-commit.sh");
+            name = "Record Git Commit";
+            outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GitCommit.txt");
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "/bin/sh \"$SRCROOT/BuildTools/record-git-commit.sh\" \"$SRCROOT\" \"$SCRIPT_OUTPUT_FILE_0\"";
+        };
 
 
 /* Begin PBXContainerItemProxy section */
@@ -57,6 +73,7 @@
 		A00000000000000000000002 = {
 			isa = PBXGroup;
 			children = (B00000000000000000000001, B00000000000000000000006, B00000000000000000000008,
+                B0000000000000000000000B, B0000000000000000000000D,
 				A00000000000000000000004 /* AgentBaby */,
 				A00000000000000000000010 /* AgentBabyUITests */,
 				A00000000000000000000003 /* Products */,
@@ -81,6 +98,7 @@
 			buildPhases = (B00000000000000000000004, B00000000000000000000005,
 				A00000000000000000000007 /* Sources */,
 				A00000000000000000000008 /* Resources */,
+				B0000000000000000000000F /* Record Git Commit */,
 				B0000000000000000000000A /* Pip Regression Gate */,
 			);
 			buildRules = (
@@ -145,6 +163,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (B00000000000000000000007, B00000000000000000000009,
+                B0000000000000000000000C, B0000000000000000000000E,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -6,7 +6,7 @@ final class AccountTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting"]
         app.launch()
-        XCTAssertTrue(app.tabBars.buttons["Track"].isSelected)
+        XCTAssertTrue(app.tabBars.buttons["Chat"].isSelected)
         app.tabBars.buttons["Settings"].tap()
         app.buttons["Account"].tap()
         XCTAssertTrue(app.secureTextFields["Password"].exists)

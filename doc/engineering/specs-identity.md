@@ -5,7 +5,7 @@
 - First launch, tracking, history, and regular Pip chat remain available offline. Keep personal care data on-device in this rollout.
 - Guest cloud access is an opt-in Oregon dev flow for synthetic or public Pip prompts. Guests and signed-in callers use the same prompt format, input screening, and model options. Signed-in callers continue to use Cognito access tokens.
 - A guest identity represents an attested app installation. It carries no account, device enrollment, household, profile, or sync permission.
-- Use the active dev stack's `ApiUrl` for all calls. App Attest must be enabled in the signed app and the entitlement environment must match the stack. Use the development environment for development-signed builds and production for TestFlight or distribution builds. Test on a physical iPhone.
+- Use the active dev stack's `ApiUrl` for bootstrap and buffered turns. Use `PipStreamUrl` for opt-in [streaming turns](specs-overview.md#opt-in-streaming-transport). App Attest must be enabled in the signed app and the entitlement environment must match the stack. Use the development environment for development-signed builds and production for TestFlight or distribution builds. Test on a physical iPhone.
 
 ## iOS request sequence
 
@@ -46,7 +46,7 @@
 - Store only a hash of the random bearer token. Use a separate guest installation scope for HTTP quotas and model replay. Retain the existing global inference budget across guests and accounts.
 - Share the public network budget across health, content manifest, guest bootstrap, and authenticated guest turns. Apply a per-installation request budget and the basic per-minute and daily model caps to each guest. Exact retries consume request quota only.
 - Before enabling `EnableGuestIdentity`, an authorized IAM operator provisions the two guest Lambda runtime roles and scoped rollback permissions directly through IAM. The application stack references the existing roles. Keep Pip inference enabled. Set `GuestAppAttestAppId` and `GuestAppAttestEnvironment` for the signed build. Check the change set for DynamoDB and route authorization changes. Verify health, manifest, and Cognito-only routes after rollout.
-- Use the `agentbaby-dev-GuestIdentityRuntime` and `agentbaby-dev-PipGuestAuthorizerRuntime` roles under `/agentbaby/dev/runtime/`. The application change set should add no IAM roles or policies.
+- Use the `agentbaby-dev-GuestIdentityRuntime` and `agentbaby-dev-PipGuestAuthorizerRuntime` roles under `/agentbaby/dev/runtime/`. Keep each guest function behind its versioned `live` alias. The streaming authorizer uses the same authorizer role when guest identity is disabled.
 - In dev, verify registration and renewal on a physical device, expired and repeated challenges, invalid proofs, Cognito access and ID token behavior, guest denial on account routes, quota behavior, and byte-identical turn replay after renewal.
 - [Apple server verification](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server)
 
@@ -62,7 +62,7 @@
 ## Google login with Amplify Swift
 
 - Use Cognito Hosted UI through Amplify Swift and `AWSCognitoAuthPlugin`. The plugin presents `ASWebAuthenticationSession`. Configure the plugin and Amplify once at app startup.
-- The backend configuration is prepared with `EnableGoogleLogin=false` by default. Live Google login remains pending a Google Web OAuth client, a stored client secret, deployment, and iOS integration.
+- Google federation is enabled on Oregon dev. The template defaults to `EnableGoogleLogin=false` for an unconfigured release. The user confirmed the native integration works end to end on December 12, 2026.
 - [Amplify Swift social sign-in](https://docs.amplify.aws/swift/build-a-backend/auth/add-social-provider/)
 
 ### Google and Cognito configuration
@@ -71,26 +71,51 @@
 | --- | --- |
 | User pool | `us-west-2_g1rR32zyo` in `us-west-2` |
 | Mobile app client | `7d6l5rgl73l1ifgec9iog4ksd`, public client with no secret |
-| Proposed Cognito domain prefix | `agentbaby-dev-023840373516`. Recheck availability immediately before deployment. |
-| Proposed Hosted UI domain | `https://agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com` |
+| Cognito domain prefix | `agentbaby-dev-023840373516` on the existing dev pool. |
+| Hosted UI domain | `https://agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com` |
 | Google authorized redirect URI | `https://agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com/oauth2/idpresponse` |
 | iOS callback URL | `com.agentbaby.ios://oauth/callback` |
 | iOS sign-out URL | `com.agentbaby.ios://oauth/signout` |
 | iOS URL scheme | `com.agentbaby.ios` |
 | OAuth grant | Authorization code with PKCE using S256 |
 | Cognito scopes | `openid email profile aws.cognito.signin.user.admin` |
+| Google Web OAuth client ID | `464368193654-mhl1rd7irojvmsvo9vpmsdooejnkadnn.apps.googleusercontent.com` |
 | Google provider scopes | `openid email profile` |
 | Attribute mapping | Google `email` and `email_verified` to the same Cognito attributes |
 | Provider | `Google`. Retain `COGNITO` for native accounts. |
 
 - Create a Google OAuth client of type **Web application** and configure its consent screen. If the Google app is in testing, add authorized testers in Google Cloud.
+- Use the [shared local development bundle ID](../../coding-agent-setup/ios/agent.md#local-development-bundle-id) for local builds. Configure the callback scheme from the table above.
 - Register the Google redirect URI above in Google Cloud. Register the two iOS URLs above on the Cognito app client. Keep each URL exact, including the path and trailing-slash choice.
 - Store the Google client secret as the `clientSecret` field of a JSON secret named `agentbaby-dev/google-oauth` in AWS Secrets Manager in Oregon. Supply its ARN as `GoogleOAuthSecretArn`. Supply the public Google client ID as `GoogleOAuthClientId`.
-- An authorized IAM operator grants the CloudFormation execution role `secretsmanager:GetSecretValue` on that exact secret and Cognito provider/domain lifecycle permissions on the existing pool. Add `kms:Decrypt` on the relevant key if the secret uses a customer-managed KMS key. Apply permissions directly through IAM.
-- Set `CognitoDomainPrefix=agentbaby-dev-023840373516` and `EnableGoogleLogin=true` for the reviewed dev release. Check the change set for creation of a domain and Google provider and an in-place update of the existing app client.
+- An authorized IAM operator grants the CloudFormation execution role `secretsmanager:GetSecretValue` on the exact secret. Add `kms:Decrypt` on the relevant key if the secret uses a customer-managed KMS key. Apply permissions directly through IAM.
+- Run `tools/agentbaby-google-login-preflight GOOGLE_WEB_CLIENT_ID` with the AWS CLI and `jq`. The read profile needs Cognito and API Gateway reads and `secretsmanager:DescribeSecret` on the exact secret. The check confirms the pool and client, API token audience, Cognito prefix and AWSCURRENT version. Confirm the Google redirect and the secret JSON field separately.
+- Set `CognitoDomainPrefix=agentbaby-dev-023840373516`, `CreateCognitoDomain=false`, and `EnableGoogleLogin=true` for the reviewed dev release. The prefix was provisioned directly on the dev pool. Set `GoogleOAuthSecretVersionId` to the AWSCURRENT version reported by the preflight. An empty version selects AWSCURRENT at the time CloudFormation resolves the reference.
+- Review the dev change set for creation of the Google provider and an in-place update of the existing app client. Preserve other dev parameters, the existing pool and client IDs, and the guest and account API authorizers.
 - Read `CognitoHostedLoginDomain` and `GoogleOAuthRedirectUri` from stack outputs after deployment. Populate Amplify's user pool, client, region, web domain, scopes, and redirect URLs from the agreed values.
-- Rotate the secret by updating its Secrets Manager value and then updating the Cognito provider. A changed secret value alone does not force CloudFormation to refresh its dynamic reference.
+- Rotate the secret by writing a new `clientSecret` version and deploying with its new `GoogleOAuthSecretVersionId`. Confirm the change set updates the existing Google provider. Keep the previous Google credential valid until the deployment and sign-in checks pass so that CloudFormation can roll back to the previous version.
 - [Google provider setup](https://docs.aws.amazon.com/cognito/latest/developerguide/google.html)
+
+### Dev Cognito lifecycle permissions
+
+- Attach the managed `agentbaby-dev-GoogleLoginDeployment` policy from `/agentbaby/dev/deployment/` directly to the `agentbaby-dev-app-cloudformation` role under `/agentbaby/dev/`. The policy grants the operations below and reads the exact Google OAuth secret. Use delete permissions for rollback.
+- Keep the role's existing `cognito-idp:DescribeUserPoolClient` and `cognito-idp:UpdateUserPoolClient` permissions.
+
+| Allowed IAM actions | Resource | Condition |
+| --- | --- | --- |
+| `cognito-idp:CreateIdentityProvider`, `cognito-idp:DescribeIdentityProvider`, `cognito-idp:UpdateIdentityProvider`, `cognito-idp:DeleteIdentityProvider`, `cognito-idp:ListIdentityProviders`, `cognito-idp:CreateUserPoolDomain`, `cognito-idp:UpdateUserPoolDomain`, `cognito-idp:DeleteUserPoolDomain` | `arn:aws:cognito-idp:us-west-2:023840373516:userpool/us-west-2_g1rR32zyo` | |
+| `cognito-idp:DescribeUserPoolDomain` | `*` | `StringEquals` on `aws:RequestedRegion` to `us-west-2`. This read does not support resource-level permissions. |
+
+### Google dev release verification
+
+- Activated Google federation from backend commit `efabfe3` on December 12, 2026. The `agentbaby-dev` stack reached `UPDATE_COMPLETE`. [Release PR](https://github.com/Lingfei-Li/agentbaby/pull/35)
+- The reviewed change set added `GoogleIdentityProvider` and updated the existing mobile app client in place. Reused the active domain with `CreateCognitoDomain=false`.
+- Attached the scoped managed deployment policy directly through IAM because the execution role had reached its inline-policy size limit.
+- Converted the stored plaintext Google secret into the required `clientSecret` JSON field without changing the credential. Pinned secret version `e0d67fab-d8db-4137-8745-7b31289b634e`. Removed temporary secret repair permissions after the conversion.
+- Verified the existing public client, Google provider and attribute mappings, authorization-code grant, and exact iOS callback URLs.
+- A PKCE authorization request returned a redirect to Google with the supplied Web client ID and Cognito `/oauth2/idpresponse` URI.
+- Live password sign-in, refresh, account API authorization, model inference, and ID-token rejection passed. Public health, manifest, guest challenge, and missing-auth rejection checks passed.
+- Removed the disposable Cognito test account after verification. The user reported successful end-to-end Google integration on December 12, 2026. The report did not specify device, build, or individual refresh and sign-out checks.
 
 ### iOS account behavior
 

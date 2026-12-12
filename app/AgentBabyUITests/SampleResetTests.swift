@@ -77,7 +77,7 @@ final class SampleResetTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "Hello Pip")
         field.tap()
         field.typeText("\n")
-        XCTAssertTrue(app.tabBars.buttons["Track"].isSelected)
+        XCTAssertTrue(app.tabBars.buttons["Chat"].isSelected)
         XCTAssertTrue(app.staticTexts["Hello Pip"].exists)
     }
 }

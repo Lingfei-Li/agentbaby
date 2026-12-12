@@ -51,6 +51,12 @@ struct DebugLogChecks {
         try check(log.entries.isEmpty, "An HTTP completion repopulated the cleared log")
         try await send("200")
         try check(log.entries.count == 1, "A request started after clearing was lost")
+        let exchangeSession = log.session
+        log.clear()
+        log.recordHTTPExchange("Manual request", status: 429, payload: "Raw response", session: exchangeSession)
+        try check(log.entries.isEmpty, "An old manual request repopulated the cleared log")
+        log.recordHTTPExchange("Manual request", status: 429, payload: "Raw response", session: log.session)
+        try check(log.entries.first?.level == .warning && log.entries.first?.payload == "Raw response", "Manual response level or raw payload changed")
         for number in 1...101 {
             log.record(.database, "Event \(number)", [:])
         }

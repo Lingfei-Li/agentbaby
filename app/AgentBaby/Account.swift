@@ -170,6 +170,7 @@ final class Account {
 
 struct AccountView: View {
     private enum Step { case signIn, signUp, verify, replacePassword }
+    @Environment(\.colorScheme) private var appearance
     let account: Account
     @State private var step = Step.signIn
     @State private var username = ""
@@ -187,18 +188,19 @@ struct AccountView: View {
                 Button("Sign out") { account.signOut(); message = "" }
             } else {
                 Section {
-                    TextField("Username", text: $username).textContentType(.username)
+                    TextField("Username", text: $username, prompt: Text("Username").foregroundStyle(placeholderInk)).textContentType(.username)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .disabled(step == .verify || step == .replacePassword)
                     if step == .signUp {
-                        TextField("Email", text: $email).keyboardType(.emailAddress)
+                        TextField("Email", text: $email, prompt: Text("Email").foregroundStyle(placeholderInk)).keyboardType(.emailAddress)
                             .textContentType(.emailAddress).textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                     }
                     if step == .verify {
-                        TextField("Verification code", text: $code).textContentType(.oneTimeCode).keyboardType(.numberPad)
+                        TextField("Verification code", text: $code, prompt: Text("Verification code").foregroundStyle(placeholderInk)).textContentType(.oneTimeCode).keyboardType(.numberPad)
                     } else {
-                        SecureField(step == .replacePassword ? "New password" : "Password", text: $password)
+                        SecureField(step == .replacePassword ? "New password" : "Password", text: $password,
+                                    prompt: Text(step == .replacePassword ? "New password" : "Password").foregroundStyle(placeholderInk))
                             .textContentType(step == .signIn ? .password : .newPassword)
                     }
                     if step == .signUp || step == .replacePassword {
@@ -223,8 +225,10 @@ struct AccountView: View {
                 if busy { ProgressView() }
             }
             if !message.isEmpty { Text(message) }
-        }.navigationTitle("Account")
+        }.navigationTitle("Account").modifier(ThemedPage())
     }
+
+    private var placeholderInk: Color { appearance == .dark ? Color(white: 0.72) : Color(white: 0.35) }
 
     private var trimmedUsername: String { username.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var trimmedEmail: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }

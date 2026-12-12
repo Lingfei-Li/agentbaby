@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: agentbaby dev HTTP API
   version: 1.0.0
-  description: Client contract for the Oregon dev gateway. Guest identity routes are available when enabled. Responses are JSON. Use synthetic data in dev.
+  description: Client contract for the Oregon dev gateway. Guest identity routes are available when enabled. The optional Pip REST transport can return server-sent events. Use synthetic data in dev.
     Protected lifecycle routes require an expiring synthetic account allowlist, and some require fresh device proof.
     Private care stays on-device.
     Application responses include x-agentbaby-request-id for correlating Lambda timing logs and sampled X-Ray traces.
@@ -789,7 +789,16 @@ paths:
       operationId: createAgentTurn
       tags:
       - Pip
-      summary: Run or replay one buffered dev Pip turn
+      summary: Run or replay one dev Pip turn
+      servers:
+      - url: https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com
+        description: Buffered Oregon HTTP API.
+      - url: https://{streamApiId}.execute-api.us-west-2.amazonaws.com/dev
+        description: Opt-in Oregon streaming REST API. Use the complete PipStreamUrl from stack outputs for this operation.
+        variables:
+          streamApiId:
+            default: stream-api-id
+            description: ID of the REST API from PipStreamUrl.
       security:
       - CognitoAccessToken: []
       - GuestAccessToken: []
@@ -801,6 +810,8 @@ paths:
         replay. Use a fresh ID after expiry or for an explicit new attempt. Five-second inference deadline.
         A disconnect can leave the turn running. Client cancellation must discard late results.
         Guest credentials are accepted when guest identity is enabled.
+        The optional REST endpoint streams new assistant text. Admission failures, pending turns,
+        and replays keep their JSON response statuses. Receipts and quotas apply across both endpoints.
       requestBody:
         required: true
         content:
@@ -814,6 +825,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TurnOutput'
+            text/event-stream:
+              schema:
+                type: string
+                description: >-
+                  REST endpoint only. A delta event carries JSON with text. A result event carries
+                  TurnOutput after the result is stored. An error event carries TurnError.
+                  Each event has one data line and a blank line. Preview deltas are provisional
+                  until the result event arrives. After an error or an interrupted stream, discard
+                  previews and retry with the same request bytes as appropriate.
         '202':
           description: Exact duplicate still in progress. Resubmit the identical bytes.
           content:
@@ -2471,8 +2491,11 @@ components:
           type: string
           enum:
           - api_deepseek_v4.1_flash
+          - api_deepseek_v4.1_flash_1017
           - kimi_k3.1_pro
-          description: Optional Fireworks model selector. Omit it to use api_deepseek_v4.1_flash (accounts/fireworks/models/deepseek-v4p1-flash).
+          description: >-
+            Optional Fireworks model selector. Omit it to use api_deepseek_v4.1_flash.
+            Select api_deepseek_v4.1_flash_1017 for accounts/fireworks/models/deepseek-v4p1-flash-1017.
       examples:
       - turnId: synthetic-turn-01
         input: Explain how a prism separates white light.
