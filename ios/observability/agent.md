@@ -19,6 +19,9 @@
 
 - Use a dedicated Git worktree for observability work.
 - Use a dedicated simulator device for observability builds and tests.
+- Require subagents delegated by this role to use the same worktree, simulator UDID, and DerivedData directory recorded below.
+- Do not create another worktree or simulator for delegated observability work.
+- Coordinate parent and subagent edits and simulator runs so only one agent changes a shared resource at a time.
 - Keep other engineers' checkouts, simulator apps, and simulator data untouched.
 - Pass the simulator UDID explicitly to build, test, install, launch, and capture commands.
 - Use a DerivedData directory inside this worktree for Xcode builds.
