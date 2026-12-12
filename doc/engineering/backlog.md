@@ -2,6 +2,8 @@
 
 - **P1 · Verified locally · Integrate iOS health diagnostics.** [PR 37](https://github.com/Lingfei-Li/agentbaby/pull/37) preserves current account, care-write, capture recovery, and Developer Log behavior. Host checks, eleven Debug UI cases, Release privacy, and a synthetic bridge case passed. The source review found no remaining merge blockers. [Contract](specs-overview.md#native-ios-observability) · [Evidence](ios-observability-runbook.md#simulator-evidence)
 
+- **P1 · Dev verified · Add DeepSeek Ultrafast inference.** Deployed `c6eec76` to `agentbaby-dev`. Authenticated buffered and streaming inference, exact replay, changed-model conflict, unknown selector, input screening and authentication checks passed. [Pip turns contract](specs-overview.md#pip-agent-turns) · [PR #69](https://github.com/Lingfei-Li/agentbaby/pull/69)
+
 - **P1 · Verified locally · Verify the merged Developer Log handoff.** Debug and Release builds passed on the Observability simulator. Both tests named in [handoff 42](https://github.com/Lingfei-Li/agentbaby/issues/42) passed. Added checks for combined filters, manual and care-reset clearing, and Release UI exclusion. [Verification and screenshots](developer-log-handoff-verification.md) · [Developer Log contract](specs-overview.md#debug-activity-and-capability-catalog)
 
 - **P1 · Dev verified · Add the API latency dashboard.** Deployed 20 panels. Verified all 11 live log queries, seven native metric charts, and exact dashboard readback. [Live dashboard and runbook](api-tracing.md#live-dashboard) · [PR #61](https://github.com/Lingfei-Li/agentbaby/pull/61)
