@@ -574,6 +574,617 @@ Resources:
           KeyType: HASH
       SSESpecification:
         SSEEnabled: true
+  ApiLatencyDashboard:
+    Condition: DevelopmentDeployment
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub ${AWS::StackName}-api-latency
+      DashboardBody:
+        Fn::Sub:
+          - |
+              {
+                "start": "-PT6H",
+                "periodOverride": "inherit",
+                "widgets": [
+                  {
+                    "type": "text",
+                    "x": 0,
+                    "y": 0,
+                    "width": 24,
+                    "height": 4,
+                    "properties": {
+                      "markdown": "# AgentBaby dev API latency\n**Server-side monitoring, Oregon.** The default range is six hours. Metric graphs use one-minute periods; log trends use five-minute buckets. All latency values are milliseconds. Low request counts make p95/p99 unstable; read the counts and maxima too.\n\nThe client/proxy/device path is not measured here. Provider timings include network access and generation; they aggregate the configured models. Dependency spans are inclusive and can overlap. The fresh/replay table includes successful calls only: **provider_calls 1 = fresh inference; 0 = replay**. Log queries use all recorded invocations, not just X-Ray samples.\n\nGateway metrics cover all HTTP routes. Turn panels select buffered and streaming Pip calls; the service table covers all Rust handlers."
+                    }
+                  },
+                  {
+                    "type": "metric",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "HTTP API gateway latency \u2014 p50 / p95 / p99",
+                      "metrics": [
+                        [
+                          "AWS/ApiGateway",
+                          "Latency",
+                          "ApiId",
+                          "${ServiceApi}",
+                          {
+                            "stat": "p50",
+                            "label": "p50 (ms)"
+                          }
+                        ],
+                        [
+                          "AWS/ApiGateway",
+                          "Latency",
+                          "ApiId",
+                          "${ServiceApi}",
+                          {
+                            "stat": "p95",
+                            "label": "p95 (ms)"
+                          }
+                        ],
+                        [
+                          "AWS/ApiGateway",
+                          "Latency",
+                          "ApiId",
+                          "${ServiceApi}",
+                          {
+                            "stat": "p99",
+                            "label": "p99 (ms)"
+                          }
+                        ]
+                      ],
+                      "view": "timeSeries",
+                      "stacked": false,
+                      "period": 60,
+                      "stat": "Sum",
+                      "yAxis": {
+                        "left": {
+                          "min": 0,
+                          "label": "Milliseconds",
+                          "showUnits": false
+                        }
+                      }
+                    },
+                    "x": 0,
+                    "y": 4,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "metric",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "HTTP API integration latency \u2014 p50 / p95 / p99",
+                      "metrics": [
+                        [
+                          "AWS/ApiGateway",
+                          "IntegrationLatency",
+                          "ApiId",
+                          "${ServiceApi}",
+                          {
+                            "stat": "p50",
+                            "label": "p50 (ms)"
+                          }
+                        ],
+                        [
+                          "AWS/ApiGateway",
+                          "IntegrationLatency",
+                          "ApiId",
+                          "${ServiceApi}",
+                          {
+                            "stat": "p95",
+                            "label": "p95 (ms)"
+                          }
+                        ],
+                        [
+                          "AWS/ApiGateway",
+                          "IntegrationLatency",
+                          "ApiId",
+                          "${ServiceApi}",
+                          {
+                            "stat": "p99",
+                            "label": "p99 (ms)"
+                          }
+                        ]
+                      ],
+                      "view": "timeSeries",
+                      "stacked": false,
+                      "period": 60,
+                      "stat": "Sum",
+                      "yAxis": {
+                        "left": {
+                          "min": 0,
+                          "label": "Milliseconds",
+                          "showUnits": false
+                        }
+                      }
+                    },
+                    "x": 12,
+                    "y": 4,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "log",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Successful turn handler latency \u2014 buffered and streaming",
+                      "query": "SOURCE '${ApiLogGroupName}'\n| filter event=\"api_request\" and service in [\"pip-agent\", \"pip-stream\"] and status=200\n| stats count(*) as requests, pct(duration_ms, 50) as p50_ms, pct(duration_ms, 95) as p95_ms, pct(duration_ms, 99) as p99_ms, max(duration_ms) as max_ms by bin(5m)",
+                      "view": "timeSeries"
+                    },
+                    "x": 0,
+                    "y": 10,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "log",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Provider attempt duration by transport and status",
+                      "query": "SOURCE '${ApiLogGroupName}'\n| filter (event=\"api_request\" and service in [\"pip-agent\", \"pip-stream\"]) or (event=\"api_span\" and stage in [\"fireworks.response_headers\", \"fireworks.response_body\"])\n| stats latest(service) as transport, latest(status) as http_status, max(duration_ms) as handler_ms, sum(duration_ms * strcontains(coalesce(stage, \"\"), \"fireworks.response_\")) as provider_ms, sum(strcontains(coalesce(stage, \"\"), \"fireworks.response_headers\")) as provider_calls by request_id\n| filter provider_calls>0 and transport in [\"pip-agent\", \"pip-stream\"]\n| stats count(*) as attempts, pct(provider_ms,50) as p50_ms, pct(provider_ms,95) as p95_ms, pct(provider_ms,99) as p99_ms, max(provider_ms) as max_ms by transport, http_status",
+                      "view": "table"
+                    },
+                    "x": 12,
+                    "y": 10,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "log",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Successful fresh vs replay \u2014 1 fresh, 0 replay",
+                      "query": "SOURCE '${ApiLogGroupName}'\n| filter (event=\"api_request\" and service in [\"pip-agent\", \"pip-stream\"]) or (event=\"api_span\" and stage in [\"fireworks.response_headers\", \"fireworks.response_body\"])\n| stats latest(service) as transport, latest(status) as http_status, max(duration_ms) as handler_ms, sum(duration_ms * strcontains(coalesce(stage, \"\"), \"fireworks.response_\")) as provider_ms, sum(strcontains(coalesce(stage, \"\"), \"fireworks.response_headers\")) as provider_calls by request_id\n| filter http_status=200\n| stats count(*) as requests, pct(handler_ms,50) as p50_ms, pct(handler_ms,95) as p95_ms, pct(handler_ms,99) as p99_ms, max(handler_ms) as max_ms by transport, provider_calls",
+                      "view": "table"
+                    },
+                    "x": 0,
+                    "y": 16,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "log",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "All Rust API handlers by service",
+                      "query": "SOURCE '${ApiLogGroupName}'\n| filter event=\"api_request\"\n| stats count(*) as requests, pct(duration_ms,50) as p50_ms, pct(duration_ms,95) as p95_ms, pct(duration_ms,99) as p99_ms, max(duration_ms) as max_ms by service\n| sort p95_ms desc",
+                      "view": "table"
+                    },
+                    "x": 12,
+                    "y": 16,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "log",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Database and receipt operation latency \u2014 all API routes",
+                      "query": "SOURCE '${ApiLogGroupName}'\n| filter event=\"api_span\" and (stage like /^dynamodb[.]/ or stage in [\"receipt.claim\", \"receipt.finish\"])\n| stats count(*) as requests, pct(duration_ms, 50) as p50_ms, pct(duration_ms, 95) as p95_ms, pct(duration_ms, 99) as p99_ms, max(duration_ms) as max_ms by stage\n| sort p95_ms desc",
+                      "view": "table"
+                    },
+                    "x": 0,
+                    "y": 22,
+                    "width": 12,
+                    "height": 7
+                  },
+                  {
+                    "type": "log",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Turn authorizer and signing-key lookup latency",
+                      "query": "SOURCE '${AuthorizerLogGroupName}'\n| filter event=\"api_span\" and stage in [\"pip-authorizer\", \"cognito.jwks\", \"dynamodb.GetItem\"]\n| stats count(*) as requests, pct(duration_ms, 50) as p50_ms, pct(duration_ms, 95) as p95_ms, pct(duration_ms, 99) as p99_ms, max(duration_ms) as max_ms by stage\n| sort p95_ms desc",
+                      "view": "table"
+                    },
+                    "x": 12,
+                    "y": 22,
+                    "width": 12,
+                    "height": 7
+                  },
+                  {
+                    "type": "log",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Credential cache access and secret fetches",
+                      "query": "SOURCE '${ApiLogGroupName}'\n| filter event=\"api_span\" and stage in [\"fireworks.credentials\", \"secretsmanager.get_secret_value\"]\n| stats count(*) as requests, pct(duration_ms, 50) as p50_ms, pct(duration_ms, 95) as p95_ms, pct(duration_ms, 99) as p99_ms, max(duration_ms) as max_ms by stage",
+                      "view": "table"
+                    },
+                    "x": 0,
+                    "y": 29,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "log",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Turn application outcomes \u2014 HTTP status and runtime errors",
+                      "query": "SOURCE '${ApiLogGroupName}'\n| filter event=\"api_request\" and service in [\"pip-agent\", \"pip-stream\"]\n| stats count(*) as requests by service, status, runtime_error\n| sort requests desc",
+                      "view": "table"
+                    },
+                    "x": 12,
+                    "y": 29,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "metric",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "HTTP API requests and gateway errors",
+                      "metrics": [
+                        [
+                          "AWS/ApiGateway",
+                          "Count",
+                          "ApiId",
+                          "${ServiceApi}",
+                          {
+                            "label": "Requests"
+                          }
+                        ],
+                        [
+                          "AWS/ApiGateway",
+                          "4xx",
+                          "ApiId",
+                          "${ServiceApi}",
+                          {
+                            "label": "Gateway 4xx"
+                          }
+                        ],
+                        [
+                          "AWS/ApiGateway",
+                          "5xx",
+                          "ApiId",
+                          "${ServiceApi}",
+                          {
+                            "label": "Gateway 5xx"
+                          }
+                        ]
+                      ],
+                      "view": "timeSeries",
+                      "stacked": false,
+                      "period": 60,
+                      "stat": "Sum",
+                      "yAxis": {
+                        "left": {
+                          "min": 0,
+                          "label": "Count",
+                          "showUnits": false
+                        }
+                      }
+                    },
+                    "x": 0,
+                    "y": 35,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "metric",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Lambda runtime faults and throttles \u2014 live aliases",
+                      "metrics": [
+                        [
+                          "AWS/Lambda",
+                          "Errors",
+                          "FunctionName",
+                          "${ApiFunction}",
+                          "Resource",
+                          "${ApiFunction}:live",
+                          {
+                            "stat": "Sum",
+                            "label": "API faults"
+                          }
+                        ],
+                        [
+                          "AWS/Lambda",
+                          "Throttles",
+                          "FunctionName",
+                          "${ApiFunction}",
+                          "Resource",
+                          "${ApiFunction}:live",
+                          {
+                            "stat": "Sum",
+                            "label": "API throttles"
+                          }
+                        ],
+                        [
+                          "AWS/Lambda",
+                          "Errors",
+                          "FunctionName",
+                          "${AuthorizerFunctionName}",
+                          "Resource",
+                          "${AuthorizerFunctionName}:live",
+                          {
+                            "stat": "Sum",
+                            "label": "Authorizer faults"
+                          }
+                        ],
+                        [
+                          "AWS/Lambda",
+                          "Throttles",
+                          "FunctionName",
+                          "${AuthorizerFunctionName}",
+                          "Resource",
+                          "${AuthorizerFunctionName}:live",
+                          {
+                            "stat": "Sum",
+                            "label": "Authorizer throttles"
+                          }
+                        ],
+                        [
+                          "AWS/Lambda",
+                          "Errors",
+                          "FunctionName",
+                          "${GuestFunctionName}",
+                          "Resource",
+                          "${GuestFunctionName}:live",
+                          {
+                            "stat": "Sum",
+                            "label": "Guest bootstrap faults"
+                          }
+                        ],
+                        [
+                          "AWS/Lambda",
+                          "Throttles",
+                          "FunctionName",
+                          "${GuestFunctionName}",
+                          "Resource",
+                          "${GuestFunctionName}:live",
+                          {
+                            "stat": "Sum",
+                            "label": "Guest bootstrap throttles"
+                          }
+                        ]
+                      ],
+                      "view": "timeSeries",
+                      "stacked": false,
+                      "period": 60,
+                      "stat": "Sum",
+                      "yAxis": {
+                        "left": {
+                          "min": 0,
+                          "label": "Count",
+                          "showUnits": false
+                        }
+                      }
+                    },
+                    "x": 12,
+                    "y": 35,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "metric",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Provisioned concurrency utilization \u2014 fraction of allocation",
+                      "metrics": [
+                        [
+                          "AWS/Lambda",
+                          "ProvisionedConcurrencyUtilization",
+                          "FunctionName",
+                          "${ApiFunction}",
+                          "Resource",
+                          "${ApiFunction}:live",
+                          {
+                            "stat": "Maximum",
+                            "label": "API"
+                          }
+                        ],
+                        [
+                          "AWS/Lambda",
+                          "ProvisionedConcurrencyUtilization",
+                          "FunctionName",
+                          "${AuthorizerFunctionName}",
+                          "Resource",
+                          "${AuthorizerFunctionName}:live",
+                          {
+                            "stat": "Maximum",
+                            "label": "Authorizer"
+                          }
+                        ],
+                        [
+                          "AWS/Lambda",
+                          "ProvisionedConcurrencyUtilization",
+                          "FunctionName",
+                          "${GuestFunctionName}",
+                          "Resource",
+                          "${GuestFunctionName}:live",
+                          {
+                            "stat": "Maximum",
+                            "label": "Guest bootstrap"
+                          }
+                        ]
+                      ],
+                      "view": "timeSeries",
+                      "stacked": false,
+                      "period": 60,
+                      "stat": "Maximum",
+                      "yAxis": {
+                        "left": {
+                          "min": 0,
+                          "label": "Fraction (0\u20131)",
+                          "showUnits": false
+                        }
+                      }
+                    },
+                    "x": 0,
+                    "y": 41,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "metric",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Provisioned concurrency spillover invocations",
+                      "metrics": [
+                        [
+                          "AWS/Lambda",
+                          "ProvisionedConcurrencySpilloverInvocations",
+                          "FunctionName",
+                          "${ApiFunction}",
+                          "Resource",
+                          "${ApiFunction}:live",
+                          {
+                            "stat": "Sum",
+                            "label": "API spillover"
+                          }
+                        ],
+                        [
+                          "AWS/Lambda",
+                          "ProvisionedConcurrencySpilloverInvocations",
+                          "FunctionName",
+                          "${AuthorizerFunctionName}",
+                          "Resource",
+                          "${AuthorizerFunctionName}:live",
+                          {
+                            "stat": "Sum",
+                            "label": "Authorizer spillover"
+                          }
+                        ],
+                        [
+                          "AWS/Lambda",
+                          "ProvisionedConcurrencySpilloverInvocations",
+                          "FunctionName",
+                          "${GuestFunctionName}",
+                          "Resource",
+                          "${GuestFunctionName}:live",
+                          {
+                            "stat": "Sum",
+                            "label": "Guest bootstrap spillover"
+                          }
+                        ]
+                      ],
+                      "view": "timeSeries",
+                      "stacked": false,
+                      "period": 60,
+                      "stat": "Sum",
+                      "yAxis": {
+                        "left": {
+                          "min": 0,
+                          "label": "Count",
+                          "showUnits": false
+                        }
+                      }
+                    },
+                    "x": 12,
+                    "y": 41,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "metric",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Streaming REST gateway response latency \u2014 p50 / p95 / p99",
+                      "metrics": [
+                        [
+                          "AWS/ApiGateway",
+                          "Latency",
+                          "ApiName",
+                          "${AWS::StackName}-pip-stream",
+                          {
+                            "stat": "p50",
+                            "label": "p50 (ms)"
+                          }
+                        ],
+                        [
+                          "AWS/ApiGateway",
+                          "Latency",
+                          "ApiName",
+                          "${AWS::StackName}-pip-stream",
+                          {
+                            "stat": "p95",
+                            "label": "p95 (ms)"
+                          }
+                        ],
+                        [
+                          "AWS/ApiGateway",
+                          "Latency",
+                          "ApiName",
+                          "${AWS::StackName}-pip-stream",
+                          {
+                            "stat": "p99",
+                            "label": "p99 (ms)"
+                          }
+                        ]
+                      ],
+                      "view": "timeSeries",
+                      "stacked": false,
+                      "period": 60,
+                      "stat": "Sum",
+                      "yAxis": {
+                        "left": {
+                          "min": 0,
+                          "label": "Milliseconds",
+                          "showUnits": false
+                        }
+                      }
+                    },
+                    "x": 0,
+                    "y": 47,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "log",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Streaming handler duration through receipt commit",
+                      "query": "SOURCE '${ApiLogGroupName}'\n| filter event=\"api_request\" and service=\"pip-stream\"\n| stats count(*) as requests, pct(duration_ms, 50) as p50_ms, pct(duration_ms, 95) as p95_ms, pct(duration_ms, 99) as p99_ms, max(duration_ms) as max_ms by bin(5m)",
+                      "view": "timeSeries"
+                    },
+                    "x": 12,
+                    "y": 47,
+                    "width": 12,
+                    "height": 6
+                  },
+                  {
+                    "type": "log",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Guest bootstrap handler latency",
+                      "query": "SOURCE '${GuestLogGroupName}'\n| filter event=\"api_request\" and service=\"guest-identity\"\n| stats count(*) as requests, pct(duration_ms,50) as p50_ms, pct(duration_ms,95) as p95_ms, pct(duration_ms,99) as p99_ms, max(duration_ms) as max_ms by bin(5m)",
+                      "view": "timeSeries"
+                    },
+                    "x": 0,
+                    "y": 53,
+                    "width": 12,
+                    "height": 8
+                  },
+                  {
+                    "type": "log",
+                    "properties": {
+                      "region": "${AWS::Region}",
+                      "title": "Slow turns \u2014 request and trace IDs for investigation",
+                      "query": "SOURCE '${ApiLogGroupName}'\n| filter event=\"api_request\" and service in [\"pip-agent\", \"pip-stream\"]\n| fields @timestamp, service, status, duration_ms, cold_start, request_id, trace_id\n| sort duration_ms desc\n| limit 20",
+                      "view": "table"
+                    },
+                    "x": 12,
+                    "y": 53,
+                    "width": 12,
+                    "height": 8
+                  },
+                  {
+                    "type": "text",
+                    "x": 0,
+                    "y": 61,
+                    "width": 24,
+                    "height": 5,
+                    "properties": {
+                      "markdown": "## Reading this dashboard\n- Application outcomes include model and validation failures. Lambda runtime faults measure a different layer.\n- Provider duration is the sum of response-header and response-body stages for one invocation, grouped by transport. The streaming gateway metric is not completed-reply latency; the streaming handler panel runs through result persistence.\n- The `cold_start` field marks the first invocation in a process; provisioned initialization can happen before that invocation.\n- A secret fetch appears only on cache misses. No handler summary is logged until the invocation finishes, and log delivery can lag.\n- Provisioned utilization is **usage**, not readiness or configured capacity. Spillover means requests used on-demand capacity. Current configured capacity is one execution per live alias; check Lambda concurrency settings for readiness.\n- Disabled guest, authorizer, or streaming features show no data. No notifications or payload collection are configured by this dashboard.\n- Log widgets run CloudWatch Logs Insights queries. Use a five-minute refresh and a bounded time range to limit query scans.\n\n[Sampled X-Ray timelines](https://${AWS::Region}.console.aws.amazon.com/xray/home?region=${AWS::Region}#/traces) \u00b7 [Runbook](https://github.com/Lingfei-Li/agentbaby/blob/main/doc/engineering/api-tracing.md)"
+                    }
+                  }
+                ]
+              }
+          - ApiLogGroupName: !Ref ApiLogs
+            GuestLogGroupName: !If [GuestIdentityEnabled, !Ref GuestIdentityLogs, !Ref ApiLogs]
+            AuthorizerLogGroupName: !If [TurnAuthorizerEnabled, !Ref PipGuestAuthorizerLogs, !Ref ApiLogs]
+            AuthorizerFunctionName: !If [TurnAuthorizerEnabled, !Ref PipGuestAuthorizerFunction, not-enabled]
+            GuestFunctionName: !If [GuestIdentityEnabled, !Ref GuestIdentityFunction, not-enabled]
   ApiLogs:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -1431,6 +2042,9 @@ Resources:
             Name: !Sub ${AWS::StackName}-erasure-worker
             Schedule: rate(1 minute)
 Outputs:
+  ApiLatencyDashboardUrl:
+    Condition: DevelopmentDeployment
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/${AWS::StackName}-api-latency
   CognitoHostedLoginDomain:
     Condition: HostedLoginEnabled
     Value: !Sub https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com

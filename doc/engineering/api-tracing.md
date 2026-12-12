@@ -1,5 +1,20 @@
 # API dependency traces
 
+## Live dashboard
+
+- Open the [Oregon API latency dashboard](https://us-west-2.console.aws.amazon.com/cloudwatch/home?region=us-west-2#dashboards/dashboard/agentbaby-dev-api-latency) while signed into the AgentBaby AWS account. The stack also publishes `ApiLatencyDashboardUrl`.
+- Start with the six-hour range and a five-minute refresh. Log widgets run Logs Insights queries and scan the selected time range.
+- Compare HTTP gateway latency with integration latency and successful turn handler latency. Native gateway metrics cover all HTTP routes. The handler service table separates the Rust APIs, and the guest bootstrap has its own panel.
+- Use the successful fresh/replay table to separate model inference from stored responses. `provider_calls: 1` means a fresh provider attempt; `0` means replay. The grouping uses invocation IDs and includes only `200` outcomes, so validation errors and pending duplicates are not counted as replay.
+- Provider duration sums response-header and response-body timings per invocation and separates buffered and streaming transports. The provider panels aggregate model selections. They do not isolate provider queue time from generation or network access.
+- The database panel includes operations from all Rust API routes. Parent receipt spans include their children, and independent reads can overlap.
+- Compare credential-access counts with secret-fetch counts to see cache misses. Authorization, signing-key lookup, and guest-session reads have their own panel.
+- Application status counts and Lambda runtime fault counts describe different failures. HTTP errors can occur while Lambda itself succeeds.
+- Watch provisioned utilization and spillover. Utilization measures active use, not configured capacity or readiness. Use the Lambda concurrency settings to check readiness. `cold_start` in the slow-request table marks a process's first invocation, even when provisioned initialization happened earlier.
+- The dashboard does not measure the client, device, or proxy path. Streaming gateway timing is not completed-reply latency. Check sample counts before interpreting p95/p99 at low traffic.
+- Dashboard configuration lives in `backend/template.yaml`. The execution role can manage only the named dev dashboard; runtime roles do not receive dashboard write access.
+
+
 - Use `x-agentbaby-request-id` from an HTTP response to find its Lambda invocation. Compare the structured `api_request` summary with Lambda's REPORT record for initialization, total duration, and memory.
 - Query CloudWatch for `api_span` records. Each record includes a fixed operation name, start offset in milliseconds, duration, completion, failure flag, Lambda request ID, gateway request ID, and X-Ray trace ID when present.
 - Query `/agentbaby/agentbaby-dev/api` for all current Rust HTTP handlers, including buffered and streaming Pip. Use the previous function groups for requests sent before the cutover.

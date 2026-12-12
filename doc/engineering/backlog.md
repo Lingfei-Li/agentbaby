@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · In progress · Add the API latency dashboard.** Deploy a CloudFormation-managed dashboard, verify live log queries and native metrics, and record the console link. [Dashboard contract](specs-overview.md#api-latency-dashboard)
+
 - **P1 · Verified locally · Use the shared iOS bundle ID by default in Debug.** Checked Debug and Release build settings, iPhone signing, and simulator capture routing for both IDs. [iOS dev checks](specs-overview.md#ios-dev-api-verification)
 
 - **P1 · Completed · Record the pre-provisioning API baseline.** Preserved 32 synthetic requests measured before API consolidation and provisioned concurrency. [Historical baseline](api-latency-2026-12-12.md) · [Current per-stage profile](agent-turns-profile-2026-12-12-1545.md)
