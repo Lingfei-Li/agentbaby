@@ -298,7 +298,7 @@ mod tests {
             serde_json::from_str::<Value>(header).unwrap(),
             json!({"format":"json","version":1})
         );
-        assert_eq!(serde_json::from_str::<Value>(body).unwrap(), doc);
+        assert_eq!(body, doc.to_string());
         export(&doc, "invalid-address");
     }
 
