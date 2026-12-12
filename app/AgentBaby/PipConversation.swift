@@ -38,7 +38,43 @@ enum PipConversation {
     @MainActor
     static func finish(_ result: PipReply, in store: CareStore, line: ChatLine, replyID: UUID) throws {
         try Task.checkCancellation()
-        let outcome = try interpret(result, store: store, submitted: line.text, previous: store.lastChatEntry, now: line.date)
+        if requestsGuidance(line.text),
+           let message = localTrackingResponse(to: line.text, store: store, now: line.date) {
+            try store.updateReply(replyID, text: message, agentAction: result.actionName, verifiedTrackingReply: true)
+            return
+        }
+        if case .reminder(let command) = result {
+            let previousRequest = PipReminderCommand.isTimingReply(line.text) ? store.pendingReminderRequest(before: line.id) : nil
+            guard let title = command.validatedTitle(in: line.text)
+                ?? previousRequest.flatMap({ command.validatedTitle(in: $0) }) else { throw Failure.unsupportedWrite }
+            guard let due = command.validatedDue(in: line.text, after: line.date), due > .now else {
+                try store.updateReply(replyID, text: PipClarification.reminderTime.question, agentAction: "clarify",
+                                      verifiedTrackingReply: true, awaitingReminderTime: previousRequest == nil)
+                return
+            }
+            let reminder = AgreedCheckIn(id: line.id, title: title, due: due)
+            let timeFormat = Date.FormatStyle.dateTime.month().day().hour().minute()
+            let receipt = String(localized: "Reminder saved in Timeline. \(title) at \(due, format: timeFormat).")
+            try store.commitChatReminder(reminder, replyID: replyID, receipt: receipt)
+            return
+        }
+        if case .toolClarification(.reminderTime) = result, PipReminderCommand.requestsCreation(in: line.text) {
+            try store.updateReply(replyID, text: PipClarification.reminderTime.question, agentAction: "clarify",
+                                  verifiedTrackingReply: true, awaitingReminderTime: true)
+            return
+        }
+        let previous: CareEntry?
+        if case .correct = result {
+            previous = try store.correctionTarget(for: replyID)
+            if previous == nil {
+                try store.updateReply(replyID, text: PipClarification.correction.question, agentAction: "clarify",
+                                      verifiedTrackingReply: true)
+                return
+            }
+        } else {
+            previous = store.lastChatEntry
+        }
+        let outcome = try interpret(result, store: store, submitted: line.text, previous: previous, now: line.date)
         if let message = outcome.message {
             try store.updateReply(replyID, text: message, agentAction: result.actionName, verifiedTrackingReply: true)
         } else {
@@ -55,19 +91,29 @@ enum PipConversation {
     static func interpret(_ result: PipReply, store: CareStore, submitted: String, previous: CareEntry?,
                           now: Date, lookupEntries: [CareEntry]? = nil) throws -> (entries: [CareEntry], message: String?) {
         // A mixed request still gets the confirmed fact. Guidance requests never authorize care writes.
-        if let message = localTrackingResponse(to: submitted, store: store, entries: lookupEntries, now: now) {
+        if requestsGuidance(submitted),
+           let message = localTrackingResponse(to: submitted, store: store, entries: lookupEntries, now: now) {
             return ([], message)
         }
         let invalidWrite = Failure.unsupportedWrite
         switch result {
         case .message:
-            return ([], trackingMessage(for: submitted))
+            return ([], appTrackingHelp(for: submitted) ?? trackingMessage(for: submitted))
+        case .toolMessage(let response):
+            return ([], response.text)
         case .clarification:
             return ([], trackingQuestion(for: submitted, previous: previous))
+        case .toolClarification(let clarification):
+            return ([], clarification.question)
         case .lookup(let topic):
             return ([], answer(topic, store: store, entries: lookupEntries, now: now))
+        case .appHelp(let topic):
+            return ([], PipAppHelp.local(topic).text)
+        case .reminder:
+            throw invalidWrite
         case .log(let details):
             guard permitsCareWrite(submitted) else { throw invalidWrite }
+            if explicitlyCorrectsPrevious(submitted) { return ([], PipClarification.correction.question) }
             let supported = details.count == 1 ? details : details.filter { $0.hasEvidence(in: submitted) }
             let entries = supported.compactMap { $0.validatedEntry(in: submitted, now: now) }
             guard !entries.isEmpty, entries.count == supported.count else { throw invalidWrite }
@@ -154,13 +200,19 @@ enum PipConversation {
     }
 
     // Reject clear contradictions at the write boundary. The provider still chooses every action.
+    private static func explicitlyCorrectsPrevious(_ submitted: String) -> Bool {
+        submitted.contains(#/(?i)\b(?:correct|change|update|edit|make|move|adjust)\s+(?:(?:my|the)\s+)?(?:last|previous|earlier|that|it)\b|\bi\s+meant\s+(?:(?:my|the)\s+)?(?:last|previous|earlier)\b/#)
+    }
+
     private static func permitsCareWrite(_ submitted: String) -> Bool {
         let text = submitted.trimmingCharacters(in: .whitespacesAndNewlines)
         let explicitRecordRequest = text.contains(#/(?i)^(?:can|could|would)\s+you\s+(?:please\s+)?(?:log|record|add|save|correct|update)\b/#)
         let startsAsQuestion = text.contains(#/(?i)^(?:what|when|where|why|how|who|which)\b|^(?:am|is|are|was|were|did|do|does|can|could|would|have|has|had|should|will|may|might)\s+(?:i|you|we|he|she|they|it|my|our|the|baby|pip)\b/#)
         let readOnlyQuestion = !explicitRecordRequest && (startsAsQuestion || text.hasSuffix("?"))
         let deniedEvent = text.contains(#/(?i)\b(?:did|do|does|has|have|had)\s+not\b|\b(?:didn|don|doesn|hasn|haven|hadn)['’]t\b|\b(?:never|none)\b/#)
-        return !readOnlyQuestion && !deniedEvent
+        let futureCare = text.contains(#/(?i)\b(?:will|going to|plan to|about to)\s+(?:give|feed|nurse|change|start|put)\b/#)
+        let hypothetical = text.contains(#/(?i)^\s*(?:if|suppose|hypothetically)\b|\bi\s+wonder\s+if\b/#)
+        return !readOnlyQuestion && !deniedEvent && !futureCare && !hypothetical
     }
 
     @MainActor
