@@ -2,7 +2,7 @@ import Foundation
 import llama
 
 /// The actor owns the weights. Each generation gets a fresh KV cache and sampler.
-actor LocalPipModel: PipReplyProvider {
+actor LocalPipModel: PipReplyProvider, LLMInference {
     private enum Failure: Error { case unavailable, context, invalidOutput }
     private static let modelResourceName = "SmolLM2-360M-Instruct-Q4_K_M"
     private var weights: OpaquePointer?
@@ -13,6 +13,16 @@ actor LocalPipModel: PipReplyProvider {
     }()
 
     deinit { if let weights { llama_model_free(weights) } }
+
+    nonisolated var prefersSeparateToolArguments: Bool { true }
+
+    func generate(_ request: LLMRequest) async throws -> String {
+        let turns = request.messages.map { message in
+            PipRequest.Turn(role: message.role == .user ? .caregiver : .pip, text: message.text)
+        }
+        return try generate(stage: request.stage, system: request.instructions,
+                            turns: turns, limit: request.maxOutputTokens, grammar: request.grammar)
+    }
 
     func reply(to request: PipRequest) async throws -> PipReply {
         try Task.checkCancellation()

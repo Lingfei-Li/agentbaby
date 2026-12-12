@@ -393,6 +393,16 @@ final class CareStore {
         (try? database?.recentChat(limit: limit, before: id)) ?? []
     }
 
+    func pendingReminderRequest(before messageID: UUID? = nil) -> String? {
+        let recent = recentChat(limit: 2, before: messageID)
+        guard recent.count == 2, recent[0].caregiver, !recent[1].caregiver,
+              let action = try? database?.readMessageAction(MessageAction.self, reply: recent[1].id),
+              action.key == recent[0].id, action.value.finished, action.value.undone != true,
+              action.value.revision == 0, action.value.awaitingReminderTime == true
+        else { return nil }
+        return recent[0].text
+    }
+
     func chatLine(_ id: UUID) -> ChatLine? { try? database?.chatLine(id) }
 
     func hasUnresolvedOffer(_ kind: CareKind) -> Bool {
@@ -424,6 +434,15 @@ final class CareStore {
 
     var lastChatEntry: CareEntry? { entries.first { $0.id == state.preferences.lastChatEntry } }
 
+    func correctionTarget(for replyID: UUID) throws -> CareEntry? {
+        let database = try requireDatabase()
+        guard let owner = try database.readMessageAction(MessageAction.self, reply: replyID),
+              let prior = owner.value.prior, lastChatEntry == prior,
+              state.preferences.lastChatWriter == owner.value.priorWriter
+        else { return nil }
+        return prior
+    }
+
     func openHandoff(source: String) throws -> HandoffSnapshot {
         if let saved = handoffs.first(where: { $0.id == source }) { return saved }
         let latest = CareKind.allCases.compactMap { kind in entries.first { $0.kind == kind } }
@@ -436,13 +455,14 @@ final class CareStore {
     }
 
     func updateReply(_ id: UUID, text: String, agentAction: String? = nil, outcome: AgentAction.Outcome = .completed,
-                     verifiedTrackingReply: Bool = false) throws {
+                     verifiedTrackingReply: Bool = false, awaitingReminderTime: Bool = false) throws {
         let database = try requireDatabase()
         guard var reply = try database.chatLine(id), !reply.caregiver else { return }
         var action = try database.readMessageAction(MessageAction.self, reply: id)
         if action != nil {
             guard action?.value.finished == false else { return }
             action?.value.finished = true
+            if awaitingReminderTime { action?.value.awaitingReminderTime = true }
         }
         reply.text = text
         reply.verifiedTrackingReply = verifiedTrackingReply
@@ -451,6 +471,25 @@ final class CareStore {
                                           messageID: owner.key, replyID: id, revision: nil, recordIDs: []) }
         }
         try persist(state, updating: [reply], messageAction: action, journal: journal)
+    }
+
+    func commitChatReminder(_ reminder: AgreedCheckIn, replyID: UUID, receipt: String) throws {
+        let database = try requireDatabase()
+        guard var action = try database.readMessageAction(MessageAction.self, reply: replyID),
+              action.key == reminder.id, var reply = try database.chatLine(replyID), !reply.caregiver
+        else { throw EditFailure.changed }
+        guard !action.value.finished else { return }
+        guard !state.checkIns.contains(where: { $0.id == reminder.id }) else { throw EditFailure.changed }
+
+        var next = state
+        next.checkIns.append(reminder)
+        action.value.finished = true
+        action.value.reminder = reminder
+        reply.text = receipt
+        reply.verifiedTrackingReply = true
+        let journal = AgentAction(name: "createReminder", trigger: .reactive, outcome: .completed,
+                                 messageID: action.key, replyID: replyID, revision: nil, recordIDs: [reminder.id])
+        try persist(next, updating: [reply], messageAction: action, journal: journal)
     }
 
     func resolveOffer(_ id: UUID, reply: String) throws {
@@ -749,7 +788,9 @@ final class CareStore {
     func canUndo(receipt: UUID) -> Bool {
         guard let database else { return false }
         do {
-            return undoChanges(receipt: receipt, messageAction: try database.readMessageAction(MessageAction.self, reply: receipt)?.value) != nil
+            let action = try database.readMessageAction(MessageAction.self, reply: receipt)?.value
+            if let reminder = action?.reminder { return action?.undone != true && state.checkIns.contains(reminder) }
+            return undoChanges(receipt: receipt, messageAction: action) != nil
         } catch {
             return false
         }
@@ -759,6 +800,17 @@ final class CareStore {
         guard let receipt = receipt ?? state.preferences.undo?.id else { return }
         let database = try requireDatabase()
         var action = try database.readMessageAction(MessageAction.self, reply: receipt)
+        if let reminder = action?.value.reminder {
+            guard action?.value.undone != true, state.checkIns.contains(reminder) else { return }
+            var next = state
+            next.checkIns.removeAll { $0.id == reminder.id }
+            action?.value.undone = true
+            try persist(next, appending: [
+                ChatLine(caregiver: true, text: String(localized: "Undo that.")),
+                ChatLine(caregiver: false, text: String(localized: "Reminder removed."), verifiedTrackingReply: true)
+            ], messageAction: action)
+            return
+        }
         guard let changes = undoChanges(receipt: receipt, messageAction: action?.value) else { return }
         var next = state
         if let owner = action?.key {
@@ -809,6 +861,8 @@ final class CareStore {
         var finished = false
         var undone: Bool?
         var revision = 0
+        var reminder: AgreedCheckIn?
+        var awaitingReminderTime: Bool?
     }
 
     struct MessageEdit {
@@ -844,7 +898,7 @@ final class CareStore {
 
     func canEditMessage(_ id: UUID) -> Bool {
         guard let action = try? database?.readMessageAction(MessageAction.self, message: id) else { return false }
-        return action.undone != true
+        return action.undone != true && action.reminder == nil
     }
 
     func wasMessageEdited(_ id: UUID) -> Bool {
@@ -855,6 +909,7 @@ final class CareStore {
     func prepareEdit(_ id: UUID) throws -> MessageEdit {
         let database = try requireDatabase()
         guard let action = try database.readMessageAction(MessageAction.self, message: id), action.undone != true,
+              action.reminder == nil,
               let line = try database.chatLine(id), line.caregiver else { throw EditFailure.changed }
         var restored = state.entries
         for change in action.changes {

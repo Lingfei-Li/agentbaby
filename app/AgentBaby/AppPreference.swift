@@ -8,6 +8,7 @@ enum AppPreference: String {
     var defaultValue: Bool { self == .showSuggestions || self == .nightAppearance }
 
     static let llmInferenceModel = "llm_inference_model"
+    static let toolAgentPreview = "dev_pip_tool_agent"
 
     enum LLMInferenceModel: String, CaseIterable {
         case localSmolLM2 = "local_smollm2-360m-instruct"

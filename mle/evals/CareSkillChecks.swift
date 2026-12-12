@@ -53,12 +53,14 @@ struct CareSkillChecks {
                                      lastEntryKind: fixture.previous, composerSelections: fixture.chips)
             let actual: String
             do {
-                switch try await model.reply(to: request) {
+                let result = try await model.reply(to: request)
+                switch result {
                 case .log(let details): actual = details.map(describe).joined(separator: " + ")
                 case .correct(let detail): actual = "correct " + describe(detail)
                 case .message: actual = "message"
                 case .clarification(let text): actual = text.contains("?") ? "clarify" : "missing question"
                 case .lookup(let lookup): actual = lookup.rawValue
+                default: actual = result.actionName
                 }
             } catch { actual = "failed: \(error)" }
             if actual == fixture.expected { passed += 1 } else {
@@ -67,10 +69,18 @@ struct CareSkillChecks {
         }
         print("\(passed)/\(fixtures.count) synthetic care turns passed.")
         let capabilitiesPassed = await checkCapabilities(model)
+        do { try await PipToolAgentChecks.run() }
+        catch {
+            print("FAIL Tool agent: \(error)")
+            exit(1)
+        }
         do { try await TrackSafetyChecks.run() }
         catch {
             print("FAIL Track safety: \(error.localizedDescription)")
             exit(1)
+        }
+        if ProcessInfo.processInfo.environment["PIP_COMPARE_TOOL_AGENT"] == "1" {
+            await PipToolAgentChecks.compare(model)
         }
         if passed != fixtures.count || !capabilitiesPassed { exit(1) }
     }
