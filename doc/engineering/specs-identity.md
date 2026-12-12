@@ -45,7 +45,16 @@
 - Make challenge consumption, key enrollment or counter advancement, and session insertion one conditional transaction. Enforce logical expiry at reads. DynamoDB TTL is cleanup.
 - Store only a hash of the random bearer token. Use a separate guest installation scope for HTTP quotas and model replay. Retain the existing global inference budget across guests and accounts.
 - Share the public network budget across health, content manifest, guest bootstrap, and authenticated guest turns. Apply a per-installation request budget and the basic per-minute and daily model caps to each guest. Exact retries consume request quota only.
-- Before enabling `EnableGuestIdentity`, an IAM administrator provisions the two guest Lambda runtime roles and scoped rollback permissions in the IAM console. The application stack references the existing roles. Keep Pip inference enabled. Set `GuestAppAttestAppId` and `GuestAppAttestEnvironment` for the signed build. Check the change set for guest-only IAM, DynamoDB, and route authorization changes. Verify health, manifest, and Cognito-only routes after rollout.
+- Before enabling `EnableGuestIdentity`, an authorized IAM operator provisions the two guest Lambda runtime roles and scoped rollback permissions directly through IAM. The application stack references the existing roles. Keep Pip inference enabled. Set `GuestAppAttestAppId` and `GuestAppAttestEnvironment` for the signed build. Check the change set for DynamoDB and route authorization changes. Verify health, manifest, and Cognito-only routes after rollout.
 - Use the `agentbaby-dev-GuestIdentityRuntime` and `agentbaby-dev-PipGuestAuthorizerRuntime` roles under `/agentbaby/dev/runtime/`. The application change set should add no IAM roles or policies.
 - In dev, verify registration and renewal on a physical device, expired and repeated challenges, invalid proofs, Cognito access and ID token behavior, guest denial on account routes, quota behavior, and byte-identical turn replay after renewal.
 - [Apple server verification](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server)
+
+## Oregon dev release
+
+- Deployed backend commit `326f5fe` to `agentbaby-dev` in `us-west-2` on December 12, 2026. The stack reached `UPDATE_COMPLETE`. [Dev API](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com)
+- Created both runtime roles through IAM with the existing runtime permissions boundary. Added `GuestIdentityRollback` to the CloudFormation execution role for cleanup of the new guest functions, table, and log groups.
+- Enabled `EnableGuestIdentity=true`, `GuestAppAttestEnvironment=development`, and `GuestAppAttestAppId=5V6E6Z26D5.com.agentbaby.ios`.
+- Live checks verified challenge creation, invalid attestation rejection, assertion exchange, challenge reuse rejection, session renewal, ordinary and structured model prompts, replay across renewal, input rejection, and guest denial on account routes.
+- Live Cognito checks verified a signed-in model turn and rejection of an ID token. Public health and content manifest checks passed.
+- The guest checks used a temporary synthetic enrolled key. Removed that key, its sessions and challenges, and the disposable Cognito account after testing. Apple registration and iOS integration still require a signed physical iPhone.
