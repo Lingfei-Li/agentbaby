@@ -98,32 +98,59 @@ final class DataInspectorTests: XCTestCase {
         if let newest, let oldestDate { XCTAssertGreaterThan(newest, String(oldest[oldestDate])) }
     }
 
-    @MainActor func testReadsStoredPreference() {
+    @MainActor func testEditsPreferencesInlineAndPersistsThem() throws {
         let app = launchInspectorApp()
-        app.tabBars.buttons["Settings"].tap()
-        let toggle = app.switches["Proactive suggestions"]
-        let original = toggle.value as? String
-        XCTAssertNotNil(original)
-        toggle.tap()
-        let expected = toggle.value as? String == "1" ? "On" : "Off"
-
         openInspector(in: app)
-        let preference = app.descendants(matching: .any)["inspectorPreference-showSuggestions"]
-        XCTAssertFalse(preference.exists)
         app.buttons["App Preferences"].tap()
-        XCTAssertEqual(preference.label, "Proactive suggestions")
-        XCTAssertEqual(preference.value as? String, expected)
-        XCTAssertFalse(app.buttons["inspectorPreference-showSuggestions"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["inspectorPreference-cameraPaused"].exists)
-        let theme = app.descendants(matching: .any)["inspectorPreference-nightAppearance"]
-        XCTAssertEqual(theme.label, "Theme")
-        XCTAssertTrue(["Forest", "Dusk"].contains(theme.value as? String ?? ""))
+
+        let camera = app.switches["inspectorPreference-cameraPaused"]
+        let suggestions = app.switches["inspectorPreference-showSuggestions"]
+        let theme = app.buttons["inspectorPreference-nightAppearance"]
+        let model = app.buttons["inspectorPreference-llm_inference_model"]
+        let originalCamera = try XCTUnwrap(camera.value as? String)
+        let originalSuggestions = try XCTUnwrap(suggestions.value as? String)
+        let originalTheme = try XCTUnwrap(theme.value as? String)
+        let originalModel = try XCTUnwrap(model.value as? String)
+        let newCamera = originalCamera == "1" ? "0" : "1"
+        let newSuggestions = originalSuggestions == "1" ? "0" : "1"
+        let newTheme = originalTheme == "Forest" ? "Dusk" : "Forest"
+        let localModel = "Local · SmolLM2-360M-Instruct"
+        let newModel = originalModel == localModel ? "API · DeepSeek V4.1 Flash" : localModel
+
+        let switchPosition = CGVector(dx: 0.93, dy: 0.5)
+        camera.coordinate(withNormalizedOffset: switchPosition).tap()
+        XCTAssertEqual(camera.value as? String, newCamera)
+        suggestions.coordinate(withNormalizedOffset: switchPosition).tap()
+        XCTAssertEqual(suggestions.value as? String, newSuggestions)
+        theme.tap()
+        app.buttons[newTheme].tap()
+        model.tap()
+        app.buttons[newModel].tap()
+        XCTAssertEqual(theme.value as? String, newTheme)
+        XCTAssertEqual(model.value as? String, newModel)
 
         app.navigationBars.buttons["Data Inspector"].tap()
         app.navigationBars.buttons["Developer"].tap()
         app.navigationBars.buttons["Settings"].tap()
-        toggle.tap()
-        XCTAssertEqual(toggle.value as? String, original)
+        XCTAssertEqual(app.switches["Proactive suggestions"].value as? String, newSuggestions)
+        XCTAssertEqual(app.buttons["themePicker"].value as? String, newTheme)
+
+        app.terminate()
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = nil
+        app.launch()
+        openInspector(in: app)
+        app.buttons["App Preferences"].tap()
+        XCTAssertEqual(camera.value as? String, newCamera)
+        XCTAssertEqual(suggestions.value as? String, newSuggestions)
+        XCTAssertEqual(theme.value as? String, newTheme)
+        XCTAssertEqual(model.value as? String, newModel)
+
+        camera.coordinate(withNormalizedOffset: switchPosition).tap()
+        suggestions.coordinate(withNormalizedOffset: switchPosition).tap()
+        theme.tap()
+        app.buttons[originalTheme].tap()
+        model.tap()
+        app.buttons[originalModel].tap()
     }
 
     @MainActor func testDatabaseResetReplacesCareWithSavedRecords() {

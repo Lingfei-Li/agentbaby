@@ -60,7 +60,10 @@ struct InspectorRecord {
 struct DataInspector: View {
     let store: CareStore
     let reset: () throws -> Void
-    @AppStorage(AppPreference.llmInferenceModel) private var llmInferenceModel = AppPreference.LLMInferenceModel.localSmolLM2
+    @Binding var cameraPaused: Bool
+    @Binding var nightAppearance: Bool
+    @Binding var showSuggestions: Bool
+    @Binding var llmInferenceModel: AppPreference.LLMInferenceModel
 
     var body: some View {
         List {
@@ -77,14 +80,16 @@ struct DataInspector: View {
                 }
                 NavigationLink("App Preferences") {
                     List {
-                        ForEach(AppPreference.allCases, id: \.self) { InspectorPreferenceRow(preference: $0) }
-                        LabeledContent("LLM inference model") {
-                            Text(llmInferenceModel.label).foregroundStyle(.secondary)
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("LLM inference model")
-                        .accessibilityValue(Text(llmInferenceModel.label))
-                        .accessibilityIdentifier("inspectorPreference-\(AppPreference.llmInferenceModel)")
+                        Toggle("Camera paused", isOn: $cameraPaused)
+                            .frame(minHeight: 48)
+                            .accessibilityIdentifier("inspectorPreference-cameraPaused")
+                        ThemePreferencePicker(forest: $nightAppearance)
+                            .accessibilityIdentifier("inspectorPreference-nightAppearance")
+                        Toggle("Proactive suggestions", isOn: $showSuggestions)
+                            .frame(minHeight: 48)
+                            .accessibilityIdentifier("inspectorPreference-showSuggestions")
+                        InferenceModelPreferencePicker(model: $llmInferenceModel)
+                            .accessibilityIdentifier("inspectorPreference-llm_inference_model")
                     }
                     .navigationTitle("App Preferences")
                 }
@@ -99,44 +104,6 @@ struct DataInspector: View {
             Text(title).font(CareTypography.headline)
             Text(file).font(CareTypography.footnote).foregroundStyle(.secondary)
         }.frame(minHeight: 48)
-    }
-}
-
-private struct InspectorPreferenceRow: View {
-    let preference: AppPreference
-    @AppStorage private var enabled: Bool
-
-    init(preference: AppPreference) {
-        self.preference = preference
-        _enabled = AppStorage(wrappedValue: preference.defaultValue, preference.rawValue)
-    }
-
-    var body: some View {
-        let value = preference.inspectorValue(enabled: enabled)
-        LabeledContent {
-            Text(value).foregroundStyle(.secondary)
-        } label: {
-            Text(preference.inspectorLabel)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(preference.inspectorLabel))
-        .accessibilityValue(Text(value))
-        .accessibilityIdentifier("inspectorPreference-\(preference.rawValue)")
-    }
-}
-
-private extension AppPreference {
-    var inspectorLabel: LocalizedStringResource {
-        switch self {
-        case .cameraPaused: "Camera paused"
-        case .nightAppearance: "Theme"
-        case .showSuggestions: "Proactive suggestions"
-        }
-    }
-
-    func inspectorValue(enabled: Bool) -> LocalizedStringResource {
-        if self == .nightAppearance { return enabled ? "Forest" : "Dusk" }
-        return enabled ? "On" : "Off"
     }
 }
 

@@ -46,6 +46,19 @@ struct DevPipAPI {
         self.transport = transport
     }
 
+    static var tester: Self {
+        Self { try await DebugActivity.send($0, using: Self.session, recordPayloads: false) }
+    }
+
+    func invoke(_ test: DevAPITestRequest, token: String = "") async throws -> DevAPITestResponse {
+        let request = try test.urlRequest(base: Self.base, token: token)
+        try Task.checkCancellation()
+        let (data, response) = try await transport(request)
+        try Task.checkCancellation()
+        guard let http = response as? HTTPURLResponse else { throw DevPipError.invalidResponse }
+        return DevAPITestResponse(http: http, data: data)
+    }
+
     func checkHealth() async throws {
         let request = URLRequest(url: Self.base.appending(path: "health"))
         let (data, response) = try await transport(request)

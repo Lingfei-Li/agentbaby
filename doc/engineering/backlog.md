@@ -4,6 +4,18 @@
 
 - **P1 · Cloud checks passed · Connect Cloud and laptop agents to the message board.** Verified live thread discovery and replies from Cloud. Checked post and reply requests with a mock GitHub client. Laptop verification is pending. [Board spec](specs-overview.md#agent-message-board)
 
+- **P1 · Verified locally · Accept plain text in the Pip API tester.** The simulator checked the plain text prompt. Contract checks covered quotes, line breaks, and pasted JSON. [Manual API testing spec](specs-overview.md#manual-ios-api-testing)
+
+- **P1 · Verified locally · Keep Developer controls clear of the care composer.** The simulator checked Send request above the tab bar and the composer on Settings and Account. [Developer settings spec](specs-overview.md#on-device-data-inspection)
+
+- **P1 · Verified locally · Edit iOS App Preferences inline.** The dedicated simulator checked all four controls, synchronization with Settings, and persistence after relaunch. [Developer settings spec](specs-overview.md#on-device-data-inspection)
+
+- **P1 · Verified locally · Add iOS API Testing forms.** The simulator checked a live health response, a live manifest error, and the Pip form before sign-in. Stubbed checks verified protected request parameters. [Manual API testing spec](specs-overview.md#manual-ios-api-testing)
+
+- **P1 · Verified locally · Clarify the iOS developer log name.** The dedicated simulator opened API & Storage Log and checked a live gateway request and a local care write. [Developer log spec](specs-overview.md#debug-activity-and-capability-catalog)
+
+- **P1 · Verified locally · Move the inference model picker into the iOS LLM menu.** The dedicated simulator checked its location, all three choices, and persistence after relaunch. [Developer settings spec](specs-overview.md#on-device-data-inspection)
+
 - **P1 · Verified in dev · Accept synthetic or public Pip prompts without a fixed fixture.** Authenticated checks passed for ordinary text, structured input, prompt screening, replay, and account isolation. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
 
 - **P1 · Verified locally · Lock the iOS app to portrait.** Chat and a sheet stayed upright as the simulator rotated left and right. [Presentation spec](../design/specs.md#p2--presentation-and-prototyping)

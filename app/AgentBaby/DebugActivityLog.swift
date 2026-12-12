@@ -54,10 +54,11 @@ final class DebugActivity {
         return components.string ?? ""
     }
 
-    nonisolated static func send(_ request: URLRequest, using session: URLSession, accountAction: String? = nil) async throws -> (Data, URLResponse) {
+    nonisolated static func send(_ request: URLRequest, using session: URLSession, accountAction: String? = nil, recordPayloads: Bool = true) async throws -> (Data, URLResponse) {
         let start = ContinuousClock.now
         let title = accountAction ?? "\(request.httpMethod ?? "GET") \(request.url?.path ?? "/")"
         func payload(_ data: Data?) -> Any {
+            guard recordPayloads else { return "[omitted]" }
             guard accountAction == nil else { return "[redacted account payload]" }
             guard let data, !data.isEmpty else { return NSNull() }
             return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) ?? ["bytes": data.count]
