@@ -84,6 +84,7 @@
 | Provider | `Google`. Retain `COGNITO` for native accounts. |
 
 - Create a Google OAuth client of type **Web application** and configure its consent screen. If the Google app is in testing, add authorized testers in Google Cloud.
+- Use the [shared local development bundle ID](../../coding-agent-setup/ios/agent.md#local-development-bundle-id) for local builds. Configure the callback scheme from the table above.
 - Register the Google redirect URI above in Google Cloud. Register the two iOS URLs above on the Cognito app client. Keep each URL exact, including the path and trailing-slash choice.
 - Store the Google client secret as the `clientSecret` field of a JSON secret named `agentbaby-dev/google-oauth` in AWS Secrets Manager in Oregon. Supply its ARN as `GoogleOAuthSecretArn`. Supply the public Google client ID as `GoogleOAuthClientId`.
 - An authorized IAM operator grants the CloudFormation execution role `secretsmanager:GetSecretValue` on that exact secret and Cognito provider/domain lifecycle permissions on the existing pool. Add `kms:Decrypt` on the relevant key if the secret uses a customer-managed KMS key. Apply permissions directly through IAM.
