@@ -357,14 +357,16 @@ impl Enrollment {
         event: LambdaEvent<Value>,
         limiter: &agentbaby_rate_limit::Limiter,
         issuer: &str,
-        pepper: &[u8],
     ) -> Result<Value, Error> {
         let store = &self.store;
         let protocol =
             preferences::is_request(&event.payload) || lifecycle::is_request(&event.payload);
         let erase_status = event.payload["routeKey"].as_str() == Some(lifecycle::erasure::STATUS);
         let admission = if erase_status {
-            limiter.admit_public(&event.payload, pepper).await
+            let pepper = env::var("RATE_GUEST_PEPPER")?;
+            limiter
+                .admit_public(&event.payload, pepper.as_bytes())
+                .await
         } else {
             limiter.admit_verified(&event.payload, issuer).await
         };
