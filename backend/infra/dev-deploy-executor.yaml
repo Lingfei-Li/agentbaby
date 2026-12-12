@@ -21,6 +21,11 @@ Parameters:
     Type: String
     Default: ''
     AllowedPattern: '^([a-z0-9]{10})?$'
+  DevPipStreamApiId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([a-z0-9]{10})?$'
+    Description: Pip streaming REST API ID. Leave empty only while creating the API.
   DevArtifactBucket:
     Type: String
     Default: aws-sam-cli-managed-default-samclisourcebucket-dygzcgeerlru
@@ -31,6 +36,7 @@ Parameters:
     AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/fireworks-api-key-[A-Za-z0-9]{6})?$'
 Conditions:
   HasDevHttpApi: !Not [!Equals [!Ref DevHttpApiId, '']]
+  HasDevPipStreamApi: !Not [!Equals [!Ref DevPipStreamApiId, '']]
   DevLifecycleInfrastructure: !Equals [!Ref EnableDevLifecycleInfrastructure, 'true']
   DevChangeDeliveryInfrastructure: !And
     - !Condition DevLifecycleInfrastructure
@@ -548,21 +554,33 @@ Resources:
           - Sid: ManageTaggedPipStreamApi
             Effect: Allow
             Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE]
-            Resource: !Sub arn:${AWS::Partition}:apigateway:us-west-2::/restapis/*
+            Resource: !If
+              - HasDevPipStreamApi
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/restapis/${DevPipStreamApiId}
+                - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/restapis/${DevPipStreamApiId}/*
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/restapis/*
             Condition:
               StringEquals:
                 aws:ResourceTag/agentbaby:deployment: pip-stream
           - Sid: TagPipStreamApi
             Effect: Allow
             Action: apigateway:PUT
-            Resource: !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F*
+            Resource: !If
+              - HasDevPipStreamApi
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F${DevPipStreamApiId}
+                - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F${DevPipStreamApiId}%2F*
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F*
             Condition:
               StringEquals:
                 aws:RequestTag/agentbaby:deployment: pip-stream
           - Sid: ReadAndRemovePipStreamApiTags
             Effect: Allow
             Action: [apigateway:GET, apigateway:DELETE]
-            Resource: !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F*
+            Resource: !If
+              - HasDevPipStreamApi
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F${DevPipStreamApiId}
+                - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F${DevPipStreamApiId}%2F*
+              - - !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F*
           - Sid: RollBackNewApiLogs
             Effect: Allow
             Action: logs:DeleteLogGroup
