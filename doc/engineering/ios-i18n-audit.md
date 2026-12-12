@@ -55,6 +55,7 @@
 ## Verification
 
 - Used the dedicated iPhone 18 Pro simulator on iOS 27.2: `953C3903-DD9F-4E88-AB01-D28835D67F6B`.
+- Verified the [implementation commit](https://github.com/Lingfei-Li/agentbaby/commit/58ccb941242b243797758ee1c0dda209265cae2d).
 - The implementation subagent made the app changes; the coordinating engineer reviewed the diff, catalogs, documentation, and test output.
 - The Tech Lead used independent Swift and SQLite probes for full-width digits, negative input, and correction identity, occurrence time, and reopen behavior.
 - A separate reviewer audited Account and Developer dynamic copy.
@@ -64,15 +65,15 @@
 | --- | --- |
 | Catalog coverage and placeholders | Passed for 669 UI keys and 3 permission descriptions in all four languages. |
 | Runtime fixture coverage | Passed for 69 bundled tool and skill labels or examples. |
-| Compiler extraction | Passed for 535 emitted keys; the native build rejects missing translations. |
+| Compiler extraction | Passed for 535 Debug keys and 370 Release keys; the native build rejects missing translations. |
 | Existing care model | Passed 22 synthetic turns and 9 capability probes. |
 | Existing Track safety | Passed retry, relaunch, interruption, failed persistence, grouped Undo, and guidance checks. |
 | Locale and speech preference | Passed 10 ordered locale-resolution cases, Chinese scripts and regional variants, independent speech selection, and Spanish decimals. |
 | Multilingual care | Passed 18 committed turns, including three grouped examples, 26 zero-write probes, and three corrections. |
 | Read-only recall chips | Passed five routes, including Spanish opening question marks. |
 | Native UI | All six tests passed on the dedicated simulator. |
-| Release build | In progress. |
-| Final Debug build | In progress after the last recall refinement. |
+| Release build | Passed for both simulator architectures at implementation commit `58ccb94`. |
+| Final Debug build | Passed at implementation commit `58ccb94`; installed and launched on the dedicated simulator in Spanish. |
 | Document links and format | Passed for the role, contribution rules, principles, language spec, and audit. |
 
 ## Native UI coverage
@@ -82,6 +83,7 @@
 - Checked Chat navigation, Timeline samples, guidance-unavailable copy, manual entry, translated diaper labels and selection, saved receipt, Account sign-in label, and Developer entry.
 - Passed live interface changes and relaunch with independently selected Traditional Chinese speech.
 - Passed unavailable-speech recovery with a Spanish typed draft preserved.
+- The UI run preceded a parser-only recall refinement; final Debug and Release gates verified that refinement and its five added routes.
 - Used standard text size and the default theme in portrait.
 - The coordinating engineer visually checked fresh Spanish and Traditional Chinese Chat samples, dates, composer, and tab labels. Essential text remained visible at this size.
 

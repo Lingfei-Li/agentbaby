@@ -195,8 +195,8 @@
 
 | Item | Priority | Status | Completion check |
 | --- | --- | --- | --- |
-| I18N-01 · Role and audit | P1 | Complete; review pending | Role, baseline findings, contributor rules, and acceptance checks are recorded in the [audit](ios-i18n-audit.md) and [spec](specs-i18n.md). |
-| I18N-02 · Four-language app | P0 | Implemented; final build checks in progress | English, Simplified Chinese, Traditional Chinese, and Spanish pass catalog, locale, care safety, and simulator checks in the [spec](specs-i18n.md). |
+| I18N-01 · Role and audit | P1 | Complete; spec reviewed | Role, baseline findings, contributor rules, and acceptance checks are recorded in the [audit](ios-i18n-audit.md) and [spec](specs-i18n.md). |
+| I18N-02 · Four-language app | P0 | Implemented; locally verified | English, Simplified Chinese, Traditional Chinese, and Spanish pass catalog, locale, care safety, and simulator checks in the [spec](specs-i18n.md). |
 | I18N-03 · Device and translation review | P1 | Planned | Record native-speaker copy review and physical-device recognition results for each supported language. |
 
 - **I18N-04 · P1 · Planned · Complete the language accessibility and OS-surface matrix.** Check expanded text, VoiceOver, focus, both themes, motion and transparency settings, and native permission or sign-in surfaces for all supported languages. Record device and simulator results separately in the [audit](ios-i18n-audit.md#limits-and-follow-ups).
