@@ -33,6 +33,13 @@ enum DevAPITestRequest {
         case serverDefault
         case deepSeek = "api_deepseek_v4.1_flash"
         case kimi = "kimi_k3.1_pro"
+
+        var modelIdentifier: String {
+            switch self {
+            case .serverDefault, .deepSeek: "accounts/fireworks/models/deepseek-v4p1-flash"
+            case .kimi: "accounts/fireworks/models/kimi-k3p1-pro"
+            }
+        }
     }
 
     enum Validation: LocalizedError {
