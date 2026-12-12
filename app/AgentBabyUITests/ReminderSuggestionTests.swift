@@ -12,7 +12,7 @@ final class ReminderSuggestionTests: XCTestCase {
 
         verifyAvailability(in: app)
         app.tabBars.buttons["Chat"].tap()
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         composer.tap()
         XCTAssertFalse(app.buttons["suggest-What should I do now?"].exists)
         composer.typeText("What should I do now?\n")

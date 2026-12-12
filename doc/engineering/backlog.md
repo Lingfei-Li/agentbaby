@@ -1,5 +1,7 @@
 # Engineering backlog
 
+- **P1 · Simulator verified · Default the iOS composer to Hold to talk.** Checked draft preservation, release, slide-away cancellation, silence, and fallback with synthetic speech. Verify live speech on an iPhone. [Composer design](../design/specs.md#p2--presentation-and-prototyping)
+
 - **P1 · Completed · Record the pre-provisioning API baseline.** Preserved 32 synthetic requests measured before API consolidation and provisioned concurrency. [Historical baseline](api-latency-2026-12-12.md) · [Current per-stage profile](agent-turns-profile-2026-12-12-1545.md)
 
 - **P1 · Completed · Reprofile provisioned agent turns.** Measured 18 live requests, correlated handler and authorizer spans, and separated Fireworks work from the observed server window and Cloud transport time. [2026-12-12 profile](agent-turns-profile-2026-12-12-1545.md)

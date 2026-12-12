@@ -87,8 +87,8 @@ final class CareFlowTests: XCTestCase {
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
-        let field = app.textFields["homeNote"]
-        XCTAssertFalse(app.buttons["suggest-Log a diaper"].exists)
+        XCTAssertTrue(app.buttons["suggest-Log a diaper"].exists)
+        let field = app.typedComposer()
         field.tap()
         XCTAssertFalse(app.buttons["suggest-What should I do now?"].exists)
         let recall = app.buttons["suggest-What happened last?"]
@@ -165,7 +165,7 @@ final class CareFlowTests: XCTestCase {
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         func submit(_ words: String) {
             composer.tap()
             composer.typeText(words + "\n")
@@ -204,7 +204,7 @@ final class CareFlowTests: XCTestCase {
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         for message in ["Hello", "70 mL bottle", "Correct the last bottle to 80 mL", "When was my last bottle?"] {
             composer.tap()
             composer.typeText(message + "\n")
@@ -235,7 +235,7 @@ final class CareFlowTests: XCTestCase {
         app.launch()
         continueAfterFailure = false
         XCTAssertFalse(app.staticTexts["Camera unavailable"].exists)
-        let note = app.textFields["homeNote"]
+        let note = app.typedComposer()
         note.tap()
         note.typeText("When was my last bottle?\n")
         XCTAssertTrue(app.staticTexts["I don’t see an entry for that in my History yet."].waitForExistence(timeout: 5))
@@ -277,7 +277,7 @@ final class CareFlowTests: XCTestCase {
         name.tap()
         name.typeText("Maya")
         app.buttons["Save details"].tapAfterDismissingKeyboard(in: app)
-        let note = app.textFields["homeNote"]
+        let note = app.typedComposer()
         note.tap()
         note.typeText("When was my last feed?\n")
         app.terminate()
@@ -308,7 +308,7 @@ final class CareFlowTests: XCTestCase {
         app.buttons["More actions"].tap()
         reset.tap()
         app.buttons["Clear simulator data"].tap()
-        XCTAssertTrue(app.textFields["homeNote"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["holdToTalk"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["observation-bottle"].exists)
     }
 
@@ -335,7 +335,7 @@ final class CareFlowTests: XCTestCase {
         tabs["Settings"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["themePicker"].firstMatch.exists)
         tabs["Chat"].tap()
-        XCTAssertTrue(app.textFields["homeNote"].exists)
+        XCTAssertTrue(app.buttons["holdToTalk"].exists)
         XCTAssertFalse(app.buttons["Save feed"].exists)
     }
 
@@ -372,13 +372,13 @@ final class CareFlowTests: XCTestCase {
         app.launch()
         continueAfterFailure = false
         XCTAssertTrue(app.buttons["More actions"].isHittable)
-        XCTAssertTrue(app.textFields["homeNote"].isHittable)
+        XCTAssertTrue(app.buttons["holdToTalk"].isHittable)
         XCTAssertTrue(app.buttons["Start multimodal mode"].isHittable)
         let later = app.buttons["Later"]
         let overflow = app.scrollViews["trackPromptOverflow"]
         if !later.isHittable && overflow.exists { overflow.swipeUp() }
         XCTAssertTrue(later.isHittable)
-        XCTAssertLessThanOrEqual(later.frame.maxY, app.textFields["homeNote"].frame.minY)
+        XCTAssertLessThanOrEqual(later.frame.maxY, app.buttons["holdToTalk"].frame.minY)
         later.tap()
         XCTAssertTrue(app.buttons["Add details"].waitForNonExistence(timeout: 3))
         let header = app.descendants(matching: .any)["pipIdentity"].firstMatch
@@ -446,7 +446,7 @@ final class CareFlowTests: XCTestCase {
         app.launch()
         continueAfterFailure = false
 
-        let note = app.textFields["homeNote"]
+        let note = app.typedComposer()
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         note.tap()
         note.typeText("70 mL bottle and a wet diaper")
@@ -616,7 +616,7 @@ final class CareFlowTests: XCTestCase {
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
         continueAfterFailure = false
-        let note = app.textFields["homeNote"]
+        let note = app.typedComposer()
         note.tap()
         note.typeText("A quiet draft")
         app.buttons["Start multimodal mode"].tapAfterDismissingKeyboard(in: app)

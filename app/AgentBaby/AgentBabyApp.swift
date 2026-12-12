@@ -115,6 +115,11 @@ struct CareHome: View {
     @State private var camera = LiveCamera()
     @AppStorage(AppPreference.cameraPaused.rawValue) private var cameraPaused = AppPreference.cameraPaused.defaultValue
     @FocusState private var composing: Bool
+    @State private var composerTyping = false
+    @State private var composerVoice = VoiceCapture()
+    @State private var voiceTurn = ComposerVoiceTurn.idle
+    @State private var composerVoiceLevels: [Double] = []
+    @State private var composerVoiceMessage: LocalizedStringResource?
     @State private var missingDetailsOnly = false
     @State private var profileBirth: Date?
     @State private var profileWeight = ""
@@ -149,6 +154,7 @@ struct CareHome: View {
         "We keep spare diapers in the hallway basket.",
         "We sing the same lullaby before naps."
     ]
+    private enum ComposerVoiceTurn { case idle, holding, finalizing }
     private enum Tab: Hashable { case track, timeline, memory, guide, settings }
     private enum ChatScrollTarget: Hashable { case message(UUID), bottom }
     private enum Route {
@@ -277,7 +283,7 @@ struct CareHome: View {
         .onChange(of: nightAppearance) { _, value in logPreference("nightAppearance", value) }
         .onChange(of: showSuggestions) { _, value in logPreference("showSuggestions", value) }
         #endif
-        .onDisappear { stopReply() }
+        .onDisappear { cancelComposerVoice(); stopReply() }
         .preferredColorScheme(nightAppearance ? .dark : .light)
         .tint(nightAppearance ? leaf : pine)
         .sheet(isPresented: Binding(get: { route != nil }, set: { if !$0 { route = nil } })) {
@@ -324,7 +330,7 @@ struct CareHome: View {
                             catch { feedback = "Couldn’t save the amount template." }
                         }
                         if capturing { chooseVoiceChip(label) }
-                        else { text = applying(label, to: text); composing = true }
+                        else { text = applying(label, to: text); showTypedComposer() }
                         enteringAmount = false
                     }.disabled((Decimal(string: amountText, locale: .current) ?? 0) <= 0)
                 }.navigationTitle("Bottle amount")
@@ -338,6 +344,7 @@ struct CareHome: View {
             if shouldPreview, let kind, seenKinds.insert(kind).inserted { captureBatch.observe(kind) }
         }
         .onChange(of: tab) { _, selected in
+            cancelComposerVoice()
             composing = false
             seenKinds.removeAll()
             if selected != .track {
@@ -347,6 +354,7 @@ struct CareHome: View {
             if selected != .guide { showingHistory = false }
         }
         .onChange(of: scene) { _, phase in
+            if phase != .active { cancelComposerVoice() }
             if phase == .background { endCapture(); stopReply() }
             else if phase == .inactive && voice.recording {
                 if capturing && !voice.transcript.isEmpty { captureBatch.hear(voice.transcript) }
@@ -355,6 +363,7 @@ struct CareHome: View {
             else if phase == .active && capturing && !voice.recording && voice.message == nil { voice.start() }
         }
         .onChange(of: route) { _, current in
+            if current != nil { cancelComposerVoice() }
             if current != .manual { activityQuery = "" }
             if !capturing && current != .type && current != .correction { voice.stop() }
         }
@@ -373,6 +382,14 @@ struct CareHome: View {
         }
         .onChange(of: voice.level) { _, level in
             if capturing && voice.recording { levels = Array((levels + [level]).suffix(42)) }
+        }
+        .onChange(of: composerVoice.level) { _, level in
+            if voiceTurn == .holding && composerVoice.recording {
+                composerVoiceLevels = Array((composerVoiceLevels + [level]).suffix(42))
+            }
+        }
+        .onChange(of: composerVoice.message) { _, message in
+            if let message, voiceTurn != .idle { recoverComposerVoice(message) }
         }
     }
 
@@ -851,15 +868,19 @@ struct CareHome: View {
         }
         if !entries.isEmpty {
             openReview(entries)
-            if typing { route = .editDraft }
+            if typing {
+                composerTyping = true
+                route = .editDraft
+            }
         } else if typing {
-            composing = true
+            showTypedComposer()
         } else {
             route = .manual
         }
     }
 
     private func beginCapture() {
+        cancelComposerVoice()
         stopReply()
         tab = .track
         composing = false
@@ -1042,28 +1063,52 @@ struct CareHome: View {
 
     private var sharedComposer: some View {
         VStack(spacing: 0) {
-            if composing && showSuggestions {
+            if voiceTurn != .idle { composerVoicePreview }
+            if let composerVoiceMessage {
+                Text(composerVoiceMessage).font(CareTypography.caption)
+                    .padding(.horizontal, 16)
+            }
+            if showSuggestions {
                 suggestions.background { KeyboardDismissalExclusion() }
             }
             composer
         }
     }
 
+    private var composerVoicePreview: some View {
+        TrackTurnRow(caregiver: true, timestamp: nil, forest: nightAppearance) {
+            if composerVoice.transcript.isEmpty {
+                Text(voiceTurn == .finalizing ? "Finishing…" : "Listening…")
+                    .font(CareTypography.caption)
+                if composerVoice.recording && !composerVoiceLevels.isEmpty {
+                    MicWave(levels: composerVoiceLevels, color: pine)
+                        .frame(width: 110)
+                }
+            } else {
+                TrackMessageText(text: composerVoice.transcript)
+            }
+        }
+        .padding(.horizontal, 16)
+        .accessibilityIdentifier("composerVoicePreview")
+    }
+
     private var composer: some View {
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(spacing: 4) {
-                    composerField
-                    HStack {
+                    composerInput
+                    HStack(spacing: 4) {
                         composerButton("More actions", icon: "plus", action: openMore)
                         Spacer(minLength: 0)
+                        composerModeButton
                         composerActions
                     }
                 }
             } else {
                 HStack(spacing: 4) {
                     composerButton("More actions", icon: "plus", action: openMore)
-                    composerField
+                    composerInput
+                    composerModeButton
                     composerActions
                 }
             }
@@ -1073,6 +1118,87 @@ struct CareHome: View {
 
     private var composerActions: some View {
         composerButton("Start multimodal mode", icon: "sparkle", primary: true, action: beginCapture)
+    }
+
+    private var composerModeButton: some View {
+        composerButton(
+            composerTyping ? "Switch to hold to talk" : "Type a message",
+            icon: composerTyping ? "mic" : "keyboard"
+        ) {
+            if composerTyping {
+                composing = false
+                composerTyping = false
+                composerVoiceMessage = nil
+            } else {
+                showTypedComposer()
+            }
+        }
+        .accessibilityIdentifier("composerMode")
+        .background { KeyboardDismissalExclusion() }
+    }
+
+    @ViewBuilder private var composerInput: some View {
+        if composerTyping {
+            composerField
+        } else {
+            Text(voiceTurn == .idle ? "Hold to talk" : voiceTurn == .holding ? "Listening…" : "Finishing…")
+                .font(CareTypography.headline)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .accessibilityHidden(true)
+                .overlay {
+                    HoldToTalkGesture(
+                        isHolding: voiceTurn == .holding,
+                        begin: beginComposerVoice,
+                        release: releaseComposerVoice,
+                        cancel: cancelComposerVoice
+                    )
+                }
+        }
+    }
+
+    private func showTypedComposer() {
+        cancelComposerVoice()
+        composerTyping = true
+        composing = true
+    }
+
+    private func beginComposerVoice() {
+        guard voiceTurn == .idle, scene == .active, route == nil else { return }
+        stopReply()
+        composerVoiceMessage = nil
+        composerVoiceLevels.removeAll()
+        voiceTurn = .holding
+        composerVoice.start(useSimulatorBridge: false)
+    }
+
+    private func releaseComposerVoice() {
+        guard voiceTurn == .holding else { return }
+        voiceTurn = .finalizing
+        composerVoice.finishUtterance { transcript in
+            if let message = composerVoice.message {
+                recoverComposerVoice(message)
+                return
+            }
+            voiceTurn = .idle
+            composerVoiceLevels.removeAll()
+            if let transcript, !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                sendMessage(transcript)
+            }
+        }
+    }
+
+    private func cancelComposerVoice() {
+        guard voiceTurn != .idle else { return }
+        voiceTurn = .idle
+        composerVoice.stop()
+        composerVoiceLevels.removeAll()
+    }
+
+    private func recoverComposerVoice(_ message: LocalizedStringResource) {
+        let partial = composerVoice.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !partial.isEmpty { text = text.isEmpty ? partial : text + " " + partial }
+        composerVoiceMessage = message
+        showTypedComposer()
     }
 
     private var composerField: some View {
@@ -1164,15 +1290,21 @@ struct CareHome: View {
     }
 
     @ViewBuilder private var suggestions: some View {
-        let isDetail = !text.isEmpty
-        let labels = isDetail ? completionLabels(text) : recommendations
+        let words = voiceTurn == .holding ? composerVoice.transcript : text
+        let isDetail = !words.isEmpty
+        let labels = isDetail ? completionLabels(words) : voiceTurn == .idle ? recommendations : []
         if !labels.isEmpty {
             chips(labels) { label in
-                if label == "Enter amount" { openAmountInput() }
-                else {
+                if voiceTurn == .holding && !words.isEmpty {
+                    text = text.isEmpty ? words : text + " " + words
+                }
+                showTypedComposer()
+                if label == "Enter amount" {
+                    openAmountInput()
+                } else {
                     if text != composerSelectionText { composerSelections = [] }
-                    if isDetail { text = applying(label, to: text) }
-                    else { text = label; composerSelections = [] }
+                    if !text.isEmpty { text = applying(label, to: text) }
+                    else { text = label }
                     composerSelections.append(label)
                     composerSelectionText = text
                 }
@@ -1197,6 +1329,7 @@ struct CareHome: View {
     }
 
     private func submitNote() {
+        composerVoiceMessage = nil
         sendMessage(text, clearComposer: true)
     }
 

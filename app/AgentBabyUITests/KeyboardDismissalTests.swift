@@ -9,7 +9,7 @@ final class KeyboardDismissalTests: XCTestCase {
         app.launch()
         continueAfterFailure = false
 
-        let composer = app.textFields["homeNote"]
+        let composer = app.typedComposer()
         let keyboard = app.keyboards.firstMatch
         composer.tap()
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))

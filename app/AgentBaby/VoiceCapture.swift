@@ -8,6 +8,9 @@ final class VoiceCapture {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var sessionID: UUID?
+    private var finalTranscript: String?
+    private var utteranceCompletion: ((String?) -> Void)?
+    private var finalizationTimeout: Task<Void, Never>?
     private(set) var level = 0.0
     var starting: Bool { sessionID != nil && !recording }
     private(set) var completedTurn = 0
@@ -19,13 +22,23 @@ final class VoiceCapture {
     private var bridge: SimulatorCaptureClient?
     #endif
 
-    func start() {
+    func start(useSimulatorBridge: Bool = true) {
         guard sessionID == nil else { return }
         message = nil
         transcript = ""
+        finalTranscript = nil
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
-            if ProcessInfo.processInfo.arguments.contains("-testLiveMicrophone") {
+            if !useSimulatorBridge, ProcessInfo.processInfo.arguments.contains("-testHeldComposerSpeech") {
+                sessionID = UUID()
+                recording = true
+                transcript = "Draft speech"
+            } else if !useSimulatorBridge, ProcessInfo.processInfo.arguments.contains("-testHeldComposerSilence") {
+                sessionID = UUID()
+                recording = true
+            } else if !useSimulatorBridge {
+                message = "On-device speech is unavailable. You can type your care note."
+            } else if ProcessInfo.processInfo.arguments.contains("-testLiveMicrophone") {
                 sessionID = UUID()
                 recording = true
             }
@@ -35,26 +48,28 @@ final class VoiceCapture {
         let id = UUID()
         sessionID = id
         #if DEBUG && targetEnvironment(simulator)
-        bridge = SimulatorCaptureClient(channel: "voice " + Locale.current.identifier, receive: { [weak self] packet in
-            guard let self, self.sessionID == id, case .data(let bytes) = packet,
-                  let update = try? JSONDecoder().decode(SimulatorVoiceUpdate.self, from: bytes) else { return }
-            self.recording = update.recording
-            self.level = update.level
-            self.transcript = update.transcript
-            if update.final { self.completedTurn += 1 }
-            if !update.recording {
-                let reason: LocalizedStringResource = switch update.failure {
-                case .permission: "Allow SimulatorCapture in Mac Settings → Privacy & Security → Microphone."
-                case .language: "Local speech recognition on this Mac doesn’t support the selected language."
-                case .input: "Choose an available microphone in Mac Settings → Sound → Input."
-                default: "Local transcription stopped. Check the Mac input and try again."
+        if useSimulatorBridge {
+            bridge = SimulatorCaptureClient(channel: "voice " + Locale.current.identifier, receive: { [weak self] packet in
+                guard let self, self.sessionID == id, case .data(let bytes) = packet,
+                      let update = try? JSONDecoder().decode(SimulatorVoiceUpdate.self, from: bytes) else { return }
+                self.recording = update.recording
+                self.level = update.level
+                self.transcript = update.transcript
+                if update.final { self.completedTurn += 1 }
+                if !update.recording {
+                    let reason: LocalizedStringResource = switch update.failure {
+                    case .permission: "Allow SimulatorCapture in Mac Settings → Privacy & Security → Microphone."
+                    case .language: "Local speech recognition on this Mac doesn’t support the selected language."
+                    case .input: "Choose an available microphone in Mac Settings → Sound → Input."
+                    default: "Local transcription stopped. Check the Mac input and try again."
+                    }
+                    self.finish(id, message: update.failed ? reason : nil)
                 }
-                self.finish(id, message: update.failed ? reason : nil)
-            }
-        }, ended: { [weak self] in
-            self?.finish(id, message: "Simulator capture disconnected. Restart the Mac bridge.")
-        })
-        if bridge != nil { return }
+            }, ended: { [weak self] in
+                self?.finish(id, message: "Simulator capture disconnected. Restart the Mac bridge.")
+            })
+            if bridge != nil { return }
+        }
         #endif
         Task {
             let recognizer = SFSpeechRecognizer(locale: .current)
@@ -79,29 +94,63 @@ final class VoiceCapture {
         }
     }
 
+    func finishUtterance(_ completion: @escaping (String?) -> Void) {
+        guard let id = sessionID, recording else {
+            stop()
+            completion(finalTranscript)
+            return
+        }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiTesting"), request == nil {
+            let result = transcript.isEmpty ? nil : "Spoken test message"
+            stop()
+            completion(result)
+            return
+        }
+        #endif
+        utteranceCompletion = completion
+        stopInput()
+        request?.endAudio()
+        finalizationTimeout = Task {
+            do { try await Task.sleep(for: .milliseconds(1200)) }
+            catch { return }
+            let error: LocalizedStringResource? = transcript.isEmpty ? nil : "Speech stopped. You can edit your care note."
+            finish(id, message: error)
+        }
+    }
+
     func stop() {
         guard sessionID != nil else { return }
         sessionID = nil
+        finalizationTimeout?.cancel()
+        finalizationTimeout = nil
+        utteranceCompletion = nil
         #if DEBUG && targetEnvironment(simulator)
         bridge?.stop()
         bridge = nil
         #endif
-        if request != nil {
-            engine.stop()
-            engine.inputNode.removeTap(onBus: 0)
-            request?.endAudio()
-            task?.cancel()
-            try? AVAudioSession.sharedInstance().setActive(false)
-        }
+        stopInput()
+        request?.endAudio()
+        task?.cancel()
         task = nil
         request = nil
+    }
+
+    private func stopInput() {
+        if request != nil, recording {
+            engine.stop()
+            engine.inputNode.removeTap(onBus: 0)
+            try? AVAudioSession.sharedInstance().setActive(false)
+        }
         recording = false
     }
 
     private func finish(_ id: UUID, message: LocalizedStringResource? = nil) {
         guard sessionID == id else { return }
+        let completion = utteranceCompletion
         stop()
         self.message = message
+        completion?(finalTranscript)
     }
 
     private func begin(using recognizer: SFSpeechRecognizer, id: UUID) throws {
@@ -128,8 +177,8 @@ final class VoiceCapture {
             }
         }
         engine.prepare()
-        try engine.start()
         recording = true
+        try engine.start()
         task = recognizer.recognitionTask(with: bufferRequest) { [weak self] result, error in
             let text = result?.bestTranscription.formattedString
             let final = result?.isFinal == true
@@ -138,8 +187,12 @@ final class VoiceCapture {
                 guard let self, self.sessionID == id else { return }
                 if let text { self.transcript = text }
                 if final || failed {
-                    if final && !failed { self.completedTurn += 1 }
-                    self.finish(id, message: failed ? "Speech stopped. You can edit your care note." : nil)
+                    if final && !failed {
+                        self.finalTranscript = self.transcript
+                        self.completedTurn += 1
+                    }
+                    let needsRecovery = failed && (self.utteranceCompletion == nil || !self.transcript.isEmpty)
+                    self.finish(id, message: needsRecovery ? "Speech stopped. You can edit your care note." : nil)
                 }
             }
         }
