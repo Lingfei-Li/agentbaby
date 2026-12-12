@@ -92,7 +92,7 @@
 - Prefetch Fireworks credentials during Rust initialization when Pip is enabled. Prefetch Cognito signing keys during authorizer initialization. Continue initialization if either fetch fails. Apply the regular expiry and refresh rules during invocations.
 - Read new account turn receipts and model entitlements in parallel. Return an existing receipt without waiting for entitlement lookup. Commit the receipt and all model counters in one conditional transaction.
 - Prepare the new function and wait for the alias to be ready before moving gateway routes. Verify public reads, Cognito and guest turns, protected routes, quotas, and worker event sources before retiring the previous Rust route functions.
-- Record stack, commit, provisioned status, and sampled end-to-end and Lambda stage timings after the cutover.
+- Record stack, commit, provisioned status, and sampled end-to-end and Lambda stage timings after the cutover. [Oregon rollout evidence](api-tracing.md#oregon-api-latency-release)
 
 ## Architecture diagram
 
