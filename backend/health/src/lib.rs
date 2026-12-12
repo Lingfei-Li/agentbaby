@@ -1,5 +1,5 @@
-use agentbaby_rate_limit::{Limiter, Rejection, guest_pepper};
-use lambda_runtime::{Error, LambdaEvent, run, service_fn};
+use agentbaby_rate_limit::{Limiter, Rejection};
+use lambda_runtime::{Error, LambdaEvent};
 use serde_json::{Value, json};
 
 async fn health(_event: LambdaEvent<Value>) -> Result<Value, Error> {
@@ -13,22 +13,15 @@ async fn health(_event: LambdaEvent<Value>) -> Result<Value, Error> {
     }))
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<(), Error> {
-    let limiter = Limiter::configured()?;
-    let pepper = guest_pepper()?;
-    run(service_fn(|event: LambdaEvent<Value>| {
-        let (limiter, pepper) = (&limiter, &pepper);
-        agentbaby_telemetry::request(event, "health", move |event| async move {
-            if let Err(limit @ Rejection::Limited(_)) =
-                limiter.admit_public(&event.payload, pepper).await
-            {
-                return Ok(limit.reply());
-            }
-            health(event).await
-        })
-    }))
-    .await
+pub async fn handle(
+    event: LambdaEvent<Value>,
+    limiter: &Limiter,
+    pepper: &[u8],
+) -> Result<Value, Error> {
+    if let Err(limit @ Rejection::Limited(_)) = limiter.admit_public(&event.payload, pepper).await {
+        return Ok(limit.reply());
+    }
+    health(event).await
 }
 
 #[cfg(test)]

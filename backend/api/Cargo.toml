@@ -1,0 +1,16 @@
+[package]
+name = "agentbaby-api"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+agentbaby-content-manifest = { path = "../content-manifest" }
+agentbaby-enrollment = { path = "../enrollment" }
+agentbaby-guide-help = { path = "../guide-help" }
+agentbaby-health = { path = "../health" }
+agentbaby-pip-agent = { path = "../pip-agent" }
+agentbaby-rate-limit = { path = "../rate-limit" }
+lambda_runtime = { version = "1.5.0", default-features = false }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt"] }
