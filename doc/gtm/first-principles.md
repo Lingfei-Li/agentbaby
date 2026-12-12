@@ -1,9 +1,14 @@
 # GTM first principles
 
-- **Status: Proposed.** GTM owns this draft. Product, Design, and Engineering agreement is pending. Record each team’s decision in the proposal PR before adoption.
+- **Status.** The first marketing principle is set by the user. The remaining GTM principles are proposed. Record Product, Design, and Engineering decisions in the proposal PR before adopting the remaining principles.
 - **Mandate.** GTM turns a product into a business by choosing a market, creating demand, converting buyers, and building a repeatable route to revenue.
 
-## Proposed principles
+## First principle of marketing
+
+- **Research-based, privacy-first, proactive personal agent.** Make this the foundation of agentbaby’s positioning in every market.
+- Local messages, channels, and offers must preserve this foundation. Support each public claim with evidence from the product people can use.
+
+## Proposed GTM principles
 
 - **Choose a reachable market with a reason to buy now.** Define the initial customer segment, purchase trigger, and budget. Distinguish the user, payer, purchase decision-maker, and people who influence the choice. A large audience is useful only when we can reach and convert a specific part of it.
 - **Build for international reach; earn adoption locally.** Treat each market as a distinct commercial hypothesis. Adapt positioning, language, channels, trusted partners, pricing, payment methods, and offers to local buying behavior. Validate demand and acquisition economics in each market before scaling there.

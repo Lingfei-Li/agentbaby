@@ -1,6 +1,6 @@
 # GTM backlog
 
-- **P1 · GTM first principles · Proposed.** GTM owns the [draft principles](first-principles.md) for market selection, international reach with local execution, positioning, distribution, pricing, conversion, and acquisition economics. Complete when Product, Design, and Engineering decisions are recorded in the proposal PR and agreed changes are incorporated before adoption.
+- **P1 · GTM first principles · Proposed.** GTM owns the [draft principles](first-principles.md), led by the user-directed marketing foundation of research-based, privacy-first, proactive personal agent, with proposals for market selection, international reach with local execution, positioning, distribution, pricing, conversion, and acquisition economics. Complete when Product, Design, and Engineering decisions are recorded in the proposal PR and agreed changes are incorporated before adoption.
 
 - **P1 · Positioning for sleep-deprived parents · Proposed.** GTM owns message testing. Verify the reviewed guidance sources and authorized cloud processing before using the claims publicly. [Proposed positioning](specs.md#proposed-positioning)
 
