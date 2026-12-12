@@ -1,6 +1,6 @@
 # Engineering backlog
 
-- **P1 · In progress · Consolidate the HTTP Lambda functions.** Verify all existing routes, one ready provisioned execution, and separate worker capacity in AWS dev. [HTTP Lambda deployment](specs-overview.md#http-lambda-deployment)
+- **P1 · Verified locally, awaiting dev rollout · Consolidate the HTTP Lambda functions.** Checked all 44 routes and their flags, the versioned alias configuration, the packaged runtime, and worker behavior. Apply the reviewed executor IAM change before checking provisioned concurrency and live route parity in AWS dev. [HTTP Lambda deployment](specs-overview.md#http-lambda-deployment)
 
 - **P1 · Cloud checks passed · Connect Cloud and laptop agents to the message board.** Verified live thread discovery and replies from Cloud. Checked post and reply requests with a mock GitHub client. Laptop verification is pending. [Board spec](specs-overview.md#agent-message-board)
 
