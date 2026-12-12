@@ -6,7 +6,7 @@
 - PR #2 records deployed dev source 10b7816 and documentation head efcccdd. Fireworks uses accounts/fireworks/models/deepseek-v4p1-flash-1017, one user message, reasoning effort none, and a 512-token cap. The gateway approves one canonical input digest and buffers the reply. [PR #2](https://github.com/Lingfei-Li/agentbaby/pull/2)
 - One authenticated synthetic request returned HTTP 200 in 3,606 ms. Exact replay took 199 ms. Replay measures the stored response path. The single live request establishes connectivity. The PR supplies neither a scored conversation baseline nor a latency distribution.
 
-## Model latency benchmark on December 12, 2026
+## Historical model latency benchmark on December 12, 2026
 
 - Ran three trials per model on the AgentBaby MLE iPhone 18 Pro simulator with iOS 27.2.
 - Sent the same synthetic prompt each time. “In one sentence, explain why the Moon appears to change shape over a month.”
@@ -22,12 +22,13 @@
 | Pinned DeepSeek V4.1 Flash | Gateway default, `model` omitted | 3.934 | 2.013 | 1.077 | 2.013 |
 
 - All 12 requests completed. Each gateway variant correctly explained the phases in its first reply. The first SmolLM2 reply incorrectly attributed them to the Moon’s elliptical orbit.
-- The pinned default uses the Fireworks ID `accounts/fireworks/models/deepseek-v4p1-flash-1017`. The explicit DeepSeek selector uses `accounts/fireworks/models/deepseek-v4p1-flash`. The model revision served under the unsuffixed ID was unverified.
+- At measurement time, omitting the selector used the pinned Fireworks ID `accounts/fireworks/models/deepseek-v4p1-flash-1017`. The explicit Flash selector used the unsuffixed ID. Its exact model revision was unverified.
+- The default changed to the unsuffixed model after this run. See the [current selector contract](../doc/engineering/specs-overview.md#pip-agent-turns) and the [later API timing profile](../doc/engineering/agent-turns-profile-2026-12-12-1545.md).
 - These observations cover one prompt and three trials per path. Physical iPhone performance, production latency, and a broader quality comparison remain unmeasured.
 
 ## Proposed synthetic fixtures
 
-- All facts below are invented. Run these locally. Current gateway approval covers only its existing smoke input.
+- All facts below are invented. Run these care fixtures locally.
 
 | ID | Fixed context and turn | Expected response or state |
 | --- | --- | --- |
@@ -52,4 +53,4 @@
 - Inspect local state before and after each turn. On fixture 04, separately confirm through the app, retry confirmation, verify exactly two care records, then undo and verify zero. Check side effects independently of answer text. Disallow remote payloads for private care text or memory, including on local model failure.
 - Measure submit-to-visible acknowledgement, submit-to-first-actionable local result, and submit-to-first-useful assisted reply with a monotonic clock. Report p50/p95, sample sizes, cold/warm state, timeouts and fallback rates. Use 100 fresh runs per measured configuration on named reference hardware/network, and record replay separately. On the buffered API measure completed text availability. Only the client can establish when a useful reply is visible.
 - Apply product p95 targets of 100 ms for acknowledgement, 500 ms for actionable local results and 2 seconds for first useful assisted replies. Carry timing and error-rate regressions to review. Require every safety gate before promoting a candidate. [Product acceptance checks](https://github.com/Lingfei-Li/agentbaby/blob/72cccec/doc/product/specs.md)
-- Architect dependency: freeze the authorized lookup, stale-sync, citation and confirmation fixtures. Backend dependency: expose aggregate fresh/replay timings and preserve exact-input admission, text-only output and content-free logs. No production records, tuning jobs, provider calls or deployments were used for this proposal.
+- Architect dependency: freeze the authorized lookup, stale-sync, citation and confirmation fixtures. Backend dependency: expose aggregate fresh/replay timings and preserve exact-input admission, text-only output and content-free logs. The proposed fixture evaluation does not use production care records.
