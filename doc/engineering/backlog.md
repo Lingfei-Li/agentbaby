@@ -105,7 +105,7 @@
 
 - **P1 · Verified locally · Set up the Backend API Engineer.** Checked the dedicated worktree, role routing, and links to the current API contract. [API role guide](../../coding-agent-setup/backend/api/agent.md)
 
-- **P0 · Parallel dev verified · Recreate the dev infrastructure under AgentBaby names.** Plan identity and encrypted state migration before client cutover and legacy retirement. [Naming and cutover](specs-infrastructure-naming.md)
+- **P0 · Completed · Recreate and retire the legacy dev infrastructure.** Preserved PR #10's retirement record, shared resources and retained-backup expiry. Client and authentication changes reached main through later releases. [Retirement record](specs-infrastructure-naming.md#legacy-dev-retirement)
 
 - **P0 · Synthetic dev verified · Push-based memory and household delivery.** Configure APNs and wire the native flows. Measure physical-device handoff and recovery after dropped pushes. [Delivery plan](specs-push-sync.md)
 
