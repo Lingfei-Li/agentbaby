@@ -141,3 +141,15 @@
 - Verify that an existing password account still signs in and refreshes, and that the transition from its saved legacy session does not leave both session managers active.
 - Verify callback URI matching, secret-free app configuration, and rejection of Google ID tokens and Cognito ID tokens at protected APIs.
 - Check guest use before and after sign-in and preservation of local care data. Test account-link conflicts with separate synthetic accounts before implementing linking.
+
+## Sign in with Apple via Cognito
+
+- Reuse the public mobile app client, Hosted UI domain, authorization code flow with PKCE, and iOS callback and sign-out URLs from Google login.
+- In Apple Developer, pair a Services ID with the primary App ID that has Sign in with Apple enabled. Register the existing Cognito hostname under Domains and the exact `/oauth2/idpresponse` URL from the Google table under Return URLs. [Apple setup](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web/)
+- Use the Apple Services ID, Team ID, and Key ID as `AppleServicesId`, `AppleTeamId`, and `AppleKeyId`. Store the Sign in with Apple `.p8` key as the `privateKey` field in the Oregon Secrets Manager secret `agentbaby-dev/apple-oauth`. Set `AppleOAuthSecretArn` and pin `AppleOAuthSecretVersionId` to the intended version. [Cognito setup](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-social-idp-apple.html)
+- Have an authorized IAM operator grant the CloudFormation execution role read access to the exact Apple secret and any customer-managed KMS key it uses. Keep access to the provider and the existing app client scoped to the dev user pool.
+- Set `EnableAppleLogin=true` and preserve the current Google and Cognito configuration. Review a change set that adds the Apple provider and updates the existing mobile app client in place. Verify `AppleOAuthRedirectUri` after deployment.
+- Request `email` from Apple for the required Cognito email attribute. Use the stable Cognito subject for account identity. Treat a first Apple login as its own identity unless the user has completed a verified linking flow.
+- Show **Sign in with Apple** on the signed-out Account screen when the build sets `AGENTBABY_ENABLE_APPLE_SIGN_IN=YES`. Enable it after the dev app client can redirect to Apple. The hosted flow uses Amplify's `.apple` provider and the existing session manager for token exchange, refresh, and sign-out.
+- Verify first sign-in with Share My Email and with Hide My Email. Repeat a sign-in and check that each Cognito subject stays stable. Verify that the Cognito access token authorizes Pip and an account route.
+- Check cancellation, relaunch, refresh, and sign-out. Verify that Google and password sign-in remain available and that guest care data remains on the device. Record simulator and physical-device results separately.

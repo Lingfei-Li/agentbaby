@@ -33,6 +33,8 @@ final class Account {
     ]
     private enum SessionOwner { case legacy, amplify }
 
+    static let appleSignInEnabled = Bundle.main.object(forInfoDictionaryKey: "AgentBabyAppleSignInEnabled") as? String == "YES"
+
     static let amplifyConfigured: Bool = {
         Amplify.Logging.logLevel = .none
         do {
@@ -51,9 +53,27 @@ final class Account {
     private(set) var restoring = false
     var signedIn: Bool { owner != nil }
 
+    enum HostedProvider {
+        case google, apple
+
+        var provider: AuthProvider {
+            switch self {
+            case .google: .google
+            case .apple: .apple
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .google: "Google"
+            case .apple: "Apple"
+            }
+        }
+    }
+
     enum Failure: LocalizedError {
         case rejected(String), signupUnavailable, incomplete, storage, signedOut
-        case unavailable, googleSignIn, presentation, partialSignOut, signOutFailed
+        case unavailable, hostedSignIn(HostedProvider), presentation(HostedProvider), partialSignOut, signOutFailed
         var errorDescription: String? {
             switch self {
             case .rejected("NotAuthorizedException"): "Check your username and password, or sign in again."
@@ -70,8 +90,8 @@ final class Account {
             case .storage: "The device could not save your session securely."
             case .signedOut: "Sign in to continue."
             case .unavailable: "Sign-in is unavailable in this build."
-            case .googleSignIn: "Google sign-in couldn’t finish. Try again or sign in with your password."
-            case .presentation: "Open Account again to continue with Google."
+            case .hostedSignIn(let provider): "\(provider.name) sign-in couldn’t finish. Try again or sign in with your password."
+            case .presentation(let provider): "Open Account again to continue with \(provider.name)."
             case .partialSignOut: "Signed out on this device. Some remote sign-out steps couldn’t finish."
             case .signOutFailed: "Couldn’t sign out. Try again."
             }
@@ -150,19 +170,20 @@ final class Account {
         }
     }
 
-    func signInWithGoogle(from window: UIWindow) async throws {
+    func signInWithHostedProvider(_ provider: HostedProvider, from window: UIWindow) async throws {
+        if provider == .apple && !Self.appleSignInEnabled { throw Failure.unavailable }
         let attempt = try beginSignIn()
         defer { changingSession = false }
         do {
             let result = try await Amplify.Auth.signInWithWebUI(
-                for: .google, presentationAnchor: window, options: .preferPrivateSession()
+                for: provider.provider, presentationAnchor: window, options: .preferPrivateSession()
             )
-            guard result.isSignedIn else { throw Failure.googleSignIn }
+            guard result.isSignedIn else { throw Failure.hostedSignIn(provider) }
             try await finishSignIn(attempt)
         } catch let error as AuthError {
             if let code = error.underlyingError as? AWSCognitoAuthError, case .userCancelled = code { return }
             if (error.underlyingError as? ASWebAuthenticationSessionError)?.code == .canceledLogin { return }
-            throw Failure.googleSignIn
+            throw Failure.hostedSignIn(provider)
         }
     }
 
@@ -390,10 +411,12 @@ struct AccountView: View {
                     }
                 }.disabled(busy || account.restoring)
                 if step == .signIn {
-                    Button("Continue with Google") {
-                        run {
-                            guard let presentationWindow else { throw Account.Failure.presentation }
-                            try await account.signInWithGoogle(from: presentationWindow)
+                    Section {
+                        Button("Continue with Google") { startHostedSignIn(.google) }
+                        if Account.appleSignInEnabled {
+                            HostedAppleSignInButton(appearance: appearance) { startHostedSignIn(.apple) }
+                                .id(appearance)
+                                .frame(height: 48)
                         }
                     }
                     .disabled(busy || account.restoring || !Account.amplifyConfigured)
@@ -403,6 +426,13 @@ struct AccountView: View {
             if !message.isEmpty { Text(message) }
         }.navigationTitle("Account").modifier(ThemedPage())
             .task { await account.restoreSession() }
+    }
+
+    private func startHostedSignIn(_ provider: Account.HostedProvider) {
+        run {
+            guard let presentationWindow else { throw Account.Failure.presentation(provider) }
+            try await account.signInWithHostedProvider(provider, from: presentationWindow)
+        }
     }
 
     private var presentationWindow: UIWindow? {
@@ -467,5 +497,21 @@ struct AccountView: View {
             catch let error as Account.Failure { message = error.localizedDescription }
             catch { message = "Could not reach the account service. Try again." }
         }
+    }
+}
+
+private struct HostedAppleSignInButton: UIViewRepresentable {
+    @Environment(\.isEnabled) private var isEnabled
+    let appearance: ColorScheme
+    let action: () -> Void
+
+    func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
+        ASAuthorizationAppleIDButton(type: .signIn, style: appearance == .dark ? .white : .black)
+    }
+
+    func updateUIView(_ button: ASAuthorizationAppleIDButton, context: Context) {
+        let identifier = UIAction.Identifier("agentbaby.appleSignIn")
+        button.addAction(UIAction(identifier: identifier) { _ in action() }, for: .touchUpInside)
+        button.isEnabled = isEnabled
     }
 }

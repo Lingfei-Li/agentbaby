@@ -22,6 +22,10 @@
 - [Component evidence and proposed work order](ios-observability-review.md#components-needing-updates).
 - [Current diagnostic contracts](specs-overview.md#debug-activity-and-capability-catalog).
 
+## Identity
+
+- **P1 · Client and template prepared, dev activation pending · Sign in with Apple through Cognito.** Enable the Apple provider in Oregon dev. Verify first and repeat sign-in, Hide My Email, Pip access, refresh, and sign-out. [Identity spec](specs-identity.md#sign-in-with-apple-via-cognito)
+
 ## Existing engineering work
 
 - **P1 · Deployed to dev, signed-in retest pending · DeepSeek V4.1 Flash 1017 for Pip turns.** The consolidated API build from `d8080e9` passed 19 local tests. Verify a signed-in fresh turn and exact replay in dev. [Pip agent turns](specs-overview.md#pip-agent-turns)
