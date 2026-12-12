@@ -24,6 +24,8 @@
 
 ## Existing engineering work
 
+- **P1 · Prepared, awaiting Apple Developer setup · Sign in with Apple through Cognito.** Configure the Services ID and signing key, then verify Apple and Google federation together, email relay choices, and session continuity. [Apple identity contract](specs-identity.md#sign-in-with-apple-through-cognito)
+
 - **P1 · Verified on simulators · Native design tasks IOS-D06–IOS-D10.** Align Chat naming, theme pushed pages, expose Compact Week events in a full-size list, fix review control contrast, and preserve details through capture recovery. [Acceptance checks](../design/specs.md#remaining-native-component-checks) · [Verification and screenshots](../design/reviews/2026-12-12-remaining/verification.md)
 
 - **P1 · Verified on simulator · Native design consistency tasks IOS-D01–IOS-D05.** Implement the unavailable-guidance gate, 48 pt touch targets, shared bubble surfaces, Timeline overlap softening, and approved reduced-motion stills. Passed eight focused UI checks, three final regression checks, and the required model gates. [Verification and limits](../design/reviews/2026-12-12-first-five/verification.md) [Native acceptance checks](../design/specs.md#native-component-acceptance-checks)

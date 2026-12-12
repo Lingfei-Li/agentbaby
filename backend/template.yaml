@@ -10,6 +10,30 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
+  EnableAppleLogin:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+  AppleServicesId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Za-z0-9-]+(?:[.][A-Za-z0-9-]+)+)?$'
+  AppleTeamId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Z0-9]{10})?$'
+  AppleKeyId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Z0-9]{10})?$'
+  ApplePrivateKeySecretArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(arn:aws:secretsmanager:us-west-2:[0-9]{12}:secret:agentbaby-dev/apple-signin-[A-Za-z0-9]{6})?$'
+  ApplePrivateKeySecretVersionId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Za-z0-9-]{32,64})?$'
   CreateCognitoDomain:
     Type: String
     Default: 'true'
@@ -163,10 +187,15 @@ Parameters:
 Conditions:
   DevelopmentDeployment: !Equals [!Ref DeploymentEnvironment, dev]
   GoogleLoginEnabled: !Equals [!Ref EnableGoogleLogin, 'true']
-  ManageCognitoDomain: !And
+  AppleLoginEnabled: !Equals [!Ref EnableAppleLogin, 'true']
+  SocialLoginEnabled: !Or
     - !Condition GoogleLoginEnabled
+    - !Condition AppleLoginEnabled
+  ManageCognitoDomain: !And
+    - !Condition SocialLoginEnabled
     - !Equals [!Ref CreateCognitoDomain, 'true']
   UseGoogleOAuthSecretVersion: !Not [!Equals [!Ref GoogleOAuthSecretVersionId, '']]
+  UseApplePrivateKeySecretVersion: !Not [!Equals [!Ref ApplePrivateKeySecretVersionId, '']]
   ErasureRestoreLedgerEnabled: !And
     - !Equals [!Ref EnableErasureRestoreLedger, 'true']
     - !Equals [!Ref AWS::StackName, agentbaby-dev]
@@ -219,6 +248,22 @@ Conditions:
     - !Condition GuestIdentityEnabled
     - !Condition PipStreamingEnabled
 Rules:
+  AppleLoginConfiguration:
+    RuleCondition:
+      Fn::Equals: [!Ref EnableAppleLogin, 'true']
+    Assertions:
+      - Assert:
+          Fn::And:
+            - Fn::Equals: [!Ref DeploymentEnvironment, dev]
+            - Fn::Not:
+                - Fn::Equals: [!Ref AppleServicesId, '']
+            - Fn::Not:
+                - Fn::Equals: [!Ref AppleTeamId, '']
+            - Fn::Not:
+                - Fn::Equals: [!Ref AppleKeyId, '']
+            - Fn::Not:
+                - Fn::Equals: [!Ref ApplePrivateKeySecretArn, '']
+        AssertDescription: Enable Apple login in dev with a Services ID, Team ID, Key ID, and private-key secret ARN.
   GoogleLoginConfiguration:
     RuleCondition:
       Fn::Equals: [!Ref EnableGoogleLogin, 'true']
@@ -752,18 +797,20 @@ Resources:
       GenerateSecret: false
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
-      AllowedOAuthFlowsUserPoolClient: !If [GoogleLoginEnabled, true, !Ref 'AWS::NoValue']
-      AllowedOAuthFlows: !If [GoogleLoginEnabled, [code], !Ref 'AWS::NoValue']
+      AllowedOAuthFlowsUserPoolClient: !If [SocialLoginEnabled, true, !Ref 'AWS::NoValue']
+      AllowedOAuthFlows: !If [SocialLoginEnabled, [code], !Ref 'AWS::NoValue']
       AllowedOAuthScopes: !If
-        - GoogleLoginEnabled
+        - SocialLoginEnabled
         - [openid, email, profile, aws.cognito.signin.user.admin]
         - !Ref 'AWS::NoValue'
       SupportedIdentityProviders: !If
-        - GoogleLoginEnabled
-        - [COGNITO, !Ref GoogleIdentityProvider]
+        - SocialLoginEnabled
+        - - COGNITO
+          - !If [GoogleLoginEnabled, !Ref GoogleIdentityProvider, !Ref 'AWS::NoValue']
+          - !If [AppleLoginEnabled, !Ref AppleIdentityProvider, !Ref 'AWS::NoValue']
         - !Ref 'AWS::NoValue'
-      CallbackURLs: !If [GoogleLoginEnabled, ['com.agentbaby.ios://oauth/callback'], !Ref 'AWS::NoValue']
-      LogoutURLs: !If [GoogleLoginEnabled, ['com.agentbaby.ios://oauth/signout'], !Ref 'AWS::NoValue']
+      CallbackURLs: !If [SocialLoginEnabled, ['com.agentbaby.ios://oauth/callback'], !Ref 'AWS::NoValue']
+      LogoutURLs: !If [SocialLoginEnabled, ['com.agentbaby.ios://oauth/signout'], !Ref 'AWS::NoValue']
       ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       AccessTokenValidity: 15
       TokenValidityUnits:
@@ -788,6 +835,25 @@ Resources:
           - !Sub '{{resolve:secretsmanager:${GoogleOAuthSecretArn}:SecretString:clientSecret::${GoogleOAuthSecretVersionId}}}'
           - !Sub '{{resolve:secretsmanager:${GoogleOAuthSecretArn}:SecretString:clientSecret}}'
         authorize_scopes: openid email profile
+      AttributeMapping:
+        email: email
+        email_verified: email_verified
+  AppleIdentityProvider:
+    Condition: AppleLoginEnabled
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Properties:
+      UserPoolId: !Ref EnrollmentUserPool
+      ProviderName: SignInWithApple
+      ProviderType: SignInWithApple
+      ProviderDetails:
+        client_id: !Ref AppleServicesId
+        team_id: !Ref AppleTeamId
+        key_id: !Ref AppleKeyId
+        private_key: !If
+          - UseApplePrivateKeySecretVersion
+          - !Sub '{{resolve:secretsmanager:${ApplePrivateKeySecretArn}:SecretString:privateKey::${ApplePrivateKeySecretVersionId}}}'
+          - !Sub '{{resolve:secretsmanager:${ApplePrivateKeySecretArn}:SecretString:privateKey}}'
+        authorize_scopes: email name
       AttributeMapping:
         email: email
         email_verified: email_verified
@@ -1368,10 +1434,13 @@ Resources:
             Schedule: rate(1 minute)
 Outputs:
   CognitoHostedLoginDomain:
-    Condition: GoogleLoginEnabled
+    Condition: SocialLoginEnabled
     Value: !Sub https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com
   GoogleOAuthRedirectUri:
     Condition: GoogleLoginEnabled
+    Value: !Sub https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com/oauth2/idpresponse
+  AppleOAuthRedirectUri:
+    Condition: AppleLoginEnabled
     Value: !Sub https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com/oauth2/idpresponse
   ApiId:
     Value: !Ref ServiceApi

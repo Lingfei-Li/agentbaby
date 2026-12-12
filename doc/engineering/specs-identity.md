@@ -140,3 +140,62 @@
 - Verify that an existing password account still signs in and refreshes, and that the transition from its saved legacy session does not leave both session managers active.
 - Verify callback URI matching, secret-free app configuration, and rejection of Google ID tokens and Cognito ID tokens at protected APIs.
 - Check guest use before and after sign-in and preservation of local care data. Test account-link conflicts with separate synthetic accounts before implementing linking.
+
+## Sign in with Apple through Cognito
+
+- Use the existing Cognito Hosted UI, domain, mobile client, and Amplify Account facade for Apple login.
+- Backend configuration defaults to `EnableAppleLogin=false`. Activation requires an Apple Services ID, Team ID, Key ID, and private-key secret ARN.
+- Apple and Google can be enabled independently. The mobile client includes each enabled provider alongside `COGNITO`.
+- [Cognito Apple provider setup](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-social-idp-apple.html)
+
+### Apple Developer setup
+
+| Setting | Value |
+| --- | --- |
+| Primary App ID | The explicit App ID used by the signed AgentBaby build. Shared local builds use `agentbaby.cslilingfei.gmail.com`. Confirm the owning Apple Developer team. |
+| Proposed Services ID | `agentbaby.cslilingfei.gmail.com.auth`, subject to availability in the owning team |
+| Website domain | `agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com` |
+| Apple Return URL | `https://agentbaby-dev-023840373516.auth.us-west-2.amazoncognito.com/oauth2/idpresponse` |
+| iOS callback | `com.agentbaby.ios://oauth/callback` |
+| iOS sign-out callback | `com.agentbaby.ios://oauth/signout` |
+| Cognito provider name | `SignInWithApple` |
+| Provider scopes | `email name` |
+| Secrets Manager name | `agentbaby-dev/apple-signin` in `us-west-2` |
+| Private-key JSON field | `privateKey` |
+| iOS web sign-in call | `Amplify.Auth.signInWithWebUI(for: .apple, presentationAnchor:)` |
+
+1. An Apple Account Holder or Admin selects the App ID and enables Sign in with Apple as a primary App ID.
+2. Register a Services ID and enable Sign in with Apple. Associate it with that primary App ID.
+3. Enter the website domain and exact Return URL from the table. Save the configuration. Apple supports this domain registration without uploading a verification file to Cognito.
+4. Create a Sign in with Apple key associated with the same primary App ID. Record the Key ID and Team ID and download the `.p8` private key.
+5. Store the complete private key in Secrets Manager as the value of the `privateKey` JSON field. Keep the private key in the credential store.
+6. Supply Backend Identity with the Services ID, Team ID, Key ID, and secret ARN.
+7. Before activation, validate that the key is an unencrypted PKCS#8 P-256 private key and matches the registered Apple key. Cognito uses it to generate the Apple client-secret JWT.
+
+- The Sign in with Apple key is specific to Apple authentication. Use the key associated with the selected primary App ID.
+- Apple permits the private-key download once. Keep a protected copy in the credential store.
+- [Apple web authentication configuration](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web/)
+
+### Backend activation
+
+- Supply `AppleServicesId`, `AppleTeamId`, `AppleKeyId`, `ApplePrivateKeySecretArn`, and `EnableAppleLogin=true`. Use `CreateCognitoDomain=false` for the active dev domain.
+- Pin the verified secret version with `ApplePrivateKeySecretVersionId`. An empty version resolves AWSCURRENT when CloudFormation deploys.
+- Add exact-secret `secretsmanager:GetSecretValue` access to the deployment execution role through IAM. Add scoped metadata read for the preflight operator and KMS decrypt access if a customer-managed key is used.
+- Reuse the deployment role's existing provider lifecycle permissions on the current pool.
+- Review a change set adding `AppleIdentityProvider` and updating the existing mobile client in place. Preserve the Google provider, existing callbacks, and enabled Google flag.
+- Cognito returns the same issuer and mobile client identity used by API authorization. Backend routes receive the Cognito access token.
+- Rotate the Apple key by storing a new private-key version and updating the Key ID and version parameter together. Keep the old key valid through rollout and verification, then revoke it through the Apple account after the agreed rollback window.
+- Keep the primary App ID, Services ID, and Apple Developer team stable. Coordinate a team transfer or provider identity migration before changing them.
+
+### iOS behavior and verification
+
+- Add an Apple-compliant Sign in with Apple button to the existing Account flow. Use the same active-window presentation and cancellation handling as Google.
+- For the Hosted UI flow, invoke Amplify's `.apple` web sign-in. Apple's `ASAuthorizationAppleIDButton` can provide the standard button presentation in a UIKit wrapper whose action starts this flow.
+- Use the existing Amplify session and Cognito access-token path for APIs, refresh, relaunch, and sign-out.
+- Accept Share My Email and Hide My Email. Treat the stable Cognito subject as the account identifier. The private relay address can differ from the email used for Google or password login.
+- Require proof of control of both identities before linking accounts. Retain local guest data and the existing sync-consent boundary.
+- Treat the user's name as optional. Apple supplies it on first authorization only. Persist a supplied name during that first flow if the app uses it.
+- If sending email to Apple private relay addresses, register the sending domains and addresses with Apple's email relay service before relying on delivery.
+- Test first and repeat sign-in, both email choices, cancellation, consent revocation, token expiry and refresh, relaunch, and sign-out.
+- Recheck Google login, password login, existing guest access, and rejection of direct Apple ID tokens at the APIs.
+- Record simulator and physical-device outcomes separately. Confirm the selected App ID and developer team on the signed build.
