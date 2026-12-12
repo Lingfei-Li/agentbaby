@@ -19,5 +19,7 @@
 
 ## Rules
 
+- Lead marketing with **research-based, privacy-first, proactive personal agent**, the [first marketing principle](../../doc/gtm/first-principles.md#first-principle-of-marketing).
+- Review the remaining [proposed GTM principles](../../doc/gtm/first-principles.md). Product, Design, and Engineering agreement is pending before their adoption.
 - Keep claims grounded in verified product behavior and the [product principles](../../doc/product/first-principles.md).
 - Get authorization before publishing or contacting external audiences.

@@ -1,10 +1,14 @@
 # Go-to-market specs
 
+- The [first marketing principle](first-principles.md#first-principle-of-marketing) is **research-based, privacy-first, proactive personal agent**. The remaining GTM principles are proposed.
+
 ## Proposed positioning
 
-- agentbaby is a research-backed, privacy-first AI personal agent for sleep-deprived parents.
-- Ground “research-backed” in professionally reviewed caregiving sources matched to the baby’s age and care region. Cite the source in the guidance. Make outcome claims only with evidence from the product. [Guidance requirements](../product/specs.md#p0--timers-reminders-and-personal-guidance)
+- agentbaby is a research-based, privacy-first, proactive personal agent for sleep-deprived parents.
+- Ground “research-based” in professionally reviewed caregiving sources matched to the baby’s age and care region. Cite the source in the guidance. Make outcome claims only with evidence from the product. [Guidance requirements](../product/specs.md#p0--timers-reminders-and-personal-guidance)
 - Ground “privacy-first” in saving care records on the device first and requiring explicit authorization for eligible cloud processing. Verify what leaves the device and who can access it before publishing the claim. [Data sync and privacy](../product/specs-data-sync.md#cloud-generation-and-privacy-decision)
+
+- Ground “proactive” in verified behavior that surfaces a useful next step from confirmed care and authorized context before the caregiver asks. Verify the released behavior before publishing the claim. [Personal agent requirements](../product/specs.md#p0--persistent-personal-agent)
 
 ## First pilot
 
