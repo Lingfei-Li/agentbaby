@@ -54,3 +54,32 @@ struct InferenceModelPreferencePicker: View {
     }
 }
 #endif
+
+struct LanguagePreferencePickers: View {
+    @AppStorage(AppLocalization.interfacePreference) private var interface = AppLocalization.automatic
+    @AppStorage(AppLocalization.speechPreference) private var speech = AppLocalization.automatic
+
+    var body: some View {
+        Picker(selection: $interface) {
+            Text("System").tag(AppLocalization.automatic)
+            ForEach(AppLanguage.allCases, id: \.rawValue) { language in
+                Text(verbatim: language.name).tag(language.rawValue)
+            }
+        } label: {
+            Label("App language", systemImage: "globe")
+                .labelStyle(.titleAndIcon)
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("interfaceLanguagePicker")
+        .frame(minHeight: 48)
+        Picker("Speech language", selection: $speech) {
+            Text("Follow app language").tag(AppLocalization.automatic)
+            ForEach(AppLanguage.allCases, id: \.rawValue) { language in
+                Text(verbatim: language.name).tag(language.rawValue)
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("speechLanguagePicker")
+        .frame(minHeight: 48)
+    }
+}

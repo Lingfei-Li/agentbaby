@@ -17,8 +17,9 @@ test -f "$work/SmolLM2-360M-Instruct-Q4_K_M.gguf"
 xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" \
   -enable-bare-slash-regex -F "$framework" -framework llama -Xlinker -rpath -Xlinker "$framework" \
   app/AgentBaby/Care.swift app/AgentBaby/CareDatabase.swift app/AgentBaby/HealthDiagnostics.swift app/AgentBaby/SampleCareWeek.swift \
+  app/AgentBaby/Localization.swift app/AgentBaby/LocalizedCareInput.swift \
   app/AgentBaby/PipReplyProvider.swift app/AgentBaby/PipConversation.swift \
   app/AgentBaby/PipCapabilityCatalog.swift app/AgentBaby/LocalPipModel.swift \
-  mle/evals/CareSkillChecks.swift mle/evals/CapabilityChecks.swift mle/evals/TrackSafetyChecks.swift \
+  mle/evals/CareSkillChecks.swift mle/evals/CapabilityChecks.swift mle/evals/TrackSafetyChecks.swift mle/evals/LocalizationChecks.swift \
   -o "$work/check"
 "$work/check"

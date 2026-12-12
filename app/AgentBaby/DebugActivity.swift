@@ -19,14 +19,14 @@ struct DebugActivityView: View {
 
     private var rows: [Row] {
         let events = activity.entries.map { entry in
-            Row(id: entry.id, date: entry.date, category: entry.category, level: entry.level, title: entry.title,
+            Row(id: entry.id, date: entry.date, category: entry.category, level: entry.level, title: entry.category == .api ? entry.title : AppLocalization.catalogText(entry.title),
                 sections: entry.sections) {
                 entry.payload
             }
         }
         let model = traces.entries.map { entry in
             Row(id: entry.id, date: entry.date, category: .llm, level: entry.outcome.level,
-                title: "\(entry.source) · \(entry.outcome.rawValue)") {
+                title: "\(entry.displaySource) · \(entry.outcome.displayLabel)") {
                 entry.json
             }
         }
@@ -42,14 +42,14 @@ struct DebugActivityView: View {
                 Picker("Level", selection: $level) {
                     Text("All levels").tag(nil as DebugActivity.Level?)
                     ForEach(DebugActivity.Level.allCases, id: \.self) { option in
-                        Text(option.rawValue).tag(Optional(option))
+                        Text(AppLocalization.catalogText(option.rawValue)).tag(Optional(option))
                     }
                 }
                 .accessibilityIdentifier("developerLogLevel")
                 Picker("Category", selection: $category) {
                     Text("All categories").tag(nil as DebugActivity.Category?)
                     ForEach(DebugActivity.Category.allCases, id: \.self) { option in
-                        Text(option.rawValue).tag(Optional(option))
+                        Text(AppLocalization.catalogText(option.rawValue)).tag(Optional(option))
                     }
                 }
                 .accessibilityIdentifier("developerLogCategory")
@@ -66,12 +66,12 @@ struct DebugActivityView: View {
             ForEach(filtered) { row in
                 NavigationLink {
                     DeveloperTextDetail(text: row.details(), sections: row.sections)
-                    .navigationTitle(row.category.rawValue)
+                    .navigationTitle(AppLocalization.catalogText(row.category.rawValue))
                     .modifier(ThemedPage())
                 } label: {
                     VStack(alignment: .leading) {
                         Text(row.title)
-                        Text("\(row.level.rawValue) · \(row.category.rawValue) · \(row.date.formatted(date: .omitted, time: .standard))")
+                        Text("\(AppLocalization.catalogText(row.level.rawValue)) · \(AppLocalization.catalogText(row.category.rawValue)) · \(AppLocalization.date(row.date, .dateTime.hour().minute().second()))")
                             .font(CareTypography.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -84,7 +84,7 @@ struct DebugActivityView: View {
         .developerCopyAll(disabled: filtered.isEmpty) {
             DeveloperTextSection.document(filtered.map { row in
                 let date = row.date.formatted(.iso8601)
-                return DeveloperTextSection(title: "\(date) · \(row.level.rawValue) · \(row.category.rawValue) · \(row.title)",
+                return DeveloperTextSection(title: "\(date) · \(AppLocalization.catalogText(row.level.rawValue)) · \(AppLocalization.catalogText(row.category.rawValue)) · \(row.title)",
                                             text: row.details())
             })
         }

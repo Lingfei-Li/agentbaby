@@ -74,7 +74,9 @@ final class Account {
     enum Failure: LocalizedError {
         case rejected(String), signupUnavailable, incomplete, storage, signedOut
         case unavailable, hostedSignIn(HostedProvider), presentation(HostedProvider), partialSignOut, signOutFailed
-        var errorDescription: String? {
+        var errorDescription: String? { AppLocalization.text(description) }
+
+        var description: LocalizedStringResource {
             switch self {
             case .rejected("NotAuthorizedException"): "Check your username and password, or sign in again."
             case .rejected("CodeMismatchException"), .rejected("ExpiredCodeException"): "The verification code is incorrect or expired."
@@ -451,7 +453,7 @@ struct AccountView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var code = ""
-    @State private var message = ""
+    @State private var message: LocalizedStringResource?
     @State private var busy = false
 
     var body: some View {
@@ -482,7 +484,7 @@ struct AccountView: View {
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
-                    Button(title) { run(submit) }
+                    Button { run(submit) } label: { Text(title) }
                         .disabled(username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                   || (step == .verify ? code.isEmpty : password.isEmpty)
                                   || (step == .signUp && trimmedEmail.isEmpty)
@@ -493,7 +495,7 @@ struct AccountView: View {
                     Button(step == .signIn ? "Create an account" : "Back to sign in") {
                         step = step == .signIn ? .signUp : .signIn
                         password = ""
-                        message = ""
+                        message = nil
                     }
                 }.disabled(busy || account.restoring)
                 if step == .signIn {
@@ -509,7 +511,7 @@ struct AccountView: View {
                 }
                 if busy || account.restoring { ProgressView() }
             }
-            if !message.isEmpty { Text(message) }
+            if let message { Text(message) }
         }.navigationTitle("Account").modifier(ThemedPage())
             .task { await account.restoreSession() }
     }
@@ -534,7 +536,7 @@ struct AccountView: View {
     private var trimmedUsername: String { username.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var trimmedEmail: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var title: String {
+    private var title: LocalizedStringResource {
         switch step {
         case .signIn: "Sign in"
         case .signUp: "Sign up"
@@ -575,12 +577,12 @@ struct AccountView: View {
 
     private func run(_ work: @escaping @MainActor () async throws -> Void) {
         busy = true
-        message = ""
+        message = nil
         Task { @MainActor in
             defer { busy = false }
             do { try await work() }
             catch is CancellationError {}
-            catch let error as Account.Failure { message = error.localizedDescription }
+            catch let error as Account.Failure { message = error.description }
             catch { message = "Could not reach the account service. Try again." }
         }
     }

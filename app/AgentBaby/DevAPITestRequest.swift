@@ -40,10 +40,10 @@ enum DevAPITestRequest {
 
         var errorDescription: String? {
             switch self {
-            case .manifestFields: String(localized: "Enter both region and locale.")
-            case .turnID: String(localized: "Use 1–64 letters, digits, underscores, or hyphens for turnId.")
-            case .input: String(localized: "Enter a prompt.")
-            case .bodySize: String(localized: "The request body exceeds 16 KiB.")
+            case .manifestFields: AppLocalization.text("Enter both region and locale.")
+            case .turnID: AppLocalization.text("Use 1–64 letters, digits, underscores, or hyphens for turnId.")
+            case .input: AppLocalization.text("Enter a prompt.")
+            case .bodySize: AppLocalization.text("The request body exceeds 16 KiB.")
             }
         }
     }
@@ -113,11 +113,11 @@ struct DevAPITestExchange {
     }
 
     var responseText: String {
-        var parts = ["Total response time: \(elapsedMilliseconds) ms"]
+        var parts = [AppLocalization.text("Total response time: \(elapsedMilliseconds) ms")]
         if let response {
             parts.append(contentsOf: ["HTTP \(response.status)", response.headers, response.rawBody])
         } else {
-            parts.append("No HTTP response")
+            parts.append(AppLocalization.text("No HTTP response"))
         }
         return parts.joined(separator: "\n\n")
     }
@@ -173,20 +173,20 @@ extension DebugActivity {
         guard session == self.session else { return }
         let request = exchange.request
         let response = exchange.response
-        let responseStatus = response.map { "HTTP \($0.status)" } ?? "No HTTP response"
+        let responseStatus = response.map { "HTTP \($0.status)" } ?? AppLocalization.text("No HTTP response")
         let payload = [
-            "Total response time: \(exchange.elapsedMilliseconds) ms",
-            "Request: \(request.method) \(request.url)",
+            AppLocalization.text("Total response time: \(exchange.elapsedMilliseconds) ms"),
+            AppLocalization.text("Request: \(request.method) \(request.url)"),
             request.headers,
             request.body ?? "",
-            "Response: \(responseStatus)",
+            AppLocalization.text("Response: \(responseStatus)"),
             response?.headers ?? "",
             response?.rawBody ?? ""
         ].joined(separator: "\n\n")
         recordHTTPExchange("\(request.method) \(request.path)", status: response?.status, payload: payload, session: session,
                            sections: [
-                               DeveloperTextSection(title: "Request", text: exchange.requestText),
-                               DeveloperTextSection(title: "Response", text: exchange.responseText)
+                               DeveloperTextSection(title: AppLocalization.text("Request"), text: exchange.requestText),
+                               DeveloperTextSection(title: AppLocalization.text("Response"), text: exchange.responseText)
                            ])
     }
 }

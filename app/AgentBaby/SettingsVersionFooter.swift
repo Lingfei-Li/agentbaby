@@ -8,7 +8,7 @@ struct SettingsVersionFooter: View {
         guard lines.count >= 2,
               let timestamp = lines[1].wholeMatch(of: #/(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):\d{2}([+-]\d{2}:\d{2}|Z)/#)
         else { return nil }
-        let branch = lines.dropFirst(2).first.map { $0 == "HEAD" ? String(localized: "Detached HEAD") : String($0) }
+        let branch = lines.dropFirst(2).first.map { String($0) }
         return (String(lines[0]), "\(timestamp.1) \(timestamp.2) \(timestamp.3)", branch)
     }()
 
@@ -17,9 +17,9 @@ struct SettingsVersionFooter: View {
             if let revision = Self.revision {
                 let commit = String(revision.commit.prefix(7))
                 let version = if let branch = revision.branch {
-                    String(localized: "App Ver. \(commit) · \(branch)")
+                    AppLocalization.text("App Ver. \(commit) · \(branch == "HEAD" ? AppLocalization.text("Detached HEAD") : branch)")
                 } else {
-                    String(localized: "App Ver. \(commit)")
+                    AppLocalization.text("App Ver. \(commit)")
                 }
                 Text(version)
                     .accessibilityIdentifier("settingsAppVersion")

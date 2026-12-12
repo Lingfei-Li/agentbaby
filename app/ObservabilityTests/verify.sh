@@ -21,15 +21,15 @@ framework="$PWD/app/LocalModel/Artifacts/llama.xcframework/macos-arm64_x86_64"
 cp "$sources/sample-care-week.json" "$work/"
 xcrun --sdk macosx swiftc -O -D DEBUG -enable-bare-slash-regex \
     -F "$framework" -framework llama -Xlinker -rpath -Xlinker "$framework" \
-    "$sources"/{HealthDiagnostics,Care,CareDatabase,SampleCareWeek,DataInspector,DebugActivityLog}.swift \
+    "$sources"/{HealthDiagnostics,Care,CareDatabase,Localization,LocalizedCareInput,SampleCareWeek,DataInspector,DebugActivityLog}.swift \
     "$sources"/{LocalPipModel,PipCapabilityCatalog,PipReplyProvider,PipTrace,DevPipAPI,DevAPITestRequest,GuestPipSession}.swift \
     app/ObservabilityTests/HealthChecks.swift -o "$work/health-checks"
 "$work/health-checks" | tee "$work/host-health.log"
 xcrun --sdk macosx swiftc -O -enable-bare-slash-regex \
-    "$sources"/{Care,CareDatabase,HealthDiagnostics,SampleCareWeek}.swift \
+    "$sources"/{Care,CareDatabase,HealthDiagnostics,Localization,LocalizedCareInput,PipReplyProvider,SampleCareWeek}.swift \
     app/CareStoreTests/MessageEditChecks.swift -o "$work/store-checks"
 "$work/store-checks" | tee "$work/host-store.log"
-xcrun --sdk macosx swiftc -O -D DEBUG "$sources"/{DevPipAPI,DevAPITestRequest,GuestPipSession,DebugActivityLog,HealthDiagnostics}.swift \
+xcrun --sdk macosx swiftc -O -D DEBUG "$sources"/{DevPipAPI,DevAPITestRequest,GuestPipSession,DebugActivityLog,HealthDiagnostics,Localization}.swift \
     app/DevAPITests/{ContractChecks,GuestChecks}.swift -o "$work/api-checks"
 "$work/api-checks" | tee "$work/host-api.log"
 xcrun --sdk macosx swiftc -D DEBUG "$sources"/{DebugActivityLog,HealthDiagnostics}.swift \

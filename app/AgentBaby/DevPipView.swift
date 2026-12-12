@@ -53,7 +53,7 @@ struct DevPipView: View {
                         Button("Start new sample") {
                             guard let sampleIdentity else { return }
                             do { start(.run(Sample(turn: try SyntheticPipTurn(), identity: sampleIdentity))) }
-                            catch { status = "Could not prepare the sample." }
+                            catch { status = AppLocalization.text("Could not prepare the sample.") }
                         }
                         .disabled(sampleIdentity == nil)
                         if let previous, previous.turn.expiresAt > clock.date {
@@ -67,7 +67,7 @@ struct DevPipView: View {
                 DeveloperCopySectionHeader(title: "Synthetic Pip turn", identifier: "developerCopySyntheticTurn") { sampleText }
             }
             if active != nil {
-                Button("Cancel") { active = nil; status = "Stopped waiting." }
+                Button("Cancel") { active = nil; status = AppLocalization.text("Stopped waiting.") }
             }
             if !status.isEmpty {
                 Section {
@@ -79,8 +79,8 @@ struct DevPipView: View {
         }
         .navigationTitle("Dev API").modifier(ThemedPage())
         .developerCopyAll {
-            var sections = [DeveloperTextSection(title: String(localized: "Synthetic Pip turn"), text: sampleText)]
-            if !status.isEmpty { sections.append(.init(title: String(localized: "Result"), text: status)) }
+            var sections = [DeveloperTextSection(title: AppLocalization.text("Synthetic Pip turn"), text: sampleText)]
+            if !status.isEmpty { sections.append(.init(title: AppLocalization.text("Result"), text: status)) }
             return DeveloperTextSection.document(sections)
         }
         .onDisappear { active = nil }
@@ -93,11 +93,11 @@ struct DevPipView: View {
     private var sampleText: String {
         var lines = [SyntheticPipTurn.fixture]
         if !AppleGuestAppAttest.isSupported {
-            lines.append(String(localized: "Guest samples require App Attest on an iPhone. Local Pip is available."))
+            lines.append(AppLocalization.text("Guest samples require App Attest on an iPhone. Local Pip is available."))
         } else if signedInIdentity != nil {
-            lines.append(useGuest ? String(localized: "Run as guest: On") : String(localized: "Run as guest: Off"))
+            lines.append(useGuest ? AppLocalization.text("Run as guest: On") : AppLocalization.text("Run as guest: Off"))
         } else {
-            lines.append(String(localized: "This sample runs as a guest."))
+            lines.append(AppLocalization.text("This sample runs as a guest."))
         }
         if let turnID = previous?.turn.id { lines.append("turnId: \(turnID)") }
         return lines.joined(separator: "\n")
@@ -105,7 +105,7 @@ struct DevPipView: View {
 
     private func start(_ action: Action) {
         if case let .run(sample) = action { previous = sample }
-        status = "Waiting for the dev gateway…"
+        status = AppLocalization.text("Waiting for the dev gateway…")
         active = Request(action: action)
     }
 
@@ -117,10 +117,10 @@ struct DevPipView: View {
             switch request.action {
             case .health:
                 try await api.checkHealth()
-                message = "Dev gateway is healthy."
+                message = AppLocalization.text("Dev gateway is healthy.")
             case .manifest:
                 try await api.verifyManifest()
-                message = "Verified the US English synthetic content bundle."
+                message = AppLocalization.text("Verified the US English synthetic content bundle.")
             case let .run(sample):
                 let result = try await PipTraceLog.shared.runSynthetic(sample.turn) {
                     switch sample.identity {
@@ -134,23 +134,27 @@ struct DevPipView: View {
                 }
                 switch result {
                 case let .completed(output): message = output
-                case .pending: message = "The sample is still running. Retry the same sample to check."
+                case .pending: message = AppLocalization.text("The sample is still running. Retry the same sample to check.")
                 }
             }
         } catch let DevPipError.service(status, code, retryAfter) {
             switch status {
             case 429, 503:
                 delay = retryAfter ?? 1
-                message = "The dev gateway is busy. Try again later. Local Pip is available."
+                message = AppLocalization.text("The dev gateway is busy. Try again later. Local Pip is available.")
             case 404:
-                message = "This dev service is unavailable. Local Pip is available."
+                message = AppLocalization.text("This dev service is unavailable. Local Pip is available.")
             default:
-                message = "Dev gateway returned HTTP \(status)" + (code.map { " (\($0))" } ?? "") + "."
+                if let code {
+                    message = AppLocalization.text("Dev gateway returned HTTP \(status) (\(code)).")
+                } else {
+                    message = AppLocalization.text("Dev gateway returned HTTP \(status).")
+                }
             }
         } catch DevPipError.expired {
-            message = "This sample expired. Start a new sample."
+            message = AppLocalization.text("This sample expired. Start a new sample.")
         } catch {
-            message = "Could not complete the cloud request. Local Pip is available."
+            message = AppLocalization.text("Could not complete the cloud request. Local Pip is available.")
         }
         guard !Task.isCancelled, active?.id == request.id else { return }
         if let delay, delay.isFinite, delay > 0 { retryAt = Date().addingTimeInterval(delay) }

@@ -26,6 +26,9 @@ actor LocalPipModel: PipReplyProvider {
     func reply(to request: PipRequest) async throws -> PipReply {
         try Task.checkCancellation()
         guard let lastTurn = request.conversation.last else { throw Failure.invalidOutput }
+        if let localized = LocalizedCareInput.reply(to: lastTurn.text, previous: request.lastEntryKind) {
+            return localized
+        }
         let logActions = Dictionary(uniqueKeysWithValues: CareKind.allCases.map { ("log" + $0.rawValue.capitalized, $0) })
         let catalog = PipCapabilityCatalog.bundled
         let choices = catalog?.routedActions ?? PipCapabilityCatalog.implementedActions
@@ -158,7 +161,7 @@ actor LocalPipModel: PipReplyProvider {
         Say when a draft needs confirmation. Say “saved” only after the app confirms success. Never invent how the \
         baby feels. When a caregiver sounds worried, be calm and direct. For urgent concerns, lead with the reviewed \
         help action.
-        Answer the last message in one or two short sentences.
+        Answer the last message in one or two short sentences in \(request.language.name).
         \(routing == "clarify" ? "Ask one specific question for the missing care detail." : "")
         Never claim to save anything. For medical questions refer the caregiver to their care team.
         """
@@ -182,7 +185,7 @@ actor LocalPipModel: PipReplyProvider {
         let reply = try generate(stage: "Reply wording", system: instructions, turns: turns + request.conversation, limit: 96)
         // Only app actions have receipts. Redirect completion wording to the local Timeline.
         if reply.contains(/(?i)\b(saved|logged|recorded|scheduled|(?:in|into|to|on) (?:my|your|the) (?:log|history|timeline))\b/) {
-            return proseReply(String(localized: "You can check my Timeline for that entry."))
+            return proseReply(AppLocalization.text("You can check my Timeline for that entry."))
         }
         return proseReply(reply)
     }

@@ -10,6 +10,7 @@ struct AgentBabyApp: App {
     private let replies: any PipReplyProvider
 
     init() {
+        AppLocalization.consumeLanguageLaunchOverrides()
         HealthDiagnostics.begin(.app).record(.launch)
         MXMetricManager.shared.add(NativeHealthMetrics.shared)
         CareTypography.install()
@@ -41,12 +42,15 @@ struct AgentBabyApp: App {
 
 private struct CareHomeRoot: View {
     let replies: any PipReplyProvider
+    @AppStorage(AppLocalization.interfacePreference) private var language = AppLocalization.automatic
     @State private var session = UUID()
     @State private var account = Account()
 
     var body: some View {
-        CareHome(replies: replies, account: account, didReset: { session = UUID() })
+        let resolved = AppLocalization.interfaceLanguage(selection: language)
+        CareHome(replies: replies, account: account, language: resolved, didReset: { session = UUID() })
             .id(session)
+            .environment(\.locale, resolved.locale)
             .task { await account.restoreSession() }
     }
 }
@@ -98,6 +102,7 @@ private struct ComposerShell: ViewModifier {
 struct CareHome: View {
     let replies: any PipReplyProvider
     let account: Account
+    let language: AppLanguage
     let didReset: () -> Void
     @State private var confirmingReset = false
     @State private var profileName = ""
@@ -138,7 +143,7 @@ struct CareHome: View {
     @State private var profileBirth: Date?
     @State private var profileWeight = ""
     @State private var profileUnit = BabyProfile.Unit.kg
-    @State private var sampleWords = "Breast milk, 30 mL, left"
+    @State private var sampleWords = ""
 
     @State private var seenKinds: Set<CareKind> = []
     @State private var reviewing: CaptureOffer?
@@ -270,7 +275,7 @@ struct CareHome: View {
                     if store.routine == nil {
                         Section("Try a starter memory") {
                             ForEach(starterMemories.indices, id: \.self) { index in
-                                Button { routine = String(localized: starterMemories[index]) } label: {
+                                Button { routine = AppLocalization.text(starterMemories[index]) } label: {
                                     Text(starterMemories[index]).frame(minHeight: 48)
                                 }
                             }
@@ -290,6 +295,7 @@ struct CareHome: View {
                                 .foregroundStyle(.secondary)
                                 .accessibilityIdentifier("settingsGuidanceAvailability")
                                 .frame(minHeight: 48)
+                            LanguagePreferencePickers()
                             Toggle("Show composer suggestions", isOn: $showSuggestions).frame(minHeight: 48)
                             Button("Baby details") { openProfile() }.frame(minHeight: 48)
                             NavigationLink("Account") {
@@ -314,8 +320,8 @@ struct CareHome: View {
                                         .navigationTitle("LLM")
                                         .modifier(ThemedPage())
                                         .developerCopyAll {
-                                            [String(localized: llmInferenceModel.label),
-                                             String(localized: "Pip chat currently uses the on-device model.")].joined(separator: "\n")
+                                            [AppLocalization.text(llmInferenceModel.label),
+                                             AppLocalization.text("Pip chat currently uses the on-device model.")].joined(separator: "\n")
                                         }
                                     }.frame(minHeight: 48)
                                     NavigationLink("Developer Log") { DebugActivityView() }.frame(minHeight: 48)
@@ -389,16 +395,19 @@ struct CareHome: View {
                     }
                     Toggle("Save as a template", isOn: $rememberAmount)
                     Button("Use amount") {
-                        guard let amount = Decimal(string: amountText, locale: .current), amount > 0 else { return }
-                        let label = amount.formatted() + " " + amountUnit.rawValue
+                        guard let amount = AppLocalization.decimal(amountText), amount > 0 else { return }
+                        let label = AppLocalization.number(amount, grouping: false) + " " + amountUnit.rawValue
                         if rememberAmount {
-                            do { try store.saveAmountTemplate(label) }
+                            do {
+                                let stable = amount.formatted(.number.grouping(.never).locale(Locale(identifier: "en_US_POSIX")))
+                                try store.saveAmountTemplate(stable + " " + amountUnit.rawValue)
+                            }
                             catch { feedback = "Couldn’t save the amount template." }
                         }
                         if capturing { chooseVoiceChip(label) }
                         else { text = applying(label, to: text); composing = true }
                         enteringAmount = false
-                    }.disabled((Decimal(string: amountText, locale: .current) ?? 0) <= 0)
+                    }.disabled((AppLocalization.decimal(amountText) ?? 0) <= 0)
                 }.navigationTitle("Bottle amount")
                 .toolbar { Button("Cancel") { enteringAmount = false } }
             }.presentationDetents([.medium])
@@ -479,6 +488,9 @@ struct CareHome: View {
                     case .profile: profileEditor
                     case .sampleVoice:
                         TextField("Voice sample", text: $sampleWords).frame(minHeight: 48)
+                            .onAppear {
+                                if sampleWords.isEmpty { sampleWords = AppLocalization.text("Breast milk, 30 mL, left") }
+                            }
                         action("Test voice capture", icon: "waveform") {
                             route = nil
                             beginCapture()
@@ -618,7 +630,7 @@ struct CareHome: View {
                         }
                     }
                 }
-                if let feedback, store.lastChatLine?.text != String(localized: feedback) {
+                if let feedback, store.lastChatLine?.text != AppLocalization.text(feedback) {
                     TrackTurnRow(caregiver: false, timestamp: nil, forest: nightAppearance) { Text(feedback) }
                 }
                 Color.clear.frame(height: 1).id(ChatScrollTarget.bottom)
@@ -724,7 +736,7 @@ struct CareHome: View {
     private func chatRow(_ line: ChatLine, timestamp: Date?) -> some View {
         TrackTurnRow(caregiver: line.caregiver, timestamp: timestamp, forest: nightAppearance) {
             if pendingProse == line.id {
-                TrackMessageText(text: String(localized: "Pip is replying…"))
+                TrackMessageText(text: AppLocalization.text("Pip is replying…"))
             } else if let safeText = PipConversation.trackingText(for: line) {
                 TrackMessageText(text: safeText)
             } else if line.pendingEntries?.isEmpty == false {
@@ -800,14 +812,14 @@ struct CareHome: View {
     }
 
     private func pipIdentity() -> some View {
-        PipIdentity(name: store.profile.name.flatMap { $0.isEmpty ? nil : $0 } ?? "agentbaby", listening: capturing, tight: nextPromptKey != nil && showsProfilePrompt)
+        PipIdentity(name: AppLocalization.identityName(store.profile.name), listening: capturing, tight: nextPromptKey != nil && showsProfilePrompt)
             .frame(maxWidth: .infinity).padding(.vertical, capturing ? 4 : 2)
     }
 
     private struct FeedAmount: Equatable {
         let amount: Decimal
         let unit: BottleUnit
-        var label: String { amount.formatted() + " " + unit.rawValue }
+        var label: String { AppLocalization.number(amount, grouping: false) + " " + unit.rawValue }
         init?(_ entry: CareEntry?) {
             guard let entry, let amount = entry.amount, amount > 0 else { return nil }
             self.amount = amount
@@ -863,7 +875,7 @@ struct CareHome: View {
                         Text("Ready to log?").font(CareTypography.caption)
                         ForEach(pendingCapture.entries) { entry in
                             HStack {
-                                Text(entry.milk ?? String(localized: entry.kind.label)).font(CareTypography.headline)
+                                Text(entry.displayMilk ?? AppLocalization.text(entry.kind.label)).font(CareTypography.headline)
                                 entryDetail(entry)
                             }
                         }
@@ -1086,13 +1098,13 @@ struct CareHome: View {
         do {
             guard try !store.hasUnresolvedOffer(kind) else { return }
             let item = CaptureOffer(kind: kind)
-            try store.appendChat([ChatLine(caregiver: false, text: String(localized: item.message), offer: kind)])
+            try store.appendChat([ChatLine(caregiver: false, text: AppLocalization.text( item.message), offer: kind)])
         } catch { feedback = "Couldn’t update your care log. Try again." }
     }
 
     private func resolve(_ line: ChatLine, item: CaptureOffer, accept: Bool) {
         do {
-            try store.resolveOffer(line.id, reply: accept ? String(localized: item.action) : String(localized: "Not now"))
+            try store.resolveOffer(line.id, reply: accept ? AppLocalization.text(item.action) : AppLocalization.text("Not now"))
             if accept { reviewing = item }
         } catch { feedback = "Couldn’t update your care log. Try again." }
     }
@@ -1187,9 +1199,10 @@ struct CareHome: View {
     }
 
     private func completionLabels(_ input: String, fallback: CareKind? = nil) -> [String] {
-        let words = input.lowercased()
+        let orderedChoices = text == composerSelectionText && input == text ? composerSelections.joined(separator: " ") : input
+        let words = orderedChoices.lowercased()
         let cue = words.matches(of: /\b(diaper|nappy|feed|feeding|breed|bottle|breast|nursing|formula)\b/).last.map { String($0.1) }
-        switch cue ?? fallback?.rawValue {
+        switch cue ?? (fallback ?? LocalizedCareInput.topic(in: input))?.rawValue {
         case "breed": return ["Did you mean feed?"]
         case "diaper", "nappy":
             return words.contains(/\b(wet|dirty|both|mixed|dry)\b/) ? [] : ["Wet", "Dirty", "Both", "Dry check"]
@@ -1198,20 +1211,29 @@ struct CareHome: View {
         case "formula", "bottle":
             guard !words.contains(/\d\s*(ml|oz)/) else { return [] }
             var options = ["Enter amount"]
-            if let template = store.savedBottleAmount { options.append(template) }
+            if let template = store.savedBottleAmount {
+                if let parsed = FeedAmount(CareParser.drafts(from: template)?.first) { options.append(parsed.label) }
+                else { options.append(template) }
+            }
             if let last = store.entries.first(where: { $0.kind == .bottle && $0.amount != nil }), let amount = last.amount {
-                options.append("Last recorded · " + amount.formatted() + " " + last.unit.rawValue)
+                options.append("Last recorded · " + AppLocalization.number(amount, grouping: false) + " " + last.unit.rawValue)
             }
             return options
         default: return []
         }
     }
 
+    private func chipDisplay(_ value: String) -> String {
+        let prefix = "Last recorded · "
+        if value.hasPrefix(prefix) { return AppLocalization.text("Last recorded · \(String(value.dropFirst(prefix.count)))") }
+        return AppLocalization.catalogText(value)
+    }
+
     private func applying(_ chip: String, to words: String) -> String {
         if chip == "Did you mean feed?" {
             return words.replacingOccurrences(of: #"(?i)\bbreed\b"#, with: "feed", options: .regularExpression)
         }
-        let value = chip.replacingOccurrences(of: "Last recorded · ", with: "")
+        let value = chip.hasPrefix("Last recorded · ") ? String(chip.dropFirst("Last recorded · ".count)) : chipDisplay(chip)
         return [words, value].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
@@ -1222,7 +1244,7 @@ struct CareHome: View {
                     Button {
                         choose(label)
                     } label: {
-                        Text(label)
+                        Text(chipDisplay(label))
                             .font(CareTypography.body)
                             .padding(.horizontal, 13)
                             .frame(minHeight: 44)
@@ -1246,7 +1268,7 @@ struct CareHome: View {
                 else {
                     if text != composerSelectionText { composerSelections = [] }
                     if isDetail { text = applying(label, to: text) }
-                    else { text = label; composerSelections = [] }
+                    else { text = chipDisplay(label); composerSelections = [] }
                     composerSelections.append(label)
                     composerSelectionText = text
                 }
@@ -1292,7 +1314,7 @@ struct CareHome: View {
                 try store.beginMessage(line, reply: placeholder)
                 return PipRequest(conversation: prior + [.init(role: .caregiver, text: String(submitted.prefix(1200)))],
                                   lastEntryKind: store.lastChatEntry?.kind,
-                                  composerSelections: submitted == composerSelectionText ? composerSelections : [])
+                                  composerSelections: submitted == composerSelectionText ? composerSelections : [], language: language)
             }
         } catch {
             span.record(.finished, .failed, failure: CareDatabase.diagnosticFailure(error))
@@ -1308,37 +1330,39 @@ struct CareHome: View {
         pendingProse = placeholder.id
         replyObservation = .init(row: placeholder.id, span: span)
         responseTask = Task {
-            await HealthDiagnostics.$turn.withValue(span) {
-                defer { if respondingTo == placeholder.id { respondingTo = nil; pendingProse = nil } }
-                do {
-                    let validationStart = ContinuousClock.now
-                    if let message = PipConversation.localTrackingResponse(to: submitted, store: store, now: line.date) {
-                        try Task.checkCancellation()
-                        guard respondingTo == placeholder.id else { return }
-                        span.record(.validation, since: validationStart)
-                        try store.updateReply(placeholder.id, text: message, agentAction: "localTrackingReply", verifiedTrackingReply: true)
+            await AppLocalization.$replyLanguage.withValue(request.language) {
+                await HealthDiagnostics.$turn.withValue(span) {
+                    defer { if respondingTo == placeholder.id { respondingTo = nil; pendingProse = nil } }
+                    do {
+                        let validationStart = ContinuousClock.now
+                        if let message = PipConversation.localTrackingResponse(to: submitted, store: store, now: line.date) {
+                            try Task.checkCancellation()
+                            guard respondingTo == placeholder.id else { return }
+                            span.record(.validation, since: validationStart)
+                            try store.updateReply(placeholder.id, text: message, agentAction: "localTrackingReply", verifiedTrackingReply: true)
+                            span.record(.finished)
+                            return
+                        }
+                        let result = try await replies.tracedReply(to: request, id: placeholder.id, source: "Chat")
+                        guard !Task.isCancelled, respondingTo == placeholder.id else {
+                            span.record(.provider, .discarded)
+                            finishTrace(placeholder.id, outcome: .discarded)
+                            return
+                        }
+                        try PipConversation.finish(result, in: store, line: line, replyID: placeholder.id)
+                        finishTrace(placeholder.id, outcome: .completed, replyID: placeholder.id)
                         span.record(.finished)
-                        return
+                    } catch {
+                        guard !Task.isCancelled, respondingTo == placeholder.id else {
+                            span.record(.provider, .discarded)
+                            finishTrace(placeholder.id, outcome: .discarded, error: error)
+                            return
+                        }
+                        do { try PipConversation.fail(in: store, replyID: placeholder.id) }
+                        catch { feedback = "Couldn’t send your message. Try again." }
+                        finishTrace(placeholder.id, outcome: .failed, replyID: placeholder.id, error: error)
+                        span.record(.finished, .failed, failure: CareDatabase.diagnosticFailure(error))
                     }
-                    let result = try await replies.tracedReply(to: request, id: placeholder.id, source: "Chat")
-                    guard !Task.isCancelled, respondingTo == placeholder.id else {
-                        span.record(.provider, .discarded)
-                        finishTrace(placeholder.id, outcome: .discarded)
-                        return
-                    }
-                    try PipConversation.finish(result, in: store, line: line, replyID: placeholder.id)
-                    finishTrace(placeholder.id, outcome: .completed, replyID: placeholder.id)
-                    span.record(.finished)
-                } catch {
-                    guard !Task.isCancelled, respondingTo == placeholder.id else {
-                        span.record(.provider, .discarded)
-                        finishTrace(placeholder.id, outcome: .discarded, error: error)
-                        return
-                    }
-                    do { try PipConversation.fail(in: store, replyID: placeholder.id) }
-                    catch { feedback = "Couldn’t send your message. Try again." }
-                    finishTrace(placeholder.id, outcome: .failed, replyID: placeholder.id, error: error)
-                    span.record(.finished, .failed, failure: CareDatabase.diagnosticFailure(error))
                 }
             }
         }
@@ -1351,47 +1375,49 @@ struct CareHome: View {
         let traceID = UUID()
         let span = HealthDiagnostics.begin(.replay)
         span.record(.submit, .started)
-        await HealthDiagnostics.$turn.withValue(span) {
-            do {
-                let edit = try store.prepareEdit(line.id)
-                let prior = PipConversation.trackingContext(try store.recentChat(limit: 6, before: line.id))
-                let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(revised.prefix(1200)))],
-                                         lastEntryKind: edit.previousEntry?.kind)
-                let validationStart = ContinuousClock.now
-                if let message = PipConversation.localTrackingResponse(to: revised, store: store, entries: edit.entries, now: edit.submittedAt) {
-                    try Task.checkCancellation()
-                    guard editLine?.id == line.id else { return }
-                    span.record(.validation, since: validationStart)
-                    try store.commitEdit(edit, text: revised, entries: [], reply: message, agentAction: "localTrackingReply",
+        await AppLocalization.$replyLanguage.withValue(language) {
+            await HealthDiagnostics.$turn.withValue(span) {
+                do {
+                    let edit = try store.prepareEdit(line.id)
+                    let prior = PipConversation.trackingContext(try store.recentChat(limit: 6, before: line.id))
+                    let request = PipRequest(conversation: prior + [.init(role: .caregiver, text: String(revised.prefix(1200)))],
+                                             lastEntryKind: edit.previousEntry?.kind, language: language)
+                    let validationStart = ContinuousClock.now
+                    if let message = PipConversation.localTrackingResponse(to: revised, store: store, entries: edit.entries, now: edit.submittedAt) {
+                        try Task.checkCancellation()
+                        guard editLine?.id == line.id else { return }
+                        span.record(.validation, since: validationStart)
+                        try store.commitEdit(edit, text: revised, entries: [], reply: message, agentAction: "localTrackingReply",
+                                             verifiedTrackingReply: true)
+                        replyObservation = .init(row: edit.replyID, span: span)
+                        span.record(.finished)
+                        editLine = nil
+                        return
+                    }
+                    let result = try await replies.tracedReply(to: request, id: traceID, source: "Message edit")
+                    guard !Task.isCancelled, editLine?.id == line.id else {
+                        span.record(.finished, Task.isCancelled ? .cancelled : .discarded)
+                        finishTrace(traceID, outcome: .discarded)
+                        return
+                    }
+                    let outcome = try PipConversation.interpret(result, store: store, submitted: revised, previous: edit.previousEntry,
+                                                now: edit.submittedAt, lookupEntries: edit.entries)
+                    try store.commitEdit(edit, text: revised, entries: outcome.entries, reply: outcome.message, agentAction: result.actionName,
                                          verifiedTrackingReply: true)
                     replyObservation = .init(row: edit.replyID, span: span)
+                    finishTrace(traceID, outcome: .completed, replyID: edit.replyID)
                     span.record(.finished)
                     editLine = nil
-                    return
+                } catch {
+                    guard !Task.isCancelled, editLine?.id == line.id else {
+                        span.record(.finished, Task.isCancelled ? .cancelled : .discarded)
+                        finishTrace(traceID, outcome: .discarded, error: error)
+                        return
+                    }
+                    span.record(.finished, .failed, failure: CareDatabase.diagnosticFailure(error))
+                    finishTrace(traceID, outcome: .failed, error: error)
+                    editError = (error as? LocalizedError)?.errorDescription ?? AppLocalization.text("Couldn’t apply the edit. Your original message and records are still here.")
                 }
-                let result = try await replies.tracedReply(to: request, id: traceID, source: "Message edit")
-                guard !Task.isCancelled, editLine?.id == line.id else {
-                    span.record(.finished, Task.isCancelled ? .cancelled : .discarded)
-                    finishTrace(traceID, outcome: .discarded)
-                    return
-                }
-                let outcome = try PipConversation.interpret(result, store: store, submitted: revised, previous: edit.previousEntry,
-                                            now: edit.submittedAt, lookupEntries: edit.entries)
-                try store.commitEdit(edit, text: revised, entries: outcome.entries, reply: outcome.message, agentAction: result.actionName,
-                                     verifiedTrackingReply: true)
-                replyObservation = .init(row: edit.replyID, span: span)
-                finishTrace(traceID, outcome: .completed, replyID: edit.replyID)
-                span.record(.finished)
-                editLine = nil
-            } catch {
-                guard !Task.isCancelled, editLine?.id == line.id else {
-                    span.record(.finished, Task.isCancelled ? .cancelled : .discarded)
-                    finishTrace(traceID, outcome: .discarded, error: error)
-                    return
-                }
-                span.record(.finished, .failed, failure: CareDatabase.diagnosticFailure(error))
-                finishTrace(traceID, outcome: .failed, error: error)
-                editError = (error as? LocalizedError)?.errorDescription ?? "Couldn’t apply the edit. Your original message and records are still here."
             }
         }
     }
@@ -1499,7 +1525,7 @@ struct CareHome: View {
         let profile = store.profile
         profileName = profile.name ?? ""
         profileBirth = profile.birthDate.flatMap { Calendar(identifier: .gregorian).date(from: $0) }
-        profileWeight = profile.weight?.formatted(.number.grouping(.never)) ?? ""
+        profileWeight = profile.weight.map { AppLocalization.number($0, grouping: false) } ?? ""
         profileUnit = profile.unit
         inputFeedback = nil
         route = .profile
@@ -1534,7 +1560,7 @@ struct CareHome: View {
         if let inputFeedback { Text(inputFeedback).foregroundStyle(.secondary) }
         action("Save details", icon: "checkmark", primary: true) {
             let input = profileWeight.trimmingCharacters(in: .whitespaces)
-            let weight = try? Decimal(input, format: .number, lenient: false)
+            let weight = AppLocalization.decimal(input)
             guard input.isEmpty || (weight ?? 0) > 0 else {
                 inputFeedback = "Enter a weight greater than zero."
                 return
@@ -1612,17 +1638,17 @@ struct CareHome: View {
         .sheet(item: $selectedSnapshot) { snapshot in
             NavigationStack {
                 List {
-                    Text(snapshot.author + " · " + snapshot.date.formatted())
+                    Text(snapshot.author + " · " + AppLocalization.date(snapshot.date))
                     if snapshot.isSample == true { Text("Sample event") }
-                    if let note = snapshot.note { Text(note) }
+                    if let note = snapshot.displayNote { Text(note) }
                     ForEach(snapshot.entries) { entry in
-                        VStack(alignment: .leading) { Text(entry.kind.label).font(CareTypography.headline); entryDetail(entry); Text(entry.date.formatted()) }
+                        VStack(alignment: .leading) { Text(entry.kind.label).font(CareTypography.headline); entryDetail(entry); Text(AppLocalization.date(entry.date)) }
                     }
-                    if let start = snapshot.napStart { Text("Nap started \(start.formatted())") }
+                    if let start = snapshot.napStart { Text("Nap started \(AppLocalization.date(start))") }
                     if let routine = snapshot.routine { Text(routine) }
                     Section("Scheduled check-ins") {
                         if snapshot.checkIns.isEmpty { Text("None scheduled") }
-                        ForEach(snapshot.checkIns) { check in Text(check.title + " · " + check.due.formatted()) }
+                        ForEach(snapshot.checkIns) { check in Text(check.displayTitle + " · " + AppLocalization.date(check.due)) }
                     }
                 }.accessibilityIdentifier("handoffSnapshotDetails")
                 .modifier(ThemedPage())
@@ -1660,10 +1686,10 @@ struct CareHome: View {
                             Image(systemName: entry.kind.icon).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(entry.kind.label).font(CareTypography.headline)
-                                if let milk = entry.milk { Text(milk) }
+                                if let milk = entry.displayMilk { Text(milk) }
                                 entryDetail(entry)
                                 if let offered = entry.amountOffered {
-                                    Text("Offered \(offered.formatted()) \((entry.offeredUnit ?? entry.unit).rawValue)").monospacedDigit()
+                                    Text("Offered \(AppLocalization.number(offered)) \((entry.offeredUnit ?? entry.unit).rawValue)").monospacedDigit()
                                 }
                                 if let notes = entry.notes { Text(notes) }
                                 Text(entry.date, format: .dateTime.month(.abbreviated).day().hour().minute()).monospacedDigit()
@@ -1711,7 +1737,7 @@ struct CareHome: View {
     }
 
     @ViewBuilder private var manualEntry: some View {
-        let matches = CareKind.allCases.filter { activityQuery.isEmpty || String(localized: $0.label).localizedStandardContains(activityQuery) }
+        let matches = CareKind.allCases.filter { activityQuery.isEmpty || AppLocalization.text($0.label).localizedStandardContains(activityQuery) }
         TextField("Search activities", text: $activityQuery).textFieldStyle(.roundedBorder).frame(minHeight: 48)
         ForEach(matches) { kind in
             action(kind.label, icon: kind.icon) { openReview([CareEntry(kind: kind)]) }
@@ -1848,7 +1874,7 @@ struct CareHome: View {
                     inputFeedback = "Enter an amount with a unit, such as 80 mL."
                     return
                 }
-                amountInputs[drafts[selectedDraft].id] = amount.formatted(.number.grouping(.never))
+                amountInputs[drafts[selectedDraft].id] = AppLocalization.number(amount, grouping: false)
                 drafts[selectedDraft].unit = entry.unit
                 inputFeedback = nil
                 route = nil
@@ -1900,14 +1926,14 @@ struct CareHome: View {
 
     @ViewBuilder private func entryDetail(_ entry: CareEntry) -> some View {
         if let amount = entry.amount {
-            Text("\(amount.formatted()) \(entry.unit.rawValue)").monospacedDigit()
+            Text("\(AppLocalization.number(amount)) \(entry.unit.rawValue)").monospacedDigit()
         } else if entry.kind == .diaper {
             Text(entry.diaper.label)
         } else if let end = entry.end {
-            Text(Duration.seconds(end.timeIntervalSince(entry.date)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2)))
+            Text(Duration.seconds(end.timeIntervalSince(entry.date)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2).locale(AppLocalization.locale)))
         }
-        if let minutes = entry.nursingMinutes { Text(Duration.seconds(Double(minutes) * 60).formatted(.units(allowed: [.minutes]))).monospacedDigit() }
-        if let side = entry.side { Text(side.prefix(1).uppercased() + side.dropFirst()) }
+        if let minutes = entry.nursingMinutes { Text(Duration.seconds(Double(minutes) * 60).formatted(.units(allowed: [.minutes]).locale(AppLocalization.locale))).monospacedDigit() }
+        if let side = entry.displaySide { Text(side) }
     }
 
     private func title(for route: Route) -> LocalizedStringResource {
@@ -1932,7 +1958,7 @@ struct CareHome: View {
                 let input = amountInputs[entry.id, default: ""].trimmingCharacters(in: .whitespaces)
                 if input.isEmpty {
                     entries[index].amount = nil
-                } else if let amount = try? Decimal(input, format: .number, lenient: false), amount > 0 {
+                } else if let amount = AppLocalization.decimal(input), amount > 0 {
                     entries[index].amount = amount
                 } else {
                     selectedDraft = index
@@ -1958,7 +1984,7 @@ struct CareHome: View {
         tab = .track
         drafts = entries
         amountInputs = Dictionary(uniqueKeysWithValues: entries.compactMap { entry in
-            entry.amount.map { (entry.id, $0.formatted(.number.grouping(.never))) }
+            entry.amount.map { (entry.id, AppLocalization.number($0, grouping: false)) }
         })
         selectedDraft = 0
         finishingNap = timer
@@ -1977,8 +2003,8 @@ struct CareHome: View {
     private func perform(_ success: LocalizedStringResource, operation: () throws -> Void) {
         do {
             try operation()
-            if store.lastChatLine?.text != String(localized: success) {
-                try? store.appendChat([ChatLine(caregiver: false, text: String(localized: success), verifiedTrackingReply: true)])
+            if store.lastChatLine?.text != AppLocalization.text(success) {
+                try? store.appendChat([ChatLine(caregiver: false, text: AppLocalization.text(success), verifiedTrackingReply: true)])
             }
             feedback = success
         } catch {

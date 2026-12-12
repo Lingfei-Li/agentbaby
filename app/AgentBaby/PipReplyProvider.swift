@@ -14,6 +14,7 @@ struct PipRequest: Encodable, Sendable {
     let conversation: [Turn]
     let lastEntryKind: CareKind?
     var composerSelections: [String] = []
+    var language = AppLocalization.language
 }
 
 enum PipLookup: String, CaseIterable, Encodable, Sendable {
@@ -40,7 +41,7 @@ enum PipReply: Encodable, Sendable {
     }
 }
 
-struct PipCareDetails: Codable, Sendable {
+struct PipCareDetails: Codable, Equatable, Sendable {
     let kind: CareKind
     let amount: Decimal?
     let unit: BottleUnit?
@@ -59,7 +60,8 @@ struct PipCareDetails: Codable, Sendable {
     func validatedEntry(in submitted: String, correcting prior: CareEntry? = nil,
                         now: Date = .now) -> CareEntry? {
         let words = submitted.lowercased().split { !$0.isLetter }
-        let explicitNumbers = Set(submitted.matches(of: #/[-−]?\d+(?:[.,]\d+)?/#).compactMap { match in
+        let normalized = submitted.folding(options: [.widthInsensitive], locale: nil)
+        let explicitNumbers = Set(normalized.matches(of: #/[-−]?\d+(?:[.,]\d+)?/#).compactMap { match in
             Decimal(string: String(match.0).replacingOccurrences(of: ",", with: "."),
                     locale: Locale(identifier: "en_US_POSIX"))
         })
@@ -68,15 +70,19 @@ struct PipCareDetails: Codable, Sendable {
               diaper.map({ _ in kind == .diaper }) ?? true,
               minutesAgo.map({ (0...10_080).contains($0) }) ?? true,
               nursingMinutes.map({ $0 > 0 && kind == .nursing }) ?? true,
-              side.map({ kind == .nursing && ["left", "right"].contains($0) && words.contains(Substring($0)) }) ?? true,
+              side.map({ kind == .nursing && ["left", "right"].contains($0) &&
+                         (words.contains(Substring($0)) || LocalizedCareInput.language(of: submitted) != nil) }) ?? true,
               milk.map({ kind == .bottle && ["Formula", "Breast milk"].contains($0) }) ?? true,
               prior != nil || kind != .bottle || amount != nil || milk != nil
         else { return nil }
         var entry = prior ?? CareEntry(kind: kind, date: now)
         if let amount, let unit { entry.amount = amount; entry.unit = unit }
         if let diaper { entry.diaper = diaper }
-        if let minutesAgo { entry.date = now.addingTimeInterval(-Double(minutesAgo) * 60) }
-        if let milk { entry.milk = milk }
+        if let minutesAgo {
+            entry.date = now.addingTimeInterval(-Double(minutesAgo) * 60)
+            if kind == .nap, LocalizedCareInput.language(of: submitted) != nil { entry.end = now }
+        }
+        if let milk { entry.milk = milk; entry.milkIsCustom = nil }
         if let side { entry.side = side }
         if let nursingMinutes { entry.nursingMinutes = nursingMinutes }
         return entry

@@ -199,3 +199,19 @@
 - **P1 · Implemented · Inspect LLM turns locally.** Simulator traces showed the model prompt and output for a completed turn and the input and error for a failed turn. [LLM traces](specs-overview.md#llm-traces)
 
 - **P1 · Implemented · ML-owned Pip skill library.** Verified that iOS bundles the ML-owned definitions and that the local evaluator uses them. [Skill guide](../../mle/llm/skills/README.md) · [Chat inference spec](specs-overview.md#chat-inference)
+
+## iOS internationalization
+
+- **I18N-07 · P1 · Proposed · Native Chinese copy pass.** Use the [research findings](../user_research/chinese-voice-research.md) after Design and native-language review. Complete when adopted copy reaches catalogs and deterministic replies, changed command chips retain their parsing and zero-write checks, and both scripts pass contextual review. Keep caregiver preference testing separate from automated coverage.
+
+| Item | Priority | Status | Completion check |
+| --- | --- | --- | --- |
+| I18N-01 · Role and audit | P1 | Complete; spec reviewed | Role, baseline findings, contributor rules, and acceptance checks are recorded in the [audit](ios-i18n-audit.md) and [spec](specs-i18n.md). |
+| I18N-02 · Four-language app | P0 | Implemented; locally verified | English, Simplified Chinese, Traditional Chinese, and Spanish pass catalog, locale, care safety, and simulator checks in the [spec](specs-i18n.md). |
+| I18N-03 · Device and translation review | P1 | Planned | Record native-speaker copy review and physical-device recognition results for each supported language. |
+
+- **I18N-04 · P1 · Planned · Complete the language accessibility and OS-surface matrix.** Check expanded text, VoiceOver, focus, both themes, motion and transparency settings, and native permission or sign-in surfaces for all supported languages. Record device and simulator results separately in the [audit](ios-i18n-audit.md#limits-and-follow-ups).
+
+- **I18N-05 · P0 · Locally verified · Keep language choices editable in previews.** Consume language launch overrides as initial preferences. Show a globe beside App language. Verify a Spanish-seeded launch can switch through every language, preserve a draft and independent speech choice, and keep the chosen language on a normal relaunch. [Language contract](specs-i18n.md#language-resolution).
+
+- **I18N-06 · P1 · Locally verified · Localize the app-owned name.** Show the language-specific default when no baby name is saved and bundle the localized launcher label. Preserve entered names. Verify all four language headers, bundle labels, and live changes. [Language contract](specs-i18n.md#copy-and-presentation).

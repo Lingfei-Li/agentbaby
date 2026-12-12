@@ -46,6 +46,7 @@ struct CareEntry: Codable, Identifiable, Equatable {
     var kind: CareKind
     var date = Date()
     var milk: String?
+    var milkIsCustom: Bool?
     var side: String?
     var amountOffered: Decimal?
     var offeredUnit: BottleUnit?
@@ -57,6 +58,33 @@ struct CareEntry: Codable, Identifiable, Equatable {
     var end: Date?
     var isSample: Bool?
     var sleepLabel: String?
+
+    var displayMilk: String? {
+        guard let milk, milkIsCustom != true else { return milk }
+        switch milk {
+        case "Breast milk": return AppLocalization.text("Breast milk")
+        case "Expressed milk": return AppLocalization.text("Expressed milk")
+        case "Formula": return AppLocalization.text("Formula")
+        default: return milk
+        }
+    }
+
+    var displaySide: String? {
+        switch side?.lowercased() {
+        case "left": AppLocalization.text("Left")
+        case "right": AppLocalization.text("Right")
+        case "left then right": AppLocalization.text("Left then right")
+        default: side
+        }
+    }
+
+    var displaySleepLabel: String? {
+        switch sleepLabel {
+        case "Nap": AppLocalization.text("Nap")
+        case "Night sleep": AppLocalization.text("Night sleep")
+        default: sleepLabel
+        }
+    }
 
     enum Diaper: String, CaseIterable, Codable, Identifiable, Sendable {
         case unspecified, wet, dirty, both, dryCheck
@@ -75,7 +103,17 @@ struct CareEntry: Codable, Identifiable, Equatable {
 
 enum CareParser {
     static func drafts(from text: String, now: Date = .now) -> [CareEntry]? {
-        guard !text.contains("?") else { return nil }
+        if let localized = LocalizedCareInput.reply(to: text, previous: .bottle) {
+            switch localized {
+            case .log(let records):
+                let entries = records.compactMap { $0.validatedEntry(in: text, now: now) }
+                return entries.count == records.count ? entries : nil
+            case .correct(let record):
+                return record.validatedEntry(in: text, correcting: CareEntry(kind: .bottle, date: now), now: now).map { [$0] }
+            default: return nil
+            }
+        }
+        guard !LocalizedCareInput.isReadOnly(text), !LocalizedCareInput.deniesEvent(text) else { return nil }
         let normalized = text.lowercased()
         let clauses = normalized.replacingOccurrences(
             of: #"\s+(?:and then|and|then)\s+(?=(?:[^,;\n]*\b(?:bottle|nursing|nursed|breastfeeding|diaper|nappy|nap|sleep|ml|oz)\b))|[;\n]+"#,
@@ -162,6 +200,9 @@ struct HandoffSnapshot: Codable, Identifiable, Equatable {
     let checkIns: [AgreedCheckIn]
     var isSample: Bool?
     var note: String?
+    var sampleNote: Bool?
+
+    var displayNote: String? { (isSample == true || sampleNote == true) ? note.map(SampleCareCopy.note) : note }
 }
 
 struct AgreedCheckIn: Codable, Identifiable, Equatable {
@@ -170,6 +211,9 @@ struct AgreedCheckIn: Codable, Identifiable, Equatable {
     var due: Date
     var isSample: Bool?
     var isUpcomingSample: Bool?
+    var sampleTitle: Bool?
+
+    var displayTitle: String { (isSample == true || sampleTitle == true) ? SampleCareCopy.checkIn(title) : title }
 
     func displayed(at now: Date, calendar: Calendar = .current) -> Self {
         guard isUpcomingSample == true, isSample == true, due < now,
@@ -192,6 +236,7 @@ struct CareReminderSuggestion: Codable, Identifiable, Equatable {
     let due: Date
     let source: String
     var decision: Decision?
+    var sampleTitle: Bool?
 }
 
 struct AgentAction: Codable, Identifiable {
@@ -218,6 +263,7 @@ final class CareStore {
         var napStart: Date?
         var profile: BabyProfile?
         var routine: String?
+        var sampleRoutine: Bool?
         var photoFile: UUID?
         var hiddenSuggestion: String?
         var savedBottleAmount: String?
@@ -276,11 +322,11 @@ final class CareStore {
         let exchanges = SampleCareExchange.recent(relativeTo: now)
         let reminders = [
             CareReminderSuggestion(id: UUID(), title: "Restock the changing bag",
-                                   due: now.addingTimeInterval(45 * 60), source: "sample-changing-bag"),
+                                   due: now.addingTimeInterval(45 * 60), source: "sample-changing-bag", sampleTitle: true),
             CareReminderSuggestion(id: UUID(), title: "Pack a spare bottle",
-                                   due: now.addingTimeInterval(80 * 60), source: "sample-spare-bottle", decision: .accepted),
+                                   due: now.addingTimeInterval(80 * 60), source: "sample-spare-bottle", decision: .accepted, sampleTitle: true),
             CareReminderSuggestion(id: UUID(), title: "Check the spare clothes",
-                                   due: now.addingTimeInterval(120 * 60), source: "sample-spare-clothes", decision: .declined)
+                                   due: now.addingTimeInterval(120 * 60), source: "sample-spare-clothes", decision: .declined, sampleTitle: true)
         ]
         var next = state
         next.entries = week.entries.filter { ($0.end ?? $0.date) <= cutoff }.map { entry in
@@ -290,9 +336,9 @@ final class CareStore {
             return entry
         } + exchanges.compactMap(\.entry)
         next.checkIns = week.checkIns.filter { $0.due <= cutoff }.map {
-            AgreedCheckIn(id: UUID(), title: $0.title, due: $0.due)
+            AgreedCheckIn(id: UUID(), title: $0.title, due: $0.due, sampleTitle: true)
         } + reminders.filter { $0.decision == .accepted }.map {
-            AgreedCheckIn(id: $0.id, title: $0.title, due: $0.due)
+            AgreedCheckIn(id: $0.id, title: $0.title, due: $0.due, sampleTitle: $0.sampleTitle)
         }
         next.reminderSuggestions = reminders
         let latestFirst = next.entries.sorted { $0.date > $1.date }
@@ -303,7 +349,7 @@ final class CareStore {
             }
             let upcoming = checkIns.filter { (0...86_400).contains($0.due.timeIntervalSince(date)) }
             return HandoffSnapshot(id: UUID().uuidString, date: date, author: author,
-                                   entries: latest, napStart: nil, routine: nil, checkIns: upcoming, note: note)
+                                   entries: latest, napStart: nil, routine: nil, checkIns: upcoming, note: note, sampleNote: true)
         }
         next.handoffs = week.handoffs.filter { $0.date <= cutoff }.map {
             snapshot(at: $0.date, author: $0.author, note: $0.note)
@@ -312,7 +358,10 @@ final class CareStore {
 
         next.preferences.napStart = now.addingTimeInterval(-18 * 60)
         next.preferences.profile = next.preferences.profile ?? BabyProfile(name: "Milo")
-        next.preferences.routine = next.preferences.routine ?? "Keep a spare bottle and burp cloth by the rocker."
+        if next.preferences.routine == nil {
+            next.preferences.routine = SampleCareCopy.routineKey
+            next.preferences.sampleRoutine = true
+        }
         next.preferences.savedBottleAmount = next.preferences.savedBottleAmount ?? "80 mL"
         next.preferences.hiddenSuggestion = nil
         let latestWrite = exchanges.last { $0.entry != nil }
@@ -369,7 +418,7 @@ final class CareStore {
         next.reminderSuggestions = suggestions
         if decision == .accepted, !checkIns.contains(where: { $0.id == id }) {
             let proposal = suggestions[index]
-            next.checkIns = checkIns + [AgreedCheckIn(id: id, title: proposal.title, due: proposal.due)]
+            next.checkIns = checkIns + [AgreedCheckIn(id: id, title: proposal.title, due: proposal.due, sampleTitle: proposal.sampleTitle)]
         }
         try persist(next)
         return true
@@ -527,12 +576,16 @@ final class CareStore {
         try persist(next)
     }
 
-    var routine: String? { state.preferences.routine }
+    var routine: String? {
+        let saved = state.preferences.routine
+        return state.preferences.sampleRoutine == true && saved == SampleCareCopy.routineKey ? SampleCareCopy.routine : saved
+    }
 
     func setRoutine(_ text: String) throws {
         var next = state
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         next.preferences.routine = value.isEmpty ? nil : value
+        next.preferences.sampleRoutine = nil
         try persist(next)
     }
 
@@ -745,12 +798,12 @@ final class CareStore {
             let receipt: LocalizedStringResource = changes.contains { $0.before != nil } ? "Entry updated." :
                 (saved.count == 1 ? "Entry saved." : "\(saved.count) entries saved.")
             if let replacingReply, var reply = try read(.chat, { try $0.chatLine(replacingReply) }) {
-                reply.text = String(localized: receipt)
+                reply.text = AppLocalization.text(receipt)
                 reply.verifiedTrackingReply = true
                 if proposal?.id == reply.id { proposal = reply }
                 else { updating.append(reply) }
             } else {
-                let reply = ChatLine(caregiver: false, text: String(localized: receipt), verifiedTrackingReply: true)
+                let reply = ChatLine(caregiver: false, text: AppLocalization.text(receipt), verifiedTrackingReply: true)
                 appending.append(reply)
                 receiptID = reply.id
             }
@@ -812,8 +865,8 @@ final class CareStore {
         next.entries.removeAll { removed.contains($0.id) }
         next.entries.append(contentsOf: restored)
         try persist(next, appending: [
-            ChatLine(caregiver: true, text: String(localized: "Undo that.")),
-            ChatLine(caregiver: false, text: String(localized: restored.isEmpty ? "Last log removed." : "Correction undone."), verifiedTrackingReply: true)
+            ChatLine(caregiver: true, text: AppLocalization.text("Undo that.")),
+            ChatLine(caregiver: false, text: AppLocalization.text(restored.isEmpty ? "Last log removed." : "Correction undone."), verifiedTrackingReply: true)
         ], messageAction: action)
     }
 
@@ -862,7 +915,7 @@ final class CareStore {
     enum EditFailure: LocalizedError {
         case changed
         var errorDescription: String? {
-            String(localized: "This message’s record changed later. Edit the latest message or update the record in Timeline.")
+            AppLocalization.text("This message’s record changed later. Edit the latest message or update the record in Timeline.")
         }
     }
 
@@ -949,7 +1002,7 @@ final class CareStore {
         let receipt: LocalizedStringResource = changes.contains { $0.before != nil } ? "Entry updated." :
             (changes.count == 1 ? "Entry saved." : "\(changes.count) entries saved.")
         line.text = text
-        receiptLine.text = reply ?? String(localized: receipt)
+        receiptLine.text = reply ?? AppLocalization.text(receipt)
         receiptLine.verifiedTrackingReply = reply == nil || verifiedTrackingReply
         action.revision += 1
         action.finished = true

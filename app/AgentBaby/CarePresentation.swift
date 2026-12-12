@@ -70,6 +70,7 @@ struct BottleDetailsButton: View {
         Button("More details") { editing = true }.frame(minHeight: 48)
             .sheet(isPresented: $editing) {
                 BottleDetails(entry: entry) { milk, offered, unit, notes in
+                    if entry.milk != milk { entry.milkIsCustom = milk == nil ? nil : true }
                     entry.milk = milk
                     entry.amountOffered = offered
                     entry.offeredUnit = unit
@@ -86,11 +87,15 @@ private struct BottleDetails: View {
     @State private var notes: String
     @State private var invalid = false
     let unit: BottleUnit
+    let originalMilk: String?
+    let displayedMilk: String
     let save: (String?, Decimal?, BottleUnit?, String?) -> Void
 
     init(entry: CareEntry, save: @escaping (String?, Decimal?, BottleUnit?, String?) -> Void) {
-        _milk = State(initialValue: entry.milk ?? "")
-        _offered = State(initialValue: entry.amountOffered?.formatted(.number.grouping(.never)) ?? "")
+        originalMilk = entry.milk
+        displayedMilk = entry.displayMilk ?? ""
+        _milk = State(initialValue: displayedMilk)
+        _offered = State(initialValue: entry.amountOffered.map { AppLocalization.number($0, grouping: false) } ?? "")
         _notes = State(initialValue: entry.notes ?? "")
         unit = entry.offeredUnit ?? entry.unit
         self.save = save
@@ -111,9 +116,10 @@ private struct BottleDetails: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.frame(minWidth: 48, minHeight: 48) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        let amount = try? Decimal(offered, format: .number, lenient: false)
+                        let amount = AppLocalization.decimal(offered)
                         guard offered.isEmpty || (amount ?? 0) > 0 else { invalid = true; return }
-                        save(milk.isEmpty ? nil : milk, amount, amount == nil ? nil : unit, notes.isEmpty ? nil : notes)
+                        let savedMilk = milk == displayedMilk ? originalMilk : (milk.isEmpty ? nil : milk)
+                        save(savedMilk, amount, amount == nil ? nil : unit, notes.isEmpty ? nil : notes)
                         dismiss()
                     }.frame(minWidth: 48, minHeight: 48)
                 }

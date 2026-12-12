@@ -2,6 +2,11 @@
 
 ## Current design work
 
+- **P1 · Native Chinese voice · Proposed**
+  - Review the [Chinese copy research and first-pass proposals](../user_research/chinese-voice-research.md).
+  - Complete when Design and native-language reviewers agree contextual wording for both Chinese scripts and record caregiver-testing limits.
+  - Put adopted copy and acceptance checks in the Design specs before implementation.
+
 - **P1 · Review rendered Chat and Timeline · Done in prototype**
   - Check hierarchy, readability, touch targets, and one-handed use in the current prototype.
   - Check phone and desktop layouts, large text, light and dark themes, and keyboard focus.
