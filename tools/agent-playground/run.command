@@ -22,11 +22,11 @@ ln -s "$weights" "$work/"
 cp app/AgentBaby/{pip-tools.json,sample-care-week.json} mle/llm/skills/pip-skills.json "$work/"
 sources=(
     app/AgentBaby/{Care,CareDatabase,HealthDiagnostics,SampleCareWeek}.swift
-    app/AgentBaby/{PipReplyProvider,PipConversation,PipCapabilityCatalog,LocalPipModel}.swift
+    app/AgentBaby/{PipReplyProvider,PipConversation,PipCapabilityCatalog,LocalPipModel,PipTrace}.swift
     tools/agent-playground/Playground.swift
 )
 printf '%s\n' "$version"
-xcrun --sdk macosx swiftc -sdk "$sdk" -enable-bare-slash-regex \
+xcrun --sdk macosx swiftc -sdk "$sdk" -D PIP_PLAYGROUND -enable-bare-slash-regex \
     -F "$framework" -framework llama -Xlinker -rpath -Xlinker "$framework" \
     "${sources[@]}" -o "$work/playground"
 python3 -u tools/agent-playground/server.py "$work/playground" "$work/state" "$@"

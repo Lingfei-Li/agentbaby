@@ -47,16 +47,40 @@
             <input id="endpoint" type="url" value="http://127.0.0.1:8080/reply">
           </div>
         </section>
+        <section class="panel section" aria-labelledby="capabilities-title">
+          <h2 id="capabilities-title">Capabilities</h2>
+          <details open><summary id="tools-count">Tools</summary><ul class="capabilities" id="tools"></ul></details>
+          <details><summary id="skills-count">Skills</summary><ul class="capabilities" id="skills"></ul></details>
+          <details open><summary id="mcps-count">MCP servers</summary><ul class="capabilities" id="mcps"></ul></details>
+        </section>
+        <section class="panel section" aria-labelledby="context-title">
+          <h2 id="context-title">Next-turn context</h2>
+          <p id="context-note" class="section-note"></p>
+          <ol id="context-messages" class="context-messages"></ol>
+        </section>
         <section class="panel section" aria-labelledby="records-title">
           <div class="section-heading"><h2 id="records-title">Confirmed care</h2><button type="button" class="quiet" id="undo" disabled>Undo last</button></div>
           <ul id="care"></ul>
         </section>
-        <section class="panel section" aria-labelledby="trace-title">
-          <h2 id="trace-title">Last turn</h2>
-          <p id="turn-status">Send a message to inspect its request and result.</p>
-          <details id="trace" hidden><summary>Request and provider output</summary><pre id="trace-data"></pre></details>
-        </section>
       </aside>
+      <section class="panel section inspector" aria-labelledby="trace-title">
+        <div class="section-heading inspector-heading">
+          <h2 id="trace-title">Last turn</h2>
+          <div id="request-modes" class="toggle" role="group" aria-label="Request detail" hidden>
+            <button type="button" id="show-focused" aria-pressed="true">Focused</button>
+            <button type="button" id="show-complete" aria-pressed="false">Complete</button>
+          </div>
+        </div>
+        <p id="turn-status" role="status">Send a message to inspect the model request and action.</p>
+        <div id="trace" hidden>
+          <div id="action-result" class="action-result"></div>
+          <div id="focused-request"></div>
+          <div id="complete-request" hidden>
+            <h3>Complete request and outcome</h3>
+            <pre id="trace-data" tabindex="0" aria-label="Complete request JSON"></pre>
+          </div>
+        </div>
+      </section>
     </div>
     <p id="status" role="status" aria-live="polite"></p>
   </main>

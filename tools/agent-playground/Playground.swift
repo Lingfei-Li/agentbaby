@@ -14,13 +14,25 @@ private enum PlaygroundError: LocalizedError {
     }
 }
 
-private final class LocalCandidate: NSObject, URLSessionTaskDelegate, PipReplyProvider {
-    private struct Input: Encodable {
+final class LocalCandidate: NSObject, URLSessionTaskDelegate {
+    struct Input: Encodable, Sendable {
         let request: PipRequest
         let catalog: PipCapabilityCatalog
     }
 
-    private let endpoint: URL
+    struct Inspection: Codable, Sendable {
+        let systemPrompt: String?
+        let llmRequest: String?
+        let toolCalls: [String]?
+        let mcps: [String]?
+    }
+
+    struct Response: Decodable, Sendable {
+        let reply: PipReply
+        let inspection: Inspection?
+    }
+
+    let endpoint: URL
 
     init(_ value: String) throws {
         guard let parts = URLComponents(string: value),
@@ -31,12 +43,11 @@ private final class LocalCandidate: NSObject, URLSessionTaskDelegate, PipReplyPr
         endpoint = url
     }
 
-    func reply(to request: PipRequest) async throws -> PipReply {
-        guard let catalog = PipCapabilityCatalog.bundled else { throw PlaygroundError.badCandidate }
+    func invoke(_ input: Input) async throws -> Response {
         var call = URLRequest(url: endpoint, timeoutInterval: 30)
         call.httpMethod = "POST"
         call.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        call.httpBody = try JSONEncoder().encode(Input(request: request, catalog: catalog))
+        call.httpBody = try JSONEncoder().encode(input)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.connectionProxyDictionary = [:]
         configuration.timeoutIntervalForResource = 30
@@ -50,7 +61,9 @@ private final class LocalCandidate: NSObject, URLSessionTaskDelegate, PipReplyPr
                 guard data.count < 65_536 else { throw PlaygroundError.badCandidate }
                 data.append(byte)
             }
-            return try JSONDecoder().decode(PipReply.self, from: data)
+            let decoder = JSONDecoder()
+            if let response = try? decoder.decode(Response.self, from: data) { return response }
+            return Response(reply: try decoder.decode(PipReply.self, from: data), inspection: nil)
         } catch {
             throw PlaygroundError.badCandidate
         }
@@ -69,7 +82,7 @@ private final class LocalCandidate: NSObject, URLSessionTaskDelegate, PipReplyPr
 struct Playground {
     struct Command: Decodable {
         enum Action: String, Decodable { case state, send, undo, reset }
-        enum Provider: String, Decodable { case bundled, candidate }
+        enum Provider: String, Codable { case bundled, candidate }
 
         let action: Action
         let text: String?
@@ -79,9 +92,20 @@ struct Playground {
     }
 
     struct Turn: Encodable {
+        enum Outcome: String, Encodable { case applied, localReply, rejected, failed }
+
+        let provider: Command.Provider
         let request: PipRequest
+        var generations: [PipGenerationTrace] = []
+        var incompleteTrace = false
+        var candidateEndpoint: URL?
+        var candidateRequest: LocalCandidate.Input?
+        var candidateInspection: LocalCandidate.Inspection?
         var reply: PipReply?
         var action: String?
+        var outcome: Outcome?
+        var confirmedChanges: [CareEntry] = []
+        var visibleReply: String?
         var error: String?
         var milliseconds: Int?
     }
@@ -90,6 +114,9 @@ struct Playground {
         let chat: [ChatLine]
         let care: [CareEntry]
         let canUndo: Bool
+        let nextContext: [PipRequest.Turn]
+        let lastEntryKind: CareKind?
+        let catalog: PipCapabilityCatalog?
         let turn: Turn?
     }
 
@@ -127,8 +154,11 @@ struct Playground {
                 }
                 guard !store.unavailable else { throw PlaygroundError.storage }
                 let chat = try store.recentChat(limit: 100)
+                let nextContext = PipConversation.trackingContext(Array(chat.suffix(PipConversation.contextLimit)))
                 result = Result(state: State(chat: chat, care: Array(store.entries.prefix(100)),
-                                              canUndo: chat.contains { store.canUndo(receipt: $0.id) }, turn: turn), error: nil)
+                                             canUndo: chat.contains { store.canUndo(receipt: $0.id) },
+                                             nextContext: nextContext, lastEntryKind: store.lastChatEntry?.kind,
+                                             catalog: PipCapabilityCatalog.bundled, turn: turn), error: nil)
             } catch {
                 result = Result(state: nil, error: (error as? PlaygroundError)?.errorDescription ?? PlaygroundError.storage.errorDescription)
             }
@@ -141,12 +171,7 @@ struct Playground {
     private static func send(_ command: Command, store: CareStore, bundled: LocalPipModel) async throws -> Turn {
         guard let text = command.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
               let selection = command.provider else { throw PlaygroundError.invalidInput }
-        let provider: any PipReplyProvider
-        switch selection {
-        case .bundled: provider = bundled
-        case .candidate: provider = try LocalCandidate(command.endpoint ?? "")
-        }
-
+        let candidate = selection == .candidate ? try LocalCandidate(command.endpoint ?? "") : nil
         let started = ContinuousClock.now
         let prior = try store.recentChat(limit: PipConversation.contextLimit)
         let line = ChatLine(caregiver: true, text: text)
@@ -154,22 +179,47 @@ struct Playground {
         try store.beginMessage(line, reply: placeholder)
         let request = PipConversation.request(for: text, prior: prior, lastEntryKind: store.lastChatEntry?.kind,
                                               composerSelections: command.composerSelections ?? [])
-        var turn = Turn(request: request)
+        let recorder = PipGenerationRecorder()
+        var turn = Turn(provider: selection, request: request)
         do {
             if let message = PipConversation.localTrackingResponse(to: text, store: store, now: line.date) {
-                turn.action = "localTrackingReply"
                 try store.updateReply(placeholder.id, text: message, agentAction: "localTrackingReply", verifiedTrackingReply: true)
+                turn.action = "localTrackingReply"
+                turn.outcome = .localReply
             } else {
-                let reply = try await provider.reply(to: request)
+                let reply: PipReply
+                switch selection {
+                case .bundled:
+                    reply = try await PipGenerationRecorder.$current.withValue(recorder) {
+                        try await bundled.reply(to: request)
+                    }
+                case .candidate:
+                    guard let candidate, let catalog = PipCapabilityCatalog.bundled else { throw PlaygroundError.badCandidate }
+                    let input = LocalCandidate.Input(request: request, catalog: catalog)
+                    turn.candidateEndpoint = candidate.endpoint
+                    turn.candidateRequest = input
+                    let response = try await candidate.invoke(input)
+                    turn.candidateInspection = response.inspection
+                    reply = response.reply
+                }
                 turn.reply = reply
                 turn.action = reply.actionName
+                let before = Dictionary(store.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
                 try PipConversation.finish(reply, in: store, line: line, replyID: placeholder.id)
+                turn.outcome = .applied
+                turn.confirmedChanges = store.entries.filter { before[$0.id] != $0 }
             }
         } catch {
+            let rejected = error is PipConversation.Failure
+            turn.outcome = rejected ? .rejected : .failed
             turn.error = (error as? PlaygroundError)?.errorDescription
-                ?? (error is PipConversation.Failure ? "App rejected the proposed care write." : "The turn could not complete.")
+                ?? (rejected ? "App rejected the proposed care write." : "The turn could not complete.")
             try PipConversation.fail(in: store, replyID: placeholder.id)
         }
+        let capture = recorder.snapshot()
+        turn.generations = capture.stages
+        turn.incompleteTrace = capture.omitted
+        turn.visibleReply = store.chatLine(placeholder.id)?.text
         let elapsed = started.duration(to: .now).components
         turn.milliseconds = Int(elapsed.seconds * 1_000 + elapsed.attoseconds / 1_000_000_000_000_000)
         return turn

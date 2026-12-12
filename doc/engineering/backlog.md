@@ -48,7 +48,7 @@
 
 ## Existing engineering work
 
-- **P1 · In progress · Local Chat playground.** Verify synthetic browser turns with the bundled model and a localhost candidate on macOS. Check the visible reply and changes to the confirmed records. [Chat inference spec](specs-overview.md#local-chat-playground)
+- **P1 · Verified locally · Local Chat playground.** Verified both providers, the next-turn preview, actual model inputs, applied and rejected actions, Undo, Reset, and matching native nursing recall on the Mac. [Chat inference spec](specs-overview.md#local-chat-playground) · [PR #75](https://github.com/Lingfei-Li/agentbaby/pull/75)
 
 - **P1 · Implemented · Copy Developer text.** Check full and section copies for logs, traces, API output, and catalog details. Compare the copied API body with the captured response. [Developer copy spec](specs-overview.md#copying-developer-text)
 

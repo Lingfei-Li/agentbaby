@@ -223,15 +223,24 @@ actor LocalPipModel: PipReplyProvider {
                           choices: [String]?, grammar: String?) throws -> String {
         let contextWindow = 2048
         var output: [UInt8] = []
-        #if DEBUG
+        #if DEBUG || PIP_PLAYGROUND
         let recorder = PipGenerationRecorder.current
         let started = ContinuousClock.now
         var includedMessages: Int?
         var promptTokens: Int?
+        #if PIP_PLAYGROUND
+        var recordedMessages: [PipRequest.Turn] = []
+        var recordedGrammar: String?
+        #else
+        let recordedMessages = turns
+        let recordedGrammar = grammar
+        #endif
         defer {
-            recorder?.append(PipGenerationTrace(stage: stage, model: Self.modelResourceName, systemPrompt: system, messages: turns, choices: choices,
-                                                 grammar: grammar, generationLimit: limit, contextWindow: contextWindow,
-                                                 elapsedMilliseconds: PipTraceLog.milliseconds(since: started),
+            let elapsed = started.duration(to: .now).components
+            recorder?.append(PipGenerationTrace(stage: stage, model: Self.modelResourceName, systemPrompt: system,
+                                                 messages: recordedMessages, choices: choices, grammar: recordedGrammar,
+                                                 generationLimit: limit, contextWindow: contextWindow,
+                                                 elapsedMilliseconds: Double(elapsed.seconds) * 1_000 + Double(elapsed.attoseconds) / 1e15,
                                                  includedMessages: includedMessages, promptTokens: promptTokens,
                                                  output: output.isEmpty ? nil : String(decoding: output, as: UTF8.self)))
         }
@@ -272,9 +281,12 @@ actor LocalPipModel: PipReplyProvider {
             budget -= segment.count
         }
         var prompt = prefix + history.reversed().flatMap { $0 } + suffix
-        #if DEBUG
+        #if DEBUG || PIP_PLAYGROUND
         includedMessages = history.count
         promptTokens = prompt.count
+        #endif
+        #if PIP_PLAYGROUND
+        recordedMessages = Array(turns.suffix(history.count))
         #endif
         try prompt.withUnsafeMutableBufferPointer { buffer in
             for start in stride(from: 0, to: buffer.count, by: Int(config.n_batch)) {
@@ -288,6 +300,9 @@ actor LocalPipModel: PipReplyProvider {
         let constraintGrammar = choices.map { labels in
             "root ::= " + labels.map { "\"" + $0 + "\"" }.joined(separator: " | ")
         } ?? grammar
+        #if PIP_PLAYGROUND
+        recordedGrammar = constraintGrammar
+        #endif
         if let grammar = constraintGrammar {
             guard let constraint = llama_sampler_init_grammar(vocab, grammar, "root") else { throw Failure.context }
             llama_sampler_chain_add(sampler, constraint)

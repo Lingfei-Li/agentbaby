@@ -25,7 +25,7 @@ enum PipTraceOutcome: String, Encodable {
     #endif
 }
 
-#if DEBUG
+#if DEBUG || PIP_PLAYGROUND
 
 private struct TraceBudget {
     static let maximumBytes = 65_536
@@ -46,7 +46,11 @@ private struct TraceBudget {
     }
 
     mutating func include(_ turns: [PipRequest.Turn]) -> Bool {
+        #if PIP_PLAYGROUND
+        guard turns.count <= 128 else { return false }
+        #else
         guard turns.count <= 32 else { return false }
+        #endif
         for turn in turns where !include(turn.text) { return false }
         return true
     }
@@ -85,6 +89,9 @@ struct PipGenerationTrace: Encodable, Sendable {
     let includedMessages: Int?
     let promptTokens: Int?
     let output: String?
+    #if PIP_PLAYGROUND
+    let sampler = "greedy"
+    #endif
 }
 
 final class PipGenerationRecorder: @unchecked Sendable {
@@ -108,7 +115,9 @@ final class PipGenerationRecorder: @unchecked Sendable {
         lock.withLock { (values, omitted) }
     }
 }
+#endif
 
+#if DEBUG
 @MainActor @Observable
 final class PipTraceLog {
     struct Entry: Encodable, Identifiable {

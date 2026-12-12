@@ -363,6 +363,10 @@ flowchart LR
 
 - Run the [Chat playground](../../tools/agent-playground/README.md) on macOS to try synthetic turns with the bundled model or a localhost agent.
 - Use the native request builder, tool and skill catalogs, reply validation, and a temporary SQLite store. Show the proposed action separately from the visible reply and committed care.
+- Match the Forest theme. List the bundled tools and skills. Show MCP availability for the selected provider.
+- Preview the recent chat messages that the native request builder will include on the next turn.
+- Show the captured system prompt and the selected action for each completed turn. Show whether the app applied the action and which care records changed.
+- Offer a focused view and a complete request view. For bundled inference, show every captured stage with the exact messages after the token budget is applied, plus generation settings. For a candidate, show the outgoing request and any model details the candidate reports.
 
 ## Native prototype checks
 
