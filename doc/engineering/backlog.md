@@ -26,6 +26,10 @@
 - [Component evidence and proposed work order](ios-observability-review.md#components-needing-updates).
 - [Current diagnostic contracts](specs-overview.md#debug-activity-and-capability-catalog).
 
+## Identity
+
+- **P1 · Client and template prepared, dev activation pending · Sign in with Apple through Cognito.** Enable the Apple provider in Oregon dev. Verify first and repeat sign-in, Hide My Email, Pip access, refresh, and sign-out. [Identity spec](specs-identity.md#sign-in-with-apple-via-cognito)
+
 ## Existing engineering work
 
 - **P1 · Implemented · Show the installed Git revision in Settings.** Check that the seven-character commit and timestamp below the list match the checkout used to build the installed app. [Installed app version spec](specs-overview.md#installed-ios-app-version)

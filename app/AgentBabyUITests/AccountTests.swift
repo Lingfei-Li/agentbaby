@@ -11,6 +11,8 @@ final class AccountTests: XCTestCase {
         app.buttons["Account"].tap()
         XCTAssertTrue(app.secureTextFields["Password"].exists)
         XCTAssertFalse(app.buttons["Sign in"].isEnabled)
+        let expectsAppleSignIn = ProcessInfo.processInfo.environment["AGENTBABY_EXPECT_APPLE_SIGN_IN"] == "YES"
+        XCTAssertEqual(app.buttons["Sign in with Apple"].exists, expectsAppleSignIn)
         app.buttons["Create an account"].tap()
         XCTAssertTrue(app.textFields["Email"].exists)
         XCTAssertFalse(app.buttons["Sign up"].isEnabled)
