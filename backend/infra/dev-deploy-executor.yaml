@@ -552,6 +552,23 @@ Resources:
             Condition:
               StringEquals:
                 aws:ResourceTag/agentbaby:deployment: pip-stream
+          - Sid: TagPipStreamApi
+            Effect: Allow
+            Action: apigateway:PUT
+            Resource: !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F*
+            Condition:
+              StringEquals:
+                aws:RequestTag/agentbaby:deployment: pip-stream
+          - Sid: ReadAndRemovePipStreamApiTags
+            Effect: Allow
+            Action: [apigateway:GET, apigateway:DELETE]
+            Resource: !Sub arn:${AWS::Partition}:apigateway:us-west-2::/tags/arn%3A${AWS::Partition}%3Aapigateway%3Aus-west-2%3A%3A%2Frestapis%2F*
+          - Sid: RollBackNewApiLogs
+            Effect: Allow
+            Action: logs:DeleteLogGroup
+            Resource:
+              - !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-dev/api
+              - !Sub arn:${AWS::Partition}:logs:us-west-2:${AWS::AccountId}:log-group:/agentbaby/agentbaby-dev/api:*
           - Sid: RetireSeparateHttpFunctions
             Effect: Allow
             Action: lambda:DeleteFunction
