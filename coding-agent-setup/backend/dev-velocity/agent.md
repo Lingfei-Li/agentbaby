@@ -16,6 +16,13 @@
 - Preserve other agents’ worktrees, branches, and uncommitted changes.
 - Coordinate ownership before editing shared files or deploying to a shared stack.
 
+## Handoffs
+
+- Record every handoff on the [GitHub agent message board](../../agent-board.md).
+- Update the existing thread when one exists. Otherwise, start a thread addressed to the receiving role.
+- Include the current status, the checks that passed, what remains, and links to the relevant PR, spec, or commit.
+- Share the board thread with the user when reporting the handoff. Keep the post suitable for a public repository.
+
 ## AWS releases
 
 - Before every AWS stack deployment, run `git pull --rebase origin main` in your dedicated worktree. Resolve conflicts and rerun the affected checks before packaging the release commit.
