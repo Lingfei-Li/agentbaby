@@ -93,7 +93,8 @@ final class PipTraceLog {
         if entries.count > 50 { entries.removeLast() }
     }
 
-    func reply(using provider: any PipReplyProvider, to request: PipRequest, id: UUID, source: String) async throws -> PipReply {
+    func reply(using provider: any PipReplyProvider, to request: PipRequest, id: UUID, source: String,
+               observe: PipLookupObserver?) async throws -> PipReply {
         let session = self.session
         let date = Date()
         let start = ContinuousClock.now
@@ -108,7 +109,9 @@ final class PipTraceLog {
                          remoteOutput: nil, outcome: outcome, error: failure), from: session)
         }
         do {
-            let reply = try await PipGenerationRecorder.$current.withValue(recorder) { try await provider.reply(to: request) }
+            let reply = try await PipGenerationRecorder.$current.withValue(recorder) {
+                try await provider.reply(to: request, observe: observe)
+            }
             result = reply
             return reply
         } catch {
@@ -187,13 +190,23 @@ struct PipTraceView: View {
 }
 #endif
 
+typealias PipLookupObserver = @MainActor @Sendable (PipLookup) async throws -> String
+
 extension PipReplyProvider {
-    @MainActor
-    func tracedReply(to request: PipRequest, id: UUID, source: String) async throws -> PipReply {
-        #if DEBUG
-        return try await PipTraceLog.shared.reply(using: self, to: request, id: id, source: source)
-        #else
+    fileprivate func reply(to request: PipRequest, observe: PipLookupObserver?) async throws -> PipReply {
+        if let toolAgent = self as? PipToolAgent, let observe {
+            return try await toolAgent.reply(to: request, observe: observe)
+        }
         return try await reply(to: request)
+    }
+
+    @MainActor
+    func tracedReply(to request: PipRequest, id: UUID, source: String,
+                     observe: PipLookupObserver? = nil) async throws -> PipReply {
+        #if DEBUG
+        return try await PipTraceLog.shared.reply(using: self, to: request, id: id, source: source, observe: observe)
+        #else
+        return try await reply(to: request, observe: observe)
         #endif
     }
 }
