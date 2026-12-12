@@ -19,6 +19,13 @@
 
 ## P1
 
+- **iOS component consistency review · Done**
+  - Inspect the current native app against shared typography, surfaces, interactions, and accessibility specs.
+  - Captured ten states on the dedicated simulator and recorded component owners and completion checks.
+  - Product fixes remain proposed in the review follow-ups below.
+  - [Review and screenshots](reviews/2026-12-12-ios/review.md)
+  - [Design specs](specs.md) · [iOS design engineer](../../ios/design_eng/agent.md)
+
 - **Recover from denied capture permissions · Proposed**
   - Describe the available input. Offer “Type instead” and keep any captured details.
   - Test camera only, microphone only, and both denied.
@@ -42,6 +49,11 @@
   - Save a bottle with an unknown amount. Verify only the count increases.
 
 ## P2
+
+- **iOS design engineer role · Done**
+  - Define native design ownership, review checks, and handoff requirements.
+  - Link the role from the Design agent guide.
+  - [Role guide](../../ios/design_eng/agent.md) · [Design routing](../../coding-agent-setup/design/agent.md#roles)
 
 - **Pip app icon artwork · Done**
   - Check the [icon](../../assets/app-icon.png) at 29, 40, and 60 px.
@@ -150,3 +162,21 @@
 - **P1 · Floating Day date strip · Removed from prototype**
   - Verify Day navigation by swiping or using the arrows.
   - [Design spec](specs.md#timeline-and-handoffs)
+
+## Native iOS review follow-ups · December 12, 2026
+
+- Use the [component review](reviews/2026-12-12-ios/review.md#components-to-update) for evidence, owners, and checks.
+- Keep one shared Design tracker; the report is supporting evidence.
+
+| ID | Priority | Status | Work | Completion check |
+| --- | --- | --- | --- | --- |
+| IOS-D01 | P0 | Proposed | Gate Guide links and guidance controls. | Fresh guest access stays off until a valid local acknowledgment is saved; decline leaves tracking usable. |
+| IOS-D02 | P1 | Proposed | Expand chip and Retry touch targets. | Verify at least 48 × 48 pt with short labels and large text. |
+| IOS-D03 | P1 | Proposed | Unify conversation bubble surfaces. | Match the approved shape and 80% opacity over both themes and photos. |
+| IOS-D04 | P1 | Proposed | Soften Timeline overlap. | Event text no longer competes with the composer; boundary events remain reachable. |
+| IOS-D05 | P1 | Proposed | Use approved reduced-motion stills. | Both capture and home show the matching PNG when Reduce Motion is on. |
+| IOS-D06 | P2 | Needs owner decision | Resolve Chat versus Track naming. | Product and Design agree; visible labels and affected specs match. |
+| IOS-D07 | P1 | Proposed | Keep the theme on Account and pushed pages. | Forest and Dusk continue behind page content and shared controls. |
+| IOS-D08 | P1 | Proposed | Verify Compact Week event access. | Every overlapping event is independently reachable by touch and VoiceOver. |
+| IOS-D09 | P1 | Proposed | Fix bottle draft control contrast. | Measure readable unit, amount, error, and action colors in both themes. |
+| IOS-D10 | P1 | Proposed; extends capture recovery above | Add text or manual fallback in unavailable capture. | Keep details through camera-only, mic-only, and both-unavailable recovery. |
