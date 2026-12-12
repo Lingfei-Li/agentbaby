@@ -4,6 +4,15 @@ import llama
 /// The actor owns the weights. Each generation gets a fresh KV cache and sampler.
 actor LocalPipModel: PipReplyProvider {
     private enum Failure: Error { case unavailable, context, invalidOutput }
+    nonisolated static func diagnosticFailure(_ error: Error) -> HealthDiagnostics.Failure {
+        switch error as? Failure {
+        case .unavailable: .init(kind: .unavailable)
+        case .context: .init(kind: .configuration)
+        case .invalidOutput: .init(kind: .invalidResponse)
+        case nil: .classify(error)
+        }
+    }
+
     private static let modelResourceName = "SmolLM2-360M-Instruct-Q4_K_M"
     private var weights: OpaquePointer?
     private static let initializeBackend: Void = {
@@ -183,6 +192,13 @@ actor LocalPipModel: PipReplyProvider {
 
     private func loadWeights() throws -> OpaquePointer {
         if let weights { return weights }
+        if let span = HealthDiagnostics.turn {
+            return try span.measure(.modelLoad, classify: Self.diagnosticFailure) { try loadColdWeights() }
+        }
+        return try loadColdWeights()
+    }
+
+    private func loadColdWeights() throws -> OpaquePointer {
         guard let url = Bundle.main.url(forResource: Self.modelResourceName, withExtension: "gguf") else { throw Failure.unavailable }
         _ = Self.initializeBackend
         var params = llama_model_default_params()
@@ -196,6 +212,18 @@ actor LocalPipModel: PipReplyProvider {
 
     private func generate(stage: String, system: String, turns: [PipRequest.Turn], limit: Int,
                           choices: [String]? = nil, grammar: String? = nil) throws -> String {
+        try Task.checkCancellation()
+        let model = try loadWeights()
+        if let span = HealthDiagnostics.turn {
+            return try span.measure(.generation, classify: Self.diagnosticFailure) {
+                try generate(model: model, stage: stage, system: system, turns: turns, limit: limit, choices: choices, grammar: grammar)
+            }
+        }
+        return try generate(model: model, stage: stage, system: system, turns: turns, limit: limit, choices: choices, grammar: grammar)
+    }
+
+    private func generate(model: OpaquePointer, stage: String, system: String, turns: [PipRequest.Turn], limit: Int,
+                          choices: [String]?, grammar: String?) throws -> String {
         let contextWindow = 2048
         var output: [UInt8] = []
         #if DEBUG
@@ -212,7 +240,6 @@ actor LocalPipModel: PipReplyProvider {
         }
         #endif
         try Task.checkCancellation()
-        let model = try loadWeights()
         guard let vocab = llama_model_get_vocab(model) else { throw Failure.unavailable }
         var config = llama_context_default_params()
         config.n_ctx = UInt32(contextWindow)

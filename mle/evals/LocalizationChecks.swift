@@ -9,6 +9,32 @@ enum LocalizationChecks {
 
     @MainActor
     static func run(using provider: any PipReplyProvider) async throws {
+        let suite = "language-launch-fixture-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        let originalArguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        defer {
+            defaults.setVolatileDomain(originalArguments, forName: UserDefaults.argumentDomain)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        defaults.setVolatileDomain([
+            AppLocalization.interfacePreference: "es",
+            AppLocalization.speechPreference: "zh-Hant",
+            "unrelated_fixture": "preserved"
+        ], forName: UserDefaults.argumentDomain)
+        AppLocalization.consumeLanguageLaunchOverrides(in: defaults)
+        guard defaults.string(forKey: AppLocalization.interfacePreference) == "es",
+              defaults.string(forKey: AppLocalization.speechPreference) == "zh-Hant",
+              defaults.volatileDomain(forName: UserDefaults.argumentDomain)[AppLocalization.interfacePreference] == nil,
+              defaults.volatileDomain(forName: UserDefaults.argumentDomain)["unrelated_fixture"] as? String == "preserved" else {
+            throw Failure("Language fixtures were not consumed independently.")
+        }
+        defaults.set("zh-Hans", forKey: AppLocalization.interfacePreference)
+        AppLocalization.consumeLanguageLaunchOverrides(in: defaults)
+        guard defaults.string(forKey: AppLocalization.interfacePreference) == "zh-Hans" else {
+            throw Failure("A consumed Spanish launch fixture still locked language selection.")
+        }
+        defaults.setVolatileDomain(originalArguments, forName: UserDefaults.argumentDomain)
+
         let locales: [([String], AppLanguage)] = [
             (["fr-FR", "es-MX", "en"], .spanish), (["zh-CN"], .simplifiedChinese),
             (["zh-SG"], .simplifiedChinese), (["zh-TW"], .traditionalChinese), (["zh-HK"], .traditionalChinese),

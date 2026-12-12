@@ -110,3 +110,17 @@
 - New freeform milk values retain their authored text; older values identical to built-in names have ambiguous origin, while the stored values remain unchanged.
 - No live backend, real account, clinical-content approval, or physical-device verification is claimed by these checks.
 - Track the remaining work in the [Engineering backlog](backlog.md#ios-internationalization).
+
+## Follow-up · Editable language picker
+
+- The installed Spanish preview used `-interface_language es`. The argument domain took priority over later saved choices and kept the interface in Spanish.
+- Consume valid interface and speech launch overrides before views read them. Save them as initial preferences and remove only those override keys.
+- Show the native globe beside App language; retain the existing translated accessible name and independent speech control.
+- Reconcile current main's observability work while retaining locale context, diagnostic spans, bounded traces, and speech-locale selection.
+- The host test verifies that a Spanish launch seed becomes editable, that speech is independent, and that unrelated launch options remain intact.
+- The four language surface tests and Spanish speech fallback passed on the merged Debug build.
+- The focused live-switch test passed from a Spanish launch seed through English, Spanish, Simplified Chinese, and Traditional Chinese. It preserves an unsent draft and verifies independent speech and normal relaunch.
+- The coordinating engineer inspected the captured Settings screen and confirmed the globe and unclipped translated label.
+- Model, capability, Track safety, catalog, and localization checks passed again.
+- Independent Debug health checks passed for redaction, clear races, bounded traces, and storage after integration.
+- Release verification and the final unforced preview handoff are in progress.

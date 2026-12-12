@@ -112,35 +112,57 @@ final class LocalizationTests: XCTestCase {
     @MainActor func testLanguageAndSpeechChoicesSurviveRelaunch() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments += ["-uiTesting", "-AppleLanguages", "(en)"]
+        app.launchArguments += ["-uiTesting", "-AppleLanguages", "(en)", "-interface_language", "es"]
         app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
         app.launch()
+        XCTAssertTrue(app.tabBars.buttons[spanish.settings].waitForExistence(timeout: 10))
+        let draft = app.textFields["homeNote"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 10))
+        draft.tap()
+        draft.typeText("Draft to preserve")
+        app.staticTexts["agentbaby"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         let settings = app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", [english.settings, spanish.settings, simplified.settings, traditional.settings])).firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        let reachable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: settings)
+        XCTAssertEqual(XCTWaiter.wait(for: [reachable], timeout: 5), .completed)
         settings.tap()
         let interface = app.buttons["interfaceLanguagePicker"]
         let speech = app.buttons["speechLanguagePicker"]
+        let initial = XCTAttachment(screenshot: app.screenshot())
+        initial.name = "Spanish Settings with globe and unsent draft"
+        initial.lifetime = .keepAlways
+        add(initial)
+        XCTAssertEqual(app.staticTexts["settingsGuidanceAvailability"].label, spanish.unavailable)
+        tapWhenVisible(interface, in: app)
+        app.buttons["English"].tap()
+        XCTAssertEqual(app.staticTexts["settingsGuidanceAvailability"].label, english.unavailable)
         tapWhenVisible(interface, in: app)
         app.buttons["Español"].tap()
-        XCTAssertTrue(app.tabBars.buttons[spanish.settings].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["settingsGuidanceAvailability"].label, spanish.unavailable)
         tapWhenVisible(speech, in: app)
         app.buttons["繁體中文"].tap()
         tapWhenVisible(interface, in: app)
         app.buttons["简体中文"].tap()
-        XCTAssertTrue(app.tabBars.buttons[simplified.settings].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["settingsGuidanceAvailability"].label, simplified.unavailable)
 
+        XCTAssertEqual(draft.value as? String, "Draft to preserve")
         app.terminate()
+        app.launchArguments.removeLast(2)
         app.launchEnvironment.removeValue(forKey: "RESET_CARE_TEST_DATA")
         app.launch()
         app.tabBars.buttons[simplified.settings].tap()
         XCTAssertTrue(speech.waitForExistence(timeout: 5))
         XCTAssertTrue((speech.value as? String)?.contains("繁體中文") == true || speech.label.contains("繁體中文"))
 
+        tapWhenVisible(interface, in: app)
+        app.buttons["繁體中文"].tap()
+        XCTAssertEqual(app.staticTexts["settingsGuidanceAvailability"].label, traditional.unavailable)
         tapWhenVisible(speech, in: app)
-        app.buttons["跟随应用语言"].tap()
+        app.buttons["跟隨應用程式語言"].tap()
         tapWhenVisible(interface, in: app)
         app.buttons["English"].tap()
-        XCTAssertTrue(app.tabBars.buttons[english.settings].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["settingsGuidanceAvailability"].label, english.unavailable)
     }
 
     @MainActor private func tapWhenVisible(_ element: XCUIElement, in app: XCUIApplication) {

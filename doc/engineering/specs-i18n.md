@@ -14,6 +14,9 @@
 
 - Support English (`en`), Simplified Chinese (`zh-Hans`), Traditional Chinese (`zh-Hant`), and Spanish (`es`).
 - Offer System and each supported interface language in Settings.
+- Show a globe beside the App language label. Keep its accessible name as App language.
+- Apply a language choice immediately without restarting or clearing the current draft.
+- Treat interface and speech launch overrides as initial preferences; consume those overrides before views read them so later menu choices remain editable.
 - Resolve System from the ordered preferred languages using bundle language matching, including Chinese script and regional variants.
 - Use English only when no preferred language matches a supported language.
 - Persist explicit language selection locally and apply it to app-authored text, accessibility, and formatting.
@@ -60,6 +63,7 @@
 | Locale resolution | Spanish regional tags and Chinese script or region tags resolve correctly; unsupported languages follow the ordered supported fallback. |
 | Fresh launch | Chat, tabs, composer, samples, and Settings use one resolved language offline. |
 | Language change | Current UI changes, the choice survives relaunch, and stored care and caregiver text remain unchanged. |
+| Preview language change | Start with Spanish from a launch argument. Switch through English, both Chinese scripts, and Spanish in the running app. Preserve the draft and speech choice. Remove fixture arguments and relaunch; retain the last selected language. |
 | Independent speech | Choose Spanish UI and Traditional Chinese speech. Change the UI and relaunch; speech selection, region, and units stay fixed. Follow interface uses the new language on the next capture. |
 | Core care | Manual entry, save, receipt, correction, recall, and Undo work in all four languages. |
 | Input safety | Questions, negated events, plans, and ambiguous quantities never create unsupported care writes. A diaper check cannot become a change. A sleep duration without an occurrence anchor cannot invent an end time. |

@@ -96,3 +96,15 @@ struct UnavailablePipModel: PipReplyProvider {
     }
 }
 #endif
+
+
+#if DEBUG && targetEnvironment(simulator)
+actor ObservabilityTestModel: PipReplyProvider {
+    func reply(to request: PipRequest) async throws -> PipReply {
+        try await Task.sleep(for: .seconds(1))
+        return .log([PipCareDetails(kind: .diaper, amount: nil, unit: nil, diaper: .wet, minutesAgo: nil,
+                                   milk: nil, side: nil, nursingMinutes: nil)])
+    }
+}
+
+#endif

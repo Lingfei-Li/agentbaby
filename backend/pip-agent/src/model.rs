@@ -29,6 +29,8 @@ pub(crate) enum Model {
     DeepSeekFlash,
     #[serde(rename = "api_deepseek_v4.1_flash_1017")]
     DeepSeekFlash1017,
+    #[serde(rename = "api_deepseek_v4.1_flash_1017_ultrafast")]
+    DeepSeekFlash1017Ultrafast,
     #[serde(rename = "kimi_k3.1_pro")]
     KimiPro,
 }
@@ -38,6 +40,9 @@ impl Model {
         let model_id = match self {
             Self::DeepSeekFlash => "accounts/fireworks/models/deepseek-v4p1-flash",
             Self::DeepSeekFlash1017 => "accounts/fireworks/models/deepseek-v4p1-flash-1017",
+            Self::DeepSeekFlash1017Ultrafast => {
+                "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast"
+            }
             Self::KimiPro => "accounts/fireworks/models/kimi-k3p1-pro",
         };
         json!({

@@ -11,7 +11,7 @@ fingerprint() {
     {
         printf '%s\n' "$(uname -m)" "$(xcodebuild -version)" "${TOOLCHAINS:-default}"
         shasum -a 256 app/AgentBaby.xcodeproj/project.pbxproj app/LocalModel/prepare.sh \
-            app/AgentBaby/{AgentBabyApp,Care,CareDatabase,Localization,LocalizedCareInput,SampleCareWeek}.swift \
+            app/AgentBaby/{AgentBabyApp,Care,CareDatabase,HealthDiagnostics,Localization,LocalizedCareInput,SampleCareWeek}.swift \
             app/AgentBaby/{Localizable,InfoPlist}.xcstrings app/BuildTools/check-localizations.py app/AgentBaby/Pip*.swift app/AgentBaby/DevPip*.swift \
             mle/evals/*.swift mle/evals/*.sh \
             "$resources"/{SmolLM2-360M-Instruct-Q4_K_M.gguf,pip-tools.json,pip-skills.json,sample-care-week.json}

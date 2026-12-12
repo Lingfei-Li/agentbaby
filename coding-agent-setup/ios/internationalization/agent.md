@@ -35,6 +35,8 @@
 - Build with the native gate enabled to check compiler-extracted text.
 - Check Chat, Timeline, manual care, Settings, Account, Developer screens, and error states in each language.
 - Verify language persistence, system-language resolution, relaunch, and language changes without record changes.
+- Change language from Settings in the final installed preview and verify it after a normal relaunch.
+- Leave interactive previews running without language fixture launch arguments.
 - Verify multilingual care input and read-only or negated requests before claiming conversational support.
 - Report simulator evidence separately from physical-device speech, system-provider UI, and translation review.
 - Push changes and update the draft PR with exact results and remaining limits.

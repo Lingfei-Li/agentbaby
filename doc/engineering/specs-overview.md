@@ -192,14 +192,15 @@ flowchart LR
 - The existing HTTP API serves buffered `POST /v1/agent/turns`. The client composes the model input.
 - The server owns provider credentials, the model allowlist, system settings, token limits, and deadlines. The client may select a model from the allowlist.
 - The route is off by default. Enable it only on the `agentbaby-dev` stack in `us-west-2` with `EnablePipAgent=true` and `PipFireworksSecretArn`.
-- Oregon dev stack `agentbaby-dev` runs Pip turns from `30394ad`. Live checks verified Cognito authentication, prompt rejection, exact replay, byte conflicts, account isolation, and `200` responses from all three model selections. [Dev endpoint](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com/v1/agent/turns) · [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
+- Earlier dev verification from `30394ad` covered Cognito authentication, prompt rejection, exact replay, byte conflicts, account isolation, and `200` responses from all three model selections available then. [Dev endpoint](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com/v1/agent/turns) · [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
+- Ultrafast release `c6eec76` reached `UPDATE_COMPLETE` on `agentbaby-dev` in `us-west-2`. Live alias version `3` passed authenticated buffered and streaming inference, exact replay on both transports, model-switch conflict, unknown selector, input screening, missing authentication and health checks. The streaming response contained `delta` and terminal `result` frames. Lambda remained at 2048 MB with provisioned concurrency 1 ready. The synthetic Cognito account was deleted after verification. [Ultrafast release](https://github.com/Lingfei-Li/agentbaby/pull/69)
 
 | Contract | Value |
 | --- | --- |
 | Authentication | HTTPS with `Authorization: Bearer <accessToken>`. Accept the configured Cognito pool and client, or a [guest session token](specs-identity.md) when enabled. Scope turns to the verified Cognito identity or guest installation. |
 | Request | `Content-Type: application/json`. Send a UTF-8 JSON object of at most 16 KiB with `turnId`, `input`, and an optional `model`. The client generates a unique `turnId` of 1–64 ASCII letters, digits, underscores, or hyphens. |
 | Model input | `input` is a client-composed JSON value. The client owns its shape and contents. Strings pass to the model as text. Other JSON values pass as compact JSON text. |
-| Model selector | `api_deepseek_v4.1_flash` uses `accounts/fireworks/models/deepseek-v4p1-flash`. `api_deepseek_v4.1_flash_1017` uses `accounts/fireworks/models/deepseek-v4p1-flash-1017`. `kimi_k3.1_pro` uses `accounts/fireworks/models/kimi-k3p1-pro`. Omission uses `api_deepseek_v4.1_flash` and the same unsuffixed Fireworks model ID. Unknown selectors and null return `400 invalid_request`. |
+| Model selector | `api_deepseek_v4.1_flash` uses `accounts/fireworks/models/deepseek-v4p1-flash`. `api_deepseek_v4.1_flash_1017` uses `accounts/fireworks/models/deepseek-v4p1-flash-1017`. `api_deepseek_v4.1_flash_1017_ultrafast` uses `accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast`. `kimi_k3.1_pro` uses `accounts/fireworks/models/kimi-k3p1-pro`. Omission uses `api_deepseek_v4.1_flash` and the same unsuffixed Fireworks model ID. Unknown selectors and null return `400 invalid_request`. |
 | Result | `200` with `{"turnId":"...","output":"..."}`. The server normalizes the model's text response to `output`. Use `Cache-Control: no-store`. |
 | In progress | `202` with `{"turnId":"..."}` and `Retry-After: 1` when an exact retry arrives during processing. |
 | Error body | `{"turnId":"...","error":{"code":"..."}}`. Set `turnId` to null when the service cannot validate it. Gateway-generated responses may contain only a status and generic message. |
@@ -546,3 +547,21 @@ flowchart LR
 - Record completed replies, lookups, care actions, and successful replays with an execution time and outcome.
 - Mark actions triggered by a caregiver message as reactive. Use proactive for an autonomous model action with no source message.
 - Write reactive journal rows atomically with their reply or care changes. Keep older edit history readable.
+
+## Native iOS observability
+
+- Use the [shared local development bundle ID](https://github.com/Lingfei-Li/agentbaby/blob/main/coding-agent-setup/ios/agent.md#local-development-bundle-id) for local verification. Read the built app's bundle ID for simulator container access and retain the stable `com.agentbaby.ios.health` logging subsystem.
+
+- Keep a fixed-size, process-local buffer of up to 256 health events in Debug and Release. Use an ephemeral operation number assigned by the process to correlate stages. Emit the same fixed fields as local OS log events and signposts.
+- Allow only app-defined operation, stage, outcome and error class values. Allow elapsed milliseconds, trusted numeric system error and HTTP status codes, bounded attempt numbers and retry intervals. Keep paths, private record identifiers, media, transcripts, arbitrary error text, credentials and request bodies out of health events.
+- Record startup directory, database open, migration and initial-read stages. Record failed reads with stable codes even where a caller needs a fallback for display. Propagate real read errors at care-write and inference boundaries. Measure commit separately from in-memory application. Keep transaction rollback and the originating error.
+- Clear both detailed Debug logs after a successful local care reset. Invalidate pending Debug writes from the old sessions. Keep the content-free health events for process diagnosis.
+- Strip URL user info and fragments even when there is no query. Keep only the existing region and locale query fields with their supported formats. Limit activity work by input size, traversal depth and node count before rendering. Keep at most 100 activity entries. Bound general activity details to 32 KiB each. Preserve the exact manual API tester exchanges under the existing [manual testing contract](#manual-ios-api-testing).
+- Bound traces to 50 entries and 64 KiB per entry. Record a size omission when details exceed the limit. Keep both detailed Debug views out of Release.
+- Record turn submission, feedback row appearance, provider execution, cold model load, generation, validation, commit and state application separately. Measure SwiftUI reply row appearance where it occurs. Treat row appearance as a UI observation and use external device measurements for display latency.
+- Record camera and voice permission, readiness, first usable result, failures, interruptions and stop. Bound repeated frame errors. Keep bridge transport classes content-free.
+- Record account and Dev API attempts, status, allowed service classes, retry waits and cancellation. Record Keychain operation and OSStatus without any identifier or value.
+- Read and format database inspection on a background task with its own read-only SQLite connection. Keep a consistent read snapshot during database inspection. Show only a stable failure code in the inspector.
+- Receive native metric and diagnostic reports through MetricKit. Emit numeric totals only. Follow the [local triage runbook](ios-observability-runbook.md) for symbolication and evidence handling.
+- Engineering approved the content-free event schema, independent operation IDs and local retention for this implementation. Coordinate storage with Engineering, model timing with ML Engineering and capture timing with Interaction Mode during review.
+- Run [the observability checks](ios-observability-runbook.md#verification) in Debug and Release. Record simulator and hardware results separately.

@@ -1,6 +1,6 @@
 import Foundation
 
-// Compile with: swiftc -enable-bare-slash-regex app/AgentBaby/{Care,CareDatabase,SampleCareWeek}.swift app/CareStoreTests/MessageEditChecks.swift -o /tmp/message-edit-checks
+// Compile with: swiftc -enable-bare-slash-regex app/AgentBaby/{Care,CareDatabase,HealthDiagnostics,SampleCareWeek}.swift app/CareStoreTests/MessageEditChecks.swift -o /tmp/message-edit-checks
 @main
 struct MessageEditChecks {
     struct Failure: Error { let message: String }

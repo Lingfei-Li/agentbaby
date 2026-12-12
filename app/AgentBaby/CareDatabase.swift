@@ -22,20 +22,30 @@ final class CareDatabase {
         let code: Int32
     }
 
+    static func diagnosticFailure(_ error: Error) -> HealthDiagnostics.Failure {
+        if error is InspectionLimit { return .init(kind: .limit) }
+        if let failure = error as? Failure { return .init(kind: .sqlite, code: Int(failure.code)) }
+        return .classify(error)
+    }
+
     private enum Value {
         case text(String), integer(Int64), real(Double), blob(Data), null
     }
 
     private let connection: OpaquePointer
+    private let readOnly: Bool
+    private var inspectionRows = 0
+    private var inspectionBytes = 0
+    private struct InspectionLimit: Error {}
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-    private static func openConnection(at file: URL) throws -> OpaquePointer {
+    private static func openConnection(at file: URL, readOnly: Bool = false) throws -> OpaquePointer {
         var handle: OpaquePointer?
-        var flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
+        var flags = readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
         #if os(iOS)
-        flags |= SQLITE_OPEN_FILEPROTECTION_COMPLETE
+        if !readOnly { flags |= SQLITE_OPEN_FILEPROTECTION_COMPLETE }
         #endif
         let result = sqlite3_open_v2(file.path, &handle, flags, nil)
         guard result == SQLITE_OK, let handle else {
@@ -45,9 +55,15 @@ final class CareDatabase {
         return handle
     }
 
-    init(file: URL) throws {
-        connection = try Self.openConnection(at: file)
+    init(file: URL, readOnly: Bool = false) throws {
+        connection = try Self.openConnection(at: file, readOnly: readOnly)
+        self.readOnly = readOnly
+        try check(sqlite3_extended_result_codes(connection, 1))
         try check(sqlite3_busy_timeout(connection, 3_000))
+        if readOnly {
+            _ = sqlite3_limit(connection, SQLITE_LIMIT_LENGTH, 512 * 1_024)
+            return
+        }
         try execute("PRAGMA journal_mode = DELETE")
         try execute("PRAGMA synchronous = FULL")
         try execute("PRAGMA secure_delete = ON")
@@ -68,8 +84,8 @@ final class CareDatabase {
         try check(finished)
     }
 
-    func initialize(importLegacy: () throws -> Bool) throws -> Bool {
-        try transaction {
+    func initialize(observing span: HealthDiagnostics.Span? = nil, importLegacy: () throws -> Bool) throws -> Bool {
+        try transaction(observing: span) {
             let version = try read("PRAGMA user_version") { sqlite3_column_int($0, 0) }.first
             if version == 1 {
                 try execute("ALTER TABLE chat ADD COLUMN verified_tracking_reply INTEGER")
@@ -123,14 +139,32 @@ final class CareDatabase {
         }
     }
 
-    func transaction<T>(_ work: () throws -> T) throws -> T {
-        try execute("BEGIN IMMEDIATE")
+    func transaction<T>(observing span: HealthDiagnostics.Span? = nil, readOnly: Bool = false,
+                        _ work: () throws -> T) throws -> T {
+        let begin = readOnly ? "BEGIN" : "BEGIN IMMEDIATE"
+        if let span {
+            try span.measure(.transactionBegin, classify: Self.diagnosticFailure) { try execute(begin) }
+        } else {
+            try execute(begin)
+        }
         do {
             let value = try work()
-            try execute("COMMIT")
+            let start = ContinuousClock.now
+            do {
+                try execute("COMMIT")
+                span?.record(.transaction, .committed, since: start)
+            } catch {
+                span?.record(.transaction, .failed, since: start, failure: Self.diagnosticFailure(error))
+                throw error
+            }
             return value
         } catch {
-            try? execute("ROLLBACK")
+            do {
+                try execute("ROLLBACK")
+                span?.record(.rollback)
+            } catch {
+                span?.record(.rollback, .failed, failure: Self.diagnosticFailure(error))
+            }
             throw error
         }
     }
@@ -369,9 +403,27 @@ final class CareDatabase {
             while true {
                 let result = sqlite3_step(statement)
                 if result == SQLITE_DONE { return rows }
+                if readOnly, result == SQLITE_TOOBIG { throw InspectionLimit() }
                 guard result == SQLITE_ROW else { throw Failure(code: result) }
+                if readOnly { try inspectBudget(statement) }
                 rows.append(try row(statement))
             }
         }
     }
+
+    private func inspectBudget(_ statement: OpaquePointer) throws {
+        try Task.checkCancellation()
+        inspectionRows += 1
+        guard inspectionRows <= 50_000 else { throw InspectionLimit() }
+        var bytes = 0
+        for index in 0..<sqlite3_column_count(statement) {
+            let type = sqlite3_column_type(statement, index)
+            if type == SQLITE_TEXT || type == SQLITE_BLOB {
+                bytes += Int(sqlite3_column_bytes(statement, index))
+            }
+        }
+        inspectionBytes += bytes
+        guard bytes <= 512 * 1_024, inspectionBytes <= 32 * 1_024 * 1_024 else { throw InspectionLimit() }
+    }
+
 }

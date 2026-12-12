@@ -57,6 +57,18 @@ enum AppLocalization {
         selection.flatMap(AppLanguage.init(rawValue:)) ?? AppLanguage.resolve(preferred)
     }
 
+    /// Launch fixtures choose the initial preference without locking the interactive picker.
+    static func consumeLanguageLaunchOverrides(in defaults: UserDefaults = .standard) {
+        var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        for key in [interfacePreference, speechPreference] {
+            guard let selection = arguments[key] as? String else { continue }
+            guard selection == automatic || AppLanguage(rawValue: selection) != nil else { continue }
+            defaults.set(selection, forKey: key)
+            arguments.removeValue(forKey: key)
+        }
+        defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+    }
+
     static var interfaceLanguage: AppLanguage {
         interfaceLanguage(selection: UserDefaults.standard.string(forKey: interfacePreference))
     }
