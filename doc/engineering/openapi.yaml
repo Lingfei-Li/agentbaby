@@ -2469,8 +2469,11 @@ components:
           type: string
           enum:
           - api_deepseek_v4.1_flash
+          - api_deepseek_v4.1_flash_1017
           - kimi_k3.1_pro
-          description: Optional Fireworks model selector. Omit it to use api_deepseek_v4.1_flash (accounts/fireworks/models/deepseek-v4p1-flash).
+          description: >-
+            Optional Fireworks model selector. Omit it to use api_deepseek_v4.1_flash.
+            Select api_deepseek_v4.1_flash_1017 for accounts/fireworks/models/deepseek-v4p1-flash-1017.
       examples:
       - turnId: synthetic-turn-01
         input: Explain how a prism separates white light.
