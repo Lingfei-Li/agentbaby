@@ -25,6 +25,15 @@
 - On a dropped exchange or an invalid or spent challenge, get a fresh challenge and generate a fresh proof. On an expired turn token, renew once and retry the original turn ID and request bytes. Inspect the response body to distinguish a generic gateway denial from `input_rejected`. Keep signed-in and guest retries in their original session type.
 - On `429`, honor `Retry-After` when present. On a missing header or a temporary `503`, use bounded backoff. Keep local Pip available on network loss or attestation failure. During disabled rollout, treat missing guest routes as local-only.
 
+## Native dev verification
+
+- Use **Settings → Developer → Dev API** to send the synthetic sample as a guest or with an existing signed-in session.
+- On a simulator or unsupported device, explain that guest samples require App Attest. Keep local Pip and tracking available.
+- Keep guest challenge and proof exchanges out of the API activity log. Mask guest access tokens on turn requests.
+- Build the iOS Debug scheme with `AGENTBABY_APP_ATTEST=YES AGENTBABY_BUNDLE_ID=com.agentbaby.ios DEVELOPMENT_TEAM=5V6E6Z26D5` and the matching App Attest development provisioning profile.
+- Keep guest requests disabled in the default build so signing teams without the capability can still build and run.
+- Run client checks with stubbed proof generation and transport. Verify first registration and replay across renewal on a development-signed iPhone.
+
 ## API failures
 
 | HTTP | Code | Client action |

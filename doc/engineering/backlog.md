@@ -31,6 +31,8 @@
 
 - **P1 · Client and template prepared, dev activation pending · Sign in with Apple through Cognito.** Enable the Apple provider in Oregon dev. Verify first and repeat sign-in, Hide My Email, Pip access, refresh, and sign-out. [Identity spec](specs-identity.md#sign-in-with-apple-via-cognito)
 
+- **P1 · Backend verified in dev, iOS checked with stubs · Guest cloud inference for iOS dev.** Test Apple registration, assertion renewal, and same-turn replay on a physical iPhone with an App Attest development profile. [Native checks](specs-identity.md#native-dev-verification) · [Live backend checks](specs-identity.md#oregon-dev-release)
+
 ## Existing engineering work
 
 - **P1 · Implemented · Show the installed Git revision in Settings.** Check that the seven-character commit and timestamp below the list match the checkout used to build the installed app. [Installed app version spec](specs-overview.md#installed-ios-app-version)
@@ -54,8 +56,6 @@
 - **P1 · Verified locally · Fill the native sample database around the reset time.** Checked linked rows in every SQLite table, timestamps across midnight, and all Database collections on the simulator. [Sample reset spec](specs-overview.md#native-sample-calendar)
 
 - **P1 · Verified locally · Bring data inspection links up to Developer.** The simulator checked direct navigation to Database, File storage, and App Preferences. [Developer settings spec](specs-overview.md#on-device-data-inspection)
-
-- **P1 · Backend verified in dev, physical-device registration pending · Guest cloud inference for iOS dev.** Live checks covered guest assertions, token renewal, ordinary and structured prompts, replay, input rejection, and account route isolation using a synthetic enrolled key. Verify Apple registration with a signed physical-device build. [Identity spec](specs-identity.md#oregon-dev-release)
 
 - **P1 · Verified in dev · Use the unsuffixed DeepSeek default.** Omitted and explicit DeepSeek selectors returned `200`, and exact replay preserved the response. [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/23)
 

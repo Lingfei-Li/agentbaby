@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-// Build with swiftc -DDEBUG app/AgentBaby/{DevPipAPI,DevAPITestRequest,DebugActivityLog}.swift app/DevAPITests/ContractChecks.swift -o /tmp/dev-api-checks
+// Build with swiftc -DDEBUG app/AgentBaby/{DevPipAPI,DevAPITestRequest,GuestPipSession,DebugActivityLog}.swift app/DevAPITests/{ContractChecks,GuestChecks}.swift -o /tmp/dev-api-checks
 @main
 struct ContractChecks {
     struct Failed: Error { let reason: String }
@@ -157,6 +157,7 @@ struct ContractChecks {
             catch DevPipError.invalidResponse { try check(tampered, "rejected valid bundle") }
         }
         print("Passed manual requests, fixture, replay, error, cancellation, manifest and digest checks.")
+        try await checkGuestIdentity()
 
         if CommandLine.arguments.contains("--live") {
             let live = DevPipAPI()

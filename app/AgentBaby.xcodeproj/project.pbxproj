@@ -227,6 +227,11 @@
 			baseConfigurationReferenceAnchor = A00000000000000000000004 /* AgentBaby */;
 			baseConfigurationReferenceRelativePath = Build.xcconfig;
 			buildSettings = {
+				AGENTBABY_APP_ATTEST = NO;
+				AGENTBABY_APP_ATTEST_ENTITLEMENTS_YES = AgentBaby/AppAttest.entitlements;
+				AGENTBABY_APP_ATTEST_FLAGS_YES = AGENTBABY_APP_ATTEST;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(AGENTBABY_APP_ATTEST_ENTITLEMENTS_$(AGENTBABY_APP_ATTEST))";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphoneos*]" = "$(inherited) $(AGENTBABY_APP_ATTEST_FLAGS_$(AGENTBABY_APP_ATTEST))";
 				DEVELOPMENT_TEAM = 5672L74FQG;
 				AGENTBABY_BUNDLE_ID = agentbaby.cslilingfei.gmail.com;
 			};
