@@ -20,6 +20,8 @@
 
 ## Existing engineering work
 
+- **P1 · Prepared, awaiting Google credentials · Google login through Cognito Hosted UI.** Enable the provider after the Google Web OAuth client and stored secret are supplied. Verify Amplify sign-in, refresh, cancellation, and password-account continuity. [Identity spec](specs-identity.md#google-login-with-amplify-swift)
+
 - **P1 · Installer verified · Prepare the AgentBaby Cloud environment for new agents.** Verified two installer runs, AWS MCP startup, and GitHub access from Cloud. Check Superpowers and root-to-role onboarding in a fresh task after republishing. [Cloud onboarding spec](specs-overview.md#cloud-agent-onboarding)
 
 - **P1 · Backend verified in dev, physical-device registration pending · Guest cloud inference for iOS dev.** Live checks covered guest assertions, token renewal, ordinary and structured prompts, replay, input rejection, and account route isolation using a synthetic enrolled key. Verify Apple registration with a signed physical-device build. [Identity spec](specs-identity.md#oregon-dev-release)
