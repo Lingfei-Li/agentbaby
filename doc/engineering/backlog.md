@@ -38,6 +38,8 @@
 
 - **P1 · End-to-end verified by user · Google login through Cognito Hosted UI.** Backend live checks passed, and the user confirmed successful end-to-end integration on December 12, 2026. Device and build details were not supplied. [Identity contract](specs-identity.md#google-dev-release-verification)
 
+- **P1 · Proposed · Use a branded URL for Google sign-in.** Confirm an AgentBaby-owned domain, configure the Cognito custom domain and Google redirect, and update the iOS login host. Verify that Google displays the branded hostname and sign-in returns to Account. [Identity spec](specs-identity.md#google-login-with-amplify-swift) · [Cognito custom domain](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-add-custom-domain.html)
+
 - **P1 · Verified locally · Export the local SQLite database from File storage.** Saved a snapshot through Files on the simulator and checked SQLite integrity and isolation from the live database. [Developer settings spec](specs-overview.md#on-device-data-inspection)
 
 - **P1 · Installer verified · Prepare the AgentBaby Cloud environment for new agents.** Verified two installer runs, AWS MCP startup, and GitHub access from Cloud. Check Superpowers and root-to-role onboarding in a fresh task after republishing. [Cloud onboarding spec](specs-overview.md#cloud-agent-onboarding)
