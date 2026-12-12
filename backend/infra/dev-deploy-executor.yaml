@@ -527,6 +527,24 @@ Resources:
             Resource:
               - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-ApiFunction-*
               - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-ApiFunction-*:*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-PipGuestAuthorizerFunction-*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-PipGuestAuthorizerFunction-*:*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-GuestIdentityFunction-*
+              - !Sub arn:${AWS::Partition}:lambda:us-west-2:${AWS::AccountId}:function:agentbaby-dev-GuestIdentityFunction-*:*
+          - Sid: CreateNamedPipStreamApi
+            Effect: Allow
+            Action: apigateway:POST
+            Resource: !Sub arn:${AWS::Partition}:apigateway:us-west-2::/restapis
+            Condition:
+              StringEquals:
+                apigateway:Request/ApiName: agentbaby-dev-pip-stream
+          - Sid: ManageTaggedPipStreamApi
+            Effect: Allow
+            Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE]
+            Resource: !Sub arn:${AWS::Partition}:apigateway:us-west-2::/restapis/*
+            Condition:
+              StringEquals:
+                aws:ResourceTag/agentbaby:deployment: pip-stream
           - Sid: RetireSeparateHttpFunctions
             Effect: Allow
             Action: lambda:DeleteFunction
