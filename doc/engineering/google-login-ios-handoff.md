@@ -11,12 +11,12 @@
 
 - PR #32 merged the opt-in Cognito Google configuration and identity contract. [Configuration PR](https://github.com/Lingfei-Li/agentbaby/pull/32)
 - The earlier Google iOS OAuth client was deleted. The replacement Web client is `464368193654-mhl1rd7irojvmsvo9vpmsdooejnkadnn.apps.googleusercontent.com`.
-- The supplied secret ARN is `arn:aws:secretsmanager:us-west-2:023840373516:secret:agentbaby-dev/google-oauth-UAI1y8`. Backend activation is awaiting the scoped IAM access and the release.
-- Created and verified the Cognito domain on the existing pool on December 12, 2026. Domain status is `ACTIVE`. Google federation is still disabled.
+- The supplied secret ARN is `arn:aws:secretsmanager:us-west-2:023840373516:secret:agentbaby-dev/google-oauth-UAI1y8`. Google federation is enabled on Oregon dev.
+- Created and verified the Cognito domain on the existing pool on December 12, 2026. Domain status is `ACTIVE`.
 - The follow-up release PR adds a read-only preflight and explicit secret-version handling. Its checks cover configuration failures and the live pool, client, authorizer, and domain. [Release PR](https://github.com/Lingfei-Li/agentbaby/pull/35)
-- The current source principal was denied the deployment-role IAM update and secret metadata read. An authorized IAM operator must apply the [Cognito lifecycle permissions](specs-identity.md#dev-cognito-lifecycle-permissions), grant exact-secret access to the execution role, and grant metadata read to the preflight profile.
+- Scoped deployment and metadata permissions are applied. The dev stack reached `UPDATE_COMPLETE` after enabling Google. [Backend verification](specs-identity.md#google-dev-release-verification)
 - Use stack outputs from the completed release to confirm the domain before live Google testing.
-- iOS can prepare package setup, callback registration, the Account façade, and tests with stubbed sessions while backend activation is pending.
+- iOS Integration can implement the Amplify flow and test against the live dev provider. Backend checks confirmed the redirect to Google, password-session continuity, and API authorization. Google user consent and code exchange remain unverified.
 
 | Setting | Integration value |
 | --- | --- |

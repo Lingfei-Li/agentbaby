@@ -62,7 +62,7 @@
 ## Google login with Amplify Swift
 
 - Use Cognito Hosted UI through Amplify Swift and `AWSCognitoAuthPlugin`. The plugin presents `ASWebAuthenticationSession`. Configure the plugin and Amplify once at app startup.
-- The backend configuration is prepared with `EnableGoogleLogin=false` by default. The dev Cognito prefix domain exists. The Google Web OAuth client and Secrets Manager ARN are supplied. The deployment role has scoped grants for activation. Live Google login is pending deployment and iOS integration.
+- Google federation is enabled on Oregon dev. The template defaults to `EnableGoogleLogin=false` for an unconfigured release. iOS integration and a real Google user's consent and code exchange remain pending.
 - [Amplify Swift social sign-in](https://docs.amplify.aws/swift/build-a-backend/auth/add-social-provider/)
 
 ### Google and Cognito configuration
@@ -105,6 +105,17 @@
 | --- | --- | --- |
 | `cognito-idp:CreateIdentityProvider`, `cognito-idp:DescribeIdentityProvider`, `cognito-idp:UpdateIdentityProvider`, `cognito-idp:DeleteIdentityProvider`, `cognito-idp:ListIdentityProviders`, `cognito-idp:CreateUserPoolDomain`, `cognito-idp:UpdateUserPoolDomain`, `cognito-idp:DeleteUserPoolDomain` | `arn:aws:cognito-idp:us-west-2:023840373516:userpool/us-west-2_g1rR32zyo` | |
 | `cognito-idp:DescribeUserPoolDomain` | `*` | `StringEquals` on `aws:RequestedRegion` to `us-west-2`. This read does not support resource-level permissions. |
+
+### Google dev release verification
+
+- Activated Google federation from backend commit `efabfe3` on December 12, 2026. The `agentbaby-dev` stack reached `UPDATE_COMPLETE`. [Release PR](https://github.com/Lingfei-Li/agentbaby/pull/35)
+- The reviewed change set added `GoogleIdentityProvider` and updated the existing mobile app client in place. Reused the active domain with `CreateCognitoDomain=false`.
+- Attached the scoped managed deployment policy directly through IAM because the execution role had reached its inline-policy size limit.
+- Converted the stored plaintext Google secret into the required `clientSecret` JSON field without changing the credential. Pinned secret version `e0d67fab-d8db-4137-8745-7b31289b634e`. Removed temporary secret repair permissions after the conversion.
+- Verified the existing public client, Google provider and attribute mappings, authorization-code grant, and exact iOS callback URLs.
+- A PKCE authorization request returned a redirect to Google with the supplied Web client ID and Cognito `/oauth2/idpresponse` URI.
+- Live password sign-in, refresh, account API authorization, model inference, and ID-token rejection passed. Public health, manifest, guest challenge, and missing-auth rejection checks passed.
+- Removed the disposable Cognito test account after verification. A real Google tester must still complete consent, code exchange, refresh, and sign-out through the native iOS integration.
 
 ### iOS account behavior
 
