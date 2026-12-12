@@ -14,7 +14,19 @@ final class AccountTests: XCTestCase {
         app.buttons["Create an account"].tap()
         XCTAssertTrue(app.textFields["Email"].exists)
         XCTAssertFalse(app.buttons["Sign up"].isEnabled)
-        app.buttons["Back to sign in"].tap()
+        let username = app.textFields["Username"]
+        username.tap()
+        username.typeText("signup-test")
+        let email = app.textFields["Email"]
+        email.tap()
+        email.typeText("signup-test@example.invalid")
+        let password = app.secureTextFields["Password"]
+        password.tap()
+        password.typeText("Aa1!x")
+        XCTAssertFalse(app.buttons["Sign up"].isEnabled)
+        password.typeText("yz9")
+        XCTAssertTrue(app.buttons["Sign up"].isEnabled)
+        app.buttons["Back to sign in"].tapAfterDismissingKeyboard(in: app)
         XCTAssertFalse(app.textFields["Email"].exists)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Account sign in"

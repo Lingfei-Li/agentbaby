@@ -63,7 +63,7 @@
 
 - **P1 · Implemented · iOS dev API client.** Live public calls and simulator checks passed. Stubbed tests cover retries and cancellation. Authenticated live verification needs a dev Cognito access token. See the [native dev API checks](specs-overview.md#ios-dev-api-verification).
 
-- **P1 · Implemented · Native account flow.** Verify the Settings entry point and form. Live sign-up and sign-in require the Cognito template rollout. [Account checks](specs-overview.md#native-account-flow)
+- **P1 · Verified in dev · Restore native account signup.** Cognito accepted signup and requested email verification. Unconfirmed sign-in failed. A confirmed disposable account signed in and reached the gateway. Verify actual email receipt and the signup form in an iOS build. [Account checks](specs-overview.md#native-account-flow)
 
 - **P1 · Implemented · Reveal newly logged events on Timeline.** Check that the Day grid opens near the newly saved event. [Timeline spec](../design/specs.md#timeline-and-handoffs)
 

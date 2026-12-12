@@ -526,8 +526,8 @@ Resources:
     Properties:
       UserPoolName: !Sub ${AWS::StackName}-accounts
       AdminCreateUserConfig:
-        AllowAdminCreateUserOnly: !If [DevelopmentDeployment, true, false]
-      AutoVerifiedAttributes: !If [DevelopmentDeployment, !Ref AWS::NoValue, [email]]
+        AllowAdminCreateUserOnly: false
+      AutoVerifiedAttributes: [email]
       UsernameConfiguration:
         CaseSensitive: false
   EnrollmentUserPoolClient:
@@ -540,10 +540,7 @@ Resources:
       GenerateSecret: false
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
-      ExplicitAuthFlows: !If
-        - DevelopmentDeployment
-        - [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
-        - [ALLOW_USER_SRP_AUTH, ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       AccessTokenValidity: 15
       TokenValidityUnits:
         AccessToken: minutes
