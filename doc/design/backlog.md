@@ -2,6 +2,12 @@
 
 ## Current design work
 
+- **P1 · Review the iOS welcome screen · Reviewed; changes requested**
+  - Reviewed the supplied Forest and Dusk screenshots and PR #55 at `988da2bd` as Principal Designer.
+  - Requested readable Forest primary text and stronger Dusk permission text before shipping.
+  - Keep native verification assigned to iOS Design Engineering.
+  - [Decision, evidence, and completion checks](reviews/ios-welcome/principal-review.md).
+
 - **P1 · Review rendered Chat and Timeline · Done in prototype**
   - Check hierarchy, readability, touch targets, and one-handed use in the current prototype.
   - Check phone and desktop layouts, large text, light and dark themes, and keyboard focus.
@@ -224,3 +230,14 @@
 - [First-five implementation checks and remaining coverage](reviews/2026-12-12-first-five/verification.md) apply to IOS-D01 through IOS-D05.
 
 - [Remaining-task implementation checks and coverage limits](reviews/2026-12-12-remaining/verification.md) apply to IOS-D06 through IOS-D10.
+
+## Welcome screen review follow-ups
+
+- Use the [Principal Designer review](reviews/ios-welcome/principal-review.md) for evidence and the reviewed commit.
+- Keep the implementation and response on [PR #55](https://github.com/Lingfei-Li/agentbaby/pull/55).
+
+| ID | Priority | Status | Owner | Work | Completion check |
+| --- | --- | --- | --- | --- | --- |
+| IOS-W01 | P1 | Requested before shipping | iOS Chat Engineering | Fix Forest primary-button text contrast. | Use an explicit readable label color and provide an updated screenshot with at least 4.5:1 text contrast. |
+| IOS-W02 | P2 | Requested before shipping | iOS Chat Engineering with iOS Design Engineering | Strengthen Dusk permission explanations. | Measure at least 4.5:1 at both body-text positions and preserve readable Forest text. |
+| IOS-W03 | P1 | Pending native verification | iOS Design Engineering | Check welcome accessibility and permission recovery. | Record large-text and VoiceOver results, denial paths, draft preservation through Settings, and separate simulator and iPhone coverage. |
