@@ -91,7 +91,7 @@ struct PipCapabilityCatalogView: View {
                 ContentUnavailableView("Catalog unavailable", systemImage: "exclamationmark.triangle")
             }
         }
-        .navigationTitle(Text(kind.title))
+        .navigationTitle(Text(kind.title)).modifier(ThemedPage())
     }
 
     private func capabilities(_ entries: [PipCapabilityCatalog.Capability]) -> some View {

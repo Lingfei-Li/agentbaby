@@ -165,7 +165,7 @@ struct CareHome: View {
             tab = destination
         })) {
             captureHome
-                .tabItem { Label("Track", systemImage: "bubble.left") }
+                .tabItem { Label("Chat", systemImage: "bubble.left") }
                 .tag(Tab.track)
             timelinePage
                 .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -251,6 +251,7 @@ struct CareHome: View {
                                     NavigationLink("Traces") { PipTraceView() }.frame(minHeight: 48)
                                 }
                                 .navigationTitle("LLM")
+                                .modifier(ThemedPage())
                             }.frame(minHeight: 48)
                             NavigationLink("Activity Log") { DebugActivityView() }.frame(minHeight: 48)
                             NavigationLink("Data Inspector") { DataInspector(store: store, reset: resetSampleData) }
@@ -258,6 +259,7 @@ struct CareHome: View {
                             NavigationLink("Dev API") { DevPipView(account: account) }.frame(minHeight: 48)
                         }
                         .navigationTitle("Developer")
+                        .modifier(ThemedPage())
                     }.frame(minHeight: 48)
                     #endif
                 }
@@ -414,6 +416,7 @@ struct CareHome: View {
                             route = nil
                             beginCapture()
                             captureBatch.hear(sampleWords)
+                            voiceCue = sampleWords
                         }
                     case .personalization: ChatPersonalization(store: store) { profileName = store.profile.name ?? ""; route = .profile }
                     }
@@ -773,6 +776,10 @@ struct CareHome: View {
             pipIdentity()
             bubble { Text("Speak or show me a care item. I’ll pick out the details for you to confirm.").font(CareTypography.headline) }
             Text(cameraLabel).font(CareTypography.caption)
+            ViewThatFits(in: .horizontal) {
+                HStack { captureRecoveryActions }
+                VStack { captureRecoveryActions }
+            }
             Spacer()
             ScrollView {
                 if !pendingCapture.entries.isEmpty {
@@ -825,6 +832,30 @@ struct CareHome: View {
         .environment(\.colorScheme, .dark)
     }
 
+    @ViewBuilder private var captureRecoveryActions: some View {
+        action("Type instead", icon: "keyboard") { recoverCapture(typing: true) }
+            .accessibilityIdentifier("captureTypeInstead")
+        action("Manual entry", icon: "square.and.pencil") { recoverCapture(typing: false) }
+            .accessibilityIdentifier("captureManualEntry")
+    }
+
+    private func recoverCapture(typing: Bool) {
+        let entries = pendingCapture.entries
+        let words = voice.transcript.isEmpty ? voiceCue : voice.transcript
+        endCapture()
+        if !words.isEmpty {
+            text = text.isEmpty || text == words ? words : text + "\n" + words
+        }
+        if !entries.isEmpty {
+            openReview(entries)
+            if typing { route = .editDraft }
+        } else if typing {
+            composing = true
+        } else {
+            route = .manual
+        }
+    }
+
     private func beginCapture() {
         stopReply()
         tab = .track
@@ -860,8 +891,10 @@ struct CareHome: View {
         } catch { feedback = "Couldn’t save. Your draft is still here." }
     }
 
+    private var reviewingCare: Bool { reviewing != nil || (!drafts.isEmpty && !collapsedReview) }
+
     private var nextPromptKey: String? {
-        guard showSuggestions else { return nil }
+        guard showSuggestions, !reviewingCare else { return nil }
         let key: String
         if let start = store.napStart {
             key = "nap-\(start.timeIntervalSinceReferenceDate)"
@@ -872,7 +905,7 @@ struct CareHome: View {
     }
 
     private var showsProfilePrompt: Bool {
-        !deferredProfile && store.showProfilePrompt && !store.unavailable
+        !reviewingCare && !deferredProfile && store.showProfilePrompt && !store.unavailable
     }
 
     @ViewBuilder private func promptStrip(width: CGFloat) -> some View {
@@ -948,7 +981,7 @@ struct CareHome: View {
         VStack(alignment: .leading, spacing: 2, content: content)
             .font(CareTypography.body).fixedSize(horizontal: false, vertical: true).padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .modifier(TrackBubbleSurface())
-            .environment(\.colorScheme, .light)
+            .modifier(CareReviewStyle())
     }
 
     private func bubbleActions<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -1456,6 +1489,7 @@ struct CareHome: View {
                         ForEach(snapshot.checkIns) { check in Text(check.title + " · " + check.due.formatted()) }
                     }
                 }.accessibilityIdentifier("handoffSnapshotDetails")
+                .modifier(ThemedPage())
                 .navigationTitle("Caregiver handoff")
                 .toolbar { Button("Done") { selectedSnapshot = nil } }
             }
@@ -1575,7 +1609,7 @@ struct CareHome: View {
                     voice.start()
                 }
             }
-            if let inputFeedback { Text(inputFeedback).foregroundStyle(.secondary) }
+            if let inputFeedback { Text(inputFeedback).foregroundStyle(CareReviewPalette.error) }
             action(drafts.count == 1 ? "Confirm entry" : "Confirm all entries", icon: "checkmark", primary: true) {
                 guard !drafts.isEmpty else { return }
                 guard let entries = validatedDrafts() else { return }
@@ -1630,6 +1664,9 @@ struct CareHome: View {
     @ViewBuilder private var editDraft: some View {
         if drafts.indices.contains(selectedDraft) {
             editor(draftBinding(for: drafts[selectedDraft]))
+                .padding(16)
+                .background(Color(red: 251 / 255, green: 251 / 255, blue: 245 / 255), in: .rect(cornerRadius: 20))
+                .modifier(CareReviewStyle())
             action("Done", icon: "checkmark", primary: true) { route = nil; collapsedReview = false }
         }
     }
@@ -1691,7 +1728,10 @@ struct CareHome: View {
             switch entry.wrappedValue.kind {
             case .bottle:
                 let id = entry.wrappedValue.id
-                TextField("Amount", text: Binding(get: { amountInputs[id, default: ""] }, set: { amountInputs[id] = $0 }))
+                Text("Amount consumed").font(CareTypography.captionBold)
+                TextField("Amount", text: Binding(get: { amountInputs[id, default: ""] }, set: { amountInputs[id] = $0 }),
+                          prompt: Text("Optional").foregroundStyle(CareReviewPalette.secondary))
+                    .accessibilityLabel("Amount")
                     .keyboardType(.decimalPad).monospacedDigit()
                     .textFieldStyle(.roundedBorder)
                     .frame(minHeight: 48)

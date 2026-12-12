@@ -86,12 +86,12 @@ struct DataInspector: View {
                         .accessibilityValue(Text(llmInferenceModel.label))
                         .accessibilityIdentifier("inspectorPreference-\(AppPreference.llmInferenceModel)")
                     }
-                    .navigationTitle("App Preferences")
+                    .navigationTitle("App Preferences").modifier(ThemedPage())
                 }
                 .frame(minHeight: 48)
             }
         }
-        .navigationTitle("Data Inspector")
+        .navigationTitle("Data Inspector").modifier(ThemedPage())
     }
 
     private func storeLabel(_ title: LocalizedStringResource, file: LocalizedStringResource) -> some View {
@@ -230,7 +230,7 @@ private struct FileStorageInspector: View {
                     }
                 }
             }
-        }.navigationTitle("File storage")
+        }.navigationTitle("File storage").modifier(ThemedPage())
     }
 
     private func fileLabel(_ file: InspectorFile, titled title: LocalizedStringResource? = nil) -> some View {
@@ -276,7 +276,7 @@ private struct CareLedgerInspector: View {
                     }
                 }
             }
-        }.navigationTitle("Database")
+        }.navigationTitle("Database").modifier(ThemedPage())
     }
 }
 
@@ -286,7 +286,7 @@ private struct InspectorCollectionReader: View {
 
     var body: some View {
         InspectorReader(load: load) { InspectorPage(collection: $0) }
-            .navigationTitle(Text(title))
+            .navigationTitle(Text(title)).modifier(ThemedPage())
     }
 }
 
@@ -364,7 +364,7 @@ private struct InspectorPage: View {
                     }
                 }
             }
-        }.navigationTitle(Text(collection.title))
+        }.navigationTitle(Text(collection.title)).modifier(ThemedPage())
     }
 }
 
@@ -396,7 +396,7 @@ private struct InspectorRecordDetail: View {
                     unavailable
                 }
             }
-        }.navigationTitle(Text(record.title))
+        }.navigationTitle(Text(record.title)).modifier(ThemedPage())
     }
 
     private var unavailable: some View {

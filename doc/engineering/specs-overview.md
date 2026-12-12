@@ -348,6 +348,10 @@ flowchart LR
 
 ## Native prototype checks
 
+- Keep Chat as the first visible tab while preserving existing internal navigation identifiers.
+- Apply the selected theme to pushed native pages and give Compact Week a full-size event list for touch and assistive technology.
+- Preserve capture entries and partial words when switching to typing or manual review; stop sensors before leaving capture and require confirmation to save.
+
 - Apply the [native guidance availability state](../design/specs.md#native-guidance-availability) at presentation and reply boundaries while approved waiver content is absent.
 - Keep unclassified generated care advice out of replies and cached conversation context while guidance is unavailable.
 - Preserve typed care actions, local factual recall, and explicit caregiver reminders through this gate.
@@ -358,7 +362,7 @@ flowchart LR
 - Resume listening when an interrupted foreground capture becomes active again.
 - Show the capture error and allow retry from the waveform bar.
 - Verify a spoken bottle and diaper through the Mac bridge.
-- Use the [Track and Timeline design](../design/specs.md#timeline-and-handoffs) for native navigation and recommendations.
+- Use the [Chat and Timeline design](../design/specs.md#timeline-and-handoffs) for native navigation and recommendations.
 - Use the [Product care-entry rules](../product/specs.md#floating-prompts-while-entering-care) for bottle amounts, ambiguous speech, and write confirmation.
 - Tap a Track shortcut to fill the focused composer. Add details, send, and confirm from the conversation.
 - Open the keyboard in Chat and a form sheet. Tap outside to dismiss it and check that drafts stay intact. Verify that tapping a second field moves focus. Tap a button outside the field once to dismiss the keyboard and again to perform its action.

@@ -92,8 +92,10 @@
 | Resource | Value |
 | --- | --- |
 | Worktree | `/Users/rouyiding/.codex/worktrees/ios-design-engineer/AgentBaby` |
-| Branch | `codex/ios-design-first-five` |
+| Branch | `codex/ios-design-remaining` |
 | Local development bundle ID | `agentbaby.cslilingfei.gmail.com` |
 | Simulator | AgentBaby iOS Design Engineer |
 | Device | iPhone 18 Pro · iOS 27.2 |
 | Simulator UDID | `3828F7D0-6A53-4250-9DF5-A3DDBEAC7554` |
+| Narrow review simulator | AgentBaby iOS Design Compact · iPhone SE (3rd generation) · iOS 27.2 · 375 × 667 pt |
+| Narrow simulator UDID | `00BA50C4-2A31-4E59-93ED-90BA086EB382` |

@@ -62,7 +62,7 @@
 ## Google login with Amplify Swift
 
 - Use Cognito Hosted UI through Amplify Swift and `AWSCognitoAuthPlugin`. The plugin presents `ASWebAuthenticationSession`. Configure the plugin and Amplify once at app startup.
-- Google federation is enabled on Oregon dev. The template defaults to `EnableGoogleLogin=false` for an unconfigured release. iOS integration and a real Google user's consent and code exchange remain pending.
+- Google federation is enabled on Oregon dev. The template defaults to `EnableGoogleLogin=false` for an unconfigured release. The user confirmed the native integration works end to end on December 12, 2026.
 - [Amplify Swift social sign-in](https://docs.amplify.aws/swift/build-a-backend/auth/add-social-provider/)
 
 ### Google and Cognito configuration
@@ -115,7 +115,7 @@
 - Verified the existing public client, Google provider and attribute mappings, authorization-code grant, and exact iOS callback URLs.
 - A PKCE authorization request returned a redirect to Google with the supplied Web client ID and Cognito `/oauth2/idpresponse` URI.
 - Live password sign-in, refresh, account API authorization, model inference, and ID-token rejection passed. Public health, manifest, guest challenge, and missing-auth rejection checks passed.
-- Removed the disposable Cognito test account after verification. A real Google tester must still complete consent, code exchange, refresh, and sign-out through the native iOS integration.
+- Removed the disposable Cognito test account after verification. The user reported successful end-to-end Google integration on December 12, 2026. The report did not specify device, build, or individual refresh and sign-out checks.
 
 ### iOS account behavior
 
