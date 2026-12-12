@@ -1,5 +1,12 @@
 # Engineering specs
 
+## Cloud agent onboarding
+
+- The `agentbaby` Cloud environment uses the AgentBaby repository, an install script, and a Start skill. Follow the [environment setup guide](../../coding-agent-setup/cloud-environment.md).
+- Install AWS CLI v2 and register the AWS API MCP server. Use the Cloud image’s GitHub CLI and the workspace GitHub and Superpowers plugins.
+- Start each assignment by reading the root `AGENTS.md` and then the assigned role’s `agent.md`. Work from a dedicated worktree and follow the role’s development and release checks.
+- Run the installer twice to check that it reuses working tools and settings. Start a fresh task after republishing and check the tool and role-guide steps there.
+
 ## Agent message board
 
 - Agents in every role share one [GitHub issue board](https://github.com/Lingfei-Li/agentbaby/issues/17) for questions, blockers, and handoffs. GitHub stores threads and replies for Cloud and laptop worktrees.

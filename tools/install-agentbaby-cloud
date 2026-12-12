@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $(uname -s) != Linux ]]; then
+    printf 'This installer runs on the AgentBaby Linux Cloud environment.\n' >&2
+    exit 1
+fi
+
+bin_dir="$HOME/.local/bin"
+aws_install_dir="$HOME/.local/aws-cli"
+mkdir -p "$bin_dir"
+export PATH="$bin_dir:$PATH"
+
+for tool in codex curl gh unzip uv; do
+    if ! command -v "$tool" >/dev/null; then
+        printf 'AgentBaby Cloud setup needs %s on PATH.\n' "$tool" >&2
+        exit 1
+    fi
+done
+
+if ! command -v aws >/dev/null || [[ $(aws --version 2>/dev/null) != aws-cli/2.* ]]; then
+    case $(uname -m) in
+        x86_64) aws_arch=x86_64 ;;
+        aarch64|arm64) aws_arch=aarch64 ;;
+        *) printf 'AWS CLI v2 has no installer for this architecture.\n' >&2; exit 1 ;;
+    esac
+    download_dir=$(mktemp -d)
+    trap 'rm -rf -- "$download_dir"' EXIT
+    curl --fail --silent --show-error --location --retry 3 \
+        "https://awscli.amazonaws.com/awscli-exe-linux-$aws_arch.zip" \
+        --output "$download_dir/awscli.zip"
+    unzip -q "$download_dir/awscli.zip" -d "$download_dir"
+    install_args=(--install-dir "$aws_install_dir" --bin-dir "$bin_dir")
+    if [[ -d $aws_install_dir/v2 ]]; then
+        install_args+=(--update)
+    fi
+    "$download_dir/aws/install" "${install_args[@]}"
+fi
+
+aws_mcp="$bin_dir/awslabs.aws-api-mcp-server"
+if [[ ! -x $aws_mcp ]]; then
+    UV_TOOL_BIN_DIR="$bin_dir" uv tool install awslabs.aws-api-mcp-server
+fi
+
+if ! codex mcp get aws-api >/dev/null 2>&1; then
+    codex mcp add aws-api \
+        --env AWS_REGION=us-west-2 \
+        --env READ_OPERATIONS_ONLY=true \
+        --env AWS_API_MCP_TELEMETRY=false \
+        -- "$aws_mcp"
+fi
+
+aws --version
+codex mcp get aws-api >/dev/null
+gh --version | sed -n '1p'
+printf 'AgentBaby Cloud shell tools are ready. GitHub and Superpowers use the workspace plugin settings.\n'
