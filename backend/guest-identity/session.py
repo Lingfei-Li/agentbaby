@@ -12,6 +12,7 @@ import time
 from binascii import Error as Base64Error
 
 import boto3
+from telemetry import request, stage, instrument
 from attest import verify_assertion, verify_attestation
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
@@ -29,6 +30,8 @@ DYNAMO = boto3.client(
     config=Config(connect_timeout=1, read_timeout=2, retries={"total_max_attempts": 1}),
 )
 
+
+instrument(DYNAMO)
 
 class Failure(Exception):
     def __init__(self, status, code, retry_after=None):
@@ -57,6 +60,7 @@ def reply(status, body, retry_after=None):
     return {"statusCode": status, "headers": headers, "body": json.dumps(body)}
 
 
+@stage("guest.limit_network")
 def limit_network(event, now):
     address = ipaddress.ip_address(event["requestContext"]["http"]["sourceIp"])
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
@@ -88,6 +92,7 @@ def limit_network(event, now):
         raise Failure(429, "rate_limited", 60 - now % 60) from None
 
 
+@stage("guest.new_challenge")
 def new_challenge(table, now):
     challenge = secrets.token_urlsafe(32)
     DYNAMO.put_item(
@@ -144,6 +149,7 @@ def get(table, key):
     ).get("Item")
 
 
+@stage("guest.exchange")
 def exchange(event, table, now):
     challenge, key_id, proof_type, proof = read_request(event)
     challenge_key = "challenge#" + digest(challenge)
@@ -279,6 +285,7 @@ def exchange(event, table, now):
     )
 
 
+@request("guest-identity")
 def handler(event, _context):
     try:
         route = event.get("routeKey")

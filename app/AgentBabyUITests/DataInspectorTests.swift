@@ -101,7 +101,7 @@ final class DataInspectorTests: XCTestCase {
     @MainActor func testReadsStoredPreference() {
         let app = launchInspectorApp()
         app.tabBars.buttons["Settings"].tap()
-        let toggle = app.switches["Proactive suggestions"]
+        let toggle = app.switches["Show composer suggestions"]
         let original = toggle.value as? String
         XCTAssertNotNil(original)
         toggle.tap()
@@ -111,7 +111,7 @@ final class DataInspectorTests: XCTestCase {
         let preference = app.descendants(matching: .any)["inspectorPreference-showSuggestions"]
         XCTAssertFalse(preference.exists)
         app.buttons["App Preferences"].tap()
-        XCTAssertEqual(preference.label, "Proactive suggestions")
+        XCTAssertEqual(preference.label, "Show composer suggestions")
         XCTAssertEqual(preference.value as? String, expected)
         XCTAssertFalse(app.buttons["inspectorPreference-showSuggestions"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["inspectorPreference-cameraPaused"].exists)

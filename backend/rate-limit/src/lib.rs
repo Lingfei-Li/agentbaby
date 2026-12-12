@@ -8,7 +8,7 @@ use std::{
 
 use aws_sdk_dynamodb::{
     Client,
-    config::{Credentials, Region, retry::RetryConfig, timeout::TimeoutConfig},
+    config::{Credentials, Region, SharedHttpClient, retry::RetryConfig, timeout::TimeoutConfig},
     types::{AttributeValue, Update},
 };
 use hmac::{Hmac, KeyInit, Mac};
@@ -139,7 +139,7 @@ pub struct Limiter {
 }
 
 impl Limiter {
-    pub fn configured() -> Result<Self, SetupError> {
+    pub fn configured(http: SharedHttpClient) -> Result<Self, SetupError> {
         let config = aws_sdk_dynamodb::Config::builder()
             .behavior_version_latest()
             .region(Region::new(env::var("AWS_REGION")?))
@@ -150,6 +150,7 @@ impl Limiter {
                 None,
                 "LambdaExecutionRole",
             ))
+            .http_client(http)
             // An uncertain UpdateItem outcome cannot be safely retried.
             .retry_config(RetryConfig::disabled())
             .timeout_config(
@@ -192,18 +193,20 @@ impl Limiter {
             Actor::Account(id) => ("request#account", id, self.limits.account_per_minute),
         };
         let counter = Counter::new(scope, id, now, MINUTE, cap);
-        let result = self
-            .client
-            .update_item()
-            .table_name(&self.table)
-            .key("pk", text(&counter.key))
-            .condition_expression(Counter::CONDITION)
-            .update_expression(Counter::UPDATE)
-            .expression_attribute_values(":cap", number(counter.cap))
-            .expression_attribute_values(":delete", number(counter.delete_at))
-            .expression_attribute_values(":one", number(1))
-            .send()
-            .await;
+        let result = agentbaby_telemetry::measure_result(
+            "dynamodb.update_item",
+            self.client
+                .update_item()
+                .table_name(&self.table)
+                .key("pk", text(&counter.key))
+                .condition_expression(Counter::CONDITION)
+                .update_expression(Counter::UPDATE)
+                .expression_attribute_values(":cap", number(counter.cap))
+                .expression_attribute_values(":delete", number(counter.delete_at))
+                .expression_attribute_values(":one", number(1))
+                .send(),
+        )
+        .await;
         match result {
             Ok(_) => Ok(()),
             Err(error)
@@ -236,15 +239,17 @@ impl Limiter {
         }
         let entitlement_table = self.entitlements.as_deref().ok_or(Rejection::Unavailable)?;
         let entitlement_key = format!("entitlement#{account}");
-        let row = self
-            .client
-            .get_item()
-            .table_name(entitlement_table)
-            .key("pk", text(&entitlement_key))
-            .consistent_read(true)
-            .send()
-            .await
-            .map_err(|_| Rejection::Unavailable)?;
+        let row = agentbaby_telemetry::measure_result(
+            "dynamodb.get_item",
+            self.client
+                .get_item()
+                .table_name(entitlement_table)
+                .key("pk", text(&entitlement_key))
+                .consistent_read(true)
+                .send(),
+        )
+        .await
+        .map_err(|_| Rejection::Unavailable)?;
         let elevated = match row.item() {
             None => false,
             Some(row) => match row

@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+agentbaby-telemetry = { path = "../telemetry" }
 agentbaby-rate-limit = { path = "../rate-limit" }
 aws-lc-rs = { version = "1", default-features = false, features = ["alloc", "non-fips"] }
 aws-sdk-cognitoidentityprovider = { version = "1", default-features = false, features = ["rt-tokio"] }

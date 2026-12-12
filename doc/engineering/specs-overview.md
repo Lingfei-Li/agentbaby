@@ -79,9 +79,20 @@
 | --- | --- | --- |
 | Web frontend | HTML/CSS/JavaScript capture UI. Node.js serves the prototype and proxies public content. Service worker caches the shell. | Prototype · synthetic data, simulated sharing |
 | iOS client | SwiftUI, AVFoundation, Vision and on-device Speech. Group draft, save, timer and Undo. | Native prototype · device release checks pending |
-| Regional HTTP API | API Gateway routes public and Cognito-authorized calls to Rust Lambda. | AWS dev |
-| Enrollment / content | Separate Lambda handlers for identity and household writes, health, and regional manifests. | AWS dev |
+| Regional HTTP API | One Rust Lambda serves public and Cognito-authorized routes through its `live` alias. | Awaiting dev rollout |
+| Background processing | Separate Lambdas consume the change delivery queue and run scheduled erasure. | AWS dev |
 | Encrypted relay | Check grant and epoch, relay ciphertext, return receipt. Approved clients decrypt and reconcile. | Proposed |
+
+### HTTP Lambda deployment
+
+- Route the seven Rust HTTP functions through the same versioned `live` alias. Keep the public API ID, stage, Cognito pool and authenticated route gates.
+- Keep App Attest challenge and session handling in the Python guest identity function. Keep Pip's Cognito and guest authorizer separate. Use a `live` alias for each when enabled.
+- Assign 2,048 MB and one provisioned execution to each API or custom authorizer execution environment. Keep both background workers at their current settings.
+- Prime the shared DynamoDB connection during Rust initialization with one read of a reserved enrollment key. The read has a one-second deadline, writes no state, and charges no request quota.
+- Prefetch Fireworks credentials during Rust initialization when Pip is enabled. Prefetch Cognito signing keys during authorizer initialization. Continue initialization if either fetch fails. Apply the regular expiry and refresh rules during invocations.
+- Read new account turn receipts and model entitlements in parallel. Return an existing receipt without waiting for entitlement lookup. Commit the receipt and all model counters in one conditional transaction.
+- Prepare the new function and wait for the alias to be ready before moving gateway routes. Verify public reads, Cognito and guest turns, protected routes, quotas, and worker event sources before retiring the previous Rust route functions.
+- Record stack, commit, provisioned status, and sampled end-to-end and Lambda stage timings after the cutover. [Oregon rollout evidence](api-tracing.md#oregon-api-latency-release)
 
 ## Architecture diagram
 
@@ -97,7 +108,7 @@ flowchart LR
 
 - Camera · voice · textlocal review + confirmationDevice care ledger
 - Web / iOS clientpublic HTTPS · devGateway → Rust Lambda
-- Content Lambdaversioned download URLPrivate S3 bundle
+- Content handlerversioned download URLPrivate S3 bundle
 - Signed-in clientCognito JWT → enrollmentDynamoDB metadata
 - Approved deviceencrypted changes · proposedGrant-checked relay
 - Relayciphertext · proposedOther approved device
@@ -167,7 +178,7 @@ flowchart LR
 
 ### HTTP rate limits
 
-- Apply API Gateway stage defaults to all 12 routes. The dev default is 20 requests per second with burst 40. Retain the model route overrides of one per second with burst two. Gateway limits are best effort.
+- Apply HTTP API Gateway stage defaults to all active routes. The dev default is 20 requests per second with burst 40. Retain the model route overrides of one per second with burst two. Gateway limits are best effort.
 - Allow 20 requests per UTC minute from a public network bucket and 90 per UTC minute per verified account. Health and manifest are public and use the gateway-observed network address regardless of the bearer header. When guest identity is enabled, guest bootstrap and guest turns share that public network budget. Guest turns also use a 20-per-minute installation budget. Account and household routes require Cognito access tokens.
 - Store a minute-scoped HMAC for the guest peer. Group IPv6 addresses by /64. Include only a digest of the verified issuer and subject for account counters. Keep the HMAC key in a protected stack parameter. Keep addresses, tokens, and care data out of counters and logs.
 - Check the application quota before route work for eligible callers. A rate limit returns `429`, `rate_limited`, and `Retry-After` in whole seconds. API Gateway can return its own `429` without the header. Use bounded backoff when the header is absent.
@@ -178,7 +189,7 @@ flowchart LR
 
 ### Pip agent turns
 
-- `POST /v1/agent/turns` is the buffered transport for the core Pip agent. The client composes the model input.
+- The existing HTTP API serves buffered `POST /v1/agent/turns`. The client composes the model input.
 - The server owns provider credentials, the model allowlist, system settings, token limits, and deadlines. The client may select a model from the allowlist.
 - The route is off by default. Enable it only on the `agentbaby-dev` stack in `us-west-2` with `EnablePipAgent=true` and `PipFireworksSecretArn`.
 - Oregon dev stack `agentbaby-dev` runs Pip turns from `30394ad`. Live checks verified Cognito authentication, prompt rejection, exact replay, byte conflicts, account isolation, and `200` responses from all three model selections. [Dev endpoint](https://lb3evmmyz9.execute-api.us-west-2.amazonaws.com/v1/agent/turns) · [Dev release](https://github.com/Lingfei-Li/agentbaby/pull/13)
@@ -200,6 +211,22 @@ flowchart LR
 | Example request | `{"turnId":"synthetic-turn-01","input":"Explain how a prism separates white light."}` |
 | Example result | `{"turnId":"synthetic-turn-01","output":"A prism bends each wavelength by a different amount, spreading white light into colors."}` |
 
+#### Opt-in streaming transport
+
+- Set `EnablePipStreaming=true` on Oregon dev with Pip enabled. Send the same request to the separate Regional REST API URL from the stack output `PipStreamUrl`. API Gateway response streaming requires a REST API. [AWS response streaming](https://docs.aws.amazon.com/apigateway/latest/developerguide/response-transfer-mode.html)
+- Use the same verified Cognito client or attested guest identity. The authorizer checks each request and issues a policy scoped to this method. Route both transports to the same Lambda alias and share request limits, model caps, and receipts.
+- A streaming result starts after the first assistant text and returns `200` with `Content-Type: text/event-stream`, `Cache-Control: no-store` and `x-agentbaby-request-id`. Each event has one JSON `data:` field followed by a blank line.
+- Treat preview text as provisional. Display the result from the terminal frame as the final reply. Discard previews if the stream ends with an error or without a terminal frame.
+- A terminal result follows the durable receipt write. After a disconnect, retry the same bytes and ID on either transport. The existing lease and server deadline still apply.
+- Before the stream starts, return the existing HTTP statuses and JSON responses, including `202` for in-flight retries and a recorded `200` or error for terminal replays.
+- Compare time to first text and terminal response with buffered completion on synthetic prompts. Exercise partial streams, invalid credentials, concurrent identical requests, and interrupted replays before adopting the endpoint in the client.
+
+| Event | JSON data |
+| --- | --- |
+| `delta` | `{"text":"partial assistant text"}` |
+| `result` | The stored `{"turnId":"...","output":"..."}` |
+| `error` | The turn error shape `{"turnId":"...","error":{"code":"..."}}` |
+
 #### Retries and cancellation
 
 - Reserve the authenticated turn ID in the separate dev DynamoDB receipt table before calling the model. Allow one provider attempt for that ID within a ten-minute retry window starting at reservation.
@@ -217,12 +244,22 @@ flowchart LR
 
 #### Provider adapter
 
-- Send the client input as one user message with a separate server-controlled system message. Set the completion limit to 512 tokens and the provider deadline to the remaining turn time. Use one buffered result and set reasoning effort to `none` for both model families. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
+- Send the client input as one user message with a separate server-controlled system message. Set the completion limit to 512 tokens and the provider deadline to the remaining turn time. Set reasoning effort to `none` for both model families. Request provider streaming on the REST transport. [Fireworks Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions)
 - Return success after a completed assistant text result. Treat a provider error, including a provider limit, as `503 model_unavailable`. Keep HTTP retry and redirect disabled. Log a fixed error class and numeric HTTP status only.
 - Read the Fireworks API key from the `api-key` string in the `AWSCURRENT` JSON secret at the exact dev Secrets Manager ARN. Reuse the key in process for up to 60 seconds. Clear the cached key after a provider `401` or `403` so the next turn fetches the current key.
-- Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN, and the Lambda reads the key when needed.
-- Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The app stack creates a new bounded runtime role and updates the existing Lambda in place. Keep the legacy runtime role under CloudFormation during rollout. Verify the app change set preserves the route, receipts, and other deployed resources.
+- Use the existing Oregon Secrets Manager secret `agentbaby-dev/fireworks-api-key`. The release operator reads its full ARN with `DescribeSecret` and uses it for `PipFireworksSecretArn` in the app stack. The app stack receives the ARN. The Lambda uses the prefetched key or reads the current key after expiry or rejection.
+- Set `DevFireworksSecretArn` on the dedicated executor's bootstrap stack so the runtime boundary allows only this secret's `AWSCURRENT`. The shared HTTP role receives this permission only when Pip is enabled. Preserve the route, receipts, and other deployed data during rollout.
 - Keep the external provider dev-only and private retrieval on-device. Review the account's applicable prompt and generation handling before expanding use beyond synthetic or public input. [Fireworks data handling](https://docs.fireworks.ai/guides/security_compliance/data_handling)
+
+### API tracing
+
+- Enable Lambda active X-Ray tracing for HTTP handlers and the guest authorizer. HTTP API Gateway uses request IDs for correlation. Its HTTP API does not supply the REST API X-Ray tracing feature.
+- Record structured timing logs for every invocation. Include Lambda request ID, gateway request ID when present, sampled trace ID, stage start offset, duration, completion, and failure state.
+- Attach sampled dependency subsegments to the invocation's X-Ray parent. Keep unsampled requests visible through their timing logs.
+- Measure DynamoDB operations, credential cache access and secret retrieval, Fireworks response headers and body, and receipt claim and completion separately.
+- Return the Lambda request ID in `x-agentbaby-request-id` on HTTP responses. Keep the response body contract.
+- Keep prompts, model responses, headers, proof bytes, tokens, source record IDs, and signed URLs out of trace metadata. Capture fixed operation names and bounded numeric timings. Use Lambda's local X-Ray daemon with best-effort nonblocking delivery.
+- Treat dropped futures as cancelled spans. Export failure flags without logging SDK exception strings or response payloads.
 
 ## Low-level design
 
@@ -246,7 +283,7 @@ flowchart LR
 - Use this check for explicit generic app help. Keep typed messages, personal inference, reminders, and care records on the device.
 - Send one server-written app-help prompt to Amazon Nova Lite in `us-west-2`. The model may select one of two IDs for the topic. The response uses only the matching static copy. [AWS model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html)
 - Keep account claims and request bodies out of model prompts. The handler logs neither request bodies nor model results. It stores no data, makes no care decisions, and performs no writes.
-- Allow one model attempt with a 1.6-second deadline and a 16-token output limit. The Lambda times out after four seconds. Measure end-to-end latency separately. Use local help if the check is unavailable.
+- Allow one model attempt with a 1.6-second deadline and a 16-token output limit. Measure end-to-end latency separately. Use local help if the check is unavailable.
 - Verify both topics, a rejected request carrying free text, and the Cognito access-token gate. Check that existing household reads and public content still work.
 
 ### Stack and deployment
@@ -280,6 +317,7 @@ flowchart LR
 - Build all functions with `sam build --template-file backend/template.yaml`.
 - Start the pinned integration database with `docker run --rm -p 127.0.0.1:8440:8000 amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 -jar DynamoDBLocal.jar -inMemory -sharedDb`.
 - Run the enrollment tests with `cargo test --locked --manifest-path backend/enrollment/Cargo.toml -- --include-ignored`.
+- Run the mixed HTTP and REST runtime tests with `cargo test --locked --manifest-path backend/api/Cargo.toml`.
 - Run the Pip transport tests with `cargo test --locked --manifest-path backend/pip-agent/Cargo.toml`.
 - For the Pip receipt integration test, start DynamoDB Local on port `8441` and add `-- --include-ignored` to the Pip test command.
 - Verify Cognito with a dev access token against the deployed API.
@@ -309,6 +347,13 @@ flowchart LR
 - Keep the provider contract independent of SwiftUI, model tokens, storage and transport. A future service adapter needs its own privacy design before receiving care data.
 
 ## Native prototype checks
+
+- Apply the [native guidance availability state](../design/specs.md#native-guidance-availability) at presentation and reply boundaries while approved waiver content is absent.
+- Keep unclassified generated care advice out of replies and cached conversation context while guidance is unavailable.
+- Preserve typed care actions, local factual recall, and explicit caregiver reminders through this gate.
+- Apply the gate again when asynchronous work completes so a late result cannot bypass the current state.
+- Reuse a shared message surface and the approved reduced-motion PNG resources across the affected native views.
+- Verify the [native component acceptance checks](../design/specs.md#native-component-acceptance-checks) on the dedicated simulator.
 
 - Resume listening when an interrupted foreground capture becomes active again.
 - Show the capture error and allow retry from the waveform bar.

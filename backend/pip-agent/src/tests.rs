@@ -451,6 +451,21 @@ async fn dynamo_reservations_and_terminal_results_are_conditional() {
     })
     .await;
     assert_eq!(replay, turn_response("sample".into(), positive.unwrap()));
+    let missing_entitlement_table =
+        DynamoReceipts::new(client.clone(), table.clone(), limiter.clone());
+    assert_eq!(
+        dispatch(&request, ISSUER, &missing_entitlement_table, |_, _| async {
+            panic!("entitlement failure must not trigger a second provider call")
+        })
+        .await,
+        replay
+    );
+    assert!(matches!(
+        missing_entitlement_table
+            .claim("fixture-account", "fresh".into(), fingerprint.clone(), now)
+            .await,
+        Err(Rejection::Unavailable)
+    ));
     let Claim::Acquired(new) = store
         .claim("fixture-account", key, fingerprint, now + REPLAY_MS)
         .await

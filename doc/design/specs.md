@@ -112,6 +112,31 @@
 - Give language, units, and region separate controls in Settings. [Language and travel rules](../product/specs.md#p0--language-privacy-and-accessible-use)
 - Show a focused confirmation for the care region. Keep the reviewed help route reachable. [Guidance eligibility](../product/specs.md#p0--opt-in-to-caregiving-guidance) · [Reviewed sources](../product/specs.md#p0--timers-reminders-and-personal-guidance)
 
+## Native guidance availability
+
+- Keep care guidance unavailable while the app has no applicable approved waiver.
+- Show the guidance state in Guide and Settings.
+- Use neutral availability copy and keep factual history reachable.
+- Keep care-instruction links, proactive guidance, and tentative care suggestions hidden in this state.
+- Keep logging prompts, confirmed care recall, timers, and caregiver-set reminders available.
+- Show a neutral reply for a guidance request; asking does not enable guidance.
+- Hide previously generated guidance and exclude it from later conversation context.
+- Do not offer an acknowledgment control when approved waiver content is unavailable.
+- Follow the [Product guidance policy](../product/specs.md#p0--opt-in-to-caregiving-guidance) when approved content becomes available.
+
+## Native component acceptance checks
+
+- Verify guidance stays unavailable on a fresh guest install and after relaunch.
+- Verify a clear care entry and confirmed-record lookup work while guidance is unavailable.
+- Verify a guidance request shows no instructions, source link, or tentative suggestion.
+- Verify suggestion chips and capture Retry have touch areas of at least 48 × 48 pt.
+- Use the same 80% opaque glass treatment for conversation and pending cards.
+- Round bubble corners to suit the card height without clipping multiline content or actions.
+- Check both themes, photo backgrounds, large text, and Reduce Transparency for affected bubble content.
+- Soften Timeline content behind the header, reminder row, composer, and tabs without obscuring the active controls.
+- Keep the first and last Timeline events reachable by scrolling.
+- Verify Reduce Motion uses the approved standing and listening PNGs with transparent edges and the same artwork alignment.
+
 ## Timeline and handoffs
 
 - Open a caregiver handoff note on Timeline. Focus its saved event.

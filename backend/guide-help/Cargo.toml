@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+agentbaby-telemetry = { path = "../telemetry" }
 agentbaby-rate-limit = { path = "../rate-limit" }
 aws-sdk-bedrockruntime = "1"
 lambda_runtime = { version = "1.5.0", default-features = false }

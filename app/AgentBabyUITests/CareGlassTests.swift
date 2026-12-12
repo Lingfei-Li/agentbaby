@@ -9,6 +9,39 @@ final class CareGlassTests: XCTestCase {
         verifyGlass(forest: false)
     }
 
+    @MainActor func testTimelineBoundaryEventsRemainReachable() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-testUnavailableModel"]
+        app.launchEnvironment["RESET_CARE_TEST_DATA"] = "1"
+        app.launchEnvironment["USE_SAMPLE_WEEK"] = "1"
+        app.launch()
+        continueAfterFailure = false
+
+        app.tabBars.buttons["Timeline"].tap()
+        app.buttons["Sleep"].tap()
+        let calendar = app.scrollViews["Hourly calendar"]
+        let today = Date.now
+        let yesterday = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -1, to: today))
+        let firstStart = try XCTUnwrap(Calendar.current.date(bySettingHour: 23, minute: 18, second: 0, of: yesterday))
+        let lastStart = try XCTUnwrap(Calendar.current.date(bySettingHour: 23, minute: 56, second: 0, of: today))
+        func nightSleep(start: Date) -> XCUIElement {
+            let time = start.formatted(date: .omitted, time: .shortened)
+            return app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Night sleep · " + time)).firstMatch
+        }
+
+        let first = nightSleep(start: firstStart)
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.tap()
+        XCTAssertTrue(app.navigationBars["Night sleep"].exists)
+        app.buttons["Done"].tap()
+
+        let last = nightSleep(start: lastStart)
+        for _ in 0..<8 where !last.isHittable { calendar.swipeUp(velocity: .fast) }
+        XCTAssertTrue(last.isHittable)
+        last.tap()
+        XCTAssertTrue(app.navigationBars["Night sleep"].exists)
+    }
+
     @MainActor private func verifyGlass(forest: Bool) {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-testUnavailableModel", "-nightAppearance", forest ? "YES" : "NO"]
